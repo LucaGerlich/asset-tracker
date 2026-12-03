@@ -129,6 +129,11 @@ export default function LicenceCreateForm({
       };
 
       if (mode === "edit" && initialData?.licenceid) {
+        // An untouched key is not sent: it may be unreadable here (shown
+        // empty) and must not be overwritten by the empty field.
+        if (form.licencekey === (initialData.licencekey ?? "")) {
+          delete payload.licencekey;
+        }
         payload.licenceid = initialData.licenceid;
         payload._expectedVersion = initialData.change_date ?? null;
       }
@@ -225,6 +230,12 @@ export default function LicenceCreateForm({
                   value={form.licencekey}
                   onChange={onChange}
                 />
+                {mode === "edit" && initialData?.keyUnreadable && (
+                  <p className="text-muted-foreground text-xs">
+                    The stored key cannot be read with the current encryption
+                    key. Saving without entering a key keeps the stored value.
+                  </p>
+                )}
               </div>
               <div className="space-y-2">
                 <Label htmlFor="licenceduserid">Assigned User</Label>

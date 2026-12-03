@@ -12,6 +12,7 @@ import {
 } from "@/lib/pagination";
 import { logger } from "@/lib/logger";
 import { isGuid } from "@/lib/validation";
+import { canViewLicenceKey, presentLicenceRow } from "@/lib/licence-key";
 import {
   SEARCHABLE_FIELDS,
   ENTITY_ID_FIELD,
@@ -370,9 +371,17 @@ export async function GET(req: NextRequest) {
       delegate.count({ where }),
     ]);
 
+    // Licence keys are stored encrypted; show them only to licence editors.
+    const presented =
+      entity === "licence"
+        ? (results as { licencekey: string | null }[]).map((row) =>
+            presentLicenceRow(row, orgCtx ? canViewLicenceKey(orgCtx) : false),
+          )
+        : results;
+
     return NextResponse.json(
       buildPaginatedResponse(
-        results as Record<string, unknown>[],
+        presented as Record<string, unknown>[],
         total,
         parsePaginationParams(searchParams),
       ),

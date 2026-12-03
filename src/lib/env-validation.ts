@@ -171,14 +171,6 @@ export const ENV_CONFIG: EnvVarConfig[] = [
     validate: (v) => ["true", "false"].includes(v),
     validateMessage: "Must be 'true' or 'false'",
   },
-  {
-    name: "FEATURE_SESSION_TIMEOUT",
-    required: false,
-    default: "true",
-    description: "Enable session timeout for inactivity",
-    validate: (v) => ["true", "false"].includes(v),
-    validateMessage: "Must be 'true' or 'false'",
-  },
 
   // Billing (Stripe) — required for SaaS deployments, irrelevant when
   // SELF_HOSTED=true disables quota/billing enforcement entirely.

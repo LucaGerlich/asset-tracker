@@ -57,7 +57,6 @@ export const SEARCHABLE_FIELDS: Record<SearchableEntity, SearchableField[]> = {
     { key: "creation_date", label: "Created", type: "date" },
   ],
   licence: [
-    { key: "licencekey", label: "Licence Key", type: "text" },
     { key: "licensedtoemail", label: "Licensed To Email", type: "text" },
     { key: "purchaseprice", label: "Purchase Price", type: "number" },
     { key: "purchasedate", label: "Purchase Date", type: "date" },
@@ -79,13 +78,7 @@ export const SEARCHABLE_FIELDS: Record<SearchableEntity, SearchableField[]> = {
 };
 
 export type FilterOperator =
-  | "eq"
-  | "neq"
-  | "gt"
-  | "lt"
-  | "gte"
-  | "lte"
-  | "contains";
+  "eq" | "neq" | "gt" | "lt" | "gte" | "lte" | "contains";
 
 export interface SearchFilter {
   field: string;

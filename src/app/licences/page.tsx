@@ -8,6 +8,7 @@ import {
   getSuppliers,
 } from "@/lib/data";
 import { getOrganizationContext } from "@/lib/organization-context";
+import { canViewLicenceKey, presentLicenceRow } from "@/lib/licence-key";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -43,33 +44,38 @@ export default async function Page() {
     );
   }
 
-  const licences = filteredLicences.map((item) => ({
-    ...item,
-    purchaseprice:
-      item.purchaseprice !== null && item.purchaseprice !== undefined
-        ? Number(item.purchaseprice)
+  // The cache holds rows as stored (key encrypted); present them per caller.
+  const canViewKey = ctx ? canViewLicenceKey(ctx) : false;
+  const licences = filteredLicences.map((row) => {
+    const item = presentLicenceRow(row, canViewKey);
+    return {
+      ...item,
+      purchaseprice:
+        item.purchaseprice !== null && item.purchaseprice !== undefined
+          ? Number(item.purchaseprice)
+          : null,
+      purchasedate: item.purchasedate
+        ? typeof item.purchasedate === "string"
+          ? item.purchasedate
+          : item.purchasedate.toISOString()
         : null,
-    purchasedate: item.purchasedate
-      ? typeof item.purchasedate === "string"
-        ? item.purchasedate
-        : item.purchasedate.toISOString()
-      : null,
-    expirationdate: item.expirationdate
-      ? typeof item.expirationdate === "string"
-        ? item.expirationdate
-        : item.expirationdate.toISOString()
-      : null,
-    creation_date: item.creation_date
-      ? typeof item.creation_date === "string"
-        ? item.creation_date
-        : item.creation_date.toISOString()
-      : null,
-    change_date: item.change_date
-      ? typeof item.change_date === "string"
-        ? item.change_date
-        : item.change_date.toISOString()
-      : null,
-  }));
+      expirationdate: item.expirationdate
+        ? typeof item.expirationdate === "string"
+          ? item.expirationdate
+          : item.expirationdate.toISOString()
+        : null,
+      creation_date: item.creation_date
+        ? typeof item.creation_date === "string"
+          ? item.creation_date
+          : item.creation_date.toISOString()
+        : null,
+      change_date: item.change_date
+        ? typeof item.change_date === "string"
+          ? item.change_date
+          : item.change_date.toISOString()
+        : null,
+    };
+  });
 
   return (
     <div>

@@ -15,6 +15,8 @@ import {
 import HistoryTimeline from "@/components/HistoryTimeline";
 import prisma from "@/lib/prisma";
 import { requirePageAccess } from "@/lib/page-guards";
+import { getOrganizationContext } from "@/lib/organization-context";
+import { canViewLicenceKey, presentLicenceRow } from "@/lib/licence-key";
 import {
   getUserById,
   getUserAssets,
@@ -84,10 +86,16 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
     ...a,
     purchaseprice: a.purchaseprice != null ? Number(a.purchaseprice) : null,
   }));
-  const licences = licencesRaw.map((l) => ({
-    ...l,
-    purchaseprice: l.purchaseprice != null ? Number(l.purchaseprice) : null,
-  }));
+  // The cache holds rows as stored (key encrypted); present them per caller.
+  const orgCtx = await getOrganizationContext();
+  const canViewKey = orgCtx ? canViewLicenceKey(orgCtx) : false;
+  const licences = licencesRaw.map((row) => {
+    const l = presentLicenceRow(row, canViewKey);
+    return {
+      ...l,
+      purchaseprice: l.purchaseprice != null ? Number(l.purchaseprice) : null,
+    };
+  });
   const myAssetLinks = links.filter((l) => l.userid === user.userid);
   const myAssets = myAssetLinks
     .map((l) => allAssets.find((a) => a.assetid === l.assetid))

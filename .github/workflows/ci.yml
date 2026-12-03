@@ -34,6 +34,7 @@ jobs:
       # Bundles the backfill script without running it: proves Bun resolves its
       # @/ imports (tsconfig paths); Vitest uses its own alias for them.
       - run: bun build scripts/backfill-entitlements.ts --target=bun --outfile /tmp/backfill-entitlements.js
+      - run: bun build scripts/encrypt-licence-keys.ts --target=bun --outfile /tmp/encrypt-licence-keys.js
 
   unit-tests:
     name: Unit Tests
