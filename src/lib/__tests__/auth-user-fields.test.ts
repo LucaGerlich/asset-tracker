@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseUserInput } from "better-auth/db";
+import { parseUserInput, parseUserOutput } from "better-auth/db";
 import { USER_ADDITIONAL_FIELDS } from "@/lib/auth-user-fields";
 
 // BetterAuth copies any additional field without `input: false` from the
@@ -47,5 +47,25 @@ describe("user additional fields input policy", () => {
       isActive: true,
       authProvider: "local",
     });
+  });
+});
+
+describe("user additional fields output policy", () => {
+  it("never returns the password hash", () => {
+    const now = new Date();
+    const output = parseUserOutput(options, {
+      id: "u1",
+      email: "a@example.com",
+      name: "A",
+      emailVerified: true,
+      createdAt: now,
+      updatedAt: now,
+      password: "$2b$12$hash",
+      isadmin: false,
+      organizationId: "org-1",
+    });
+
+    expect(output).not.toHaveProperty("password");
+    expect(output).toMatchObject({ isadmin: false, organizationId: "org-1" });
   });
 });
