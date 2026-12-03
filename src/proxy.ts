@@ -70,6 +70,8 @@ export async function proxy(req: NextRequest) {
     const requestHeaders = new Headers(req.headers);
     requestHeaders.set("x-nonce", nonce);
     requestHeaders.set(CLIENT_IP_HEADER, clientIP);
+    // API keys are only valid on API routes; page code must never see one.
+    if (!isApiRoute) requestHeaders.delete("authorization");
     return withHeaders(
       NextResponse.next({ request: { headers: requestHeaders } }),
     );

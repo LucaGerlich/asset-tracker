@@ -87,3 +87,23 @@ describe("requirePageAccess", () => {
     );
   });
 });
+
+describe("requirePageAccess with an API key context", () => {
+  // getOrganizationContext reports a key as a non-admin holding only its scopes.
+  const keyContext = () =>
+    makeContext({ isAdmin: false, permissions: ["asset:view"] });
+
+  it("redirects an admin-only page", async () => {
+    mockGetContext.mockResolvedValue(keyContext());
+    await expect(requirePageAccess({})).rejects.toThrow(
+      "NEXT_REDIRECT:/dashboard",
+    );
+  });
+
+  it("redirects a page needing a permission outside the scopes", async () => {
+    mockGetContext.mockResolvedValue(keyContext());
+    await expect(
+      requirePageAccess({ permission: "user:view" }),
+    ).rejects.toThrow("NEXT_REDIRECT:/dashboard");
+  });
+});

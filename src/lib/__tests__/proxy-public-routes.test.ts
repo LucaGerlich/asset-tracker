@@ -131,3 +131,38 @@ describe("proxy client address", () => {
     expect(forwardedClientIp(res)).toBe("203.0.113.5");
   });
 });
+
+describe("proxy authorization header", () => {
+  const forwardedHeaders = (res: Response) =>
+    (res.headers.get("x-middleware-override-headers") ?? "").split(",");
+
+  const withKey = (pathname: string) =>
+    proxy(
+      new NextRequest(`http://localhost${pathname}`, {
+        headers: {
+          authorization: "Bearer at_example",
+          cookie: "better-auth.session_token=dummy",
+        },
+      }),
+    );
+
+  it("is not forwarded to page requests", async () => {
+    const res = await withKey("/dashboard");
+
+    expect(res.status).toBe(200);
+    expect(forwardedHeaders(res)).not.toContain("authorization");
+  });
+
+  it("is kept for API requests", async () => {
+    checkRateLimitMock.mockResolvedValue({
+      success: true,
+      remaining: 99,
+      resetTime: Date.now() + 1000,
+      total: 100,
+    });
+
+    const res = await withKey("/api/asset");
+
+    expect(forwardedHeaders(res)).toContain("authorization");
+  });
+});
