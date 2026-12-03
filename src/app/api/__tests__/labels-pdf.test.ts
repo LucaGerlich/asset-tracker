@@ -113,3 +113,27 @@ describe("POST /api/labels/pdf text encoding", () => {
     expect(res.status).toBe(200);
   });
 });
+
+describe("POST /api/labels/pdf template scope", () => {
+  const TEMPLATE_ID = "33333333-3333-4333-8333-333333333333";
+
+  it("looks the default template up inside the organization", async () => {
+    await post({ assetIds: [ASSET_ID] });
+
+    expect(mockPrisma.label_templates.findFirst).toHaveBeenCalledWith({
+      where: { isDefault: true, organizationId: "org-uuid-001" },
+    });
+  });
+
+  it("ignores a templateId of another organization", async () => {
+    mockPrisma.label_templates.findFirst.mockResolvedValue(null);
+
+    const res = await post({ assetIds: [ASSET_ID], templateId: TEMPLATE_ID });
+
+    expect(res.status).toBe(404);
+    expect(mockPrisma.label_templates.findFirst).toHaveBeenCalledWith({
+      where: { id: TEMPLATE_ID, organizationId: "org-uuid-001" },
+    });
+    expect(mockPrisma.asset.findMany).not.toHaveBeenCalled();
+  });
+});
