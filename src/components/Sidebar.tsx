@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState, useLayoutEffect } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Separator } from "@/components/ui/separator";
@@ -63,7 +63,6 @@ interface SidebarProps {
 
 const Sidebar = ({ initialCollapsed = false, permissions }: SidebarProps) => {
   const pathname = usePathname();
-  const router = useRouter();
   const [collapsed, setCollapsed] = useState(initialCollapsed);
   const { data: session, isPending } = useSession();
   const user = session?.user as SessionUser | undefined;
@@ -119,7 +118,9 @@ const Sidebar = ({ initialCollapsed = false, permissions }: SidebarProps) => {
     await clearQueueOnSignOut();
     await signOut();
     clearIdleActivity();
-    router.push("/login");
+    // A full load drops all client state of the previous user.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.assign("/login");
   };
 
   return (

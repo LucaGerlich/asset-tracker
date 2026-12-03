@@ -181,8 +181,10 @@ export default function LoginPage({
         router.push("/mfa-verify");
       } else {
         // Login succeeded without MFA
-        router.push("/dashboard");
-        router.refresh();
+        // A full load gives the new session fresh layout props (no state of
+        // an earlier session survives a soft navigation).
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+        window.location.assign("/dashboard");
       }
     } catch (err) {
       console.error("Login error:", err);

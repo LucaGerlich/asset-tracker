@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   IDLE_WARNING_SECONDS,
+  afterFailedSignOut,
   effectiveLastActivity,
   idleState,
 } from "@/lib/idle-logout";
@@ -43,8 +44,9 @@ describe("idleState", () => {
 describe("effectiveLastActivity", () => {
   const sessionStart = NOW - 10 * MINUTE;
 
-  it("uses the session start when nothing is stored", () => {
-    expect(effectiveLastActivity(null, sessionStart, NOW)).toBe(sessionStart);
+  it("is now when nothing is stored, whatever the session start is", () => {
+    expect(effectiveLastActivity(null, sessionStart, NOW)).toBe(NOW);
+    expect(effectiveLastActivity(null, NOW - 900 * MINUTE, NOW)).toBe(NOW);
   });
 
   it("uses the session start when the stored time is older (re-login)", () => {
@@ -58,9 +60,9 @@ describe("effectiveLastActivity", () => {
     expect(effectiveLastActivity(stored, sessionStart, NOW)).toBe(stored);
   });
 
-  it("ignores garbage and future stored values", () => {
+  it("treats garbage and future stored values as missing", () => {
     for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, NOW + MINUTE]) {
-      expect(effectiveLastActivity(bad, sessionStart, NOW)).toBe(sessionStart);
+      expect(effectiveLastActivity(bad, sessionStart, NOW)).toBe(NOW);
     }
   });
 
@@ -71,5 +73,15 @@ describe("effectiveLastActivity", () => {
   it("is now when both are missing", () => {
     expect(effectiveLastActivity(null, null, NOW)).toBe(NOW);
     expect(effectiveLastActivity(Number.NaN, null, NOW)).toBe(NOW);
+  });
+});
+
+describe("afterFailedSignOut", () => {
+  it("leaves when the session is already gone", () => {
+    expect(afterFailedSignOut(false)).toBe("leave");
+  });
+
+  it("retries while a session still exists", () => {
+    expect(afterFailedSignOut(true)).toBe("retry");
   });
 });

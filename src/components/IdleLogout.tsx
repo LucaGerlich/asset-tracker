@@ -5,6 +5,7 @@ import { authClient } from "@/lib/auth-client";
 import { toast } from "sonner";
 import {
   IDLE_ACTIVITY_KEY,
+  afterFailedSignOut,
   IDLE_WARNING_SECONDS,
   clearIdleActivity,
   effectiveLastActivity,
@@ -46,6 +47,40 @@ function writeLastActivity(timestamp: number): void {
   } catch {
     // Storage can be blocked; the tab then falls back to its own clock.
   }
+}
+
+function leaveToLogin(): void {
+  clearIdleActivity();
+  // A full load drops all client state and the stale layout props.
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+  window.location.assign("/login?reason=idle");
+}
+
+/** Signs out and leaves; resolves false when the user is still signed in. */
+async function signOutAndLeave(): Promise<boolean> {
+  try {
+    const result = await authClient.signOut();
+    if (!result?.error) {
+      leaveToLogin();
+      return true;
+    }
+  } catch {
+    // Treated like a failed call below.
+  }
+  // The call failed. If the session is already gone (another tab signed out
+  // first) the user is out; if we cannot tell, assume it still exists.
+  let hasSession = true;
+  try {
+    const session = await authClient.getSession();
+    hasSession = !session.error && session.data !== null;
+  } catch {
+    hasSession = true;
+  }
+  if (afterFailedSignOut(hasSession) === "leave") {
+    leaveToLogin();
+    return true;
+  }
+  return false;
 }
 
 /**
@@ -96,20 +131,12 @@ export function IdleLogout({ minutes, sessionStartedAt }: IdleLogoutProps) {
     if (state === "expired") {
       signingOut.current = true;
       setWarning(false);
-      void authClient
-        .signOut()
-        .then((result) => {
-          if (result?.error) throw new Error(result.error.message);
-          clearIdleActivity();
-          // A full load drops all client state and the stale layout props.
-          // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-          window.location.assign("/login?reason=idle");
-        })
-        .catch(() => {
-          // Stay on the page; the next evaluation is still "expired" and retries.
-          signingOut.current = false;
-          toast.error("Signing out failed, retrying", { id: "idle-signout" });
-        });
+      void signOutAndLeave().then((left) => {
+        if (left) return;
+        // Stay on the page; the next evaluation is still "expired" and retries.
+        signingOut.current = false;
+        toast.error("Signing out failed, retrying", { id: "idle-signout" });
+      });
       return;
     }
     setWarning(state === "warning");

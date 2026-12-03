@@ -35,24 +35,32 @@ export function idleState(
 }
 
 /**
- * The activity time the idle clock starts from: the stored time, but never
- * older than the start of the current session, so a time left over from an
- * earlier session cannot expire a fresh sign-in. A stored value that is not a
- * finite number or lies in the future is ignored.
+ * The activity time the idle clock starts from. A missing stored value (new
+ * browser, cleared key, garbage, a time in the future) means a fresh start,
+ * not an idle user, so it is `now`. A stored value is never older than the
+ * start of the current session, so a time left over from an earlier session
+ * cannot expire a fresh sign-in.
  */
 export function effectiveLastActivity(
   stored: number | null,
   sessionStartedAt: number | null,
   now: number,
 ): number {
-  const validStored =
-    stored !== null && Number.isFinite(stored) && stored <= now ? stored : null;
-  const validStart =
+  if (stored === null || !Number.isFinite(stored) || stored > now) return now;
+  if (
     sessionStartedAt !== null &&
     Number.isFinite(sessionStartedAt) &&
     sessionStartedAt <= now
-      ? sessionStartedAt
-      : null;
-  if (validStored === null && validStart === null) return now;
-  return Math.max(validStored ?? -Infinity, validStart ?? -Infinity);
+  ) {
+    return Math.max(stored, sessionStartedAt);
+  }
+  return stored;
+}
+
+/**
+ * What to do when the sign-out call failed: if the server no longer has a
+ * session (for example another tab signed out first) the user is out already.
+ */
+export function afterFailedSignOut(hasSession: boolean): "leave" | "retry" {
+  return hasSession ? "retry" : "leave";
 }
