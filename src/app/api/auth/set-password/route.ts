@@ -67,6 +67,19 @@ export async function POST(request: NextRequest) {
 
     const userId = verification.identifier.replace("set-password:", "");
 
+    // A deactivated account (for example an anonymized one) cannot be revived
+    // by an old link; answer exactly like an unknown link.
+    const owner = await prisma.user.findUnique({
+      where: { userid: userId },
+      select: { isActive: true },
+    });
+    if (!owner?.isActive) {
+      return NextResponse.json(
+        { error: "Invalid or expired link" },
+        { status: 400 },
+      );
+    }
+
     const hashedPassword = await hashPassword(password);
 
     await prisma.$transaction(async (tx) => {

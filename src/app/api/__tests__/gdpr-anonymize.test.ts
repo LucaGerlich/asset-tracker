@@ -75,6 +75,9 @@ describe("POST /api/admin/gdpr/anonymize/[userId]", () => {
         isActive: false,
         password: null,
         twoFactorEnabled: false,
+        externalId: null,
+        ldapDN: null,
+        scimProviderId: null,
       }),
     });
     const where = { where: { userId: TARGET_ID } };
@@ -85,6 +88,22 @@ describe("POST /api/admin/gdpr/anonymize/[userId]", () => {
     expect(mockPrisma.apiKey.updateMany).toHaveBeenCalledWith({
       where: { userId: TARGET_ID },
       data: { isActive: false },
+    });
+  });
+
+  it("removes pending set-password and reset links, however the address is spelled", async () => {
+    await anonymize();
+
+    expect(mockPrisma.verification.deleteMany).toHaveBeenCalledWith({
+      where: {
+        identifier: {
+          in: [
+            `set-password:${TARGET_ID}`,
+            "Tina@Example.com",
+            "tina@example.com",
+          ],
+        },
+      },
     });
   });
 

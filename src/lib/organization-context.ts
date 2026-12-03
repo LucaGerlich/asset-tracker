@@ -95,7 +95,8 @@ export async function getOrganizationContext(): Promise<OrganizationContext | nu
 
   const user = await loadUser(userId);
 
-  if (!user) {
+  // A deactivated account has no context, even with a still-valid cookie.
+  if (!user || !user.isActive) {
     return null;
   }
 

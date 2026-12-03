@@ -88,3 +88,25 @@ describe("getOrganizationContext for a session", () => {
     expect(mockOwnerPermissions).not.toHaveBeenCalled();
   });
 });
+
+describe("getOrganizationContext for an inactive user", () => {
+  it("returns null for a session", async () => {
+    mockGetSession.mockResolvedValue({ user: { id: "user-1" } } as never);
+    db.user.findUnique.mockResolvedValue(dbUser({ isActive: false }));
+
+    await expect(getOrganizationContext()).resolves.toBeNull();
+  });
+
+  it("returns null for an API key", async () => {
+    mockGetAuthUser.mockResolvedValue({
+      id: "user-1",
+      apiKeyId: "key-1",
+      apiKeyScopes: ["asset:view"],
+      orgStatus: "active",
+    });
+    db.user.findUnique.mockResolvedValue(dbUser({ isActive: false }));
+
+    await expect(getOrganizationContext()).resolves.toBeNull();
+    expect(mockOwnerPermissions).not.toHaveBeenCalled();
+  });
+});

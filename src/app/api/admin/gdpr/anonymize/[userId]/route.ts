@@ -88,6 +88,27 @@ export async function POST(req: Request, { params }: RouteParams) {
           isActive: false,
           password: null,
           twoFactorEnabled: false,
+          // Detach from any directory so a re-sync cannot match this row.
+          externalId: null,
+          ldapDN: null,
+          scimProviderId: null,
+        },
+      });
+
+      // Pending set-password links (keyed by user id) and reset links (keyed
+      // by the address, as stored or lowercased) must not outlive the account.
+      await tx.verification.deleteMany({
+        where: {
+          identifier: {
+            in: [
+              `set-password:${userId}`,
+              ...new Set(
+                [targetUser.email, targetUser.email?.toLowerCase()].filter(
+                  (identifier): identifier is string => Boolean(identifier),
+                ),
+              ),
+            ],
+          },
         },
       });
 
