@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import type { Permission } from "@/lib/rbac";
 import {
   getOrganizationContext,
   type OrganizationContext,
@@ -6,7 +7,7 @@ import {
 
 interface PageAccessOptions {
   /** Permission that grants access. */
-  permission?: string;
+  permission?: Permission;
   /** Id of the record being viewed; the owner may always access their own. */
   selfId?: string;
 }
