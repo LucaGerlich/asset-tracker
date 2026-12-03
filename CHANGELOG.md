@@ -6,6 +6,33 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.17.1] - 2026-12-03
+
+### Security
+
+- Label templates belong to one organization. A migration copies the existing
+  templates into every organization, and an organization can only read, change,
+  delete and print with its own templates.
+- Pages apply the same permission checks as their APIs. This covers the detail,
+  create and edit pages of assets, accessories, components, consumables, licences
+  and kits, as well as audits, import, procurement, reservations, approvals,
+  reports, maintenance, the audit log and the create and edit pages of lookup
+  tables.
+
+### Added
+
+- Audit log entries for changes to settings, GDPR retention and exports, API key
+  creation and revocation, password resets, user edits, failed sign-ins and
+  account locks.
+- New organizations start with a default label template.
+
+### Changed
+
+- The navigation shows entries by permission, so a role such as Asset Manager
+  sees the pages its permissions allow.
+- A user can no longer open a page by typing its address without holding the
+  matching permission.
+
 ## [0.17.0] - 2026-12-03
 
 ### Security

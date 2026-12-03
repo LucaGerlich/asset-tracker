@@ -488,7 +488,8 @@ heuristic (item 74). File:line references are from the tree at the end of Phase 
     taken", which enumerates accounts wherever `ALLOW_PUBLIC_SIGNUP=true`. _Recommended:_
     item 5 for the header (platform header on Vercel, trusted-proxy setting
     self-hosted); one generic answer plus an email confirmation step for register.
-57. **Label templates are platform-wide (high); email templates and depreciation
+57. _Label templates resolved in 0.17.1 (scoped to their organization); the other
+    parts are still open._ **Label templates are platform-wide (high); email templates and depreciation
     settings are mostly contained** (`email_templates`, `label_templates`,
     `depreciation_settings` in `prisma/schema.prisma` have no `organizationId`). Label
     templates: every org admin can list, edit, delete and default every tenant's label
