@@ -23,6 +23,40 @@ interface AuditLogWhereInput {
   action?: string;
 }
 
+export const REDACTED = "[redacted]";
+
+const SENSITIVE_KEY_PATTERN =
+  /secret|password|token|api[-_]?key|access[-_]?key|private[-_]?key|credential/i;
+
+export function isSensitiveKey(key: string): boolean {
+  return SENSITIVE_KEY_PATTERN.test(key);
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (value === null || typeof value !== "object") return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+/**
+ * Return a copy of `value` in which everything under a sensitive key is
+ * replaced by a placeholder, so secrets never reach the audit log. The whole
+ * value is replaced, also when it is an object such as `{ from, to }`.
+ */
+export function redactSensitive<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value.map((item) => redactSensitive(item)) as T;
+  }
+  if (isPlainObject(value)) {
+    const copy: Record<string, unknown> = {};
+    for (const [key, item] of Object.entries(value)) {
+      copy[key] = isSensitiveKey(key) ? REDACTED : redactSensitive(item);
+    }
+    return copy as T;
+  }
+  return value;
+}
+
 /**
  * Create an audit log entry
  */
@@ -47,7 +81,7 @@ export async function createAuditLog({
         action,
         entity,
         entityId: entityId || null,
-        details: details ? JSON.stringify(details) : null,
+        details: details ? JSON.stringify(redactSensitive(details)) : null,
         ipAddress: ipAddress.split(",")[0].trim(), // Get first IP if multiple
         userAgent: userAgent.slice(0, 255), // Truncate if too long
       },

@@ -6,6 +6,33 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.16.4] - 2026-12-03
+
+### Security
+
+- The session response and the session cookie no longer include the user's password hash.
+- The user detail, user edit, audit campaign detail and audit scan pages check the same
+  permissions as their APIs.
+- Values stored under keys such as `secret`, `password` or `token` are redacted before they are written to the audit log. A migration replaces
+  webhook signing secrets in existing audit entries. Set a new signing secret on every
+  webhook whose secret was changed through the edit form before this release.
+
+### Fixed
+
+- Users with two-factor authentication reach the verification page after entering their
+  password.
+- The set-password link from the invitation email opens for logged-out users.
+
+### Changed
+
+- The analytics script is opt-in. It loads only when `ANALYTICS_SCRIPT_URL` and
+  `ANALYTICS_WEBSITE_ID` are set, and then only on the marketing pages.
+
+### Removed
+
+- The demo reset cron route `/api/cron/demo-reset`, `scripts/reset-demo-db.mjs` and the
+  `db:demo-reset` npm script. Demo data is seeded with `npm run db:demo-seed`.
+
 ## [0.16.3] - 2026-11-16
 
 ### Changed

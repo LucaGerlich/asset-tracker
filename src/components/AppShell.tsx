@@ -17,6 +17,7 @@ const PUBLIC_ROUTES = [
   "/setup",
   "/forgot-password",
   "/reset-password",
+  "/set-password",
   "/mfa-verify",
   "/offline",
   "/suspended",

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { changeSides } from "@/lib/audit-change";
 import {
   UserPlus,
   UserMinus,
@@ -147,7 +148,7 @@ function ChangesDisplay({ details }: { details: ParsedDetails }) {
   // Snapshot-style audit log with changes object
   if (details.changes && typeof details.changes === "object") {
     const changeEntries = Object.entries(
-      details.changes as Record<string, { from: unknown; to: unknown }>,
+      details.changes as Record<string, unknown>,
     ).filter(([key]) => !HIDDEN_FIELDS.has(key));
 
     if (changeEntries.length === 0) return null;
@@ -157,22 +158,25 @@ function ChangesDisplay({ details }: { details: ParsedDetails }) {
         <p className="text-muted-foreground mb-2 text-xs font-medium tracking-wide uppercase">
           Changes
         </p>
-        {changeEntries.map(([field, change]) => (
-          <div key={field} className="flex flex-col gap-0.5 text-sm">
-            <span className="text-muted-foreground text-xs font-medium">
-              {formatFieldName(field)}
-            </span>
-            <div className="flex items-center gap-2">
-              <span className="rounded bg-red-50 px-1.5 py-0.5 font-mono text-xs text-red-700 line-through">
-                {formatValue(change.from)}
+        {changeEntries.map(([field, change]) => {
+          const { from, to } = changeSides(change);
+          return (
+            <div key={field} className="flex flex-col gap-0.5 text-sm">
+              <span className="text-muted-foreground text-xs font-medium">
+                {formatFieldName(field)}
               </span>
-              <span className="text-muted-foreground text-xs">&rarr;</span>
-              <span className="rounded bg-green-50 px-1.5 py-0.5 font-mono text-xs text-green-700">
-                {formatValue(change.to)}
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="rounded bg-red-50 px-1.5 py-0.5 font-mono text-xs text-red-700 line-through">
+                  {formatValue(from)}
+                </span>
+                <span className="text-muted-foreground text-xs">&rarr;</span>
+                <span className="rounded bg-green-50 px-1.5 py-0.5 font-mono text-xs text-green-700">
+                  {formatValue(to)}
+                </span>
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     );
   }

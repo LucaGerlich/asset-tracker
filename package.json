@@ -1,6 +1,6 @@
 {
   "name": "asset-tracker",
-  "version": "0.16.3",
+  "version": "0.16.4",
   "private": true,
   "license": "FSL-1.1-MIT",
   "scripts": {
@@ -11,7 +11,6 @@
     "lint": "eslint src/",
     "db:seed": "prisma db seed",
     "db:demo-seed": "node prisma/demo-seed.js",
-    "db:demo-reset": "node scripts/reset-demo-db.mjs",
     "create-admin": "node scripts/create-admin.mjs",
     "test": "vitest run",
     "test:ui": "npx playwright test --ui",

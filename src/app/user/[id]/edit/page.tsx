@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { getUserById } from "@/lib/data";
 import { requireAuth } from "@/lib/auth-guards";
+import { requirePageAccess } from "@/lib/page-guards";
 import { getUserEditOptions } from "./data";
 import UserEditForm from "./ui/UserEditForm";
 import Breadcrumb from "@/components/Breadcrumb";
@@ -11,6 +12,7 @@ export const metadata = {
 
 export default async function Page(props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
+  await requirePageAccess({ selfId: params.id });
   // Fetched in its own try/catch so a scoped miss maps to notFound() without
   // risking swallowing requireAuth()'s redirect.
   let user;

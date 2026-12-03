@@ -202,7 +202,7 @@ const FAQ_SECTIONS: FAQSection[] = [
       {
         question: "What maintenance and cron jobs run automatically?",
         answer:
-          "The system runs 10 daily cron jobs: demo reset (midnight), session cleanup (1 AM), notifications (2 AM), workflow automation (3 AM), GDPR retention (4 AM), LDAP sync (5 AM), cache cleanup (6 AM), scheduled reports (7 AM), access expiry (7:30 AM), and Intune sync (8 AM). All times are UTC.",
+          "The system runs daily cron jobs, including session cleanup (1 AM), notifications (2 AM), workflow automation (3 AM), GDPR retention (4 AM), LDAP sync (5 AM), cache cleanup (6 AM), scheduled reports (7 AM), access expiry (7:30 AM), Intune sync (8 AM) and overdue return reminders (9 AM). All times are UTC.",
       },
     ],
   },
