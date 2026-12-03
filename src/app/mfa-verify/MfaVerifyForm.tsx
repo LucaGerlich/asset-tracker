@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { authClient } from "@/lib/auth-client";
-import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,7 +14,6 @@ import {
 } from "@/components/ui/card";
 
 export default function MfaVerifyForm() {
-  const router = useRouter();
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -41,9 +39,10 @@ export default function MfaVerifyForm() {
         );
         setIsLoading(false);
       } else {
-        // MFA verified — redirect to home
-        router.push("/dashboard");
-        router.refresh();
+        // A full load gives the new session fresh layout props (no state of
+        // an earlier session survives a soft navigation).
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+        window.location.assign("/dashboard");
       }
     } catch (err) {
       console.error("MFA verification error:", err);
@@ -82,7 +81,7 @@ export default function MfaVerifyForm() {
                 inputMode={useBackupCode ? "text" : "numeric"}
                 maxLength={useBackupCode ? 20 : 6}
                 required
-                 
+
                 autoFocus
               />
             </div>
