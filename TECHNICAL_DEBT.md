@@ -241,7 +241,7 @@ excluded from `tsconfig` and CI, and was last touched on 2026-06-01 (three commi
    resolves DNS, then `fetch` resolves again. Pin the validated IP with an undici
    `Agent({ connect: { lookup } })` dispatcher (add `undici` as a direct dep) or
    re-validate inside a custom lookup.
-2. **Demo reset wipes the whole database.** _Resolved: the reset cron and script were
+2. **Demo reset wipes the whole database.** _Resolved in 0.16.4: the reset cron and script were
    removed. Demo data is seeded with `npm run db:demo-seed`, which touches only
    organisations whose slug starts with `demo-`._
 3. **`rejectUnauthorized: false`** for cloud DB TLS (`lib/prisma.ts:14`). Add
