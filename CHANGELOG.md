@@ -6,6 +6,38 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.17.2] - 2026-12-03
+
+### Security
+
+- Licence keys of tracked software are encrypted in the database. The full key
+  is shown only to administrators and to users who may edit licences. Everyone
+  else sees the last four characters, in lists, exports, notifications and
+  webhook payloads. Existing audit entries no longer contain licence keys.
+- Exports require the `report:export` permission in addition to the permission
+  to view the exported records.
+
+### Added
+
+- Idle sign-out as an organization setting: an administrator can have browsers
+  signed out after a chosen number of minutes without activity (admin settings,
+  "Session"). It is off by default and works in the browser.
+
+### Changed
+
+- Existing licence keys are encrypted by `scripts/encrypt-licence-keys.ts`. The
+  Vercel build runs it after the migrations; self-hosted installations run it
+  once after upgrading (see `docs/HOSTING_GUIDE.md`).
+- `ENCRYPTION_KEY` now also protects licence keys. Keep a copy of it: without
+  the key, stored licence keys cannot be read.
+
+### Removed
+
+- Searching and sorting licences by key.
+- The documented 30-minute inactivity timeout and the `FEATURE_SESSION_TIMEOUT`
+  flag, which had no effect. The platform-wide "Auto Logout" field is replaced
+  by the organization setting.
+
 ## [0.17.1] - 2026-12-03
 
 ### Security
