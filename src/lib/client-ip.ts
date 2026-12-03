@@ -31,7 +31,8 @@ export function getTrustedProxyHops(): number {
 
 /**
  * Pick the client address out of `x-forwarded-for`. With 0 hops the header is
- * ignored. A chain shorter than configured yields its leftmost entry.
+ * ignored. A chain shorter than configured yields "unknown": its leftmost
+ * entry could have been written by the client itself.
  */
 export function resolveClientIp(
   headers: HeaderReader,
@@ -43,7 +44,8 @@ export function resolveClientIp(
     .map((entry) => entry.trim())
     .filter((entry) => entry.length > 0);
   if (entries.length === 0) return UNKNOWN_IP;
-  return entries[Math.max(entries.length - hops, 0)] ?? UNKNOWN_IP;
+  if (entries.length < hops) return UNKNOWN_IP;
+  return entries[entries.length - hops] ?? UNKNOWN_IP;
 }
 
 /** The client address of this request, derived from `x-forwarded-for`. */

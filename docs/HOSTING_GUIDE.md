@@ -117,6 +117,11 @@ many places from the end is used. The default of 1 fits a single nginx or Caddy
 of nginx, and 0 to ignore the header entirely (every client then shares one
 rate-limit bucket). Entries a client adds at the front are ignored.
 
+A request whose address resolves to `unknown` (no forwarding header, a chain
+shorter than the setting, or the setting 0) shares one rate-limit bucket with
+all other such requests, so `TRUSTED_PROXY_HOPS` has to match the real number of
+proxies in front of the app.
+
 ### Feature Flags
 
 All enabled by default unless noted. Set to `false` to disable.

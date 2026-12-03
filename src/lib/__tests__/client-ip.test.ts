@@ -34,9 +34,11 @@ describe("resolveClientIp", () => {
     expect(resolveClientIp(headers, 2)).toBe("203.0.113.5");
   });
 
-  it("uses the leftmost entry when the chain is shorter than configured", () => {
+  it("returns unknown when the chain is shorter than configured", () => {
     const headers = headersWith({ "x-forwarded-for": "203.0.113.5" });
-    expect(resolveClientIp(headers, 3)).toBe("203.0.113.5");
+    expect(resolveClientIp(headers, 3)).toBe("unknown");
+    expect(resolveClientIp(headers, 2)).toBe("unknown");
+    expect(resolveClientIp(headers, 1)).toBe("203.0.113.5");
   });
 
   it("ignores the header completely with hops 0", () => {
