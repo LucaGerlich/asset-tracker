@@ -27,7 +27,8 @@ const db = vi.hoisted(() => ({
 vi.mock("@/lib/prisma", () => ({ default: db }));
 vi.mock("@/lib/api-auth");
 vi.mock("@/lib/logger");
-vi.mock("@/lib/audit-log", () => ({
+vi.mock("@/lib/audit-log", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/audit-log")>()),
   createAuditLog: vi.fn().mockResolvedValue(undefined),
 }));
 
@@ -102,6 +103,19 @@ describe("POST /api/admin/audit-logs/[id]/revert", () => {
 
   it("resolves the component delegate instead of failing with 500", async () => {
     logFor("component", { name: "Old name" });
+    db.component.findFirst.mockResolvedValue({ id: ASSET_ID });
+
+    const { status } = await callRevert();
+
+    expect(status).toBe(200);
+    expect(db.component.updateMany).toHaveBeenCalledWith({
+      where: { id: ASSET_ID, organizationId: CALLER_ORG },
+      data: { name: "Old name" },
+    });
+  });
+
+  it("never writes a redacted secret back into the record", async () => {
+    logFor("component", { name: "Old name", secret: "[redacted]" });
     db.component.findFirst.mockResolvedValue({ id: ASSET_ID });
 
     const { status } = await callRevert();
