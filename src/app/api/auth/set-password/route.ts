@@ -3,6 +3,7 @@ import prisma from "@/lib/prisma";
 import { hashPassword } from "@/lib/auth-utils";
 import { z } from "zod";
 import { logger } from "@/lib/logger";
+import { auditPasswordFlow } from "@/lib/audit-events";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { getClientIp } from "@/lib/client-ip";
 import { hashToken } from "@/lib/token-hash";
@@ -109,6 +110,8 @@ export async function POST(request: NextRequest) {
       // Revoke any session opened with the previous credentials.
       await tx.sessions.deleteMany({ where: { userId } });
     });
+
+    await auditPasswordFlow(userId, "password_set");
 
     logger.info("User set password via magic link", { userId });
 

@@ -37,6 +37,7 @@ import {
   buildPaginatedResponse,
 } from "@/lib/pagination";
 import { logger } from "@/lib/logger";
+import { AUDIT_ACTIONS, AUDIT_ENTITIES, createAuditLog } from "@/lib/audit-log";
 import { triggerWebhook } from "@/lib/webhooks";
 import { invalidateCacheByPrefix } from "@/lib/cache";
 import { memberUserSelect } from "@/lib/user-select";
@@ -393,14 +394,24 @@ export async function PUT(req: NextRequest) {
       await setUserPassword(userid, newPassword);
     }
 
+    const changedKeys = [
+      ...Object.keys(updateData),
+      ...(newPassword ? ["password"] : []),
+    ];
+
+    await createAuditLog({
+      userId: authUser.id ?? null,
+      action: AUDIT_ACTIONS.UPDATE,
+      entity: AUDIT_ENTITIES.USER,
+      entityId: userid,
+      details: { changedKeys },
+    });
+
     triggerWebhook(
       "user.updated",
       {
         userId: userid,
-        changes: [
-          ...Object.keys(updateData),
-          ...(newPassword ? ["password"] : []),
-        ],
+        changes: changedKeys,
       },
       updated.organizationId,
     ).catch(() => {});

@@ -8,6 +8,7 @@ import {
 import { apiErrorResponse } from "@/lib/errors";
 import { getGDPRSettings, saveGDPRSettings } from "@/lib/gdpr-settings";
 import { logger } from "@/lib/logger";
+import { auditSettingsChange } from "@/lib/audit-events";
 
 /**
  * GET /api/admin/gdpr/retention
@@ -79,6 +80,12 @@ export async function PUT(req: Request) {
       deletedUserRetentionDays,
       exportRetentionDays,
     });
+
+    await auditSettingsChange(user.id ?? null, "gdpr_retention", [
+      "auditLogRetentionDays",
+      "deletedUserRetentionDays",
+      "exportRetentionDays",
+    ]);
 
     return NextResponse.json(updated);
   } catch (error) {

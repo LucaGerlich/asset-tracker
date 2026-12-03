@@ -3,6 +3,7 @@ import prisma from "@/lib/prisma";
 import { hashPassword, setUserPasswordHashed } from "@/lib/auth-utils";
 import { requireNotDemoMode } from "@/lib/api-auth";
 import { logger } from "@/lib/logger";
+import { auditPasswordFlow } from "@/lib/audit-events";
 import { hashToken } from "@/lib/token-hash";
 
 export async function POST(req: Request) {
@@ -29,6 +30,8 @@ export async function POST(req: Request) {
     // Hash password before transaction to minimize transaction duration
     const normalizedEmail = email.toLowerCase().trim();
     const hashedPassword = await hashPassword(password);
+
+    let resetUserId: string | null = null;
 
     // Atomic transaction: find token, validate, update password (both user + accounts), delete token
     const result = await prisma.$transaction(async (tx) => {
@@ -77,6 +80,7 @@ export async function POST(req: Request) {
         },
       });
 
+      resetUserId = user.userid;
       return null;
     });
 
@@ -86,6 +90,8 @@ export async function POST(req: Request) {
         { status: result.status },
       );
     }
+
+    await auditPasswordFlow(resetUserId, "password_reset");
 
     return NextResponse.json(
       { message: "Password has been reset successfully" },

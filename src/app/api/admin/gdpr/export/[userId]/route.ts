@@ -3,6 +3,7 @@ import prisma from "@/lib/prisma";
 import { requireApiAdmin } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import { logger } from "@/lib/logger";
+import { AUDIT_ACTIONS, AUDIT_ENTITIES, createAuditLog } from "@/lib/audit-log";
 import { getOrganizationContext } from "@/lib/organization-context";
 
 interface RouteParams {
@@ -16,7 +17,7 @@ interface RouteParams {
  */
 export async function GET(req: Request, { params }: RouteParams) {
   try {
-    await requireApiAdmin();
+    const admin = await requireApiAdmin();
     const { userId } = await params;
 
     // Verify the user exists
@@ -137,6 +138,14 @@ export async function GET(req: Request, { params }: RouteParams) {
     };
 
     const jsonString = JSON.stringify(exportData, null, 2);
+
+    await createAuditLog({
+      userId: admin.id ?? null,
+      action: AUDIT_ACTIONS.EXPORT,
+      entity: AUDIT_ENTITIES.GDPR,
+      entityId: userId,
+      details: { targetUserId: userId },
+    });
 
     return new NextResponse(jsonString, {
       status: 200,
