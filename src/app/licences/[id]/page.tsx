@@ -1,3 +1,4 @@
+import { requirePageAccess } from "@/lib/page-guards";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Breadcrumb from "@/components/Breadcrumb";
@@ -42,6 +43,7 @@ function getExpiryStatus(expirationdate: string | null): {
 
 export default async function Page(props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
+  await requirePageAccess({ permission: "license:view" });
 
   let licenceRaw;
   try {

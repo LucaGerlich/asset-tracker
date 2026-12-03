@@ -1,9 +1,6 @@
-import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
+import { requirePageAccess } from "@/lib/page-guards";
 import ReportsPage from "./ui/ReportsPage";
 import Breadcrumb from "@/components/Breadcrumb";
-import { getOrganizationContext } from "@/lib/organization-context";
 import { getReportData } from "./data";
 
 export const metadata = {
@@ -12,14 +9,8 @@ export const metadata = {
 };
 
 export default async function Page() {
-  const session = await auth.api.getSession({ headers: await headers() });
-
-  if (!session?.user) {
-    redirect("/login");
-  }
-
-  const ctx = await getOrganizationContext();
-  const reportData = await getReportData(ctx?.organization?.id ?? null);
+  const ctx = await requirePageAccess({ permission: "report:view" });
+  const reportData = await getReportData(ctx.organization?.id ?? null);
 
   const breadcrumbOptions = [
     { label: "Home", href: "/" },

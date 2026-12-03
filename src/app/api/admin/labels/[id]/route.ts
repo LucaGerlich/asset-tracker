@@ -21,6 +21,19 @@ export async function PUT(req: Request, { params }: RouteParams) {
     const user = await requireApiAdmin();
     await requireWritableOrg(user);
     const { id } = await params;
+    const existing = user.organizationId
+      ? await prisma.label_templates.findFirst({
+          where: { id, organizationId: user.organizationId },
+          select: { id: true },
+        })
+      : null;
+    if (!existing || !user.organizationId) {
+      return NextResponse.json(
+        { error: "Label template not found" },
+        { status: 404 },
+      );
+    }
+    const orgId = user.organizationId;
     const body = await req.json();
     const {
       name,
@@ -35,7 +48,7 @@ export async function PUT(req: Request, { params }: RouteParams) {
 
     if (isDefault) {
       await prisma.label_templates.updateMany({
-        where: { isDefault: true, NOT: { id } },
+        where: { isDefault: true, organizationId: orgId, NOT: { id } },
         data: { isDefault: false, updatedAt: new Date() },
       });
     }
@@ -78,6 +91,18 @@ export async function DELETE(req: Request, { params }: RouteParams) {
     const user = await requireApiAdmin();
     await requireWritableOrg(user);
     const { id } = await params;
+    const existing = user.organizationId
+      ? await prisma.label_templates.findFirst({
+          where: { id, organizationId: user.organizationId },
+          select: { id: true },
+        })
+      : null;
+    if (!existing || !user.organizationId) {
+      return NextResponse.json(
+        { error: "Label template not found" },
+        { status: 404 },
+      );
+    }
 
     await prisma.label_templates.delete({ where: { id } });
 

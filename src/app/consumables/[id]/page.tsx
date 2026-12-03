@@ -1,3 +1,4 @@
+import { requirePageAccess } from "@/lib/page-guards";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Breadcrumb from "@/components/Breadcrumb";
@@ -29,6 +30,7 @@ export const metadata = {
 
 export default async function Page(props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
+  await requirePageAccess({ permission: "consumable:view" });
   let consumableRaw;
   try {
     consumableRaw = await getConsumableById(params.id);

@@ -1,3 +1,4 @@
+import { requirePageAccess } from "@/lib/page-guards";
 import ComponentCategoryCreateForm from "./ui/ComponentCategoryCreateForm";
 import Breadcrumb from "@/components/Breadcrumb";
 
@@ -5,7 +6,9 @@ export const metadata = {
   title: "Asset Tracker - Create Component Category",
 };
 
-export default function Page() {
+export default async function Page() {
+  await requirePageAccess({ permission: "component:create" });
+
   return (
     <>
       <Breadcrumb

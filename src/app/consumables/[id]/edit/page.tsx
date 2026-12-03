@@ -1,3 +1,4 @@
+import { requirePageAccess } from "@/lib/page-guards";
 import { notFound } from "next/navigation";
 import ConsumableCreateForm from "../../create/ui/ConsumableCreateForm";
 import {
@@ -18,6 +19,7 @@ export default async function Page({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  await requirePageAccess({ permission: "consumable:edit" });
 
   let consumableRaw, categories, manufacturers, suppliers;
   try {

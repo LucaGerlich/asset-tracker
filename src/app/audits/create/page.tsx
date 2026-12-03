@@ -1,3 +1,4 @@
+import { requirePageAccess } from "@/lib/page-guards";
 import AuditCampaignForm from "./ui/AuditCampaignForm";
 import Breadcrumb from "@/components/Breadcrumb";
 
@@ -5,7 +6,9 @@ export const metadata = {
   title: "Asset Tracker - Create Audit",
 };
 
-export default function CreateAuditPage() {
+export default async function CreateAuditPage() {
+  await requirePageAccess({ permission: "audit_campaign:create" });
+
   return (
     <div className="space-y-6 p-6">
       <Breadcrumb

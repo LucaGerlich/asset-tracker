@@ -1,3 +1,4 @@
+import { requirePageAccess } from "@/lib/page-guards";
 import Link from "next/link";
 import { ImageOff } from "lucide-react";
 import Breadcrumb from "@/components/Breadcrumb";
@@ -46,6 +47,7 @@ export const metadata = {
 
 export default async function Page(props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
+  await requirePageAccess({ permission: "component:view" });
   const [component, historyEntries, primaryPhoto] = await Promise.all([
     getComponentById(params.id),
     getEntityHistory("component", params.id),

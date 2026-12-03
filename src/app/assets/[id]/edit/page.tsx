@@ -1,3 +1,4 @@
+import { requirePageAccess } from "@/lib/page-guards";
 import { notFound } from "next/navigation";
 import {
   getAssetById,
@@ -17,6 +18,7 @@ export const metadata = {
 
 export default async function Page(props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
+  await requirePageAccess({ permission: "asset:edit" });
   let initialRaw;
   try {
     initialRaw = await getAssetById(params.id);

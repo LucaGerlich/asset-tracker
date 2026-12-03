@@ -1,6 +1,4 @@
-import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
+import { requirePageAccess } from "@/lib/page-guards";
 import MaintenancePageClient from "./ui/MaintenancePageClient";
 import Breadcrumb from "@/components/Breadcrumb";
 
@@ -10,15 +8,7 @@ export const metadata = {
 };
 
 export default async function MaintenancePage() {
-  const session = await auth.api.getSession({ headers: await headers() });
-
-  if (!session?.user) {
-    redirect("/login");
-  }
-
-  if (!session.user.isadmin) {
-    redirect("/dashboard");
-  }
+  await requirePageAccess({ permission: "asset:edit" });
 
   return (
     <>

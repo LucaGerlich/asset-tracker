@@ -9,6 +9,7 @@ import {
 import { apiErrorResponse } from "@/lib/errors";
 import { generateApiKey } from "@/lib/api-keys";
 import { logger } from "@/lib/logger";
+import { AUDIT_ACTIONS, AUDIT_ENTITIES, createAuditLog } from "@/lib/audit-log";
 import { PERMISSIONS, getUserPermissions } from "@/lib/rbac";
 
 // Valid scopes = all RBAC permission keys
@@ -96,6 +97,18 @@ export async function POST(req: Request) {
         scopes: true,
         expiresAt: true,
         createdAt: true,
+      },
+    });
+
+    await createAuditLog({
+      userId: user.id ?? null,
+      action: AUDIT_ACTIONS.CREATE,
+      entity: AUDIT_ENTITIES.API_KEY,
+      entityId: apiKey.id,
+      details: {
+        keyId: apiKey.id,
+        name: apiKey.name,
+        scopes: apiKey.scopes,
       },
     });
 

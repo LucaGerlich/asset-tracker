@@ -198,6 +198,7 @@ export const AUDIT_ACTIONS = {
   REJECT: "REJECT",
   SECURITY_ALERT: "SECURITY_ALERT",
   EXPIRE: "EXPIRE",
+  EXPORT: "EXPORT",
 } as const;
 
 /**
@@ -228,4 +229,7 @@ export const AUDIT_ENTITIES = {
   INTUNE_SYNC: "intune_sync",
   DEPRECIATION_SETTINGS: "depreciation_settings",
   TEAM_INVITATION: "team_invitation",
+  SETTINGS: "settings",
+  API_KEY: "api_key",
+  GDPR: "gdpr",
 } as const;

@@ -39,7 +39,7 @@ const GUARDED_FILES = [
  * intended. Keyed by file, so a new unfiltered read elsewhere still fails.
  */
 const PLATFORM_WIDE_READS: Record<string, string[]> = {
-  "admin/settings/page.tsx": ["email_templates", "label_templates"],
+  "admin/settings/page.tsx": ["email_templates"],
 };
 
 interface FindManyCall {

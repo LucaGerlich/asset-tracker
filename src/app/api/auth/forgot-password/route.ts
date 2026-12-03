@@ -12,6 +12,7 @@ import { getClientIp } from "@/lib/client-ip";
 import { headers } from "next/headers";
 import { requireNotDemoMode } from "@/lib/api-auth";
 import { logger } from "@/lib/logger";
+import { auditPasswordFlow } from "@/lib/audit-events";
 import { getBaseUrl } from "@/lib/url";
 import { hashToken } from "@/lib/token-hash";
 
@@ -110,6 +111,9 @@ export async function POST(req: Request) {
           html,
         );
       }
+
+      // Only written for an existing account; the response stays identical.
+      await auditPasswordFlow(user.userid, "password_reset_requested");
     }
 
     // Always return same response to prevent email enumeration

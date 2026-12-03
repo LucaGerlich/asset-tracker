@@ -1,5 +1,6 @@
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
+import { cache } from "react";
 import prisma from "./prisma";
 
 /** Typed interface for dynamic Prisma model access */
@@ -66,70 +67,76 @@ function toContext(
 /**
  * Get the organization context for the current user.
  * Works with both session (cookie) and API key authentication.
+ *
+ * Cached per server request (React `cache`): the root layout and every guarded
+ * page ask for it and the lookups are identical within one request. Outside a
+ * server render `cache` does not memoise.
  */
-export async function getOrganizationContext(): Promise<OrganizationContext | null> {
-  // Try session auth first
-  let userId: string | undefined;
-  let apiKeyScopes: string[] | undefined;
+export const getOrganizationContext = cache(
+  async function getOrganizationContext(): Promise<OrganizationContext | null> {
+    // Try session auth first
+    let userId: string | undefined;
+    let apiKeyScopes: string[] | undefined;
 
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (session?.user?.id) {
-    userId = session.user.id;
-  }
+    const session = await auth.api.getSession({ headers: await headers() });
+    if (session?.user?.id) {
+      userId = session.user.id;
+    }
 
-  // Fall back to API key auth if no session
-  if (!userId) {
-    try {
-      const { getAuthUser } = await import("./api-auth");
-      const authUser = await getAuthUser();
-      userId = authUser.id;
-      apiKeyScopes = authUser.apiKeyScopes;
-    } catch {
+    // Fall back to API key auth if no session
+    if (!userId) {
+      try {
+        const { getAuthUser } = await import("./api-auth");
+        const authUser = await getAuthUser();
+        userId = authUser.id;
+        apiKeyScopes = authUser.apiKeyScopes;
+      } catch {
+        return null;
+      }
+    }
+
+    if (!userId) {
       return null;
     }
-  }
 
-  if (!userId) {
-    return null;
-  }
+    const user = await loadUser(userId);
 
-  const user = await loadUser(userId);
+    // A deactivated account has no context, even with a still-valid cookie.
+    if (!user || !user.isActive) {
+      return null;
+    }
 
-  // A deactivated account has no context, even with a still-valid cookie.
-  if (!user || !user.isActive) {
-    return null;
-  }
+    // An API key never acts as an admin and never exceeds its scopes: it holds
+    // the scopes its owner still has (same rule as requirePermission).
+    if (apiKeyScopes !== undefined) {
+      const { getUserPermissions } = await import("./rbac");
+      const ownerPermissions = await getUserPermissions(user.userid);
+      return toContext(
+        user,
+        new Set(
+          apiKeyScopes.filter((scope) => ownerPermissions.has(scope as never)),
+        ),
+        false,
+      );
+    }
 
-  // An API key never acts as an admin and never exceeds its scopes: it holds
-  // the scopes its owner still has (same rule as requirePermission).
-  if (apiKeyScopes !== undefined) {
-    const { getUserPermissions } = await import("./rbac");
-    const ownerPermissions = await getUserPermissions(user.userid);
-    return toContext(
-      user,
-      new Set(
-        apiKeyScopes.filter((scope) => ownerPermissions.has(scope as never)),
-      ),
-      false,
-    );
-  }
-
-  // Collect permissions from roles
-  const permissions = new Set<string>();
-  user.roles.forEach((userRole) => {
-    userRole.role.permissions.forEach((perm) => {
-      permissions.add(perm);
+    // Collect permissions from roles
+    const permissions = new Set<string>();
+    user.roles.forEach((userRole) => {
+      userRole.role.permissions.forEach((perm) => {
+        permissions.add(perm);
+      });
     });
-  });
 
-  // Admins have all permissions
-  if (user.isadmin) {
-    const { PERMISSIONS } = await import("./rbac");
-    Object.keys(PERMISSIONS).forEach((perm) => permissions.add(perm));
-  }
+    // Admins have all permissions
+    if (user.isadmin) {
+      const { PERMISSIONS } = await import("./rbac");
+      Object.keys(PERMISSIONS).forEach((perm) => permissions.add(perm));
+    }
 
-  return toContext(user, permissions, user.isadmin);
-}
+    return toContext(user, permissions, user.isadmin);
+  },
+);
 
 /**
  * Scope a Prisma where clause to the user's organization

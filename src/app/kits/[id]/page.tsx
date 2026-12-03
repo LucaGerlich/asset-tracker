@@ -1,3 +1,4 @@
+import { requirePageAccess } from "@/lib/page-guards";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { getKitById, getEntityHistory } from "@/lib/data";
@@ -25,6 +26,7 @@ export const metadata = {
 
 export default async function KitDetailPage({ params }: PageProps) {
   const { id } = await params;
+  await requirePageAccess({ permission: "kit:view" });
 
   let kit;
   try {
