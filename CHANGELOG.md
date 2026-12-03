@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.16.5] - 2026-12-03
+
+### Changed
+
+- Vercel deployments run their server functions in Frankfurt (`fra1`), set in
+  `vercel.json`, so the application runs in the same region as its database.
+
 ## [0.16.4] - 2026-12-03
 
 ### Security
