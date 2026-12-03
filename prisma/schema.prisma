@@ -32,6 +32,9 @@ model Organization {
   // Control-plane lock (SaaS only). Written only by the internal API.
   lockedAt    DateTime? @db.Timestamp(6)
 
+  // Idle logout in minutes (browser-side). NULL or 0 means off.
+  autoLogoutMinutes Int?
+
   // Per-org entitlements (SaaS only). SQL NULL means "not set"; never store a JSON null.
   entitlements Json?
 
@@ -729,6 +732,7 @@ model label_templates {
 model licence {
   licenceid             String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   licencekey            String?                 @db.VarChar
+  licencekeyHash        String?                 @db.VarChar(64)
   licenceduserid        String?                 @db.Uuid
   licensedtoemail       String?                 @db.VarChar
   purchaseprice         Decimal?                @db.Decimal(10, 2)
@@ -757,7 +761,7 @@ model licence {
   @@index([licencecategorytypeid])
   @@index([expirationdate])
   @@index([organizationId, expirationdate])
-  @@unique([organizationId, licencekey])
+  @@unique([organizationId, licencekeyHash])
   @@schema("public")
 }
 

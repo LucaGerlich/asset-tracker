@@ -10,6 +10,7 @@
 
 import { z } from "zod";
 import prisma from "./prisma";
+import { presentLicenceKey } from "./licence-key";
 import { queueEmail } from "./email";
 import { triggerWebhook, WEBHOOK_EVENTS, WebhookEvent } from "./webhooks";
 import { logger } from "@/lib/logger";
@@ -467,7 +468,7 @@ export async function runScheduledWorkflows(): Promise<
     await runForOrganization("license_expiring", lic.organizationId, {
       licenseId: lic.licenceid,
       licenseName: lic.licenceCategoryType.licencecategorytypename,
-      licenseKey: lic.licencekey,
+      licenseKey: presentLicenceKey(lic.licencekey, false),
       expirationDate: lic.expirationdate?.toISOString(),
     });
   }

@@ -39,5 +39,6 @@ export const assertOrgNotLocked = vi.fn();
 export const rejectApiKey = vi.fn();
 export const isAdminActor = (user: { apiKeyId?: string; isAdmin?: boolean }) =>
   user.apiKeyId === undefined && user.isAdmin === true;
+export const hasEffectivePermission = vi.fn().mockResolvedValue(true);
 export const requireWritableOrg = vi.fn().mockResolvedValue(undefined);
 export const requirePlanFeature = vi.fn().mockResolvedValue(undefined);

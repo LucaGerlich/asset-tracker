@@ -14,8 +14,6 @@ export interface FeatureFlags {
   rateLimiting: boolean;
   /** Enable account lockout after failed login attempts */
   accountLockout: boolean;
-  /** Enable session timeout for inactivity */
-  sessionTimeout: boolean;
   /** Enable demo mode features */
   demoMode: boolean;
   /** Enable audit logging */
@@ -36,7 +34,6 @@ export interface FeatureFlags {
 const DEFAULT_FLAGS: FeatureFlags = {
   rateLimiting: true,
   accountLockout: true,
-  sessionTimeout: true,
   demoMode: false,
   auditLogging: true,
   emailNotifications: false,
@@ -65,10 +62,6 @@ function loadFromEnvironment(): Partial<FeatureFlags> {
     accountLockout: getBoolEnvVar(
       "FEATURE_ACCOUNT_LOCKOUT",
       DEFAULT_FLAGS.accountLockout,
-    ),
-    sessionTimeout: getBoolEnvVar(
-      "FEATURE_SESSION_TIMEOUT",
-      DEFAULT_FLAGS.sessionTimeout,
     ),
     demoMode: getBoolEnvVar("DEMO_MODE", DEFAULT_FLAGS.demoMode),
     auditLogging: getBoolEnvVar(

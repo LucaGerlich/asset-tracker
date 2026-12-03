@@ -26,7 +26,6 @@ export async function POST(req: Request) {
       currency,
       defaultLanguage,
       enableDemoMode,
-      autoLogoutMinutes,
       requireStrongPasswords,
       allowSelfRegistration,
       maintenanceMode,
@@ -40,13 +39,6 @@ export async function POST(req: Request) {
     ) {
       return NextResponse.json(
         { error: "Invalid boolean values provided" },
-        { status: 400 },
-      );
-    }
-
-    if (typeof autoLogoutMinutes !== "number" || autoLogoutMinutes < 0) {
-      return NextResponse.json(
-        { error: "Invalid auto logout minutes value" },
         { status: 400 },
       );
     }
@@ -93,12 +85,6 @@ export async function POST(req: Request) {
         key: "demo_mode",
         value: String(enableDemoMode),
         type: "boolean",
-        category: "general",
-      },
-      {
-        key: "auto_logout_minutes",
-        value: String(autoLogoutMinutes),
-        type: "number",
         category: "general",
       },
       {

@@ -6,7 +6,17 @@ import {
   requirePermission,
   requireNotDemoMode,
   requireWritableOrg,
+  hasEffectivePermission,
 } from "@/lib/api-auth";
+import {
+  isMaskedLicenceKey,
+  MASKED_LICENCE_KEY_MESSAGE,
+  maskLicenceKey,
+  presentLicenceKey,
+  presentLicenceRow,
+  sealLicenceKey,
+} from "@/lib/licence-key";
+import { licenceKeyExists } from "@/lib/licence-key-duplicate";
 import { apiErrorResponse } from "@/lib/errors";
 import {
   findForeignReference,
@@ -32,13 +42,15 @@ import { logger } from "@/lib/logger";
 import { triggerWebhook } from "@/lib/webhooks";
 import { conflictResponse } from "@/lib/concurrency";
 
-const LICENCE_SORT_FIELDS = ["licencekey", "creation_date"];
+const LICENCE_SORT_FIELDS = ["creation_date"];
 
-// Pagination: ?page=1&pageSize=25&sortBy=licencekey&sortOrder=asc&search=keyword
+// Pagination: ?page=1&pageSize=25&sortBy=creation_date&sortOrder=asc&search=keyword
 export async function GET(req: NextRequest) {
   try {
     // Require license:view permission to view licences
-    await requirePermission("license:view");
+    const viewer = await requirePermission("license:view");
+    // Only licence editors see the full key; everyone else gets it masked.
+    const canViewKey = await hasEffectivePermission(viewer, "license:edit");
     const orgCtx = await getOrganizationContext();
     const orgId = orgCtx?.organization?.id;
 
@@ -61,7 +73,7 @@ export async function GET(req: NextRequest) {
         },
       });
       const itemsWithAvailability = items.map((item) => ({
-        ...item,
+        ...presentLicenceRow(item, canViewKey),
         assignedSeats: item._count.seatAssignments,
         availableSeats: item.seatCount - item._count.seatAssignments,
       }));
@@ -93,7 +105,6 @@ export async function GET(req: NextRequest) {
       } else {
         // Fallback to ILIKE if tsvector query failed (e.g. migration not applied yet)
         where.OR = [
-          { licencekey: { contains: params.search, mode: "insensitive" } },
           { licensedtoemail: { contains: params.search, mode: "insensitive" } },
         ];
       }
@@ -117,7 +128,7 @@ export async function GET(req: NextRequest) {
     ]);
 
     const itemsWithAvailability = items.map((item) => ({
-      ...item,
+      ...presentLicenceRow(item, canViewKey),
       assignedSeats: item._count.seatAssignments,
       availableSeats: item.seatCount - item._count.seatAssignments,
     }));
@@ -209,9 +220,25 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    const trimmedKey = licencekey?.trim() ? licencekey.trim() : null;
+    if (trimmedKey && isMaskedLicenceKey(trimmedKey)) {
+      return NextResponse.json(
+        { error: MASKED_LICENCE_KEY_MESSAGE },
+        { status: 400 },
+      );
+    }
+    if (trimmedKey && (await licenceKeyExists(orgId, trimmedKey))) {
+      return NextResponse.json(
+        { error: DUPLICATE_LICENCE_KEY_MESSAGE },
+        { status: 409 },
+      );
+    }
+    const sealed = trimmedKey ? sealLicenceKey(trimmedKey) : null;
+
     const created = await prisma.licence.create({
       data: {
-        licencekey: licencekey ?? null,
+        licencekey: sealed?.licencekey ?? null,
+        licencekeyHash: sealed?.licencekeyHash ?? null,
         licenceduserid: licenceduserid ?? null,
         licensedtoemail: licensedtoemail ?? null,
         purchaseprice: purchaseprice ?? null,
@@ -233,7 +260,7 @@ export async function POST(req: NextRequest) {
       action: AUDIT_ACTIONS.CREATE,
       entity: AUDIT_ENTITIES.LICENSE,
       entityId: created.licenceid,
-      details: { licencekey: created.licencekey },
+      details: { hasKey: sealed !== null },
     });
 
     if (created.licenceduserid) {
@@ -242,14 +269,20 @@ export async function POST(req: NextRequest) {
         {
           licenceId: created.licenceid,
           userId: created.licenceduserid,
-          licenceKey: created.licencekey,
+          licenceKey: maskLicenceKey(trimmedKey),
         },
         created.organizationId,
       ).catch(() => {});
     }
 
     invalidateCacheByPrefix("licences_all").catch(() => {});
-    return NextResponse.json(created, { status: 201 });
+    return NextResponse.json(
+      presentLicenceRow(
+        created,
+        await hasEffectivePermission(admin, "license:edit"),
+      ),
+      { status: 201 },
+    );
   } catch (e) {
     const denied = apiErrorResponse(e);
     if (denied) return denied;
@@ -344,10 +377,34 @@ export async function PUT(req: NextRequest) {
       });
     }
 
+    const trimmedKey =
+      typeof licencekey === "string" && licencekey.trim()
+        ? licencekey.trim()
+        : null;
+    if (trimmedKey && isMaskedLicenceKey(trimmedKey)) {
+      return NextResponse.json(
+        { error: MASKED_LICENCE_KEY_MESSAGE },
+        { status: 400 },
+      );
+    }
+    if (
+      trimmedKey &&
+      (await licenceKeyExists(putOrgId, trimmedKey, licenceid))
+    ) {
+      return NextResponse.json(
+        { error: DUPLICATE_LICENCE_KEY_MESSAGE },
+        { status: 409 },
+      );
+    }
+    const sealed = trimmedKey ? sealLicenceKey(trimmedKey) : null;
+
     const updated = await prisma.licence.update({
       where: { licenceid },
       data: {
-        ...(licencekey !== undefined && { licencekey: licencekey ?? null }),
+        ...(licencekey !== undefined && {
+          licencekey: sealed?.licencekey ?? null,
+          licencekeyHash: sealed?.licencekeyHash ?? null,
+        }),
         ...(licenceduserid !== undefined && {
           licenceduserid: licenceduserid ?? null,
         }),
@@ -380,7 +437,7 @@ export async function PUT(req: NextRequest) {
       action: AUDIT_ACTIONS.UPDATE,
       entity: AUDIT_ENTITIES.LICENSE,
       entityId: updated.licenceid,
-      details: { licencekey: updated.licencekey },
+      details: { keyChanged: licencekey !== undefined },
     });
 
     if (licenceduserid !== undefined) {
@@ -389,14 +446,17 @@ export async function PUT(req: NextRequest) {
         {
           licenceId: updated.licenceid,
           userId: updated.licenceduserid,
-          licenceKey: updated.licencekey,
+          licenceKey: presentLicenceKey(updated.licencekey, false),
         },
         updated.organizationId,
       ).catch(() => {});
     }
 
     invalidateCacheByPrefix("licences_all").catch(() => {});
-    return NextResponse.json(updated, { status: 200 });
+    // The caller passed license:edit, so the full key is theirs to see.
+    return NextResponse.json(presentLicenceRow(updated, true), {
+      status: 200,
+    });
   } catch (e) {
     const denied = apiErrorResponse(e);
     if (denied) return denied;
@@ -443,7 +503,7 @@ export async function DELETE(req: NextRequest) {
     const delOrgId = delOrgCtx?.organization?.id;
     const licence = await prisma.licence.findFirst({
       where: scopeToOrganization({ licenceid }, delOrgId),
-      select: { licencekey: true, licenceid: true },
+      select: { licenceid: true },
     });
 
     if (!licence) {
@@ -459,7 +519,7 @@ export async function DELETE(req: NextRequest) {
       action: AUDIT_ACTIONS.DELETE,
       entity: AUDIT_ENTITIES.LICENSE,
       entityId: licenceid,
-      details: { licencekey: licence.licencekey },
+      details: { licenceId: licence.licenceid },
     });
 
     await invalidateCacheByPrefix("licences_all").catch(() => {});

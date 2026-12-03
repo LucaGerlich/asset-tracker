@@ -173,6 +173,26 @@ export function isAdminActor(user: AuthUser): boolean {
   return user.apiKeyId === undefined && user.isAdmin === true;
 }
 
+/**
+ * Whether the caller holds a permission, without throwing. Applies the same
+ * rules as `requirePermission`: an API key holds it only if the scope was
+ * granted to the key and its owner still holds it; a key never counts as an
+ * administrator. Use it for presentation decisions inside a route that has
+ * already passed its own guard.
+ */
+export async function hasEffectivePermission(
+  user: AuthUser,
+  permission: Permission,
+): Promise<boolean> {
+  if (!user.id) return false;
+  if (user.apiKeyScopes !== undefined) {
+    if (!user.apiKeyScopes.includes(permission)) return false;
+    return (await getUserPermissions(user.id)).has(permission);
+  }
+  if (user.isAdmin) return true;
+  return hasPermission(user.id, permission);
+}
+
 /** Block every access for a locked-out org (past grace, or deactivated). */
 export function assertOrgNotLocked(user: AuthUser): void {
   if (user.orgStatus === "locked_out") {

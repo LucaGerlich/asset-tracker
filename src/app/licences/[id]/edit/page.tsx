@@ -9,6 +9,7 @@ import {
   getUsers,
 } from "@/lib/data";
 import Breadcrumb from "@/components/Breadcrumb";
+import { LICENCE_KEY_UNAVAILABLE, presentLicenceRow } from "@/lib/licence-key";
 
 export const metadata = {
   title: "Asset Tracker - Edit Licence",
@@ -36,8 +37,15 @@ export default async function Page({
     notFound();
   }
 
+  // The page needs license:edit, so the full key is shown. A key that cannot
+  // be decrypted leaves the field empty and the form explains why.
+  const licenceView = presentLicenceRow(licenceRaw, true);
+  const keyUnreadable = licenceView.licencekey === LICENCE_KEY_UNAVAILABLE;
+
   const licence = {
-    ...licenceRaw,
+    ...licenceView,
+    licencekey: keyUnreadable ? null : licenceView.licencekey,
+    keyUnreadable,
     purchaseprice:
       licenceRaw.purchaseprice !== null &&
       licenceRaw.purchaseprice !== undefined

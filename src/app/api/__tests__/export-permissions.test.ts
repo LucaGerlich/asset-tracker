@@ -12,12 +12,81 @@ vi.mock("@/lib/streaming-export", () => ({
 }));
 
 import { GET } from "@/app/api/export/route";
-import { requirePermission } from "@/lib/api-auth";
+import { requirePermission, hasEffectivePermission } from "@/lib/api-auth";
+import { buildStreamingCsvResponse } from "@/lib/streaming-export";
+import prisma from "@/lib/prisma";
+import { sealLicenceKey } from "@/lib/licence-key";
 import { ForbiddenError } from "@/lib/errors";
 import { createMockRequest } from "../../../../tests/setup/test-helpers";
 
 beforeEach(() => {
   vi.clearAllMocks();
+  process.env.ENCRYPTION_KEY =
+    "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+});
+
+describe("GET /api/export report:export", () => {
+  it.each(["assets", "users", "licences", "accessories", "consumables"])(
+    "requires report:export for %s",
+    async (entity) => {
+      await GET(createMockRequest(`/api/export?entity=${entity}&format=csv`));
+      expect(requirePermission).toHaveBeenCalledWith("report:export");
+    },
+  );
+
+  it("returns 403 without report:export even with the view permission", async () => {
+    vi.mocked(requirePermission).mockImplementation(async (...permissions) => {
+      if (permissions.includes("report:export")) {
+        throw new ForbiddenError(
+          "insufficient_permission",
+          "Insufficient permissions",
+        );
+      }
+      return {
+        id: "u1",
+        isAdmin: false,
+        orgStatus: "active" as const,
+      };
+    });
+
+    const res = await GET(createMockRequest("/api/export?entity=licences"));
+
+    expect(res.status).toBe(403);
+    expect(buildStreamingCsvResponse).not.toHaveBeenCalled();
+  });
+});
+
+describe("GET /api/export licence keys", () => {
+  const stored = () => sealLicenceKey("ABCD-EFGH-1234").licencekey;
+
+  async function exportedRows(canEdit: boolean) {
+    vi.mocked(requirePermission).mockResolvedValue({
+      id: "u1",
+      isAdmin: false,
+      orgStatus: "active" as const,
+    });
+    vi.mocked(hasEffectivePermission).mockResolvedValue(canEdit);
+    vi.mocked(prisma.licence.findMany).mockResolvedValue([
+      { licencekey: stored(), licensedtoemail: "a@b.test" },
+      { licencekey: "LEGACY-PLAIN-0042", licensedtoemail: null },
+    ] as never);
+    await GET(createMockRequest("/api/export?entity=licences&format=csv"));
+    const config = vi.mocked(buildStreamingCsvResponse).mock.calls[0][0];
+    return config.fetchBatch({ skip: 0, take: 10 });
+  }
+
+  it("masks keys without license:edit", async () => {
+    const rows = await exportedRows(false);
+    expect(rows.map((r) => r.licencekey)).toEqual(["••••1234", "••••0042"]);
+  });
+
+  it("exports full keys with license:edit", async () => {
+    const rows = await exportedRows(true);
+    expect(rows.map((r) => r.licencekey)).toEqual([
+      "ABCD-EFGH-1234",
+      "LEGACY-PLAIN-0042",
+    ]);
+  });
 });
 
 describe("GET /api/export permissions", () => {

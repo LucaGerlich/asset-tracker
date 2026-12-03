@@ -157,3 +157,26 @@ export function isEncrypted(value: string): boolean {
 export function hashSensitive(value: string): string {
   return crypto.createHash("sha256").update(value, "utf8").digest("hex");
 }
+
+/**
+ * Produce a keyed HMAC-SHA256 of a value, using the same key material as
+ * `encrypt()`. Unlike `hashSensitive` it cannot be recomputed without the
+ * key, so it is safe for low-entropy values that must stay comparable.
+ *
+ * Outside production a missing key falls back to an empty HMAC key so local
+ * setups keep working; in production a missing key is an error.
+ *
+ * @returns Hex-encoded HMAC-SHA256 digest.
+ */
+export function hmacSensitive(value: string): string {
+  const key = getKey();
+  if (!key && process.env.NODE_ENV === "production") {
+    throw new Error(
+      "ENCRYPTION_KEY is required in production. Generate one with: openssl rand -hex 32",
+    );
+  }
+  return crypto
+    .createHmac("sha256", key ?? "")
+    .update(value, "utf8")
+    .digest("hex");
+}

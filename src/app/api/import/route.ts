@@ -1,4 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
+import {
+  isMaskedLicenceKey,
+  MASKED_LICENCE_KEY_MESSAGE,
+  sealLicenceKey,
+} from "@/lib/licence-key";
+import { licenceKeyExists } from "@/lib/licence-key-duplicate";
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import {
@@ -715,9 +721,20 @@ async function createEntity(
         licenceCategory: data.licencecategorytypeid,
         supplier: data.supplierid,
       });
+      const licKey = data.licencekey?.trim() ? data.licencekey.trim() : null;
+      if (licKey && isMaskedLicenceKey(licKey)) {
+        throw new ImportRowError(MASKED_LICENCE_KEY_MESSAGE);
+      }
+      if (licKey && (await licenceKeyExists(organizationId, licKey))) {
+        throw new ImportRowError(
+          "A licence with this key already exists in your organization",
+        );
+      }
+      const sealedKey = licKey ? sealLicenceKey(licKey) : null;
       await prisma.licence.create({
         data: {
-          licencekey: data.licencekey || null,
+          licencekey: sealedKey?.licencekey ?? null,
+          licencekeyHash: sealedKey?.licencekeyHash ?? null,
           licensedtoemail: data.licensedtoemail || null,
           purchaseprice: data.purchaseprice
             ? parseFloat(data.purchaseprice)

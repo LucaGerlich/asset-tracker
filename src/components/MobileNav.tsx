@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { useSession, signOut, type SessionUser } from "@/lib/auth-client";
+import { clearIdleActivity } from "@/lib/idle-logout";
 import { clearQueueOnSignOut } from "@/lib/offline-queue";
 import {
   navSections,
@@ -186,6 +187,10 @@ export default function MobileNav({ permissions }: MobileNavProps) {
                         setSheetOpen(false);
                         await clearQueueOnSignOut();
                         await signOut();
+                        clearIdleActivity();
+                        // A full load drops all client state of the previous user.
+                        // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+                        window.location.assign("/login");
                       }}
                       className="touch-target text-destructive hover:bg-destructive/10 flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors"
                     >

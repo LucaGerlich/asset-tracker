@@ -12,6 +12,8 @@ import {
   getEntityHistory,
 } from "@/lib/data";
 import HistoryTimeline from "@/components/HistoryTimeline";
+import { getOrganizationContext } from "@/lib/organization-context";
+import { canViewLicenceKey, presentLicenceRow } from "@/lib/licence-key";
 
 export const metadata = {
   title: "Asset Tracker - Licence Details",
@@ -52,8 +54,13 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
     notFound();
   }
 
+  // The cache holds the row as stored (key encrypted); present it per caller.
+  const orgCtx = await getOrganizationContext();
+  const canViewKey = orgCtx ? canViewLicenceKey(orgCtx) : false;
+  const licenceView = presentLicenceRow(licenceRaw, canViewKey);
+
   const licence = {
-    ...licenceRaw,
+    ...licenceView,
     purchaseprice:
       licenceRaw.purchaseprice != null
         ? Number(licenceRaw.purchaseprice)

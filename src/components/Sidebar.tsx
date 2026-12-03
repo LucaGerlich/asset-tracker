@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState, useLayoutEffect } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Separator } from "@/components/ui/separator";
@@ -41,6 +41,7 @@ import {
 import { PlusIcon as SidebarPlusIcon } from "../ui/Icons";
 import SearchTypeahead from "./SearchTypeahead";
 import { useSession, signOut, type SessionUser } from "@/lib/auth-client";
+import { clearIdleActivity } from "@/lib/idle-logout";
 import { clearQueueOnSignOut } from "@/lib/offline-queue";
 import {
   navSections,
@@ -62,7 +63,6 @@ interface SidebarProps {
 
 const Sidebar = ({ initialCollapsed = false, permissions }: SidebarProps) => {
   const pathname = usePathname();
-  const router = useRouter();
   const [collapsed, setCollapsed] = useState(initialCollapsed);
   const { data: session, isPending } = useSession();
   const user = session?.user as SessionUser | undefined;
@@ -117,7 +117,10 @@ const Sidebar = ({ initialCollapsed = false, permissions }: SidebarProps) => {
   const handleLogout = async () => {
     await clearQueueOnSignOut();
     await signOut();
-    router.push("/login");
+    clearIdleActivity();
+    // A full load drops all client state of the previous user.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.assign("/login");
   };
 
   return (

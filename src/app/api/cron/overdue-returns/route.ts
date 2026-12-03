@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { isValidCronAuth } from "@/lib/cron-auth";
 import prisma from "@/lib/prisma";
 import { logger } from "@/lib/logger";
+import { presentLicenceKey } from "@/lib/licence-key";
 
 export const dynamic = "force-dynamic";
 
@@ -204,7 +205,7 @@ async function getEntityName(
           where: { licenceid: entityId },
           select: { licencekey: true },
         });
-        return l?.licencekey || "Unknown";
+        return presentLicenceKey(l?.licencekey ?? null, false) || "Unknown";
       }
     }
   } catch {

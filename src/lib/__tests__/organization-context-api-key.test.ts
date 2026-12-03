@@ -63,6 +63,7 @@ describe("getOrganizationContext for an API key", () => {
     expect([...(ctx?.permissions ?? [])]).toEqual(["asset:view"]);
     expect(ctx?.organization?.id).toBe("org-1");
     expect(ctx?.userId).toBe("user-1");
+    expect(ctx?.sessionStartedAt).toBeNull();
   });
 
   it("has no permissions the owner no longer holds", async () => {
@@ -86,6 +87,26 @@ describe("getOrganizationContext for a session", () => {
     expect(ctx?.permissions.has("asset:edit")).toBe(true);
     expect(mockGetAuthUser).not.toHaveBeenCalled();
     expect(mockOwnerPermissions).not.toHaveBeenCalled();
+  });
+
+  it("carries the start time of the session in milliseconds", async () => {
+    const createdAt = new Date("2026-12-05T10:00:00Z");
+    mockGetSession.mockResolvedValue({
+      user: { id: "user-1" },
+      session: { createdAt },
+    } as never);
+
+    const ctx = await getOrganizationContext();
+
+    expect(ctx?.sessionStartedAt).toBe(createdAt.getTime());
+  });
+
+  it("has no session start when the session carries none", async () => {
+    mockGetSession.mockResolvedValue({ user: { id: "user-1" } } as never);
+
+    const ctx = await getOrganizationContext();
+
+    expect(ctx?.sessionStartedAt).toBeNull();
   });
 });
 
