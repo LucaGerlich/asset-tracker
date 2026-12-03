@@ -230,6 +230,12 @@ export default function LicenceCreateForm({
                   value={form.licencekey}
                   onChange={onChange}
                 />
+                {mode === "edit" && initialData?.keyUnreadable && (
+                  <p className="text-muted-foreground text-xs">
+                    The stored key cannot be read with the current encryption
+                    key. Saving without entering a key keeps the stored value.
+                  </p>
+                )}
               </div>
               <div className="space-y-2">
                 <Label htmlFor="licenceduserid">Assigned User</Label>

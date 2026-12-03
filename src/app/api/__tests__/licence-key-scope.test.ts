@@ -39,7 +39,11 @@ import { Prisma } from "@prisma/client";
 import { hasEffectivePermission } from "@/lib/api-auth";
 import { createAuditLog } from "@/lib/audit-log";
 import { triggerWebhook } from "@/lib/webhooks";
-import { sealLicenceKey, hashLicenceKey } from "@/lib/licence-key";
+import {
+  sealLicenceKey,
+  hashLicenceKey,
+  LICENCE_KEY_UNAVAILABLE,
+} from "@/lib/licence-key";
 import { SEARCHABLE_FIELDS } from "@/lib/search-fields";
 
 const mockPrisma = vi.mocked(prisma, true);
@@ -121,7 +125,7 @@ describe("GET /api/licence key presentation", () => {
       await parseResponse<{ licencekey: string | null }[]>(res);
 
     expect(status).toBe(200);
-    expect(body[0].licencekey).toBeNull();
+    expect(body[0].licencekey).toBe(LICENCE_KEY_UNAVAILABLE);
   });
 
   it("no longer sorts or searches by the key", async () => {
@@ -198,6 +202,74 @@ describe("POST /api/licence sealing", () => {
       licencekeyHash: hashLicenceKey("ABCD-EFGH-1234"),
     });
     expect(where.OR).toContainEqual({ licencekey: "ABCD-EFGH-1234" });
+  });
+});
+
+describe("masked and unavailable keys are never stored", () => {
+  const MASK_MESSAGE =
+    "This looks like a masked licence key. Enter the full key.";
+
+  it.each(["••••1234", "••••", LICENCE_KEY_UNAVAILABLE])(
+    "POST refuses %s",
+    async (submitted) => {
+      const res = await createLicence(
+        createMockRequest("/api/licence", {
+          method: "POST",
+          body: { ...createBody, licencekey: submitted },
+        }),
+      );
+      const { status, body } = await parseResponse<{ error: string }>(res);
+
+      expect(status).toBe(400);
+      expect(body.error).toBe(MASK_MESSAGE);
+      expect(mockPrisma.licence.create).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["••••1234", LICENCE_KEY_UNAVAILABLE])(
+    "PUT refuses %s",
+    async (submitted) => {
+      mockPrisma.licence.findFirst.mockResolvedValueOnce(row("OLD") as never);
+
+      const res = await updateLicence(
+        createMockRequest("/api/licence", {
+          method: "PUT",
+          body: { licenceid: uuid(10), licencekey: submitted },
+        }),
+      );
+      const { status, body } = await parseResponse<{ error: string }>(res);
+
+      expect(status).toBe(400);
+      expect(body.error).toBe(MASK_MESSAGE);
+      expect(mockPrisma.licence.update).not.toHaveBeenCalled();
+    },
+  );
+
+  it("PUT without a key leaves an unreadable stored key untouched", async () => {
+    const sealed = sealLicenceKey("ABCD-EFGH-1234");
+    process.env.ENCRYPTION_KEY = OTHER_KEY;
+    mockPrisma.licence.findFirst.mockResolvedValueOnce(
+      row(sealed.licencekey, {
+        licencekeyHash: sealed.licencekeyHash,
+      }) as never,
+    );
+    mockPrisma.licence.update.mockImplementation((async ({
+      data,
+    }: {
+      data: Record<string, unknown>;
+    }) => ({ ...row(sealed.licencekey), ...data })) as never);
+
+    const res = await updateLicence(
+      createMockRequest("/api/licence", {
+        method: "PUT",
+        body: { licenceid: uuid(10), notes: "n" },
+      }),
+    );
+
+    expect(res.status).toBe(200);
+    const data = mockPrisma.licence.update.mock.calls[0][0].data;
+    expect(data).not.toHaveProperty("licencekey");
+    expect(data).not.toHaveProperty("licencekeyHash");
   });
 });
 

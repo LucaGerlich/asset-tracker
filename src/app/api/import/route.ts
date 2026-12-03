@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { sealLicenceKey } from "@/lib/licence-key";
+import {
+  isMaskedLicenceKey,
+  MASKED_LICENCE_KEY_MESSAGE,
+  sealLicenceKey,
+} from "@/lib/licence-key";
 import { licenceKeyExists } from "@/lib/licence-key-duplicate";
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
@@ -718,6 +722,9 @@ async function createEntity(
         supplier: data.supplierid,
       });
       const licKey = data.licencekey?.trim() ? data.licencekey.trim() : null;
+      if (licKey && isMaskedLicenceKey(licKey)) {
+        throw new ImportRowError(MASKED_LICENCE_KEY_MESSAGE);
+      }
       if (licKey && (await licenceKeyExists(organizationId, licKey))) {
         throw new ImportRowError(
           "A licence with this key already exists in your organization",

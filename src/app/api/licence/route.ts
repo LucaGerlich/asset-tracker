@@ -9,6 +9,8 @@ import {
   hasEffectivePermission,
 } from "@/lib/api-auth";
 import {
+  isMaskedLicenceKey,
+  MASKED_LICENCE_KEY_MESSAGE,
   maskLicenceKey,
   presentLicenceKey,
   presentLicenceRow,
@@ -219,6 +221,12 @@ export async function POST(req: NextRequest) {
     }
 
     const trimmedKey = licencekey?.trim() ? licencekey.trim() : null;
+    if (trimmedKey && isMaskedLicenceKey(trimmedKey)) {
+      return NextResponse.json(
+        { error: MASKED_LICENCE_KEY_MESSAGE },
+        { status: 400 },
+      );
+    }
     if (trimmedKey && (await licenceKeyExists(orgId, trimmedKey))) {
       return NextResponse.json(
         { error: DUPLICATE_LICENCE_KEY_MESSAGE },
@@ -373,6 +381,12 @@ export async function PUT(req: NextRequest) {
       typeof licencekey === "string" && licencekey.trim()
         ? licencekey.trim()
         : null;
+    if (trimmedKey && isMaskedLicenceKey(trimmedKey)) {
+      return NextResponse.json(
+        { error: MASKED_LICENCE_KEY_MESSAGE },
+        { status: 400 },
+      );
+    }
     if (
       trimmedKey &&
       (await licenceKeyExists(putOrgId, trimmedKey, licenceid))

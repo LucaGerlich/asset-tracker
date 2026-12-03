@@ -49,6 +49,8 @@ Complete guide for deploying Asset Tracker to production. Covers VPS (Docker), V
 | `BETTER_AUTH_URL`    | Public URL of the app                                                | `https://assets.example.com`                    |
 | `ENCRYPTION_KEY`     | AES-256-GCM key for sensitive data. Generate: `openssl rand -hex 32` | `a3f7...` (64 hex chars)                        |
 
+Licence keys and their lookup hashes depend on `ENCRYPTION_KEY`. If the key is changed, the stored licence keys can no longer be read (they are shown as unavailable) and duplicate detection stops matching. There is no re-keying tool yet, so do not rotate this key without a plan. Without a key outside production, licence keys are stored unencrypted.
+
 ### Recommended
 
 | Variable              | Description                                                                                      | Example        |
@@ -297,7 +299,7 @@ npx prisma migrate deploy && next build
 
 ### Licence keys
 
-Licence keys are stored encrypted with `ENCRYPTION_KEY`; keep that key unchanged, because a key that was encrypted with another one can no longer be shown. After applying the licence-key migration, convert the keys that were saved earlier with the backfill script (it needs `DATABASE_URL` and `ENCRYPTION_KEY` in the environment, converts only keys that are not yet encrypted and is safe to run twice). It refuses to run unless `LICENCE_KEY_BACKFILL_CONFIRM=yes` is set, also for `--dry-run`, because Bun loads a `.env` file from the working directory on its own and that file could name a database you did not intend:
+Licence keys are stored encrypted with `ENCRYPTION_KEY`; keep that key unchanged (see the note under the required variables). After applying the licence-key migration, convert the keys that were saved earlier with the backfill script (it needs `DATABASE_URL` and `ENCRYPTION_KEY` in the environment, converts only keys that are not yet encrypted and is safe to run twice). It refuses to run unless `LICENCE_KEY_BACKFILL_CONFIRM=yes` is set, also for `--dry-run`, because Bun loads a `.env` file from the working directory on its own and that file could name a database you did not intend:
 
 ```bash
 LICENCE_KEY_BACKFILL_CONFIRM=yes DATABASE_URL="postgresql://..." ENCRYPTION_KEY="..." bun scripts/encrypt-licence-keys.ts --dry-run

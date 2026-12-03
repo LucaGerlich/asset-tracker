@@ -61,11 +61,37 @@ describe("licence-key", () => {
     expect(openLicenceKey(sealed.licencekey)).toBeNull();
   });
 
-  it("masks all but the last four characters", async () => {
+  it("shows the last four characters only of keys with at least 12 characters", async () => {
     const { maskLicenceKey } = await freshImport();
     expect(maskLicenceKey("ABCD-EFGH-1234")).toBe("••••1234");
+    expect(maskLicenceKey("123456789012")).toBe("••••9012");
+    expect(maskLicenceKey("12345678901")).toBe("••••");
     expect(maskLicenceKey("abc")).toBe("••••");
     expect(maskLicenceKey(null)).toBeNull();
+  });
+
+  it("recognises masked and unavailable markers as non-keys", async () => {
+    const { isMaskedLicenceKey, maskLicenceKey, LICENCE_KEY_UNAVAILABLE } =
+      await freshImport();
+    expect(isMaskedLicenceKey("••••1234")).toBe(true);
+    expect(isMaskedLicenceKey("  ••••")).toBe(true);
+    expect(isMaskedLicenceKey(maskLicenceKey("ABCD-EFGH-1234") as string)).toBe(
+      true,
+    );
+    expect(isMaskedLicenceKey(LICENCE_KEY_UNAVAILABLE)).toBe(true);
+    expect(isMaskedLicenceKey("ABCD-EFGH-1234")).toBe(false);
+    expect(isMaskedLicenceKey("AB••••CD")).toBe(false);
+  });
+
+  it("presents a stored but unreadable key as unavailable", async () => {
+    const { sealLicenceKey, presentLicenceKey, LICENCE_KEY_UNAVAILABLE } =
+      await freshImport();
+    const { licencekey } = sealLicenceKey("ABCD-EFGH-1234");
+    process.env.ENCRYPTION_KEY = KEY_B;
+    expect(presentLicenceKey(licencekey, true)).toBe(LICENCE_KEY_UNAVAILABLE);
+    expect(presentLicenceKey(licencekey, false)).toBe(LICENCE_KEY_UNAVAILABLE);
+    expect(presentLicenceKey(null, true)).toBeNull();
+    expect(presentLicenceKey("", true)).toBeNull();
   });
 
   it("presents the full key only to viewers and masks it otherwise", async () => {
@@ -73,7 +99,7 @@ describe("licence-key", () => {
     const { licencekey } = sealLicenceKey("ABCD-EFGH-1234");
     expect(presentLicenceKey(licencekey, true)).toBe("ABCD-EFGH-1234");
     expect(presentLicenceKey(licencekey, false)).toBe("••••1234");
-    expect(presentLicenceKey("LEGACY-0042", false)).toBe("••••0042");
+    expect(presentLicenceKey("LEGACY-0042-X", false)).toBe("••••42-X");
     expect(presentLicenceKey(null, true)).toBeNull();
   });
 
@@ -81,8 +107,8 @@ describe("licence-key", () => {
     const { sealLicenceKey, presentLicenceKey } = await freshImport();
     const { licencekey } = sealLicenceKey("ABCD-EFGH-1234");
     process.env.ENCRYPTION_KEY = KEY_B;
-    expect(presentLicenceKey(licencekey, true)).toBeNull();
-    expect(presentLicenceKey(licencekey, false)).toBeNull();
+    expect(presentLicenceKey(licencekey, true)).not.toContain("ABCD");
+    expect(presentLicenceKey(licencekey, false)).not.toContain("ABCD");
   });
 
   it("allows admins and licence editors to view keys", async () => {

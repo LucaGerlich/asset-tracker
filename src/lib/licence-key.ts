@@ -1,6 +1,15 @@
 import { decrypt, encrypt, hmacSensitive, isEncrypted } from "@/lib/encryption";
+import {
+  LICENCE_KEY_MASK_PREFIX,
+  LICENCE_KEY_MIN_LENGTH_FOR_HINT,
+  LICENCE_KEY_UNAVAILABLE,
+} from "@/lib/licence-key-markers";
 
-const MASK_PREFIX = "••••";
+export {
+  isMaskedLicenceKey,
+  LICENCE_KEY_UNAVAILABLE,
+  MASKED_LICENCE_KEY_MESSAGE,
+} from "@/lib/licence-key-markers";
 
 export interface SealedLicenceKey {
   licencekey: string;
@@ -37,18 +46,28 @@ export function openLicenceKey(stored: string | null): string | null {
   }
 }
 
-/** Show only the last four characters; short keys are hidden completely. */
+/**
+ * Show the last four characters of a key with at least 12 characters; a
+ * shorter key is hidden completely so the mask never reveals a large part of it.
+ */
 export function maskLicenceKey(plain: string | null): string | null {
   if (!plain) return null;
-  return plain.length > 4 ? `${MASK_PREFIX}${plain.slice(-4)}` : MASK_PREFIX;
+  return plain.length >= LICENCE_KEY_MIN_LENGTH_FOR_HINT
+    ? `${LICENCE_KEY_MASK_PREFIX}${plain.slice(-4)}`
+    : LICENCE_KEY_MASK_PREFIX;
 }
 
-/** What a caller may see of a stored key. */
+/**
+ * What a caller may see of a stored key. A stored value that cannot be read
+ * is shown as the unavailable marker, never as an empty value.
+ */
 export function presentLicenceKey(
   stored: string | null,
   canView: boolean,
 ): string | null {
+  if (!stored) return null;
   const opened = openLicenceKey(stored);
+  if (opened === null) return LICENCE_KEY_UNAVAILABLE;
   return canView ? opened : maskLicenceKey(opened);
 }
 
