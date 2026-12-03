@@ -12,8 +12,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Licence keys of tracked software are encrypted in the database. The full key
   is shown only to administrators and to users who may edit licences. Everyone
-  else sees the last four characters, in lists, exports, notifications and
-  webhook payloads. Existing audit entries no longer contain licence keys.
+  else sees a mask in lists, exports, notifications and webhook payloads: the
+  last four characters of a key with twelve or more characters, nothing of a
+  shorter one.
+- Existing audit entries and stored webhook deliveries no longer contain licence
+  keys. Emails and audit entry names written before this version, in which the
+  key served as the licence's display name, are not rewritten.
 - Exports require the `report:export` permission in addition to the permission
   to view the exported records.
 
@@ -29,7 +33,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   Vercel build runs it after the migrations; self-hosted installations run it
   once after upgrading (see `docs/HOSTING_GUIDE.md`).
 - `ENCRYPTION_KEY` now also protects licence keys. Keep a copy of it: without
-  the key, stored licence keys cannot be read.
+  the key, stored licence keys cannot be read and show as unavailable. Do not
+  change the key, because there is no tool yet to re-encrypt stored keys.
+- A licence cannot be saved with a masked key in place of the real one.
 
 ### Removed
 
