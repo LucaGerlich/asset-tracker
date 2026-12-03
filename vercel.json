@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "node prisma/set-schema.mjs && prisma generate && if [ \"$VERCEL_ENV\" = \"production\" ]; then prisma migrate deploy && bun scripts/encrypt-licence-keys.ts; fi && next build",
+  "buildCommand": "node prisma/set-schema.mjs && prisma generate && if [ \"$VERCEL_ENV\" = \"production\" ]; then prisma migrate deploy && LICENCE_KEY_BACKFILL_CONFIRM=yes bun scripts/encrypt-licence-keys.ts; fi && next build",
   "installCommand": "bun install",
   "regions": ["fra1"],
   "crons": [

@@ -1,18 +1,23 @@
 /**
  * Encrypt stored licence keys and fill the duplicate-detection hash.
  *
- *   bun scripts/encrypt-licence-keys.ts --dry-run   (reads only, writes nothing)
- *   bun scripts/encrypt-licence-keys.ts
+ *   LICENCE_KEY_BACKFILL_CONFIRM=yes bun scripts/encrypt-licence-keys.ts --dry-run
+ *   LICENCE_KEY_BACKFILL_CONFIRM=yes bun scripts/encrypt-licence-keys.ts
  *
- * DATABASE_URL and ENCRYPTION_KEY must be set in the environment; the script
- * reads no env file itself. Bun loads a .env file in the working directory on
- * its own, but variables already set in the environment win, so check the
- * printed target before a real run. Only rows whose key is not yet in the
- * encrypted format are converted; the script is safe to run twice.
+ * Without LICENCE_KEY_BACKFILL_CONFIRM=yes the script refuses to run, also for
+ * --dry-run: Bun loads a .env file in the working directory by itself, which
+ * could name a database the operator did not intend. DATABASE_URL and
+ * ENCRYPTION_KEY must be set; the script reads no env file itself. The target
+ * (host, port, database) is printed before the first query. Only rows whose
+ * key is not yet in the encrypted format are converted; the script is safe to
+ * run twice. A key that another licence of the same organisation already holds
+ * (after trimming) is encrypted too but gets no hash, and is listed.
  */
 import pg from "pg";
 import {
+  assertBackfillConfirmed,
   describeDatabase,
+  hashSlot,
   planRow,
   type LicenceKeyRow,
 } from "./lib/encrypt-licence-keys";
@@ -23,6 +28,7 @@ const UNIQUE_VIOLATION = "23505";
 interface Counts {
   scanned: number;
   converted: number;
+  encryptedWithoutHash: number;
   alreadyConverted: number;
   hashesFilled: number;
   failed: number;
@@ -38,6 +44,7 @@ function requireEnv(name: string): string {
 
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
+  assertBackfillConfirmed(process.env);
   const unknown = args.filter((arg) => arg !== "--dry-run");
   if (unknown.length > 0) {
     throw new Error(`Unknown argument: ${unknown.join(" ")}`);
@@ -55,6 +62,7 @@ async function main(): Promise<void> {
   const counts: Counts = {
     scanned: 0,
     converted: 0,
+    encryptedWithoutHash: 0,
     alreadyConverted: 0,
     hashesFilled: 0,
     failed: 0,
@@ -63,10 +71,23 @@ async function main(): Promise<void> {
   const client = new pg.Client({ connectionString });
   await client.connect();
   try {
+    const taken = new Set<string>();
+    const existing = await client.query<{
+      organizationId: string | null;
+      licencekeyHash: string;
+    }>(
+      `SELECT "organizationId", "licencekeyHash" FROM "public"."licence"
+        WHERE "licencekeyHash" IS NOT NULL`,
+    );
+    for (const r of existing.rows) {
+      taken.add(hashSlot(r.organizationId, r.licencekeyHash));
+    }
+    const withoutHash: string[] = [];
+
     let lastId = "00000000-0000-0000-0000-000000000000";
     for (;;) {
       const { rows } = await client.query<LicenceKeyRow>(
-        `SELECT "licenceid", "licencekey", "licencekeyHash"
+        `SELECT "licenceid", "organizationId", "licencekey", "licencekeyHash"
            FROM "public"."licence"
           WHERE "licenceid" > $1
           ORDER BY "licenceid"
@@ -78,7 +99,7 @@ async function main(): Promise<void> {
 
       for (const row of rows) {
         counts.scanned += 1;
-        const plan = planRow(row);
+        const plan = planRow(row, taken);
         if (plan.kind === "skip") continue;
         if (plan.kind === "failed") {
           counts.failed += 1;
@@ -98,6 +119,7 @@ async function main(): Promise<void> {
               continue;
             }
           }
+          taken.add(hashSlot(row.organizationId, plan.setHash));
           counts.hashesFilled += 1;
           continue;
         }
@@ -108,8 +130,19 @@ async function main(): Promise<void> {
             continue;
           }
         }
-        counts.converted += 1;
+        if (plan.licencekeyHash === null) {
+          counts.encryptedWithoutHash += 1;
+          withoutHash.push(row.licenceid);
+        } else {
+          taken.add(hashSlot(row.organizationId, plan.licencekeyHash));
+          counts.converted += 1;
+        }
       }
+    }
+    for (const id of withoutHash) {
+      console.log(
+        `Licence ${id}: encrypted without hash (same key as another licence of the organisation)`,
+      );
     }
   } finally {
     await client.end();
@@ -118,6 +151,7 @@ async function main(): Promise<void> {
   const verb = dryRun ? "would convert" : "converted";
   console.log(
     `scanned=${counts.scanned} ${verb}=${counts.converted} ` +
+      `encryptedWithoutHash=${counts.encryptedWithoutHash} ` +
       `alreadyConverted=${counts.alreadyConverted} ` +
       `hashesFilled=${counts.hashesFilled} failed=${counts.failed}`,
   );
@@ -137,7 +171,7 @@ async function main(): Promise<void> {
 async function updateRow(
   client: pg.Client,
   row: LicenceKeyRow,
-  next: { licencekey: string; licencekeyHash: string },
+  next: { licencekey: string; licencekeyHash: string | null },
 ): Promise<boolean> {
   try {
     const result = await client.query(

@@ -294,14 +294,14 @@ npx prisma migrate deploy && next build
 
 ### Licence keys
 
-Licence keys are stored encrypted with `ENCRYPTION_KEY`; keep that key unchanged, because a key that was encrypted with another one can no longer be shown. After applying the licence-key migration, convert the keys that were saved earlier with the backfill script (it needs `DATABASE_URL` and `ENCRYPTION_KEY` in the environment, converts only keys that are not yet encrypted and is safe to run twice):
+Licence keys are stored encrypted with `ENCRYPTION_KEY`; keep that key unchanged, because a key that was encrypted with another one can no longer be shown. After applying the licence-key migration, convert the keys that were saved earlier with the backfill script (it needs `DATABASE_URL` and `ENCRYPTION_KEY` in the environment, converts only keys that are not yet encrypted and is safe to run twice). It refuses to run unless `LICENCE_KEY_BACKFILL_CONFIRM=yes` is set, also for `--dry-run`, because Bun loads a `.env` file from the working directory on its own and that file could name a database you did not intend:
 
 ```bash
-DATABASE_URL="postgresql://..." ENCRYPTION_KEY="..." bun scripts/encrypt-licence-keys.ts --dry-run
-DATABASE_URL="postgresql://..." ENCRYPTION_KEY="..." bun scripts/encrypt-licence-keys.ts
+LICENCE_KEY_BACKFILL_CONFIRM=yes DATABASE_URL="postgresql://..." ENCRYPTION_KEY="..." bun scripts/encrypt-licence-keys.ts --dry-run
+LICENCE_KEY_BACKFILL_CONFIRM=yes DATABASE_URL="postgresql://..." ENCRYPTION_KEY="..." bun scripts/encrypt-licence-keys.ts
 ```
 
-The Vercel build command in `vercel.json` runs it after `prisma migrate deploy` on production deployments. With Docker Compose or bare metal, run it once after `prisma migrate deploy`.
+The Vercel build command in `vercel.json` sets the variable for that one command and runs it after `prisma migrate deploy` on production deployments. With Docker Compose or bare metal, run it once after `prisma migrate deploy`.
 
 ### Step 5 — Custom domain
 
