@@ -35,6 +35,7 @@ import {
   requireApiCanRequest,
   requireSuperAdmin,
   requirePermission,
+  hasEffectivePermission,
   requireWritableOrg,
   rejectApiKey,
   isAdminActor,
@@ -455,5 +456,64 @@ describe("isAdminActor", () => {
     expect(isAdminActor({ isAdmin: true, apiKeyId: "key-1" } as any)).toBe(
       false,
     );
+  });
+});
+
+describe("hasEffectivePermission", () => {
+  const sessionUser = (isAdmin: boolean) => ({
+    id: "u1",
+    isAdmin,
+    orgStatus: "active" as const,
+  });
+
+  beforeEach(() => {
+    vi.mocked(hasPermission).mockReset();
+    vi.mocked(getUserPermissions).mockReset();
+  });
+
+  it("is true for a session administrator without a lookup", async () => {
+    expect(
+      await hasEffectivePermission(sessionUser(true), "license:edit"),
+    ).toBe(true);
+    expect(hasPermission).not.toHaveBeenCalled();
+  });
+
+  it("follows the role permission for a session user", async () => {
+    vi.mocked(hasPermission).mockResolvedValueOnce(true);
+    expect(
+      await hasEffectivePermission(sessionUser(false), "license:edit"),
+    ).toBe(true);
+    vi.mocked(hasPermission).mockResolvedValueOnce(false);
+    expect(
+      await hasEffectivePermission(sessionUser(false), "license:edit"),
+    ).toBe(false);
+  });
+
+  it("needs scope and owner permission for an API key", async () => {
+    const key = (scopes: string[]) => ({
+      ...sessionUser(true),
+      apiKeyId: "k1",
+      apiKeyScopes: scopes,
+    });
+    vi.mocked(getUserPermissions).mockResolvedValue(new Set(["license:edit"]));
+    expect(
+      await hasEffectivePermission(key(["license:edit"]), "license:edit"),
+    ).toBe(true);
+    expect(
+      await hasEffectivePermission(key(["license:view"]), "license:edit"),
+    ).toBe(false);
+    vi.mocked(getUserPermissions).mockResolvedValue(new Set());
+    expect(
+      await hasEffectivePermission(key(["license:edit"]), "license:edit"),
+    ).toBe(false);
+  });
+
+  it("is false without a user id", async () => {
+    expect(
+      await hasEffectivePermission(
+        { isAdmin: true, orgStatus: "active" },
+        "license:edit",
+      ),
+    ).toBe(false);
   });
 });

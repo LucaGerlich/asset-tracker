@@ -17,7 +17,7 @@ function modelBlock(name: string): string {
 
 describe.each([
   ["PurchaseOrder", "poNumber"],
-  ["licence", "licencekey"],
+  ["licence", "licencekeyHash"],
 ])("%s.%s uniqueness", (modelName, field) => {
   const block = modelBlock(modelName);
 

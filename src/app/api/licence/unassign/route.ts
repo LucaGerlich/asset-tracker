@@ -4,7 +4,9 @@ import {
   requirePermission,
   requireNotDemoMode,
   requireWritableOrg,
+  hasEffectivePermission,
 } from "@/lib/api-auth";
+import { presentLicenceRow } from "@/lib/licence-key";
 import { apiErrorResponse } from "@/lib/errors";
 import { invalidateCacheByPrefix } from "@/lib/cache";
 import {
@@ -47,7 +49,15 @@ export async function DELETE(req: NextRequest) {
 
     await invalidateCacheByPrefix("licences_all").catch(() => {});
 
-    return new Response(JSON.stringify(updated), { status: 200 });
+    return new Response(
+      JSON.stringify(
+        presentLicenceRow(
+          updated,
+          await hasEffectivePermission(user, "license:edit"),
+        ),
+      ),
+      { status: 200 },
+    );
   } catch (e) {
     const denied = apiErrorResponse(e);
     if (denied) return denied;

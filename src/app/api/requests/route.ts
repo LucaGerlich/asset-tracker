@@ -5,7 +5,9 @@ import {
   requireApiAuth,
   requireNotDemoMode,
   requireWritableOrg,
+  hasEffectivePermission,
 } from "@/lib/api-auth";
+import { presentLicenceKey } from "@/lib/licence-key";
 import { apiErrorResponse } from "@/lib/errors";
 import {
   validateBody,
@@ -160,13 +162,18 @@ export async function GET(req: NextRequest) {
         : [],
     ]);
 
+    // Licence keys double as the display name; only licence editors see them in full.
+    const canViewKey = await hasEffectivePermission(user, "license:edit");
     const nameMap = new Map<string, string>();
     for (const a of assets)
       nameMap.set(a.assetid, `${a.assetname} (${a.assettag})`);
     for (const a of accessories) nameMap.set(a.accessorieid, a.accessoriename);
     for (const c of consumables) nameMap.set(c.consumableid, c.consumablename);
     for (const l of licences)
-      nameMap.set(l.licenceid, l.licencekey || "Unnamed licence");
+      nameMap.set(
+        l.licenceid,
+        presentLicenceKey(l.licencekey, canViewKey) || "Unnamed licence",
+      );
 
     const enriched = requests.map((r) => ({
       ...r,
@@ -659,7 +666,8 @@ async function getEntityName(
           where: { licenceid: entityId },
           select: { licencekey: true },
         });
-        return l?.licencekey || "Unknown";
+        // The name ends up in notifications and mails: never the full key.
+        return presentLicenceKey(l?.licencekey ?? null, false) || "Unknown";
       }
     }
   } catch {

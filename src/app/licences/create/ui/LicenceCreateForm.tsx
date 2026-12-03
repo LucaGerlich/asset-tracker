@@ -129,6 +129,11 @@ export default function LicenceCreateForm({
       };
 
       if (mode === "edit" && initialData?.licenceid) {
+        // An untouched key is not sent: it may be unreadable here (shown
+        // empty) and must not be overwritten by the empty field.
+        if (form.licencekey === (initialData.licencekey ?? "")) {
+          delete payload.licencekey;
+        }
         payload.licenceid = initialData.licenceid;
         payload._expectedVersion = initialData.change_date ?? null;
       }

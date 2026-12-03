@@ -9,6 +9,7 @@ import {
   getUsers,
 } from "@/lib/data";
 import Breadcrumb from "@/components/Breadcrumb";
+import { presentLicenceRow } from "@/lib/licence-key";
 
 export const metadata = {
   title: "Asset Tracker - Edit Licence",
@@ -36,8 +37,12 @@ export default async function Page({
     notFound();
   }
 
+  // The page needs license:edit, so the full key is shown (null when it
+  // cannot be decrypted).
+  const licenceView = presentLicenceRow(licenceRaw, true);
+
   const licence = {
-    ...licenceRaw,
+    ...licenceView,
     purchaseprice:
       licenceRaw.purchaseprice !== null &&
       licenceRaw.purchaseprice !== undefined

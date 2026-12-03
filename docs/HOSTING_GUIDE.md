@@ -292,6 +292,17 @@ DATABASE_URL="postgresql://..." node scripts/create-admin.mjs
 npx prisma migrate deploy && next build
 ```
 
+### Licence keys
+
+Licence keys are stored encrypted with `ENCRYPTION_KEY`; keep that key unchanged, because a key that was encrypted with another one can no longer be shown. After applying the licence-key migration, convert the keys that were saved earlier with the backfill script (it needs `DATABASE_URL` and `ENCRYPTION_KEY` in the environment, converts only keys that are not yet encrypted and is safe to run twice):
+
+```bash
+DATABASE_URL="postgresql://..." ENCRYPTION_KEY="..." bun scripts/encrypt-licence-keys.ts --dry-run
+DATABASE_URL="postgresql://..." ENCRYPTION_KEY="..." bun scripts/encrypt-licence-keys.ts
+```
+
+The Vercel build command in `vercel.json` runs it after `prisma migrate deploy` on production deployments. With Docker Compose or bare metal, run it once after `prisma migrate deploy`.
+
 ### Step 5 — Custom domain
 
 In Vercel Project Settings > Domains:

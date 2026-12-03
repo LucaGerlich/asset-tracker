@@ -38,7 +38,7 @@ export async function GET(req: Request) {
         licenceid: licenceId,
         organizationId: user.organizationId ?? null,
       },
-      select: { licenceid: true, licencekey: true, seatCount: true },
+      select: { licenceid: true, seatCount: true },
     });
 
     if (!licence) {
@@ -128,7 +128,7 @@ export async function POST(req: Request) {
             licenceid: licenceId,
             organizationId: admin.organizationId ?? null,
           },
-          select: { licenceid: true, licencekey: true, seatCount: true },
+          select: { licenceid: true, seatCount: true },
         });
 
         if (!licence) {

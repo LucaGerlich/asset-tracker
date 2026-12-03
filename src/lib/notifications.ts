@@ -4,6 +4,7 @@
  */
 
 import prisma from "./prisma";
+import { presentLicenceKey } from "./licence-key";
 import {
   queueEmail,
   emailTemplates,
@@ -285,7 +286,7 @@ export async function checkExpiringLicenses(): Promise<number> {
     const html = renderTemplate(template.html, {
       userName: `${license.user.firstname} ${license.user.lastname}`,
       licenseName: license.licenceCategoryType.licencecategorytypename,
-      licenseKey: license.licencekey || "N/A",
+      licenseKey: presentLicenceKey(license.licencekey, false) || "N/A",
       expirationDate: new Date(license.expirationdate!).toLocaleDateString(),
       daysRemaining: daysRemaining.toString(),
     });

@@ -30,11 +30,15 @@ describe("isSensitiveKey", () => {
     "apiKey",
     "Password",
     "refreshToken",
+    "licencekey",
+    "licenceKey",
+    "license_key",
+    "licencekeyHash",
   ])("flags %s", (key) => {
     expect(isSensitiveKey(key)).toBe(true);
   });
 
-  it.each(["name", "url", "events", "licencekey", "keyboard"])(
+  it.each(["name", "url", "events", "keyboard", "licenceid"])(
     "does not flag %s",
     (key) => {
       expect(isSensitiveKey(key)).toBe(false);

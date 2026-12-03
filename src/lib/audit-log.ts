@@ -27,7 +27,7 @@ interface AuditLogWhereInput {
 export const REDACTED = "[redacted]";
 
 const SENSITIVE_KEY_PATTERN =
-  /secret|password|token|api[-_]?key|access[-_]?key|private[-_]?key|credential/i;
+  /secret|password|token|api[-_]?key|access[-_]?key|private[-_]?key|credential|licen[cs]e[-_]?key/i;
 
 export function isSensitiveKey(key: string): boolean {
   return SENSITIVE_KEY_PATTERN.test(key);

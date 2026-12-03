@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import { requirePermission } from "@/lib/api-auth";
+import { requirePermission, hasEffectivePermission } from "@/lib/api-auth";
+import { presentLicenceKey } from "@/lib/licence-key";
 import type { Permission } from "@/lib/rbac";
 import { apiErrorResponse } from "@/lib/errors";
 import {
@@ -496,6 +497,18 @@ function buildDepreciationRows(
   });
 }
 
+/** Licence keys are stored encrypted; show them only to licence editors. */
+function presentLicenceRows(canViewKey: boolean) {
+  return (rows: Record<string, unknown>[]): Record<string, unknown>[] =>
+    rows.map((row) => ({
+      ...row,
+      licencekey: presentLicenceKey(
+        typeof row.licencekey === "string" ? row.licencekey : null,
+        canViewKey,
+      ),
+    }));
+}
+
 export async function GET(req: NextRequest) {
   try {
     const searchParams = req.nextUrl.searchParams;
@@ -519,7 +532,15 @@ export async function GET(req: NextRequest) {
     }
 
     const config = ENTITIES[entityParam];
+    // Exporting needs the export permission on top of viewing the entity.
     await requirePermission(ENTITY_VIEW_PERMISSION[entityParam]);
+    const exporter = await requirePermission("report:export");
+    const presentRows =
+      entityParam === "licences"
+        ? presentLicenceRows(
+            await hasEffectivePermission(exporter, "license:edit"),
+          )
+        : (rows: Record<string, unknown>[]) => rows;
     const orgCtx = await getOrganizationContext();
     const orgId = orgCtx?.organization?.id;
 
@@ -530,7 +551,8 @@ export async function GET(req: NextRequest) {
     if (formatParam === "csv") {
       const streamConfig: StreamingExportConfig = {
         columns: config.columns,
-        fetchBatch: (params) => config.fetchBatch(orgId, params),
+        fetchBatch: async (params) =>
+          presentRows(await config.fetchBatch(orgId, params)),
         batchSize: 1000,
         transformRow: config.transformRow,
       };
@@ -538,7 +560,7 @@ export async function GET(req: NextRequest) {
     }
 
     // XLSX requires all data in memory (library limitation)
-    const data = await config.fetch(orgId);
+    const data = presentRows(await config.fetch(orgId));
     return await buildExportResponse(
       data,
       config.columns,

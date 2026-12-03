@@ -4,7 +4,13 @@ import {
   requirePermission,
   requireNotDemoMode,
   requireWritableOrg,
+  hasEffectivePermission,
 } from "@/lib/api-auth";
+import {
+  maskLicenceKey,
+  openLicenceKey,
+  presentLicenceRow,
+} from "@/lib/licence-key";
 import { apiErrorResponse } from "@/lib/errors";
 import { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITIES } from "@/lib/audit-log";
 import { triggerWebhook } from "@/lib/webhooks";
@@ -18,7 +24,8 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    await requirePermission("license:view");
+    const viewer = await requirePermission("license:view");
+    const canViewKey = await hasEffectivePermission(viewer, "license:edit");
 
     const { id } = await params;
     const orgCtx = await getOrganizationContext();
@@ -69,7 +76,13 @@ export async function GET(
       );
     }
 
-    return NextResponse.json(assignment, { status: 200 });
+    return NextResponse.json(
+      {
+        ...assignment,
+        licence: presentLicenceRow(assignment.licence, canViewKey),
+      },
+      { status: 200 },
+    );
   } catch (e: any) {
     const denied = apiErrorResponse(e);
     if (denied) return denied;
@@ -170,7 +183,9 @@ export async function DELETE(
         userId: existing.userId,
         seatNumber: existing.seatNumber,
         userName,
-        licenceName: existing.licence.licencekey,
+        licenceName: maskLicenceKey(
+          openLicenceKey(existing.licence.licencekey),
+        ),
       },
       existing.licence.organizationId,
     ).catch(() => {});
@@ -182,7 +197,7 @@ export async function DELETE(
       userId: existing.userId,
       seatNumber: existing.seatNumber,
       userName,
-      licenceName: existing.licence.licencekey,
+      licenceName: maskLicenceKey(openLicenceKey(existing.licence.licencekey)),
     }).catch(logCatchError("Integration notification failed"));
 
     return NextResponse.json(updated, { status: 200 });

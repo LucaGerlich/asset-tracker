@@ -729,6 +729,7 @@ model label_templates {
 model licence {
   licenceid             String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   licencekey            String?                 @db.VarChar
+  licencekeyHash        String?                 @db.VarChar(64)
   licenceduserid        String?                 @db.Uuid
   licensedtoemail       String?                 @db.VarChar
   purchaseprice         Decimal?                @db.Decimal(10, 2)
@@ -757,7 +758,7 @@ model licence {
   @@index([licencecategorytypeid])
   @@index([expirationdate])
   @@index([organizationId, expirationdate])
-  @@unique([organizationId, licencekey])
+  @@unique([organizationId, licencekeyHash])
   @@schema("public")
 }
 
