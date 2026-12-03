@@ -10,6 +10,7 @@ import { apiErrorResponse } from "@/lib/errors";
 import { getOrganizationContext } from "@/lib/organization-context";
 import { maskSecret } from "@/lib/secrets";
 import { logger } from "@/lib/logger";
+import { auditSettingsChange } from "@/lib/audit-events";
 import { validateStorageEndpoint } from "@/lib/url-validation";
 
 /**
@@ -197,6 +198,14 @@ export async function PUT(req: Request) {
       });
     }
 
+    await auditSettingsChange(user.id ?? null, "storage", [
+      "endpoint",
+      "bucket",
+      "region",
+      ...(accessKey ? ["accessKey"] : []),
+      ...(secretKey ? ["secretKey"] : []),
+    ]);
+
     return NextResponse.json({ success: true });
   } catch (error) {
     const denied = apiErrorResponse(error);
@@ -224,6 +233,8 @@ export async function DELETE() {
     await prisma.organizationStorageConfig.deleteMany({
       where: { organizationId: orgId },
     });
+
+    await auditSettingsChange(user.id ?? null, "storage", ["storageConfig"]);
 
     return NextResponse.json({ success: true });
   } catch (error) {

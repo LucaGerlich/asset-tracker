@@ -49,11 +49,14 @@ export async function POST(req: NextRequest) {
     }
     const { assetIds, templateId } = parsed.data;
 
-    const template = templateId
-      ? await prisma.label_templates.findUnique({ where: { id: templateId } })
-      : await prisma.label_templates.findFirst({
-          where: { isDefault: true },
-        });
+    // Templates belong to one organization; without one there is none to use.
+    const template = orgId
+      ? await prisma.label_templates.findFirst({
+          where: templateId
+            ? { id: templateId, organizationId: orgId }
+            : { isDefault: true, organizationId: orgId },
+        })
+      : null;
 
     if (!template) {
       return NextResponse.json(

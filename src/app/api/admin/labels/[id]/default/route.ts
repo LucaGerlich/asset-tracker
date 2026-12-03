@@ -21,9 +21,22 @@ export async function POST(req: Request, { params }: RouteParams) {
     const user = await requireApiAdmin();
     await requireWritableOrg(user);
     const { id } = await params;
+    const existing = user.organizationId
+      ? await prisma.label_templates.findFirst({
+          where: { id, organizationId: user.organizationId },
+          select: { id: true },
+        })
+      : null;
+    if (!existing || !user.organizationId) {
+      return NextResponse.json(
+        { error: "Label template not found" },
+        { status: 404 },
+      );
+    }
+    const orgId = user.organizationId;
 
     await prisma.label_templates.updateMany({
-      where: { isDefault: true },
+      where: { isDefault: true, organizationId: orgId },
       data: { isDefault: false, updatedAt: new Date() },
     });
 

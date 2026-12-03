@@ -1,7 +1,5 @@
+import { requirePageAccess } from "@/lib/page-guards";
 import { Suspense } from "react";
-import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
 import Breadcrumb from "@/components/Breadcrumb";
 import {
   getComponents,
@@ -17,13 +15,7 @@ export const metadata = {
 };
 
 export default async function Page() {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session?.user) {
-    redirect("/login");
-  }
-  if (!session.user.isadmin) {
-    redirect("/dashboard");
-  }
+  await requirePageAccess({ permission: "component:view" });
 
   const [componentsRaw, categories, manufacturers, suppliers] =
     await Promise.all([
@@ -39,9 +31,12 @@ export default async function Page() {
       item.purchasePrice !== null && item.purchasePrice !== undefined
         ? Number(item.purchasePrice)
         : null,
-    purchaseDate: item.purchaseDate ? item.purchaseDate.toISOString() : null,
-    createdAt: item.createdAt ? item.createdAt.toISOString() : null,
-    updatedAt: item.updatedAt ? item.updatedAt.toISOString() : null,
+    // Rows read from the cache carry their dates as strings, fresh rows as Date.
+    purchaseDate: item.purchaseDate
+      ? new Date(item.purchaseDate).toISOString()
+      : null,
+    createdAt: item.createdAt ? new Date(item.createdAt).toISOString() : null,
+    updatedAt: item.updatedAt ? new Date(item.updatedAt).toISOString() : null,
   }));
 
   return (

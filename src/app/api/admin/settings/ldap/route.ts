@@ -8,6 +8,7 @@ import {
 } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import { logger } from "@/lib/logger";
+import { auditSettingsChange } from "@/lib/audit-events";
 import {
   isMaskedValue,
   MASKED_VALUE,
@@ -106,6 +107,12 @@ export async function PUT(req: Request) {
           },
         });
       }),
+    );
+
+    await auditSettingsChange(
+      user.id ?? null,
+      "ldap",
+      changes.map((setting) => setting.key),
     );
 
     return NextResponse.json({ success: true });

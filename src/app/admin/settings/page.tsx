@@ -71,8 +71,11 @@ async function getEmailTemplates() {
   });
 }
 
-async function getLabelTemplates() {
+async function getLabelTemplates(organizationId: string | null) {
+  // Fail closed: a user without an organization sees no templates.
+  if (!organizationId) return [];
   return await prisma.label_templates.findMany({
+    where: { organizationId },
     orderBy: { name: "asc" },
   });
 }
@@ -122,7 +125,7 @@ export default async function Page() {
     isSuperAdminUser
       ? getEmailTemplates()
       : Promise.resolve<EmailTemplates>([]),
-    getLabelTemplates(),
+    getLabelTemplates(adminUser?.organizationId ?? null),
     getCustomFields(adminUser?.organizationId ?? null),
     getDepreciationSettings(adminUser?.organizationId ?? null),
     getStatusTypes(adminUser?.organizationId ?? null),

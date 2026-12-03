@@ -1,4 +1,5 @@
 import prisma from "@/lib/prisma";
+import { DEFAULT_LABEL_LAYOUT } from "@/lib/label-renderer";
 
 const DEFAULT_STATUS_TYPES = [
   { name: "Active", color: "#22c55e", isDefault: true },
@@ -109,5 +110,21 @@ export async function seedOrgDefaults(organizationId: string): Promise<void> {
       licencecategorytypename: name,
       organizationId,
     })),
+  });
+
+  // Label templates are per organization; start with the admin UI's defaults.
+  await prisma.label_templates.create({
+    data: {
+      name: "Standard label",
+      width: 2,
+      height: 1,
+      layout: DEFAULT_LABEL_LAYOUT,
+      includeQR: true,
+      includeLogo: false,
+      fields: JSON.stringify(["assetName", "assetTag", "serialNumber"]),
+      isDefault: true,
+      organizationId,
+      updatedAt: new Date(),
+    },
   });
 }

@@ -8,6 +8,7 @@ import {
 } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import { logger } from "@/lib/logger";
+import { auditSettingsChange } from "@/lib/audit-events";
 
 /**
  * GET /api/admin/settings/freshdesk
@@ -127,6 +128,12 @@ export async function POST(req: Request) {
         },
       });
     }
+
+    await auditSettingsChange(
+      user.id ?? null,
+      "freshdesk",
+      settingsToUpsert.map((setting) => setting.key),
+    );
 
     return NextResponse.json({ success: true });
   } catch (error) {

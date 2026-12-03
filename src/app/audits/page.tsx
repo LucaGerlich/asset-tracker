@@ -1,7 +1,5 @@
+import { requirePageAccess } from "@/lib/page-guards";
 import Link from "next/link";
-import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
 import Breadcrumb from "@/components/Breadcrumb";
 import { getAuditCampaigns } from "@/lib/data";
 import { Button } from "@/components/ui/button";
@@ -13,15 +11,7 @@ export const metadata = {
 };
 
 export default async function AuditsPage() {
-  const session = await auth.api.getSession({ headers: await headers() });
-
-  if (!session?.user) {
-    redirect("/login");
-  }
-
-  if (!session.user.isadmin) {
-    redirect("/dashboard");
-  }
+  await requirePageAccess({ permission: "audit_campaign:view" });
 
   const campaigns = await getAuditCampaigns();
 

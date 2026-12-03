@@ -1,3 +1,11 @@
+/** Layout the admin UI and new organizations start a label template with. */
+export const DEFAULT_LABEL_LAYOUT = `{{assetName}}
+Tag: {{assetTag}}
+S/N: {{serialNumber}}
+{{#if manufacturer}}Mfg: {{manufacturer}}{{/if}}
+{{#if model}}Model: {{model}}{{/if}}
+{{#if location}}Location: {{location}}{{/if}}`;
+
 /**
  * Render a label template with asset data.
  * Supports {{placeholders}} and simple {{#if field}}...{{/if}} conditionals.

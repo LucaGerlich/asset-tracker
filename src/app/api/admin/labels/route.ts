@@ -10,9 +10,14 @@ import { logger } from "@/lib/logger";
 
 export async function GET() {
   try {
-    await requireApiAdmin();
+    const user = await requireApiAdmin();
+    // A caller without an organization owns no templates.
+    if (!user.organizationId) {
+      return NextResponse.json([], { status: 200 });
+    }
 
     const templates = await prisma.label_templates.findMany({
+      where: { organizationId: user.organizationId },
       orderBy: { name: "asc" },
     });
 
@@ -36,6 +41,13 @@ export async function POST(req: Request) {
 
     const user = await requireApiAdmin();
     await requireWritableOrg(user);
+    const orgId = user.organizationId;
+    if (!orgId) {
+      return NextResponse.json(
+        { error: "An organization is required" },
+        { status: 400 },
+      );
+    }
     const body = await req.json();
     const {
       name,
@@ -55,7 +67,7 @@ export async function POST(req: Request) {
     // If setting as default, unset others
     if (isDefault) {
       await prisma.label_templates.updateMany({
-        where: { isDefault: true },
+        where: { isDefault: true, organizationId: orgId },
         data: { isDefault: false, updatedAt: new Date() },
       });
     }
@@ -71,6 +83,7 @@ export async function POST(req: Request) {
         fields:
           typeof fields === "string" ? fields : JSON.stringify(fields || []),
         isDefault: isDefault || false,
+        organizationId: orgId,
         updatedAt: new Date(),
       },
     });

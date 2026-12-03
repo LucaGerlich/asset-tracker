@@ -1,6 +1,5 @@
-import { notFound, redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
+import { requirePageAccess } from "@/lib/page-guards";
+import { notFound } from "next/navigation";
 import { getKitById } from "@/lib/data";
 import KitCreateForm from "../../create/ui/KitCreateForm";
 import Breadcrumb from "@/components/Breadcrumb";
@@ -15,14 +14,7 @@ interface PageProps {
 
 export default async function EditKitPage({ params }: PageProps) {
   const { id } = await params;
-
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session?.user) {
-    redirect("/login");
-  }
-  if (!session.user.isadmin) {
-    redirect("/dashboard");
-  }
+  await requirePageAccess({ permission: "kit:edit" });
 
   let kit;
   try {

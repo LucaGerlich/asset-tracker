@@ -7,6 +7,7 @@ import {
 } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import { logger } from "@/lib/logger";
+import { AUDIT_ACTIONS, AUDIT_ENTITIES, createAuditLog } from "@/lib/audit-log";
 
 // DELETE /api/admin/api-keys/[id] - Revoke (deactivate) an API key
 export async function DELETE(
@@ -36,6 +37,18 @@ export async function DELETE(
     await prisma.apiKey.update({
       where: { id },
       data: { isActive: false },
+    });
+
+    await createAuditLog({
+      userId: user.id ?? null,
+      action: AUDIT_ACTIONS.DELETE,
+      entity: AUDIT_ENTITIES.API_KEY,
+      entityId: apiKey.id,
+      details: {
+        keyId: apiKey.id,
+        name: apiKey.name,
+        scopes: apiKey.scopes,
+      },
     });
 
     return NextResponse.json(

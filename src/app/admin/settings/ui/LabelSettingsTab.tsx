@@ -34,7 +34,11 @@ import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { Plus, Tag, Printer, Edit, Trash2, QrCode } from "lucide-react";
-import { renderLabelTemplate, LABEL_PLACEHOLDERS } from "@/lib/label-renderer";
+import {
+  renderLabelTemplate,
+  LABEL_PLACEHOLDERS,
+  DEFAULT_LABEL_LAYOUT as DEFAULT_TEMPLATE_LAYOUT,
+} from "@/lib/label-renderer";
 
 interface LabelSettingsTabProps {
   templates: Array<{
@@ -71,13 +75,6 @@ const SAMPLE_DATA: Record<string, string> = {
   assignedTo: "Jane Smith",
   qrCodeUrl: "https://example.com/assets/abc-123",
 };
-
-const DEFAULT_TEMPLATE_LAYOUT = `{{assetName}}
-Tag: {{assetTag}}
-S/N: {{serialNumber}}
-{{#if manufacturer}}Mfg: {{manufacturer}}{{/if}}
-{{#if model}}Model: {{model}}{{/if}}
-{{#if location}}Location: {{location}}{{/if}}`;
 
 export default function LabelSettingsTab({
   templates: initialTemplates,

@@ -1,3 +1,4 @@
+import { requirePageAccess } from "@/lib/page-guards";
 import { notFound } from "next/navigation";
 import StatusTypeCreateForm from "../../create/ui/StatusTypeCreateForm";
 import { getStatusById } from "@/lib/data";
@@ -13,6 +14,7 @@ export default async function Page({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  await requirePageAccess({});
   let statusType;
   try {
     statusType = await getStatusById(id);

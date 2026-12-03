@@ -46,6 +46,8 @@ import {
   navSections,
   isActivePath,
   filterSectionsForUser,
+  filterQuickCreateForUser,
+  quickCreateEntries,
 } from "@/lib/nav-config";
 import { cn } from "@/lib/utils";
 import packageJson from "../../package.json";
@@ -53,7 +55,12 @@ import packageJson from "../../package.json";
 const useIsomorphicLayoutEffect =
   typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
-const Sidebar = ({ initialCollapsed = false }) => {
+interface SidebarProps {
+  initialCollapsed?: boolean;
+  permissions: string[];
+}
+
+const Sidebar = ({ initialCollapsed = false, permissions }: SidebarProps) => {
   const pathname = usePathname();
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(initialCollapsed);
@@ -61,9 +68,19 @@ const Sidebar = ({ initialCollapsed = false }) => {
   const user = session?.user as SessionUser | undefined;
   const isAdmin = !!user?.isadmin;
 
+  const access = useMemo(
+    () => ({ isAdmin, permissions: new Set(permissions) }),
+    [isAdmin, permissions],
+  );
+
   const filteredSections = useMemo(
-    () => (isPending ? [] : filterSectionsForUser(navSections, isAdmin)),
-    [isAdmin, isPending],
+    () => (isPending ? [] : filterSectionsForUser(navSections, access)),
+    [access, isPending],
+  );
+
+  const quickCreate = useMemo(
+    () => filterQuickCreateForUser(quickCreateEntries, access),
+    [access],
   );
 
   useIsomorphicLayoutEffect(() => {
@@ -256,8 +273,8 @@ const Sidebar = ({ initialCollapsed = false }) => {
           })}
         </div>
 
-        {/* ─── Quick create dropdown (admin only) ─── */}
-        {isAdmin && (
+        {/* ─── Quick create dropdown (entries the user may create) ─── */}
+        {quickCreate.length > 0 && (
           <div className="px-3 pb-2">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -272,43 +289,20 @@ const Sidebar = ({ initialCollapsed = false }) => {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" side="top" className="w-48">
-                <DropdownMenuItem asChild>
-                  <Link href="/assets/create">
-                    <Boxes className="mr-2 h-4 w-4" />
-                    New Asset
-                  </Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <Link href="/accessories/create">
-                    <Puzzle className="mr-2 h-4 w-4" />
-                    New Accessory
-                  </Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <Link href="/consumables/create">
-                    <ClipboardList className="mr-2 h-4 w-4" />
-                    New Consumable
-                  </Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <Link href="/licences/create">
-                    <BadgeCheck className="mr-2 h-4 w-4" />
-                    New Licence
-                  </Link>
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem asChild>
-                  <Link href="/user/create">
-                    <User className="mr-2 h-4 w-4" />
-                    New User
-                  </Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <Link href="/locations/create">
-                    <MapPin className="mr-2 h-4 w-4" />
-                    New Location
-                  </Link>
-                </DropdownMenuItem>
+                {quickCreate.map((entry) => {
+                  const Icon = entry.icon;
+                  return (
+                    <React.Fragment key={entry.href}>
+                      {entry.separated && <DropdownMenuSeparator />}
+                      <DropdownMenuItem asChild>
+                        <Link href={entry.href}>
+                          <Icon className="mr-2 h-4 w-4" />
+                          {entry.label}
+                        </Link>
+                      </DropdownMenuItem>
+                    </React.Fragment>
+                  );
+                })}
               </DropdownMenuContent>
             </DropdownMenu>
           </div>

@@ -1,3 +1,4 @@
+import { requirePageAccess } from "@/lib/page-guards";
 import { notFound } from "next/navigation";
 import LicenceCreateForm from "../../create/ui/LicenceCreateForm";
 import {
@@ -19,6 +20,7 @@ export default async function Page({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  await requirePageAccess({ permission: "license:edit" });
 
   let licenceRaw, categories, manufacturers, suppliers, users;
   try {

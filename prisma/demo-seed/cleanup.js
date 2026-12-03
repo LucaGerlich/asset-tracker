@@ -105,6 +105,7 @@ const CLEANUP_STEPS = [
   ["teamInvitation", ownOrg],
   ["scimToken", ownOrg],
   ["automationRule", ownOrg],
+  ["label_templates", ownOrg],
   ["intuneSyncLog", ownOrg],
   ["organizationStorageConfig", ownOrg],
   // RBAC, people, organization

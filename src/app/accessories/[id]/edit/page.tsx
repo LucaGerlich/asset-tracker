@@ -1,3 +1,4 @@
+import { requirePageAccess } from "@/lib/page-guards";
 import { notFound } from "next/navigation";
 import AccessoryCreateForm from "../../create/ui/AccessoryCreateForm";
 import {
@@ -21,6 +22,7 @@ export default async function Page({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  await requirePageAccess({ permission: "accessory:edit" });
 
   let accessoryRaw,
     categories,

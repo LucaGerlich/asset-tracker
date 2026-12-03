@@ -69,6 +69,7 @@ model Organization {
   // Workflow automation and custom fields (org-scoped)
   automationRules        AutomationRule[]
   customFieldDefinitions custom_field_definitions[]
+  labelTemplates         label_templates[]
 
   @@map("organizations")
   @@schema("public")
@@ -717,6 +718,11 @@ model label_templates {
   createdAt   DateTime @default(now()) @db.Timestamp(6)
   updatedAt   DateTime @db.Timestamp(6)
 
+  // Multi-tenancy: every template belongs to one organization
+  organizationId String?       @db.Uuid
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
   @@schema("public")
 }
 

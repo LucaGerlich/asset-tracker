@@ -1,6 +1,4 @@
-import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
+import { requirePageAccess } from "@/lib/page-guards";
 import Breadcrumb from "@/components/Breadcrumb";
 import AuditLogViewer from "./ui/AuditLogViewer";
 
@@ -10,15 +8,7 @@ export const metadata = {
 };
 
 export default async function AuditLogsPage() {
-  const session = await auth.api.getSession({ headers: await headers() });
-
-  if (!session?.user) {
-    redirect("/login");
-  }
-
-  if (!session.user.isadmin) {
-    redirect("/dashboard");
-  }
+  await requirePageAccess({ permission: "audit:view" });
 
   return (
     <div className="container mx-auto px-4 py-8">

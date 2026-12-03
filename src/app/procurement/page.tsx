@@ -1,6 +1,4 @@
-import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
+import { requirePageAccess } from "@/lib/page-guards";
 import Breadcrumb from "@/components/Breadcrumb";
 import ProcurementList from "./ui/ProcurementList";
 
@@ -10,15 +8,7 @@ export const metadata = {
 };
 
 export default async function ProcurementPage() {
-  const session = await auth.api.getSession({ headers: await headers() });
-
-  if (!session?.user) {
-    redirect("/login");
-  }
-
-  if (!session.user.isadmin) {
-    redirect("/dashboard");
-  }
+  await requirePageAccess({ permission: "procurement:view" });
 
   const breadcrumbOptions = [
     { label: "Home", href: "/" },

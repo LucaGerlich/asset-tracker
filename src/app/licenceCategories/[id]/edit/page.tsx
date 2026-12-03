@@ -1,3 +1,4 @@
+import { requirePageAccess } from "@/lib/page-guards";
 import { notFound } from "next/navigation";
 import LicenceCategoriesCreateForm from "../../create/ui/LicenceCategoriesCreateForm";
 import { getLicenceCategoryById } from "@/lib/data";
@@ -13,6 +14,7 @@ export default async function Page({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  await requirePageAccess({});
   let category;
   try {
     category = await getLicenceCategoryById(id);

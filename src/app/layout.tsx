@@ -13,6 +13,7 @@ import { UserPreferencesProvider } from "../contexts/UserPreferencesContext";
 import { cookies, headers } from "next/headers";
 import { getBaseUrl } from "@/lib/url";
 import { SITE_CONFIG } from "@/lib/seo";
+import { getOrganizationContext } from "@/lib/organization-context";
 
 export const metadata: Metadata = {
   metadataBase: new URL(getBaseUrl()),
@@ -53,6 +54,12 @@ export default async function RootLayout({ children }) {
 
   const nonce = headersList.get("x-nonce") ?? undefined;
 
+  // Navigation entries follow the viewer's permissions. Public pages have no
+  // signed-in viewer, and a failed lookup must never break the page.
+  const permissions = await getOrganizationContext()
+    .then((ctx) => (ctx ? Array.from(ctx.permissions) : []))
+    .catch(() => []);
+
   // Pass initial pathname so AppShell can render correctly on first frame
   const pathname = new URL(
     headersList.get("x-url") || headersList.get("x-invoke-path") || "/",
@@ -74,6 +81,7 @@ export default async function RootLayout({ children }) {
             <AppShell
               initialSidebarCollapsed={initialSidebarCollapsed}
               isDemo={isDemo}
+              permissions={permissions}
               initialPathname={pathname}
             >
               {children}

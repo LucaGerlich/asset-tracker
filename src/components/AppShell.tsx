@@ -30,6 +30,7 @@ interface AppShellProps {
   children: React.ReactNode;
   initialSidebarCollapsed: boolean;
   isDemo: boolean;
+  permissions: string[];
   initialPathname?: string;
 }
 
@@ -37,6 +38,7 @@ export default function AppShell({
   children,
   initialSidebarCollapsed,
   isDemo,
+  permissions,
   initialPathname,
 }: AppShellProps) {
   const clientPathname = usePathname();
@@ -55,7 +57,10 @@ export default function AppShell({
       <KeyboardShortcuts />
       <DemoBanner isDemo={isDemo} />
       <div className="bg-background flex h-screen overflow-hidden">
-        <Sidebar initialCollapsed={initialSidebarCollapsed} />
+        <Sidebar
+          initialCollapsed={initialSidebarCollapsed}
+          permissions={permissions}
+        />
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
           <Navigation />
           <OfflineSyncIndicator />
@@ -65,7 +70,7 @@ export default function AppShell({
           >
             <PageTransition>{children}</PageTransition>
           </main>
-          <MobileNav />
+          <MobileNav permissions={permissions} />
         </div>
       </div>
       <OnboardingWizard />

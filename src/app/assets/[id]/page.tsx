@@ -1,3 +1,4 @@
+import { requirePageAccess } from "@/lib/page-guards";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Wrench, ImageOff } from "lucide-react";
@@ -35,7 +36,6 @@ import {
   frequencyToDays,
   labelBgColor,
 } from "@/lib/health-score";
-import { getOrganizationContext } from "@/lib/organization-context";
 import AssetDetailHeader from "./ui/AssetDetailHeader";
 import AssetAttachments from "@/components/AssetAttachments";
 import AssetLifecycle from "./ui/AssetLifecycle";
@@ -62,14 +62,8 @@ function asCurrency(value) {
 
 export default async function Page(props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
-  let isAdmin = true;
-  let ctx: Awaited<ReturnType<typeof getOrganizationContext>> = null;
-  try {
-    ctx = await getOrganizationContext();
-    isAdmin = ctx?.isAdmin ?? true;
-  } catch {
-    /* non-admin context resolution is optional */
-  }
+  const ctx = await requirePageAccess({ permission: "asset:view" });
+  const isAdmin = ctx.isAdmin;
   // First: fetch the asset (needed by subsequent queries)
   let assetRaw;
   try {

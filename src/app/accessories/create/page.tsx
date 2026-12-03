@@ -1,3 +1,4 @@
+import { requirePageAccess } from "@/lib/page-guards";
 import AccessoryCreateForm from "./ui/AccessoryCreateForm";
 import {
   getAccessoryCategories,
@@ -14,6 +15,8 @@ export const metadata = {
 };
 
 export default async function Page() {
+  await requirePageAccess({ permission: "accessory:create" });
+
   const [categories, locations, manufacturers, models, statuses, suppliers] =
     await Promise.all([
       getAccessoryCategories(),

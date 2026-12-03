@@ -1,3 +1,4 @@
+import { requirePageAccess } from "@/lib/page-guards";
 import {
   getCategories,
   getLocation,
@@ -15,6 +16,8 @@ export const metadata = {
 };
 
 export default async function Page() {
+  await requirePageAccess({ permission: "asset:create" });
+
   const [
     categories,
     locations,

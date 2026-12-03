@@ -1,3 +1,4 @@
+import { requirePageAccess } from "@/lib/page-guards";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ImageOff } from "lucide-react";
@@ -34,6 +35,7 @@ export const metadata = {
 
 export default async function Page(props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
+  await requirePageAccess({ permission: "accessory:view" });
 
   let accessoryRaw;
   try {
