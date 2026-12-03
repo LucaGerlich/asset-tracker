@@ -12,8 +12,13 @@ import { auth } from "@/lib/auth";
 import { checkUserLimit } from "@/lib/tenant-limits";
 import { resolveOrgStatus } from "@/lib/org-suspension";
 import { headers } from "next/headers";
+import { findUserByEmailInsensitive } from "@/lib/user-email-query";
+import { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITIES } from "@/lib/audit-log";
 
 export const dynamic = "force-dynamic";
+
+const OTHER_ORGANIZATION_MESSAGE =
+  "This account already belongs to another organisation. Ask your current administrator to remove you first.";
 
 const USER_LIMIT_MESSAGE =
   "This organization has reached its user limit. Ask an administrator to upgrade the plan.";
@@ -140,17 +145,19 @@ export async function POST(
       password: string;
     };
 
-    const existingUser = await prisma.user.findFirst({
-      where: { email: invitation.email },
-    });
+    const existingUser = await findUserByEmailInsensitive(invitation.email);
+    let acceptedUserId: string;
 
     if (existingUser) {
       // Existing users must be authenticated and own the invited email.
-      // Without this, anyone with the token can hijack the user into another org.
+      // Without this, anyone with the token could act on someone else's account.
       const session = await auth.api.getSession({
         headers: await headers(),
       });
-      if (!session?.user?.email || session.user.email !== invitation.email) {
+      if (
+        !session?.user?.email ||
+        session.user.email.toLowerCase() !== invitation.email.toLowerCase()
+      ) {
         return NextResponse.json(
           {
             error:
@@ -160,10 +167,21 @@ export async function POST(
         );
       }
 
-      const joinsNewOrganization =
-        existingUser.organizationId !== invitation.organization.id;
+      // An invitation never moves a user out of their organisation.
+      if (
+        existingUser.organizationId !== null &&
+        existingUser.organizationId !== invitation.organization.id
+      ) {
+        return NextResponse.json(
+          { error: OTHER_ORGANIZATION_MESSAGE },
+          { status: 409 },
+        );
+      }
 
-      if (joinsNewOrganization) {
+      acceptedUserId = existingUser.userid;
+      const joinsOrganization = existingUser.organizationId === null;
+
+      if (joinsOrganization) {
         const limitCheck = await checkUserLimit(invitation.organization.id);
         if (!limitCheck.allowed) {
           return NextResponse.json(
@@ -174,11 +192,10 @@ export async function POST(
       }
 
       await prisma.$transaction(async (tx) => {
-        if (joinsNewOrganization) {
-          // Switching organizations must not carry rights over: permissions
-          // are the union of all of a user's roles, so a surviving global
-          // role (e.g. the all-permissions Administrator) would keep full
-          // access in the new org. Drop every role, then grant the invited one.
+        if (joinsOrganization) {
+          // A user without an organisation starts clean: permissions are the
+          // union of all of a user's roles, so leftover roles must not carry
+          // over. Drop every role, then grant the invited one.
           await tx.user.update({
             where: { userid: existingUser.userid },
             data: {
@@ -257,6 +274,8 @@ export async function POST(
         },
       });
 
+      acceptedUserId = newUser.userid;
+
       // Set credential password (writes to user.password + accounts.password upsert)
       await setUserPassword(newUser.userid, password);
 
@@ -278,6 +297,18 @@ export async function POST(
       data: {
         status: "accepted",
         acceptedAt: new Date(),
+      },
+    });
+
+    await createAuditLog({
+      userId: acceptedUserId,
+      action: AUDIT_ACTIONS.UPDATE,
+      entity: AUDIT_ENTITIES.TEAM_INVITATION,
+      entityId: invitation.id,
+      details: {
+        event: "accepted",
+        invitationId: invitation.id,
+        role: invitation.role?.name ?? null,
       },
     });
 

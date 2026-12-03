@@ -10,6 +10,14 @@ vi.mock("@/lib/prisma");
 vi.mock("@/lib/api-auth");
 vi.mock("@/lib/logger");
 
+// The accept route's own case-insensitive lookup is covered in
+// team-invite-accept.test.ts; here it finds nobody, so the ownership check
+// (assertEmailAssignable) is what these cases exercise.
+vi.mock("@/lib/user-email-query", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/user-email-query")>()),
+  findUserByEmailInsensitive: vi.fn().mockResolvedValue(null),
+}));
+
 vi.mock("@/lib/rbac", () => ({
   hasPermission: vi.fn().mockResolvedValue(true),
 }));
@@ -469,7 +477,7 @@ describe("POST /api/team/invite/[token]", () => {
     mockPrisma.teamInvitation.findUnique.mockResolvedValue(
       invitationFor("taken@example.com"),
     );
-    // The exact-match existing-user lookup misses; the ownership check hits.
+    // The invite route's own lookup misses; the ownership check hits.
     holdEmail("Taken@Example.com", OTHER_USER_ID);
 
     const { status, body } = await parseResponse<{ error: string }>(

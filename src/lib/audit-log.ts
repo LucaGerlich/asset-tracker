@@ -229,4 +229,5 @@ export const AUDIT_ENTITIES = {
   REPORT_SCHEDULE: "report_schedule",
   INTUNE_SYNC: "intune_sync",
   DEPRECIATION_SETTINGS: "depreciation_settings",
+  TEAM_INVITATION: "team_invitation",
 } as const;

@@ -16,6 +16,7 @@ import {
 import { checkUserLimit } from "@/lib/tenant-limits";
 import { logger } from "@/lib/logger";
 import { getBaseUrl } from "@/lib/url";
+import { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITIES } from "@/lib/audit-log";
 
 export const dynamic = "force-dynamic";
 
@@ -108,6 +109,17 @@ export async function POST(request: NextRequest) {
         organization: { select: { name: true } },
         role: { select: { name: true } },
         inviter: { select: { firstname: true, lastname: true } },
+      },
+    });
+
+    await createAuditLog({
+      userId: user.id,
+      action: AUDIT_ACTIONS.CREATE,
+      entity: AUDIT_ENTITIES.TEAM_INVITATION,
+      entityId: invitation.id,
+      details: {
+        invitationId: invitation.id,
+        role: invitation.role?.name ?? null,
       },
     });
 
@@ -213,6 +225,14 @@ export async function PUT(request: NextRequest) {
     const updated = await prisma.teamInvitation.update({
       where: { id },
       data: { status },
+    });
+
+    await createAuditLog({
+      userId: user.id,
+      action: AUDIT_ACTIONS.UPDATE,
+      entity: AUDIT_ENTITIES.TEAM_INVITATION,
+      entityId: id,
+      details: { event: status, invitationId: id },
     });
 
     return NextResponse.json(updated);

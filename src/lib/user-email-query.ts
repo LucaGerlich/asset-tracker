@@ -70,3 +70,19 @@ export async function userHoldsEmail(
     )) > 0
   );
 }
+
+/**
+ * The user holding this address, ignoring case, or null. Addresses are unique
+ * regardless of case, so at most one row matches.
+ */
+export async function findUserByEmailInsensitive(
+  email: string,
+  db: RawQueryClient = prisma,
+): Promise<{ userid: string; organizationId: string | null } | null> {
+  const rows = await db.$queryRaw<
+    Array<{ userid: string; organizationId: string | null }>
+  >(
+    Prisma.sql`SELECT "userid"::text AS "userid", "organizationId"::text AS "organizationId" FROM ${USER_TABLE} WHERE lower("email") = lower(${email}) LIMIT 1`,
+  );
+  return rows[0] ?? null;
+}

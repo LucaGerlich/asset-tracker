@@ -7,6 +7,11 @@ import {
 vi.mock("@/lib/prisma");
 vi.mock("@/lib/api-auth");
 vi.mock("@/lib/logger");
+vi.mock("@/lib/audit-log", () => ({
+  createAuditLog: vi.fn().mockResolvedValue(undefined),
+  AUDIT_ACTIONS: { UPDATE: "UPDATE", CREATE: "CREATE" },
+  AUDIT_ENTITIES: { TEAM_INVITATION: "team_invitation" },
+}));
 vi.mock("@/lib/email/service", () => ({
   sendEmail: vi.fn().mockResolvedValue({ success: true }),
 }));
@@ -14,8 +19,9 @@ vi.mock("@/lib/tenant-limits", () => ({
   checkUserLimit: vi.fn().mockResolvedValue({ allowed: true, max: -1 }),
 }));
 
-import { POST } from "@/app/api/team/invite/route";
+import { POST, PUT } from "@/app/api/team/invite/route";
 import prisma from "@/lib/prisma";
+import { createAuditLog } from "@/lib/audit-log";
 
 const mockPrisma = vi.mocked(prisma, true);
 
@@ -137,5 +143,50 @@ describe("POST /api/team/invite", () => {
 
     expect(status).toBe(201);
     expect(mockPrisma.role.findFirst).not.toHaveBeenCalled();
+  });
+});
+
+describe("audit entries", () => {
+  it("records a created invitation without the invited address", async () => {
+    await invite({ email: "new@example.com" });
+
+    expect(createAuditLog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        entity: "team_invitation",
+        entityId: "invitation-uuid-1",
+        details: { invitationId: "invitation-uuid-1", role: "Technician" },
+      }),
+    );
+  });
+
+  it("does not look at other organisations when creating", async () => {
+    await invite({ email: "new@example.com" });
+
+    expect(mockPrisma.user.findFirst).not.toHaveBeenCalled();
+  });
+
+  it("records a cancelled invitation", async () => {
+    mockPrisma.teamInvitation.findFirst.mockResolvedValue({
+      id: "invitation-uuid-1",
+      status: "pending",
+    } as never);
+    mockPrisma.teamInvitation.update.mockResolvedValue({} as never);
+
+    const { status } = await parseResponse(
+      await PUT(
+        createMockRequest("/api/team/invite", {
+          method: "PUT",
+          body: { id: "invitation-uuid-1", status: "cancelled" },
+        }),
+      ),
+    );
+
+    expect(status).toBe(200);
+    expect(createAuditLog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        entityId: "invitation-uuid-1",
+        details: { event: "cancelled", invitationId: "invitation-uuid-1" },
+      }),
+    );
   });
 });

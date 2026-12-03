@@ -14,6 +14,15 @@ vi.mock("@/lib/auth", () => ({
 vi.mock("@/lib/auth-utils", () => ({
   setUserPassword: vi.fn().mockResolvedValue(undefined),
 }));
+vi.mock("@/lib/audit-log", () => ({
+  createAuditLog: vi.fn().mockResolvedValue(undefined),
+  AUDIT_ACTIONS: { UPDATE: "UPDATE", CREATE: "CREATE" },
+  AUDIT_ENTITIES: { TEAM_INVITATION: "team_invitation" },
+}));
+vi.mock("@/lib/user-email-query", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/user-email-query")>()),
+  findUserByEmailInsensitive: vi.fn(),
+}));
 vi.mock("@/lib/tenant-limits", () => ({
   checkUserLimit: vi.fn().mockResolvedValue({ allowed: true, max: -1 }),
 }));
@@ -22,10 +31,14 @@ import { GET, POST } from "@/app/api/team/invite/[token]/route";
 import prisma from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { checkUserLimit } from "@/lib/tenant-limits";
+import { createAuditLog } from "@/lib/audit-log";
+import { findUserByEmailInsensitive } from "@/lib/user-email-query";
 
 const mockPrisma = vi.mocked(prisma, true);
 const mockGetSession = vi.mocked(auth.api.getSession);
 const mockCheckUserLimit = vi.mocked(checkUserLimit);
+const mockFindUser = vi.mocked(findUserByEmailInsensitive);
+const mockAudit = vi.mocked(createAuditLog);
 
 const INVITE_ORG = "org-b-uuid";
 const OTHER_ORG = "org-a-uuid";
@@ -77,13 +90,8 @@ function signedInAs(email: string) {
   mockGetSession.mockResolvedValue({ user: { email } } as never);
 }
 
-function existingUserIn(organizationId: string | null, isadmin = true) {
-  mockPrisma.user.findFirst.mockResolvedValue({
-    userid: "user-uuid-1",
-    email: INVITEE_EMAIL,
-    organizationId,
-    isadmin,
-  } as never);
+function existingUserIn(organizationId: string | null) {
+  mockFindUser.mockResolvedValue({ userid: "user-uuid-1", organizationId });
 }
 
 beforeEach(() => {
@@ -96,7 +104,7 @@ beforeEach(() => {
   mockPrisma.teamInvitation.findUnique.mockResolvedValue(
     invitation({}) as never,
   );
-  mockPrisma.user.findFirst.mockResolvedValue(null);
+  mockFindUser.mockResolvedValue(null);
   mockGetSession.mockResolvedValue(null);
 });
 
@@ -171,7 +179,7 @@ describe("invitation status validation", () => {
     mockPrisma.teamInvitation.findUnique.mockResolvedValue(
       invitation({ roleOrganizationId: null }) as never,
     );
-    existingUserIn(INVITE_ORG, false);
+    existingUserIn(INVITE_ORG);
     signedInAs(INVITEE_EMAIL);
 
     const { status } = await parseResponse(await accept());
@@ -275,74 +283,49 @@ describe("accepting as an existing user", () => {
     expect(mockPrisma.user.update).not.toHaveBeenCalled();
   });
 
-  it("moves a user from another org with isadmin false and drops foreign roles", async () => {
-    existingUserIn(OTHER_ORG, true);
+  it("refuses a member of another organisation with 409 before any write", async () => {
+    existingUserIn(OTHER_ORG);
     signedInAs(INVITEE_EMAIL);
+
+    const { status, body } = await parseResponse<{ error: string }>(
+      await accept(),
+    );
+
+    expect(status).toBe(409);
+    expect(body.error).toBe(
+      "This account already belongs to another organisation. Ask your current administrator to remove you first.",
+    );
+    expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+    expect(mockPrisma.user.update).not.toHaveBeenCalled();
+    expect(mockPrisma.userRole.deleteMany).not.toHaveBeenCalled();
+    expect(mockPrisma.userRole.upsert).not.toHaveBeenCalled();
+    expect(mockPrisma.teamInvitation.update).not.toHaveBeenCalled();
+    expect(mockAudit).not.toHaveBeenCalled();
+  });
+
+  it("still requires the matching session before revealing the conflict", async () => {
+    existingUserIn(OTHER_ORG);
+    signedInAs("someone-else@example.com");
+
+    const { status } = await parseResponse(await accept());
+
+    expect(status).toBe(401);
+  });
+
+  it("finds the account whatever the capitalisation of the stored address", async () => {
+    existingUserIn(INVITE_ORG);
+    signedInAs("Invitee@Example.com");
 
     const { status } = await parseResponse(await accept());
 
     expect(status).toBe(200);
-    expect(mockPrisma.$transaction).toHaveBeenCalledTimes(1);
-    expect(mockPrisma.user.update).toHaveBeenCalledWith({
-      where: { userid: "user-uuid-1" },
-      data: { organizationId: INVITE_ORG, isadmin: false, departmentId: null },
-    });
-    expect(mockPrisma.userRole.deleteMany).toHaveBeenCalledWith({
-      where: { userId: "user-uuid-1" },
-    });
+    expect(mockFindUser).toHaveBeenCalledWith(INVITEE_EMAIL);
+    expect(mockPrisma.user.create).not.toHaveBeenCalled();
     expect(mockPrisma.userRole.upsert).toHaveBeenCalledTimes(1);
-    expect(mockPrisma.teamInvitation.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { id: "invitation-uuid-1" },
-        data: expect.objectContaining({ status: "accepted" }),
-      }),
-    );
-  });
-
-  it("revokes the old admin flag and roles before the invited role is granted", async () => {
-    existingUserIn(OTHER_ORG, true);
-    signedInAs(INVITEE_EMAIL);
-    const order: string[] = [];
-    mockPrisma.user.update.mockImplementation((() => {
-      order.push("user.update");
-      return Promise.resolve({});
-    }) as never);
-    mockPrisma.userRole.deleteMany.mockImplementation((() => {
-      order.push("userRole.deleteMany");
-      return Promise.resolve({ count: 1 });
-    }) as never);
-    mockPrisma.userRole.upsert.mockImplementation((() => {
-      order.push("userRole.upsert");
-      return Promise.resolve({});
-    }) as never);
-
-    await accept();
-
-    expect(order).toEqual([
-      "user.update",
-      "userRole.deleteMany",
-      "userRole.upsert",
-    ]);
-  });
-
-  it("drops global roles held before the move, not only the old org's roles", async () => {
-    // Permissions are the union of all of a user's roles, so a surviving global
-    // Administrator role would keep full access in the new org. The delete must
-    // therefore have no role filter at all.
-    existingUserIn(OTHER_ORG, true);
-    signedInAs(INVITEE_EMAIL);
-
-    await accept();
-
-    const [args] = mockPrisma.userRole.deleteMany.mock.calls[0] as [
-      { where: Record<string, unknown> },
-    ];
-    expect(args.where).toEqual({ userId: "user-uuid-1" });
-    expect(args.where).not.toHaveProperty("role");
   });
 
   it("moves a user without an organization the same way", async () => {
-    existingUserIn(null, false);
+    existingUserIn(null);
     signedInAs(INVITEE_EMAIL);
 
     const { status } = await parseResponse(await accept());
@@ -360,7 +343,7 @@ describe("accepting as an existing user", () => {
   });
 
   it("does not demote or strip roles of a user already in the invite's org", async () => {
-    existingUserIn(INVITE_ORG, true);
+    existingUserIn(INVITE_ORG);
     signedInAs(INVITEE_EMAIL);
 
     const { status } = await parseResponse(await accept());
@@ -373,7 +356,7 @@ describe("accepting as an existing user", () => {
   });
 
   it("returns 403 and changes nothing when the invite's org is at its user limit", async () => {
-    existingUserIn(OTHER_ORG);
+    existingUserIn(null);
     signedInAs(INVITEE_EMAIL);
     mockCheckUserLimit.mockResolvedValue({
       allowed: false,
@@ -388,6 +371,28 @@ describe("accepting as an existing user", () => {
     expect(mockPrisma.user.update).not.toHaveBeenCalled();
     expect(mockPrisma.userRole.deleteMany).not.toHaveBeenCalled();
     expect(mockPrisma.teamInvitation.update).not.toHaveBeenCalled();
+  });
+});
+
+describe("audit entry on accept", () => {
+  it("records the acceptance with invitation id and role only", async () => {
+    existingUserIn(INVITE_ORG);
+    signedInAs(INVITEE_EMAIL);
+
+    await accept();
+
+    expect(mockAudit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: "user-uuid-1",
+        entity: "team_invitation",
+        entityId: "invitation-uuid-1",
+        details: {
+          event: "accepted",
+          invitationId: "invitation-uuid-1",
+          role: "Technician",
+        },
+      }),
+    );
   });
 });
 
