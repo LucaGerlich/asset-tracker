@@ -130,11 +130,14 @@ All enabled by default unless noted. Set to `false` to disable.
 | ----------------------------- | ------- | ----------------------------------- |
 | `FEATURE_RATE_LIMITING`       | `true`  | API rate limiting (PostgreSQL)      |
 | `FEATURE_ACCOUNT_LOCKOUT`     | `true`  | Lock after 5 failed logins (15 min) |
-| `FEATURE_SESSION_TIMEOUT`     | `true`  | 30 min inactivity timeout           |
 | `FEATURE_AUDIT_LOGGING`       | `true`  | Security event logging              |
 | `FEATURE_EMAIL_NOTIFICATIONS` | `false` | Requires email provider             |
 | `FEATURE_ADVANCED_SEARCH`     | `true`  | Advanced search features            |
 | `MAINTENANCE_MODE`            | `false` | Show maintenance page               |
+
+Idle logout is not a feature flag. An organization's administrator can turn it
+on under Admin > Settings > Session (off by default); the browser signs users
+out after the chosen number of minutes without activity.
 
 ---
 

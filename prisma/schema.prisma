@@ -32,6 +32,9 @@ model Organization {
   // Control-plane lock (SaaS only). Written only by the internal API.
   lockedAt    DateTime? @db.Timestamp(6)
 
+  // Idle logout in minutes (browser-side). NULL or 0 means off.
+  autoLogoutMinutes Int?
+
   // Per-org entitlements (SaaS only). SQL NULL means "not set"; never store a JSON null.
   entitlements Json?
 

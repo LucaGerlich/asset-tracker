@@ -1,6 +1,12 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import {
+  useState,
+  useEffect,
+  useRef,
+  useCallback,
+  useSyncExternalStore,
+} from "react";
 import { signIn, authClient } from "@/lib/auth-client";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -114,6 +120,12 @@ export default function LoginPage({
     password: "",
   });
   const [error, setError] = useState("");
+  // Read on the client so the page itself stays static.
+  const signedOutIdle = useSyncExternalStore(
+    () => () => {},
+    () => new URLSearchParams(window.location.search).get("reason") === "idle",
+    () => false,
+  );
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [ssoStatus, setSsoStatus] = useState<SsoStatus | null>(null);
@@ -302,6 +314,14 @@ export default function LoginPage({
                 Forgot your password?
               </Link>
             </div>
+            {signedOutIdle && !error && (
+              <div
+                role="status"
+                className="bg-muted text-muted-foreground rounded-md p-3 text-sm"
+              >
+                You were signed out because of inactivity. Please sign in again.
+              </div>
+            )}
             {error && (
               <div className="bg-destructive/10 text-destructive rounded-md p-3 text-sm">
                 {error}

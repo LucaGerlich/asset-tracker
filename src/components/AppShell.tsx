@@ -9,6 +9,7 @@ import DemoBanner from "./DemoBanner";
 import OnboardingWizard from "./OnboardingWizard";
 import OfflineSyncIndicator from "./OfflineSyncIndicator";
 import PageTransition from "./PageTransition";
+import { IdleLogout } from "./IdleLogout";
 import { isActivePath } from "@/lib/nav-config";
 
 const PUBLIC_ROUTES = [
@@ -31,6 +32,8 @@ interface AppShellProps {
   initialSidebarCollapsed: boolean;
   isDemo: boolean;
   permissions: string[];
+  /** Idle logout in minutes for the signed-in user's organization; 0 is off. */
+  autoLogoutMinutes?: number;
   initialPathname?: string;
 }
 
@@ -39,6 +42,7 @@ export default function AppShell({
   initialSidebarCollapsed,
   isDemo,
   permissions,
+  autoLogoutMinutes = 0,
   initialPathname,
 }: AppShellProps) {
   const clientPathname = usePathname();
@@ -55,6 +59,7 @@ export default function AppShell({
   return (
     <>
       <KeyboardShortcuts />
+      {autoLogoutMinutes > 0 && <IdleLogout minutes={autoLogoutMinutes} />}
       <DemoBanner isDemo={isDemo} />
       <div className="bg-background flex h-screen overflow-hidden">
         <Sidebar

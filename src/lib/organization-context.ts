@@ -24,6 +24,8 @@ export interface OrganizationContext {
     name: string;
     slug: string;
     settings: Record<string, unknown> | null;
+    /** Idle logout in minutes; 0 means off. */
+    autoLogoutMinutes: number;
   } | null;
   userId: string;
   departmentId: string | null;
@@ -55,6 +57,7 @@ function toContext(
             string,
             unknown
           > | null,
+          autoLogoutMinutes: user.organization.autoLogoutMinutes ?? 0,
         }
       : null,
     userId: user.userid,

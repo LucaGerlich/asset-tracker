@@ -42,7 +42,6 @@ export default function GeneralSettingsTab({
     currency: getSettingValue("currency") || "USD",
     defaultLanguage: getSettingValue("default_language") || "en",
     enableDemoMode: getSettingValue("demo_mode") === "true",
-    autoLogoutMinutes: parseInt(getSettingValue("auto_logout_minutes")) || 0,
     requireStrongPasswords:
       getSettingValue("require_strong_passwords") !== "false",
     allowSelfRegistration:
@@ -241,29 +240,6 @@ export default function GeneralSettingsTab({
                 })
               }
             />
-          </div>
-
-          <Separator />
-
-          <div className="space-y-2">
-            <Label htmlFor="autoLogout">Auto Logout (minutes)</Label>
-            <Input
-              id="autoLogout"
-              type="number"
-              min={0}
-              max={480}
-              value={generalSettings.autoLogoutMinutes}
-              onChange={(e) =>
-                setGeneralSettings({
-                  ...generalSettings,
-                  autoLogoutMinutes: parseInt(e.target.value) || 0,
-                })
-              }
-              className="w-32"
-            />
-            <p className="text-muted-foreground text-sm">
-              Set to 0 to disable auto logout
-            </p>
           </div>
         </CardContent>
       </Card>

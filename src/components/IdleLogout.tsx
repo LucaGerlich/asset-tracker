@@ -1,0 +1,157 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { authClient } from "@/lib/auth-client";
+import { idleState, IDLE_WARNING_SECONDS } from "@/lib/idle-logout";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+
+const STORAGE_KEY = "idle-logout:last-activity";
+const WRITE_INTERVAL_MS = 5_000;
+const CHECK_INTERVAL_MS = 15_000;
+const ACTIVITY_EVENTS = [
+  "pointerdown",
+  "pointermove",
+  "keydown",
+  "scroll",
+  "touchstart",
+] as const;
+
+function readLastActivity(): number | null {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const value = raw === null ? NaN : Number(raw);
+    return Number.isFinite(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeLastActivity(timestamp: number): void {
+  try {
+    window.localStorage.setItem(STORAGE_KEY, String(timestamp));
+  } catch {
+    // Storage can be blocked; the tab then falls back to its own clock.
+  }
+}
+
+/**
+ * Signs the user out after the organization's idle time.
+ *
+ * Browser-side only: the clock lives in the browser, so it does not end a
+ * session whose cookie is used elsewhere or whose tab was never open. The
+ * upgrade path is a server-side last-activity check on the session.
+ * All tabs share one timestamp in localStorage, so activity in any tab counts.
+ */
+export function IdleLogout({ minutes }: { minutes: number }) {
+  const [warning, setWarning] = useState(false);
+  const [secondsLeft, setSecondsLeft] = useState(IDLE_WARNING_SECONDS);
+  const signingOut = useRef(false);
+  const lastWrite = useRef(0);
+  // Fallback clock when localStorage is unavailable.
+  const memoryActivity = useRef(0);
+
+  const lastActivity = useCallback(
+    () => readLastActivity() ?? memoryActivity.current,
+    [],
+  );
+
+  const recordActivity = useCallback((force = false) => {
+    const now = Date.now();
+    if (!force && now - lastWrite.current < WRITE_INTERVAL_MS) return;
+    lastWrite.current = now;
+    memoryActivity.current = now;
+    writeLastActivity(now);
+  }, []);
+
+  const evaluate = useCallback(() => {
+    if (signingOut.current) return;
+    const now = Date.now();
+    const last = lastActivity();
+    const state = idleState(now, last, minutes);
+    if (state === "expired") {
+      signingOut.current = true;
+      setWarning(false);
+      void authClient
+        .signOut()
+        .catch(() => undefined)
+        .finally(() => {
+          // A full load drops all client state and the stale layout props.
+          // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+          window.location.assign("/login?reason=idle");
+        });
+      return;
+    }
+    setWarning(state === "warning");
+    if (state === "warning") {
+      setSecondsLeft(
+        Math.max(0, Math.ceil((last + minutes * 60_000 - now) / 1000)),
+      );
+    }
+  }, [lastActivity, minutes]);
+
+  useEffect(() => {
+    // A missing timestamp means a fresh browser session: the mount is activity.
+    const stored = readLastActivity();
+    if (stored === null) recordActivity(true);
+    else memoryActivity.current = stored;
+    // Deferred so a reload after the limit expires immediately.
+    const first = window.setTimeout(evaluate, 0);
+
+    const onActivity = () => recordActivity();
+    for (const name of ACTIVITY_EVENTS) {
+      window.addEventListener(name, onActivity, { passive: true });
+    }
+    const onVisible = () => {
+      if (document.visibilityState === "visible") evaluate();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    const interval = window.setInterval(evaluate, CHECK_INTERVAL_MS);
+
+    return () => {
+      for (const name of ACTIVITY_EVENTS) {
+        window.removeEventListener(name, onActivity);
+      }
+      document.removeEventListener("visibilitychange", onVisible);
+      window.clearInterval(interval);
+      window.clearTimeout(first);
+    };
+  }, [evaluate, recordActivity]);
+
+  // While the warning is open, tick every second so the countdown is true and
+  // the sign-out is not up to 15 seconds late.
+  useEffect(() => {
+    if (!warning) return;
+    const tick = window.setInterval(evaluate, 1_000);
+    return () => window.clearInterval(tick);
+  }, [warning, evaluate]);
+
+  const stay = () => {
+    recordActivity(true);
+    setWarning(false);
+  };
+
+  return (
+    <Dialog open={warning} onOpenChange={(open) => !open && stay()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Are you still there?</DialogTitle>
+          <DialogDescription>
+            You will be signed out in {secondsLeft} seconds because there has
+            been no activity.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button onClick={stay}>Stay signed in</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

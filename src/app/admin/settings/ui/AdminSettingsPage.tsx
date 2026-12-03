@@ -4,6 +4,7 @@ import { useState, useMemo } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   Settings,
+  Timer,
   Mail,
   Users,
   Tag,
@@ -63,6 +64,7 @@ import AssetTemplatesTab from "./AssetTemplatesTab";
 import { PlanGate } from "@/components/PlanGate";
 import BillingTab from "./BillingTab";
 import StorageSettingsTab from "./StorageSettingsTab";
+import SessionSettingsTab from "./SessionSettingsTab";
 import { isTabVisible, resolveActiveTab } from "@/lib/settings-tabs";
 
 interface NavItem {
@@ -111,6 +113,7 @@ const settingsNav: NavGroup[] = [
     title: "Access & Security",
     items: [
       { value: "roles", label: "Roles", icon: Shield },
+      { value: "session", label: "Session", icon: Timer },
       { value: "api-keys", label: "API Keys", icon: FileKey },
       { value: "sso", label: "SSO", icon: KeyRound },
       { value: "ldap", label: "LDAP", icon: Server },
@@ -366,6 +369,7 @@ export default function AdminSettingsPage({
           {activeTab === "eula" && <EulaTab />}
           {activeTab === "asset-templates" && <AssetTemplatesTab />}
           {activeTab === "storage" && <StorageSettingsTab />}
+          {activeTab === "session" && <SessionSettingsTab />}
         </div>
       </div>
     </div>

@@ -123,7 +123,6 @@ const cases: Case[] = [
           requireStrongPasswords: true,
           allowSelfRegistration: false,
           maintenanceMode: false,
-          autoLogoutMinutes: 30,
         }),
       ),
     expected: {
@@ -141,7 +140,6 @@ const cases: Case[] = [
           "currency",
           "default_language",
           "demo_mode",
-          "auto_logout_minutes",
           "require_strong_passwords",
           "allow_self_registration",
           "maintenance_mode",

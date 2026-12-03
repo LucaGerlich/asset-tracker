@@ -56,9 +56,12 @@ export default async function RootLayout({ children }) {
 
   // Navigation entries follow the viewer's permissions. Public pages have no
   // signed-in viewer, and a failed lookup must never break the page.
-  const permissions = await getOrganizationContext()
-    .then((ctx) => (ctx ? Array.from(ctx.permissions) : []))
-    .catch(() => []);
+  const orgContext = await getOrganizationContext().catch(() => null);
+  const permissions: string[] = orgContext
+    ? Array.from(orgContext.permissions)
+    : [];
+  // 0 when idle logout is off or nobody is signed in.
+  const autoLogoutMinutes = orgContext?.organization?.autoLogoutMinutes ?? 0;
 
   // Pass initial pathname so AppShell can render correctly on first frame
   const pathname = new URL(
@@ -82,6 +85,7 @@ export default async function RootLayout({ children }) {
               initialSidebarCollapsed={initialSidebarCollapsed}
               isDemo={isDemo}
               permissions={permissions}
+              autoLogoutMinutes={autoLogoutMinutes}
               initialPathname={pathname}
             >
               {children}
