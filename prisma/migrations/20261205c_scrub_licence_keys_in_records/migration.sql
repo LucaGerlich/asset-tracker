@@ -1,10 +1,19 @@
 -- Licence keys were stored in plaintext in the audit log and in stored webhook deliveries.
--- This replaces them in existing rows. The records are cleaned by walking their JSON, so a
--- value is replaced whatever its type (string, change entry {"from", "to"}, array, nested
--- object) under every key whose name contains licence/license key, matching the runtime
--- redaction rule. Text that is not valid JSON falls back to a text-level replace of string
--- values. Nothing in this file can abort on a malformed row, and running it twice changes
--- nothing. The helper functions live in the session-local pg_temp schema and are not kept.
+-- This replaces them in existing rows. Three cases are cleaned:
+--   1. Structured JSON (audit_logs.details, webhook_deliveries.payload): the JSON is walked
+--      and the whole value, whatever its type (string, change entry {"from", "to"}, array,
+--      object), is replaced under every key whose name contains licence/license key, as the
+--      runtime redaction rule does. A string value that itself holds JSON, or an escaped or
+--      truncated JSON fragment, is cleaned as well.
+--   2. Text that is not valid JSON (audit_logs.details): the quoted key/value pairs are
+--      replaced at the text level, including escaped quotes and a value cut off before its
+--      closing quote.
+--   3. Diagnostic text of webhook deliveries (response, error): such a value can echo the
+--      payload in any shape, so it is replaced as a whole when it mentions a licence key.
+--      The seat unassignment event used the key as the licence name, so its payload entry
+--      licenceName is replaced and its diagnostic texts are replaced as a whole.
+-- Nothing in this file can abort on a malformed row, and running it twice changes nothing.
+-- The helper functions live in the session-local pg_temp schema and are not kept.
 
 -- Parse text as JSON; NULL instead of an error when it is not valid JSON.
 CREATE FUNCTION pg_temp.try_jsonb(t text) RETURNS jsonb
@@ -16,11 +25,21 @@ EXCEPTION WHEN others THEN
 END;
 $$;
 
--- Replace the whole value under every object key that contains licen[cs]e[-_]?key.
+-- Replace the whole value under every object key that contains licen[cs]e[-_]?key, and clean
+-- strings that carry such data. Where the line is drawn for a string value (under any other
+-- key, in an array, or at the top level):
+--   * it holds JSON (object or array) that mentions the pattern: that JSON is cleaned
+--     recursively and stored back as a string;
+--   * it holds a fragment that looks like a key/value pair (the pattern, optional
+--     backslashes, a quote, optional whitespace, a colon): the whole string is replaced;
+--   * a plain sentence that merely contains the words ("licence key expires soon") stays.
 CREATE FUNCTION pg_temp.redact_licence_keys(j jsonb) RETURNS jsonb
 LANGUAGE plpgsql AS $$
 DECLARE
   result jsonb;
+  inner_json jsonb;
+  inner_redacted jsonb;
+  s text;
   k text;
   v jsonb;
 BEGIN
@@ -43,15 +62,31 @@ BEGIN
          FROM jsonb_array_elements(j) WITH ORDINALITY AS t(e, ord)),
       '[]'::jsonb
     );
+  ELSIF jsonb_typeof(j) = 'string' THEN
+    s := j #>> '{}';
+    IF s !~* 'licen[cs]e[-_]?key' THEN
+      RETURN j;
+    END IF;
+    inner_json := pg_temp.try_jsonb(s);
+    IF inner_json IS NOT NULL AND jsonb_typeof(inner_json) IN ('object', 'array') THEN
+      inner_redacted := pg_temp.redact_licence_keys(inner_json);
+      IF inner_redacted = inner_json THEN
+        RETURN j;
+      END IF;
+      RETURN to_jsonb(inner_redacted::text);
+    END IF;
+    IF s ~* 'licen[cs]e[-_]?key\\*"\s*:' THEN
+      RETURN '"[redacted]"'::jsonb;
+    END IF;
   END IF;
   RETURN j;
 END;
 $$;
 
--- Text column: JSON walk when the text is valid JSON (and only rewritten when something
--- changed), text-level replace of string values otherwise. The licenceName entry of the seat
--- unassignment event held the licence key as its name.
-CREATE FUNCTION pg_temp.scrub_text(t text, seat_event boolean) RETURNS text
+-- Text column: JSON walk when the text is valid JSON (rewritten only when something changed);
+-- otherwise a text-level replace of key/value pairs: plain quotes, escaped quotes, and a
+-- value cut off before its closing quote (replaced up to the end of the text).
+CREATE FUNCTION pg_temp.scrub_text(t text) RETURNS text
 LANGUAGE plpgsql AS $$
 DECLARE
   parsed jsonb;
@@ -62,23 +97,22 @@ BEGIN
     RETURN NULL;
   END IF;
   parsed := pg_temp.try_jsonb(t);
-  IF parsed IS NULL THEN
-    RETURN regexp_replace(t, '"([^"\\]*licen[cs]e[_-]?key[^"\\]*)"\s*:\s*"(\\.|[^"\\])*"', '"\1":"[redacted]"', 'gi');
+  IF parsed IS NOT NULL THEN
+    redacted := pg_temp.redact_licence_keys(parsed);
+    RETURN CASE WHEN redacted = parsed THEN t ELSE redacted::text END;
   END IF;
-  redacted := pg_temp.redact_licence_keys(parsed);
-  out_text := CASE WHEN redacted = parsed THEN t ELSE redacted::text END;
-  IF seat_event THEN
-    out_text := regexp_replace(out_text, '"(licenceName)"\s*:\s*"(\\.|[^"\\])*"', '"\1":"[redacted]"', 'g');
-  END IF;
+  out_text := regexp_replace(t, '(\\+")([^"\\]*licen[cs]e[_-]?key[^"\\]*)(\\+")(\s*:\s*)(\\+")(?:[^\\"]|\\[^"])*(\\+")', '\1\2\3\4\5[redacted]\6', 'gi');
+  out_text := regexp_replace(out_text, '"([^"\\]*licen[cs]e[_-]?key[^"\\]*)"\s*:\s*"(\\.|[^"\\])*"', '"\1":"[redacted]"', 'gi');
+  out_text := regexp_replace(out_text, '(licen[cs]e[_-]?key[^"\\]*\\*"\s*:\s*\\*")(?:[^\\"]|\\[^"])*$', '\1[redacted]', 'i');
   RETURN out_text;
 END;
 $$;
 
 -- audit_logs.details (text)
 UPDATE "public"."audit_logs"
-SET "details" = pg_temp.scrub_text("details", false)
+SET "details" = pg_temp.scrub_text("details")
 WHERE "details" ~* 'licen[cs]e[-_]?key'
-  AND pg_temp.scrub_text("details", false) IS DISTINCT FROM "details";
+  AND pg_temp.scrub_text("details") IS DISTINCT FROM "details";
 
 -- webhook_deliveries.payload (jsonb)
 UPDATE "public"."webhook_deliveries"
@@ -91,15 +125,15 @@ SET "payload" = regexp_replace("payload"::text, '"(licenceName)"\s*:\s*"(\\.|[^"
 WHERE "event" = 'license.seat_unassigned'
   AND "payload"::text ~ '"licenceName"\s*:\s*"(?!\[redacted\]")';
 
--- webhook_deliveries.response and .error (text): they can echo the payload
+-- webhook_deliveries.response and .error: diagnostics, replaced as a whole
 UPDATE "public"."webhook_deliveries"
-SET "response" = pg_temp.scrub_text("response", "event" = 'license.seat_unassigned')
+SET "response" = '[redacted]'
 WHERE "response" IS NOT NULL
-  AND ("response" ~* 'licen[cs]e[-_]?key' OR ("event" = 'license.seat_unassigned' AND "response" ~ '"licenceName"'))
-  AND pg_temp.scrub_text("response", "event" = 'license.seat_unassigned') IS DISTINCT FROM "response";
+  AND "response" <> '[redacted]'
+  AND ("response" ~* 'licen[cs]e[-_]?key' OR ("event" = 'license.seat_unassigned' AND "response" <> ''));
 
 UPDATE "public"."webhook_deliveries"
-SET "error" = pg_temp.scrub_text("error", "event" = 'license.seat_unassigned')
+SET "error" = '[redacted]'
 WHERE "error" IS NOT NULL
-  AND ("error" ~* 'licen[cs]e[-_]?key' OR ("event" = 'license.seat_unassigned' AND "error" ~ '"licenceName"'))
-  AND pg_temp.scrub_text("error", "event" = 'license.seat_unassigned') IS DISTINCT FROM "error";
+  AND "error" <> '[redacted]'
+  AND ("error" ~* 'licen[cs]e[-_]?key' OR ("event" = 'license.seat_unassigned' AND "error" <> ''));
