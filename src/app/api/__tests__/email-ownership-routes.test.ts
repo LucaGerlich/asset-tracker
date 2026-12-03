@@ -136,6 +136,7 @@ function asAdmin(email: string) {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.unstubAllEnvs();
+  mockPrisma.teamInvitation.updateMany.mockResolvedValue({ count: 1 } as never);
   vi.stubEnv("SUPER_ADMIN_EMAILS", `${RESERVED},${SECOND_RESERVED}`);
   vi.stubEnv("ALLOW_PUBLIC_SIGNUP", "true");
   asAdmin("admin@example.com");
@@ -470,7 +471,7 @@ describe("POST /api/team/invite/[token]", () => {
     expect(status).toBe(403);
     expect(body.code).toBe("not_super_admin");
     expect(mockPrisma.user.create).not.toHaveBeenCalled();
-    expect(mockPrisma.teamInvitation.update).not.toHaveBeenCalled();
+    expect(mockPrisma.teamInvitation.updateMany).not.toHaveBeenCalled();
   });
 
   it("returns 409 when a case-variant of the address is already in use", async () => {

@@ -105,6 +105,7 @@ beforeEach(() => {
     invitation({}) as never,
   );
   mockFindUser.mockResolvedValue(null);
+  mockPrisma.teamInvitation.updateMany.mockResolvedValue({ count: 1 } as never);
   mockGetSession.mockResolvedValue(null);
 });
 
@@ -121,7 +122,7 @@ describe("invitation status validation", () => {
       expect(httpStatus).toBe(410);
       expect(mockPrisma.user.create).not.toHaveBeenCalled();
       expect(mockPrisma.user.update).not.toHaveBeenCalled();
-      expect(mockPrisma.teamInvitation.update).not.toHaveBeenCalled();
+      expect(mockPrisma.teamInvitation.updateMany).not.toHaveBeenCalled();
     },
   );
 
@@ -159,7 +160,7 @@ describe("invitation status validation", () => {
     expect(mockPrisma.user.create).not.toHaveBeenCalled();
     expect(mockPrisma.user.update).not.toHaveBeenCalled();
     expect(mockPrisma.userRole.upsert).not.toHaveBeenCalled();
-    expect(mockPrisma.teamInvitation.update).not.toHaveBeenCalled();
+    expect(mockPrisma.teamInvitation.updateMany).not.toHaveBeenCalled();
   });
 
   it("rejects such an invitation on lookup too", async () => {
@@ -245,7 +246,7 @@ describe("invitation status validation", () => {
         expect(status).toBe(403);
         expect(mockPrisma.user.create).not.toHaveBeenCalled();
         expect(mockPrisma.user.update).not.toHaveBeenCalled();
-        expect(mockPrisma.teamInvitation.update).not.toHaveBeenCalled();
+        expect(mockPrisma.teamInvitation.updateMany).not.toHaveBeenCalled();
       },
     );
 
@@ -299,7 +300,7 @@ describe("accepting as an existing user", () => {
     expect(mockPrisma.user.update).not.toHaveBeenCalled();
     expect(mockPrisma.userRole.deleteMany).not.toHaveBeenCalled();
     expect(mockPrisma.userRole.upsert).not.toHaveBeenCalled();
-    expect(mockPrisma.teamInvitation.update).not.toHaveBeenCalled();
+    expect(mockPrisma.teamInvitation.updateMany).not.toHaveBeenCalled();
     expect(mockAudit).not.toHaveBeenCalled();
   });
 
@@ -370,7 +371,66 @@ describe("accepting as an existing user", () => {
     expect(mockCheckUserLimit).toHaveBeenCalledWith(INVITE_ORG);
     expect(mockPrisma.user.update).not.toHaveBeenCalled();
     expect(mockPrisma.userRole.deleteMany).not.toHaveBeenCalled();
-    expect(mockPrisma.teamInvitation.update).not.toHaveBeenCalled();
+    expect(mockPrisma.teamInvitation.updateMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("double submit", () => {
+  const newUserBody = {
+    firstname: "New",
+    lastname: "Person",
+    password: "SecurePass123!",
+  };
+
+  it("claims the pending invitation conditionally and records the acceptance", async () => {
+    existingUserIn(INVITE_ORG);
+    signedInAs(INVITEE_EMAIL);
+
+    await accept();
+
+    expect(mockPrisma.teamInvitation.updateMany).toHaveBeenCalledWith({
+      where: { id: "invitation-uuid-1", status: "pending" },
+      data: { status: "accepted", acceptedAt: expect.any(Date) },
+    });
+  });
+
+  it("treats an already claimed invitation as used and writes nothing else (existing user)", async () => {
+    existingUserIn(null);
+    signedInAs(INVITEE_EMAIL);
+    mockPrisma.teamInvitation.updateMany.mockResolvedValue({
+      count: 0,
+    } as never);
+
+    const { status } = await parseResponse(await accept());
+
+    expect(status).toBe(410);
+    expect(mockPrisma.user.update).not.toHaveBeenCalled();
+    expect(mockPrisma.userRole.upsert).not.toHaveBeenCalled();
+    expect(mockAudit).not.toHaveBeenCalled();
+  });
+
+  it("treats an already claimed invitation as used and creates no user (new user)", async () => {
+    mockPrisma.teamInvitation.updateMany.mockResolvedValue({
+      count: 0,
+    } as never);
+
+    const { status } = await parseResponse(await accept(newUserBody));
+
+    expect(status).toBe(410);
+    expect(mockPrisma.user.create).not.toHaveBeenCalled();
+    expect(mockAudit).not.toHaveBeenCalled();
+  });
+
+  it("gives the invitation back when creating the new user fails", async () => {
+    mockPrisma.user.create.mockRejectedValue(new Error("db down"));
+
+    const { status } = await parseResponse(await accept(newUserBody));
+
+    expect(status).toBe(500);
+    expect(mockPrisma.teamInvitation.updateMany).toHaveBeenLastCalledWith({
+      where: { id: "invitation-uuid-1", status: "accepted" },
+      data: { status: "pending", acceptedAt: null },
+    });
   });
 });
 
@@ -433,6 +493,6 @@ describe("accepting as a new user", () => {
     expect(status).toBe(403);
     expect(mockCheckUserLimit).toHaveBeenCalledWith(INVITE_ORG);
     expect(mockPrisma.user.create).not.toHaveBeenCalled();
-    expect(mockPrisma.teamInvitation.update).not.toHaveBeenCalled();
+    expect(mockPrisma.teamInvitation.updateMany).not.toHaveBeenCalled();
   });
 });

@@ -222,7 +222,7 @@ export async function PUT(request: NextRequest) {
       );
     }
 
-    const updated = await prisma.teamInvitation.update({
+    const { token: _token, ...updated } = await prisma.teamInvitation.update({
       where: { id },
       data: { status },
     });
@@ -265,7 +265,15 @@ export async function GET() {
       orderBy: {
         createdAt: "desc",
       },
-      include: {
+      // The token is never listed: it only travels in the invitation email.
+      select: {
+        id: true,
+        email: true,
+        status: true,
+        roleId: true,
+        expiresAt: true,
+        acceptedAt: true,
+        createdAt: true,
         inviter: { select: { firstname: true, lastname: true } },
         role: { select: { name: true } },
       },

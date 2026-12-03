@@ -30,6 +30,25 @@ const UNAVAILABLE_MESSAGES: Record<string, string> = {
   cancelled: "Invitation was cancelled",
 };
 
+const ALREADY_USED_RESPONSE = {
+  error: UNAVAILABLE_MESSAGES.accepted,
+};
+
+/**
+ * Take the invitation: only one caller can move it from pending to accepted,
+ * so a double submit cannot accept it twice.
+ */
+async function claimInvitation(
+  db: Pick<typeof prisma, "teamInvitation">,
+  invitationId: string,
+): Promise<boolean> {
+  const { count } = await db.teamInvitation.updateMany({
+    where: { id: invitationId, status: "pending" },
+    data: { status: "accepted", acceptedAt: new Date() },
+  });
+  return count > 0;
+}
+
 async function findAndValidateInvitation(token: string) {
   const invitation = await prisma.teamInvitation.findUnique({
     where: { token },
@@ -191,7 +210,9 @@ export async function POST(
         }
       }
 
-      await prisma.$transaction(async (tx) => {
+      const claimed = await prisma.$transaction(async (tx) => {
+        if (!(await claimInvitation(tx, invitation.id))) return false;
+
         if (joinsOrganization) {
           // A user without an organisation starts clean: permissions are the
           // union of all of a user's roles, so leftover roles must not carry
@@ -226,7 +247,11 @@ export async function POST(
             update: {},
           });
         }
+        return true;
       });
+      if (!claimed) {
+        return NextResponse.json(ALREADY_USED_RESPONSE, { status: 410 });
+      }
     } else {
       if (!firstname || !lastname || !password) {
         return NextResponse.json(
@@ -259,46 +284,50 @@ export async function POST(
         );
       }
 
-      // Create new user without a password column write — setUserPassword handles
-      // both user.password and accounts.password atomically right after creation.
-      const newUser = await prisma.user.create({
-        data: {
-          firstname,
-          lastname,
-          email,
-          username: email,
-          isadmin: false,
-          canrequest: true,
-          organizationId: invitation.organization.id,
-          creation_date: new Date(),
-        },
-      });
+      if (!(await claimInvitation(prisma, invitation.id))) {
+        return NextResponse.json(ALREADY_USED_RESPONSE, { status: 410 });
+      }
 
-      acceptedUserId = newUser.userid;
-
-      // Set credential password (writes to user.password + accounts.password upsert)
-      await setUserPassword(newUser.userid, password);
-
-      // Assign role if specified
-      if (invitation.role) {
-        await prisma.userRole.create({
+      try {
+        // Create new user without a password column write — setUserPassword handles
+        // both user.password and accounts.password atomically right after creation.
+        const newUser = await prisma.user.create({
           data: {
-            userId: newUser.userid,
-            roleId: invitation.role.id,
-            grantedBy: invitation.invitedBy,
+            firstname,
+            lastname,
+            email,
+            username: email,
+            isadmin: false,
+            canrequest: true,
+            organizationId: invitation.organization.id,
+            creation_date: new Date(),
           },
         });
+
+        acceptedUserId = newUser.userid;
+
+        // Set credential password (writes to user.password + accounts.password upsert)
+        await setUserPassword(newUser.userid, password);
+
+        // Assign role if specified
+        if (invitation.role) {
+          await prisma.userRole.create({
+            data: {
+              userId: newUser.userid,
+              roleId: invitation.role.id,
+              grantedBy: invitation.invitedBy,
+            },
+          });
+        }
+      } catch (creationError) {
+        // Give the invitation back so the person can try again.
+        await prisma.teamInvitation.updateMany({
+          where: { id: invitation.id, status: "accepted" },
+          data: { status: "pending", acceptedAt: null },
+        });
+        throw creationError;
       }
     }
-
-    // Mark invitation as accepted
-    await prisma.teamInvitation.update({
-      where: { id: invitation.id },
-      data: {
-        status: "accepted",
-        acceptedAt: new Date(),
-      },
-    });
 
     await createAuditLog({
       userId: acceptedUserId,

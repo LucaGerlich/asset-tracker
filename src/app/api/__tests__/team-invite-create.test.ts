@@ -19,7 +19,7 @@ vi.mock("@/lib/tenant-limits", () => ({
   checkUserLimit: vi.fn().mockResolvedValue({ allowed: true, max: -1 }),
 }));
 
-import { POST, PUT } from "@/app/api/team/invite/route";
+import { GET, POST, PUT } from "@/app/api/team/invite/route";
 import prisma from "@/lib/prisma";
 import { createAuditLog } from "@/lib/audit-log";
 
@@ -188,5 +188,57 @@ describe("audit entries", () => {
         details: { event: "cancelled", invitationId: "invitation-uuid-1" },
       }),
     );
+  });
+});
+
+describe("token exposure", () => {
+  it("lists invitations without selecting the token", async () => {
+    mockPrisma.teamInvitation.findMany.mockResolvedValue([
+      { id: "invitation-uuid-1", email: "a@example.com" },
+    ] as never);
+
+    const { status, body } = await parseResponse<Record<string, unknown>[]>(
+      await GET(),
+    );
+
+    expect(status).toBe(200);
+    const [args] = mockPrisma.teamInvitation.findMany.mock.calls[0] as [
+      { select: Record<string, unknown>; include?: unknown },
+    ];
+    expect(args.select).not.toHaveProperty("token");
+    expect(args.select).toMatchObject({
+      id: true,
+      email: true,
+      status: true,
+      roleId: true,
+      expiresAt: true,
+      acceptedAt: true,
+      createdAt: true,
+    });
+    expect(args.include).toBeUndefined();
+    expect(body[0]).not.toHaveProperty("token");
+  });
+
+  it("does not return the token when an invitation is cancelled", async () => {
+    mockPrisma.teamInvitation.findFirst.mockResolvedValue({
+      id: "invitation-uuid-1",
+      status: "pending",
+    } as never);
+    mockPrisma.teamInvitation.update.mockResolvedValue({
+      id: "invitation-uuid-1",
+      status: "cancelled",
+      token: "secret-token",
+    } as never);
+
+    const { body } = await parseResponse<Record<string, unknown>>(
+      await PUT(
+        createMockRequest("/api/team/invite", {
+          method: "PUT",
+          body: { id: "invitation-uuid-1", status: "cancelled" },
+        }),
+      ),
+    );
+
+    expect(body).not.toHaveProperty("token");
   });
 });
