@@ -96,6 +96,8 @@ export async function proxy(req: NextRequest) {
     "/offline",
     "/invite",
     "/suspended",
+    "/mfa-verify",
+    "/set-password",
   ];
   const isPublicRoute = publicRoutes.some(
     (r) => pathname === r || pathname.startsWith(r + "/"),
