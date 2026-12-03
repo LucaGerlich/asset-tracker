@@ -92,14 +92,13 @@ Complete guide for deploying Asset Tracker to production. Covers VPS (Docker), V
 
 ### Optional — Integrations
 
-| Variable                                                   | Description                                   |
-| ---------------------------------------------------------- | --------------------------------------------- |
-| `FRESHDESK_DOMAIN`                                         | Freshdesk subdomain                           |
-| `FRESHDESK_API_KEY`                                        | Freshdesk API key                             |
-| `UPSTASH_REDIS_REST_URL`                                   | Upstash Redis URL (distributed rate limiting) |
-| `UPSTASH_REDIS_REST_TOKEN`                                 | Upstash Redis token                           |
-| `STORAGE_PROVIDER`                                         | `local` or `s3`                               |
-| `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | S3-compatible storage                         |
+| Variable                                                   | Description                                     |
+| ---------------------------------------------------------- | ----------------------------------------------- |
+| `FRESHDESK_DOMAIN`                                         | Freshdesk subdomain                             |
+| `FRESHDESK_API_KEY`                                        | Freshdesk API key                               |
+| `TRUSTED_PROXY_HOPS`                                       | Reverse proxies in front of the app (default 1) |
+| `STORAGE_PROVIDER`                                         | `local` or `s3`                                 |
+| `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | S3-compatible storage                           |
 
 ### Optional — Monitoring
 
@@ -108,13 +107,28 @@ Complete guide for deploying Asset Tracker to production. Covers VPS (Docker), V
 | `SENTRY_DSN`        | Sentry DSN for error tracking                   |
 | `SENTRY_AUTH_TOKEN` | Sentry auth token (build-time, for source maps) |
 
+### Client address behind a reverse proxy
+
+Rate limits, sign-in limits and audit entries use the client address from the
+`X-Forwarded-For` header, counted from the right. `TRUSTED_PROXY_HOPS` is the
+number of proxies in front of the app that append to that header; the entry that
+many places from the end is used. The default of 1 fits a single nginx or Caddy
+(or Vercel) in front of the app. Use 2 when another proxy or CDN sits in front
+of nginx, and 0 to ignore the header entirely (every client then shares one
+rate-limit bucket). Entries a client adds at the front are ignored.
+
+A request whose address resolves to `unknown` (no forwarding header, a chain
+shorter than the setting, or the setting 0) shares one rate-limit bucket with
+all other such requests, so `TRUSTED_PROXY_HOPS` has to match the real number of
+proxies in front of the app.
+
 ### Feature Flags
 
 All enabled by default unless noted. Set to `false` to disable.
 
 | Variable                      | Default | Description                         |
 | ----------------------------- | ------- | ----------------------------------- |
-| `FEATURE_RATE_LIMITING`       | `true`  | API rate limiting                   |
+| `FEATURE_RATE_LIMITING`       | `true`  | API rate limiting (PostgreSQL)      |
 | `FEATURE_ACCOUNT_LOCKOUT`     | `true`  | Lock after 5 failed logins (15 min) |
 | `FEATURE_SESSION_TIMEOUT`     | `true`  | 30 min inactivity timeout           |
 | `FEATURE_AUDIT_LOGGING`       | `true`  | Security event logging              |
@@ -416,6 +430,8 @@ server {
         proxy_set_header Connection 'upgrade';
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
+        # Appends the client address; with one proxy hop (the default of
+        # TRUSTED_PROXY_HOPS) the last entry is the client.
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_cache_bypass $http_upgrade;

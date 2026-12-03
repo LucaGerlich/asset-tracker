@@ -1,7 +1,12 @@
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
-import { hasPermission, hasAnyPermission, type Permission } from "./rbac";
+import {
+  hasPermission,
+  hasAnyPermission,
+  getUserPermissions,
+  type Permission,
+} from "./rbac";
 import prisma from "./prisma";
 import { validateApiKey } from "./api-keys";
 import { resolveOrgStatus, type OrgStatus } from "./org-suspension";
@@ -149,6 +154,25 @@ export async function getAuthUser(): Promise<AuthUser> {
   };
 }
 
+/**
+ * Refuse API-key callers on endpoints that carry no permission a key scope
+ * could name. Session callers pass unchanged.
+ */
+export function rejectApiKey(user: AuthUser): void {
+  if (user.apiKeyId !== undefined) {
+    throw new ForbiddenError(
+      "api_key_scope",
+      "API keys cannot access this endpoint",
+    );
+  }
+}
+
+// API keys never act as an administrator, whatever their owner is; row
+// visibility checks keep using `isAdmin`.
+export function isAdminActor(user: AuthUser): boolean {
+  return user.apiKeyId === undefined && user.isAdmin === true;
+}
+
 /** Block every access for a locked-out org (past grace, or deactivated). */
 export function assertOrgNotLocked(user: AuthUser): void {
   if (user.orgStatus === "locked_out") {
@@ -162,6 +186,7 @@ export function assertOrgNotLocked(user: AuthUser): void {
  */
 export async function requireApiAuth(): Promise<AuthUser> {
   const user = await getAuthUser();
+  rejectApiKey(user);
   assertOrgNotLocked(user);
   return user;
 }
@@ -235,6 +260,7 @@ export async function requireSuperAdmin(): Promise<AuthUser> {
  */
 export async function requireApiCanRequest(): Promise<AuthUser> {
   const user = await getAuthUser();
+  rejectApiKey(user);
   assertOrgNotLocked(user);
 
   if (!user.canRequest && !user.isAdmin) {
@@ -263,8 +289,13 @@ export async function requirePermission(
   assertOrgNotLocked(user);
 
   if (user.apiKeyScopes !== undefined) {
-    const hasScope = permissions.some((p) => user.apiKeyScopes!.includes(p));
-    if (!hasScope) {
+    // A key can never exceed its owner: the scope must be granted to the key
+    // and still be held by the owner today.
+    const scopes = user.apiKeyScopes;
+    const scoped = permissions.filter((p) => scopes.includes(p));
+    const ownerPermissions =
+      scoped.length > 0 ? await getUserPermissions(user.id) : new Set();
+    if (!scoped.some((p) => ownerPermissions.has(p))) {
       throw new ForbiddenError("api_key_scope", "API key lacks required scope");
     }
     return user;

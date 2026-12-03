@@ -249,6 +249,7 @@ excluded from `tsconfig` and CI, and was last touched on 2026-06-01 (three commi
 4. **CSP `'unsafe-eval'`** in `proxy.ts`. Identify the dependency that needs it and
    scope or remove.
 5. **`getClientIP` trusts `x-forwarded-for` unconditionally** (`lib/rate-limit.ts`).
+   _Resolved in 0.17.0: the client address is derived from `TRUSTED_PROXY_HOPS`._
    On Vercel prefer the platform header; self-hosted needs a trusted-proxy setting.
 6. **Sentry `beforeSend`** scrubbing absent in all three configs (relies on
    `sendDefaultPii:false` only).
@@ -479,7 +480,8 @@ heuristic (item 74). File:line references are from the tree at the end of Phase 
     the race against the owner. _Recommended:_ require a one-time `SETUP_TOKEN` env value
     (or drop the HTTP route and keep `scripts/create-admin.mjs`); when
     `SUPER_ADMIN_EMAILS` is set, accept only a listed address.
-56. **Per-IP rate limit trusts `x-forwarded-for`; register answers reveal accounts
+56. _Header trust resolved in 0.17.0 (`TRUSTED_PROXY_HOPS`); the register answer is
+    still open._ **Per-IP rate limit trusts `x-forwarded-for`; register answers reveal accounts
     (medium)** (`lib/rate-limit.ts:200`, same as item 5; `api/auth/register/route.ts:95`,
     `:115`). A caller who rotates a spoofed header gets a fresh bucket for login,
     register and every other limiter. Register answers 409 "Username/Email is already
@@ -679,6 +681,8 @@ heuristic (item 74). File:line references are from the tree at the end of Phase 
 ### Found by the final whole-branch review (fixed items are in CHANGELOG 0.14.0)
 
 76. **Admin and super-admin guards ignore API-key scopes (medium)**
+    _Resolved in 0.17.0: API keys are refused on admin and permission-less endpoints
+    and limited to their scopes and their owner's permissions elsewhere._
     (`lib/api-auth.ts`: `requireApiAdmin`, `requireSuperAdmin`, `requireApiAuth` and
     `requireApiCanRequest` never read `apiKeyScopes`; only `requirePermission` does). An
     API key limited to `asset:view` that belongs to an admin (or a super-admin) can call
