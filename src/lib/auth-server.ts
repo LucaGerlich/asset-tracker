@@ -18,6 +18,7 @@ import prisma from "@/lib/prisma";
 import bcrypt from "bcryptjs";
 import { logger } from "@/lib/logger";
 import {
+  formatLockoutMessage,
   isAccountLocked,
   recordFailedAttempt,
   recordSuccessfulLogin,
@@ -31,7 +32,10 @@ import { checkRateLimit } from "@/lib/rate-limit";
 import { resolveSsoUserData } from "@/lib/sso-provisioning";
 import { USER_ADDITIONAL_FIELDS } from "@/lib/auth-user-fields";
 import { getTrustedProviders } from "@/lib/auth-trusted-providers";
-import { findUserByLoginIdentifier } from "@/lib/login-identifier";
+import {
+  findUserByLoginIdentifier,
+  lockoutKeyFor,
+} from "@/lib/login-identifier";
 import { isValidUsername, USERNAME_AT_SIGN_MESSAGE } from "@/lib/username";
 import { parseDeviceName, parseBrowser } from "@/lib/session-tracking";
 import {
@@ -382,7 +386,9 @@ export const auth = betterAuth({
       // Block BetterAuth's built-in sign-up — all registration must go through
       // /api/auth/register which enforces org creation and rate limiting.
       if (ctx.path === "/sign-up/email") {
-        throw new Error("Registration is not available via this endpoint");
+        throw new APIError("FORBIDDEN", {
+          message: "Registration is not available via this endpoint",
+        });
       }
 
       // A username containing "@" could shadow another user's email at login.
@@ -409,7 +415,9 @@ export const auth = betterAuth({
       if (turnstileSecret) {
         const turnstileToken = ctx.headers?.get("x-turnstile-token") || "";
         if (!turnstileToken) {
-          throw new Error("CAPTCHA verification required");
+          throw new APIError("FORBIDDEN", {
+            message: "CAPTCHA verification required",
+          });
         }
 
         const ip =
@@ -436,7 +444,9 @@ export const auth = betterAuth({
             identifier: rawIdentifier,
             ip: ip || "unknown",
           });
-          throw new Error("CAPTCHA verification failed");
+          throw new APIError("FORBIDDEN", {
+            message: "CAPTCHA verification failed",
+          });
         }
       }
 
@@ -450,7 +460,9 @@ export const auth = betterAuth({
         windowMs: 15 * 60 * 1000,
       });
       if (!rl.success) {
-        throw new Error("Too many login attempts. Please try again later.");
+        throw new APIError("TOO_MANY_REQUESTS", {
+          message: "Too many login attempts. Please try again later.",
+        });
       }
 
       // Look up user by email OR username
@@ -462,19 +474,21 @@ export const auth = betterAuth({
         isActive: true,
       });
 
-      // Use canonical email for lockout tracking (consistent key)
-      const lockoutKey = user?.email ?? rawIdentifier;
+      // One key per account, whatever spelling was typed
+      const lockoutKey = lockoutKeyFor(rawIdentifier, user);
 
       const lockStatus = await isAccountLocked(lockoutKey);
       if (lockStatus.locked) {
         logger.securityEvent("Login attempt on locked account", {
           identifier: lockoutKey,
         });
-        throw new Error("Invalid credentials");
+        throw new APIError("TOO_MANY_REQUESTS", {
+          message: formatLockoutMessage(lockStatus.remainingMs ?? 0),
+        });
       }
 
       if (user && !user.isActive) {
-        throw new Error("Invalid credentials");
+        throw new APIError("UNAUTHORIZED", { message: "Invalid credentials" });
       }
 
       // If user was found by username, rewrite email so BetterAuth can find them
@@ -491,7 +505,9 @@ export const auth = betterAuth({
 
         if (!ldapResult.success) {
           // Don't record here — after hook handles all failed attempt tracking
-          throw new Error("Invalid credentials");
+          throw new APIError("UNAUTHORIZED", {
+            message: "Invalid credentials",
+          });
         }
 
         // LDAP auth succeeded — sync password hash so BetterAuth can verify
@@ -553,13 +569,13 @@ export const auth = betterAuth({
       // Check if login succeeded (session cookie was set)
       const setCookie = ctx.context.responseHeaders?.get("set-cookie");
       if (setCookie) {
-        await recordSuccessfulLogin(identifier);
-
         const user = await findUserByLoginIdentifier(identifier, {
           userid: true,
+          email: true,
           username: true,
           twoFactorEnabled: true,
         });
+        await recordSuccessfulLogin(lockoutKeyFor(identifier, user));
 
         // This hook runs before the twoFactor plugin's. For a 2FA user the
         // plugin deletes the session created here and answers with
@@ -626,7 +642,10 @@ export const auth = betterAuth({
         }
       } else {
         // Login failed — single place for recording failed attempts
-        await recordFailedAttempt(identifier);
+        const failedUser = await findUserByLoginIdentifier(identifier, {
+          email: true,
+        });
+        await recordFailedAttempt(lockoutKeyFor(identifier, failedUser));
 
         // Record failed attempt for suspicious activity detection (IP-based)
         const failedIp =
