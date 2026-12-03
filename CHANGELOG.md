@@ -26,6 +26,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   account locks.
 - New organizations start with a default label template.
 
+### Fixed
+
+- The components list no longer fails when its data comes from the cache.
+
 ### Changed
 
 - The navigation shows entries by permission, so a role such as Asset Manager

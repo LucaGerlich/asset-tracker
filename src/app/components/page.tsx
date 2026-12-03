@@ -31,9 +31,12 @@ export default async function Page() {
       item.purchasePrice !== null && item.purchasePrice !== undefined
         ? Number(item.purchasePrice)
         : null,
-    purchaseDate: item.purchaseDate ? item.purchaseDate.toISOString() : null,
-    createdAt: item.createdAt ? item.createdAt.toISOString() : null,
-    updatedAt: item.updatedAt ? item.updatedAt.toISOString() : null,
+    // Rows read from the cache carry their dates as strings, fresh rows as Date.
+    purchaseDate: item.purchaseDate
+      ? new Date(item.purchaseDate).toISOString()
+      : null,
+    createdAt: item.createdAt ? new Date(item.createdAt).toISOString() : null,
+    updatedAt: item.updatedAt ? new Date(item.updatedAt).toISOString() : null,
   }));
 
   return (
