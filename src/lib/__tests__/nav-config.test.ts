@@ -85,6 +85,10 @@ describe("filterSectionsForUser", () => {
     expect(visible).toContain("Approvals");
   });
 
+  it("hides Reservations from a user without the reservation permission", () => {
+    expect(labels(access(false, ["asset:view"]))).not.toContain("Reservations");
+  });
+
   it("shows an admin every entry", () => {
     const all = navSections.flatMap((section) =>
       section.items.map((item) => item.label),

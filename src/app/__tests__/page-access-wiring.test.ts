@@ -2,6 +2,8 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
+// This test asserts on source text only: a page that loads its data through a
+// child component, or a page missing from the table below, is not caught.
 // No test in this repo renders a page.tsx, so the wiring is asserted on the
 // source text: the guard must run before the first data load.
 type Row = { file: string; guard: string };

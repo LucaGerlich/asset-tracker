@@ -164,7 +164,12 @@ export const navSections: NavSection[] = [
         icon: SearchCheck,
         permission: "audit_campaign:view",
       },
-      { label: "Reservations", href: "/reservations", icon: CalendarDays },
+      {
+        label: "Reservations",
+        href: "/reservations",
+        icon: CalendarDays,
+        permission: "reservation:view",
+      },
       {
         label: "Approvals",
         href: "/approvals",
