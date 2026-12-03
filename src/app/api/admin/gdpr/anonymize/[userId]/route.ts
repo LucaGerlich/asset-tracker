@@ -9,6 +9,7 @@ import { apiErrorResponse } from "@/lib/errors";
 import { createAuditLog, AUDIT_ACTIONS } from "@/lib/audit-log";
 import { randomUUID } from "crypto";
 import { logger } from "@/lib/logger";
+import { recordSuccessfulLogin } from "@/lib/account-lockout";
 import { getOrganizationContext } from "@/lib/organization-context";
 
 interface RouteParams {
@@ -83,7 +84,20 @@ export async function POST(req: Request, { params }: RouteParams) {
           lastname: "User",
           email: anonymizedEmail,
           username: null,
+          // End the account: it can no longer sign in by any route.
+          isActive: false,
+          password: null,
+          twoFactorEnabled: false,
         },
+      });
+
+      await tx.sessions.deleteMany({ where: { userId } });
+      await tx.accounts.deleteMany({ where: { userId } });
+      await tx.userRole.deleteMany({ where: { userId } });
+      await tx.twoFactor.deleteMany({ where: { userId } });
+      await tx.apiKey.updateMany({
+        where: { userId },
+        data: { isActive: false },
       });
 
       // 2. Delete user preferences
@@ -141,6 +155,22 @@ export async function POST(req: Request, { params }: RouteParams) {
         });
       }
     });
+
+    // Lockout rows live in a raw-SQL table outside the Prisma models, so they
+    // are cleared right after the transaction. They are keyed by the sign-in
+    // identifier the user typed, so clear every spelling of the old address
+    // and the old username.
+    const lockoutKeys = new Set(
+      [
+        targetUser.email,
+        targetUser.email?.toLowerCase(),
+        targetUser.username,
+        targetUser.username?.toLowerCase(),
+      ].filter((key): key is string => Boolean(key)),
+    );
+    await Promise.all(
+      [...lockoutKeys].map((key) => recordSuccessfulLogin(key)),
+    );
 
     // Create an audit log entry for the anonymization action itself
     await createAuditLog({

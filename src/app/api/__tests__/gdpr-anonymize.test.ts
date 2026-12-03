@@ -1,0 +1,136 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { parseResponse } from "../../../../tests/setup/test-helpers";
+
+vi.mock("@/lib/prisma");
+vi.mock("@/lib/api-auth");
+vi.mock("@/lib/logger");
+vi.mock("@/lib/audit-log", () => ({
+  createAuditLog: vi.fn().mockResolvedValue(undefined),
+  AUDIT_ACTIONS: { DELETE: "DELETE" },
+}));
+vi.mock("@/lib/organization-context", () => ({
+  getOrganizationContext: vi.fn(),
+}));
+vi.mock("@/lib/account-lockout", () => ({
+  recordSuccessfulLogin: vi.fn().mockResolvedValue(undefined),
+}));
+
+import { POST } from "@/app/api/admin/gdpr/anonymize/[userId]/route";
+import prisma from "@/lib/prisma";
+import { requireApiAdmin } from "@/lib/api-auth";
+import { getOrganizationContext } from "@/lib/organization-context";
+import { recordSuccessfulLogin } from "@/lib/account-lockout";
+
+const mockPrisma = vi.mocked(prisma, true);
+
+const ADMIN_ID = "admin-uuid-001";
+const ADMIN_ORG = "org-uuid-001";
+const TARGET_ID = "target-uuid-1";
+
+function target(overrides: Record<string, unknown> = {}) {
+  return {
+    userid: TARGET_ID,
+    firstname: "Tina",
+    lastname: "Target",
+    email: "Tina@Example.com",
+    username: "tina",
+    isadmin: false,
+    organizationId: ADMIN_ORG,
+    ...overrides,
+  };
+}
+
+function anonymize(userId = TARGET_ID) {
+  return POST(new Request("http://localhost/api/admin/gdpr/anonymize/x"), {
+    params: Promise.resolve({ userId }),
+  });
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(requireApiAdmin).mockResolvedValue({
+    id: ADMIN_ID,
+    isAdmin: true,
+    organizationId: ADMIN_ORG,
+    orgStatus: "active",
+  });
+  vi.mocked(getOrganizationContext).mockResolvedValue({
+    organization: { id: ADMIN_ORG },
+  } as never);
+  mockPrisma.user.findUnique.mockResolvedValue(target() as never);
+  mockPrisma.audit_logs.findMany.mockResolvedValue([] as never);
+});
+
+describe("POST /api/admin/gdpr/anonymize/[userId]", () => {
+  it("ends the account: deactivates, clears credentials and removes sign-in material", async () => {
+    const { status } = await parseResponse(await anonymize());
+
+    expect(status).toBe(200);
+    expect(mockPrisma.user.update).toHaveBeenCalledWith({
+      where: { userid: TARGET_ID },
+      data: expect.objectContaining({
+        firstname: "[Deleted]",
+        lastname: "User",
+        username: null,
+        isActive: false,
+        password: null,
+        twoFactorEnabled: false,
+      }),
+    });
+    const where = { where: { userId: TARGET_ID } };
+    expect(mockPrisma.sessions.deleteMany).toHaveBeenCalledWith(where);
+    expect(mockPrisma.accounts.deleteMany).toHaveBeenCalledWith(where);
+    expect(mockPrisma.userRole.deleteMany).toHaveBeenCalledWith(where);
+    expect(mockPrisma.twoFactor.deleteMany).toHaveBeenCalledWith(where);
+    expect(mockPrisma.apiKey.updateMany).toHaveBeenCalledWith({
+      where: { userId: TARGET_ID },
+      data: { isActive: false },
+    });
+  });
+
+  it("clears lockout rows for the old address in every spelling and the old username", async () => {
+    await anonymize();
+
+    const keys = vi
+      .mocked(recordSuccessfulLogin)
+      .mock.calls.map(([key]) => key);
+    expect(keys).toEqual(
+      expect.arrayContaining(["Tina@Example.com", "tina@example.com", "tina"]),
+    );
+  });
+
+  it("refuses an admin target and writes nothing", async () => {
+    mockPrisma.user.findUnique.mockResolvedValue(
+      target({ isadmin: true }) as never,
+    );
+
+    const { status } = await parseResponse(await anonymize());
+
+    expect(status).toBe(400);
+    expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+    expect(mockPrisma.sessions.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it("refuses the caller's own account", async () => {
+    mockPrisma.user.findUnique.mockResolvedValue(
+      target({ userid: ADMIN_ID }) as never,
+    );
+
+    const { status } = await parseResponse(await anonymize(ADMIN_ID));
+
+    expect(status).toBe(400);
+    expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("refuses a target of another organisation with 404", async () => {
+    mockPrisma.user.findUnique.mockResolvedValue(
+      target({ organizationId: "other-org" }) as never,
+    );
+
+    const { status } = await parseResponse(await anonymize());
+
+    expect(status).toBe(404);
+    expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+    expect(mockPrisma.user.update).not.toHaveBeenCalled();
+  });
+});
