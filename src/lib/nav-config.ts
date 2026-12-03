@@ -1,6 +1,7 @@
 import {
   LayoutDashboard,
   Users,
+  User,
   UsersRound,
   Boxes,
   Puzzle,
@@ -37,13 +38,17 @@ import {
   ShoppingCart,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import type { Permission } from "@/lib/rbac";
 
 export interface NavItem {
   label: string;
   href: string;
   icon: LucideIcon;
   exact?: boolean;
+  /** Visible to admins only. Without this and `permission`, everyone sees it. */
   adminOnly?: boolean;
+  /** Visible to users holding this permission (and to admins). */
+  permission?: Permission;
 }
 
 export interface NavSection {
@@ -71,7 +76,12 @@ export const navSections: NavSection[] = [
     title: "Inventory",
     items: [
       { label: "Consumables", href: "/consumables", icon: ClipboardList },
-      { label: "Components", href: "/components", icon: Cpu, adminOnly: true },
+      {
+        label: "Components",
+        href: "/components",
+        icon: Cpu,
+        permission: "component:view",
+      },
       { label: "Licences", href: "/licences", icon: BadgeCheck },
       {
         label: "Manufacturers",
@@ -145,25 +155,35 @@ export const navSections: NavSection[] = [
         label: "Maintenance",
         href: "/maintenance",
         icon: Wrench,
-        adminOnly: true,
+        permission: "asset:edit",
       },
-      { label: "Kits", href: "/kits", icon: Package, adminOnly: true },
-      { label: "Audits", href: "/audits", icon: SearchCheck, adminOnly: true },
+      { label: "Kits", href: "/kits", icon: Package, permission: "kit:view" },
+      {
+        label: "Audits",
+        href: "/audits",
+        icon: SearchCheck,
+        permission: "audit_campaign:view",
+      },
       { label: "Reservations", href: "/reservations", icon: CalendarDays },
       {
         label: "Approvals",
         href: "/approvals",
         icon: ClipboardCheck,
-        adminOnly: true,
+        permission: "reservation:view",
       },
       {
         label: "Procurement",
         href: "/procurement",
         icon: ShoppingCart,
-        adminOnly: true,
+        permission: "procurement:view",
       },
       { label: "QR Scanner", href: "/scanner", icon: QrCode },
-      { label: "Import", href: "/import", icon: Upload, adminOnly: true },
+      {
+        label: "Import",
+        href: "/import",
+        icon: Upload,
+        permission: "import:execute",
+      },
       {
         label: "Duplicates",
         href: "/duplicates",
@@ -177,7 +197,12 @@ export const navSections: NavSection[] = [
     title: "Administration",
     collapsible: true,
     items: [
-      { label: "Reports", href: "/reports", icon: BarChart3, adminOnly: true },
+      {
+        label: "Reports",
+        href: "/reports",
+        icon: BarChart3,
+        permission: "report:view",
+      },
       {
         label: "TCO Analysis",
         href: "/tco",
@@ -190,12 +215,12 @@ export const navSections: NavSection[] = [
         icon: Zap,
         adminOnly: true,
       },
-      { label: "API Docs", href: "/api-docs", icon: FileJson, adminOnly: true },
+      { label: "API Docs", href: "/api-docs", icon: FileJson },
       {
         label: "Audit Logs",
         href: "/admin/audit-logs",
         icon: FileSearch,
-        adminOnly: true,
+        permission: "audit:view",
       },
       { label: "GDPR", href: "/admin/gdpr", icon: Shield, adminOnly: true },
       {
@@ -223,7 +248,7 @@ export const primaryNavItems: NavItem[] = [
     exact: true,
   },
   { label: "Assets", href: "/assets", icon: Boxes },
-  { label: "Users", href: "/user", icon: Users },
+  { label: "Users", href: "/user", icon: Users, adminOnly: true },
   { label: "Consumables", href: "/consumables", icon: Package },
 ];
 
@@ -234,18 +259,93 @@ export function isActivePath(pathname: string, href: string, exact = false) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
+export interface NavAccess {
+  isAdmin: boolean;
+  permissions: ReadonlySet<string>;
+}
+
+function isVisible(
+  rule: { adminOnly?: boolean; permission?: Permission },
+  access: NavAccess,
+): boolean {
+  if (access.isAdmin) return true;
+  if (rule.adminOnly) return false;
+  if (rule.permission) return access.permissions.has(rule.permission);
+  return true;
+}
+
+export function filterNavItemsForUser(
+  items: NavItem[],
+  access: NavAccess,
+): NavItem[] {
+  return items.filter((item) => isVisible(item, access));
+}
+
 export function filterSectionsForUser(
   sections: NavSection[],
-  isAdmin: boolean,
+  access: NavAccess,
 ): NavSection[] {
-  if (isAdmin) return sections;
+  if (access.isAdmin) return sections;
   return sections.reduce<NavSection[]>((acc, section) => {
-    if (!section.items.some((item) => item.adminOnly)) {
-      acc.push(section);
-      return acc;
-    }
-    const filtered = section.items.filter((item) => !item.adminOnly);
-    if (filtered.length > 0) acc.push({ ...section, items: filtered });
+    const items = filterNavItemsForUser(section.items, access);
+    if (items.length > 0) acc.push({ ...section, items });
     return acc;
   }, []);
+}
+
+export interface QuickCreateEntry {
+  label: string;
+  href: string;
+  icon: LucideIcon;
+  /** Permission to create the entity; without it the entry is admin-only. */
+  permission?: Permission;
+  /** Draws a separator above the entry. */
+  separated?: boolean;
+}
+
+export const quickCreateEntries: QuickCreateEntry[] = [
+  {
+    label: "New Asset",
+    href: "/assets/create",
+    icon: Boxes,
+    permission: "asset:create",
+  },
+  {
+    label: "New Accessory",
+    href: "/accessories/create",
+    icon: Puzzle,
+    permission: "accessory:create",
+  },
+  {
+    label: "New Consumable",
+    href: "/consumables/create",
+    icon: ClipboardList,
+    permission: "consumable:create",
+  },
+  {
+    label: "New Licence",
+    href: "/licences/create",
+    icon: BadgeCheck,
+    permission: "license:create",
+  },
+  {
+    label: "New User",
+    href: "/user/create",
+    icon: User,
+    permission: "user:create",
+    separated: true,
+  },
+  { label: "New Location", href: "/locations/create", icon: MapPin },
+];
+
+export function filterQuickCreateForUser(
+  entries: QuickCreateEntry[],
+  access: NavAccess,
+): QuickCreateEntry[] {
+  return entries.filter(
+    (entry) =>
+      access.isAdmin ||
+      (entry.permission !== undefined &&
+        access.permissions.has(entry.permission)),
+  );
 }

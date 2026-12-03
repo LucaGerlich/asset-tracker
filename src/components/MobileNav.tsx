@@ -21,18 +21,33 @@ import {
   primaryNavItems,
   isActivePath,
   filterSectionsForUser,
+  filterNavItemsForUser,
 } from "@/lib/nav-config";
 
-export default function MobileNav() {
+interface MobileNavProps {
+  permissions: string[];
+}
+
+export default function MobileNav({ permissions }: MobileNavProps) {
   const pathname = usePathname();
   const [sheetOpen, setSheetOpen] = useState(false);
   const { data: session, isPending } = useSession();
   const user = session?.user as SessionUser | undefined;
   const isAdmin = !!user?.isadmin;
 
+  const access = useMemo(
+    () => ({ isAdmin, permissions: new Set(permissions) }),
+    [isAdmin, permissions],
+  );
+
   const filteredSections = useMemo(
-    () => (isPending ? [] : filterSectionsForUser(navSections, isAdmin)),
-    [isAdmin, isPending],
+    () => (isPending ? [] : filterSectionsForUser(navSections, access)),
+    [access, isPending],
+  );
+
+  const visiblePrimaryItems = useMemo(
+    () => (isPending ? [] : filterNavItemsForUser(primaryNavItems, access)),
+    [access, isPending],
   );
 
   return (
@@ -41,7 +56,7 @@ export default function MobileNav() {
       aria-label="Mobile navigation"
     >
       <div className="flex items-center justify-around px-1">
-        {primaryNavItems.map((item) => {
+        {visiblePrimaryItems.map((item) => {
           const Icon = item.icon;
           const active = isActivePath(pathname, item.href, item.exact);
           return (
