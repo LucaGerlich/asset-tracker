@@ -37,6 +37,7 @@ import {
   requirePermission,
   requireWritableOrg,
   rejectApiKey,
+  isAdminActor,
 } from "@/lib/api-auth";
 import prisma from "@/lib/prisma";
 import { auth } from "@/lib/auth";
@@ -437,5 +438,22 @@ describe("session callers on the guards touched for API keys", () => {
     await requirePermission("asset:view");
     expect(mockHasPermission).toHaveBeenCalledWith("user-1", "asset:view");
     expect(mockGetUserPermissions).not.toHaveBeenCalled();
+  });
+});
+
+describe("isAdminActor", () => {
+  it("is true for an admin session", () => {
+    expect(isAdminActor({ isAdmin: true } as any)).toBe(true);
+  });
+
+  it("is false for a non-admin session", () => {
+    expect(isAdminActor({ isAdmin: false } as any)).toBe(false);
+    expect(isAdminActor({} as any)).toBe(false);
+  });
+
+  it("is false for the API key of an admin", () => {
+    expect(isAdminActor({ isAdmin: true, apiKeyId: "key-1" } as any)).toBe(
+      false,
+    );
   });
 });

@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import {
   requirePermission,
+  isAdminActor,
   requireNotDemoMode,
   requireWritableOrg,
 } from "@/lib/api-auth";
@@ -366,12 +367,12 @@ export async function POST(req: NextRequest) {
     // Imported users may only claim a reserved (super-admin) address when the
     // importer is a super-admin themselves. Resolved once, not per row.
     const callerIsSuperAdmin =
-      validatedInput.entityType === "user"
+      validatedInput.entityType === "user" && authUser.apiKeyId === undefined
         ? await isSuperAdmin(authUser)
         : false;
     // import:execute can be granted to a plain role; only an admin may mint
     // admins from the file.
-    const callerIsAdmin = authUser.isAdmin === true;
+    const callerIsAdmin = isAdminActor(authUser);
 
     // Process rows (in a real app, this would be done asynchronously)
     const errors: { row: number; error: string }[] = [];

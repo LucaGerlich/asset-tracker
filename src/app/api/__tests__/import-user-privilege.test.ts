@@ -40,10 +40,11 @@ const importUsers = (csv: string) => {
   );
 };
 
-const caller = (isAdmin: boolean) =>
+const caller = (isAdmin: boolean, apiKeyId?: string) =>
   vi.mocked(requirePermission).mockResolvedValue({
     id: "importer-uuid",
     isAdmin,
+    ...(apiKeyId ? { apiKeyId } : {}),
     organizationId: "org-uuid-001",
     orgStatus: "active",
   });
@@ -100,5 +101,13 @@ describe("POST /api/import user rows", () => {
     await importUsers(csv);
 
     expect(createdUsers().map((u) => u.isadmin)).toEqual([true, true, false]);
+  });
+
+  it("never creates admins when the importer is an API key of an admin", async () => {
+    caller(true, "key-1");
+
+    await importUsers(csv);
+
+    expect(createdUsers().map((u) => u.isadmin)).toEqual([false, false, false]);
   });
 });

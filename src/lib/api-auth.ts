@@ -167,6 +167,12 @@ export function rejectApiKey(user: AuthUser): void {
   }
 }
 
+// API keys never act as an administrator, whatever their owner is; row
+// visibility checks keep using `isAdmin`.
+export function isAdminActor(user: AuthUser): boolean {
+  return user.apiKeyId === undefined && user.isAdmin === true;
+}
+
 /** Block every access for a locked-out org (past grace, or deactivated). */
 export function assertOrgNotLocked(user: AuthUser): void {
   if (user.orgStatus === "locked_out") {

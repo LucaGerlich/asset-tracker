@@ -23,6 +23,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   server error.
 - Rate limiting and audit entries use a client address derived from trusted
   proxy hops instead of the first `X-Forwarded-For` value.
+- Creating an administrator, through the user form or an import, now requires an
+  administrator's own session.
+- Page requests ignore API keys, and the invitation list no longer contains
+  invitation tokens.
 
 ### Changed
 
