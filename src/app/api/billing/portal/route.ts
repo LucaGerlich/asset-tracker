@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getAuthUser } from "@/lib/api-auth";
+import { getAuthUser, rejectApiKey } from "@/lib/api-auth";
 import { apiErrorResponse, ForbiddenError } from "@/lib/errors";
 import { getStripe } from "@/lib/stripe";
 import prisma from "@/lib/prisma";
@@ -13,6 +13,7 @@ export async function POST(req: Request) {
     // getAuthUser (not requireApiAuth) on purpose: admins of a read-only or
     // locked-out organization must still be able to pay to reactivate it.
     const user = await getAuthUser();
+    rejectApiKey(user);
     if (!user.isAdmin) {
       throw new ForbiddenError("not_admin", "Admin access required");
     }

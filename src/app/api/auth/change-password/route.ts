@@ -4,7 +4,7 @@ import prisma from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { setUserPassword, verifyUserPassword } from "@/lib/auth-utils";
-import { getAuthUser, requireNotDemoMode } from "@/lib/api-auth";
+import { getAuthUser, requireNotDemoMode, rejectApiKey } from "@/lib/api-auth";
 import { apiErrorResponse, UnauthorizedError } from "@/lib/errors";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITIES } from "@/lib/audit-log";
@@ -45,6 +45,7 @@ export async function POST(req: NextRequest) {
     // getAuthUser (not requireApiAuth): a user of a suspended or read-only org
     // must still be able to change their own password.
     const user = await getAuthUser();
+    rejectApiKey(user);
     const userId = user.id!;
 
     // The current session token keeps this device signed in when other

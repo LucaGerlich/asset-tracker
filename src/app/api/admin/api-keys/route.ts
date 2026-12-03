@@ -9,7 +9,7 @@ import {
 import { apiErrorResponse } from "@/lib/errors";
 import { generateApiKey } from "@/lib/api-keys";
 import { logger } from "@/lib/logger";
-import { PERMISSIONS } from "@/lib/rbac";
+import { PERMISSIONS, getUserPermissions } from "@/lib/rbac";
 
 // Valid scopes = all RBAC permission keys
 const VALID_SCOPES = Object.keys(PERMISSIONS);
@@ -51,6 +51,18 @@ export async function POST(req: Request) {
     if (invalidScopes.length > 0) {
       return NextResponse.json(
         { error: `Invalid scopes: ${invalidScopes.join(", ")}` },
+        { status: 400 },
+      );
+    }
+
+    // A key can only carry permissions its creator holds today.
+    const creatorPermissions = await getUserPermissions(user.id!);
+    const notHeld = scopes.filter(
+      (s: string) => !creatorPermissions.has(s as keyof typeof PERMISSIONS),
+    );
+    if (notHeld.length > 0) {
+      return NextResponse.json(
+        { error: `Scopes you do not hold: ${notHeld.join(", ")}` },
         { status: 400 },
       );
     }
