@@ -12,9 +12,11 @@ import { isFeatureEnabled } from "@/lib/feature-flags";
 import { getSplitOrigins, resolveHostRoute } from "@/lib/host-routing";
 import { getLockedRedirect, shouldCheckOrgLock } from "@/lib/org-lock-redirect";
 import { isServiceWorkerPath } from "@/lib/service-worker-paths";
+import { getAnalyticsConfig } from "@/lib/analytics-config";
 
 // Env is fixed per process; the config is validated at startup (instrumentation).
 const splitOrigins = getSplitOrigins();
+const analyticsOrigin = getAnalyticsConfig()?.origin;
 
 function buildCspHeader(nonce: string): string {
   const directives = [
@@ -23,7 +25,7 @@ function buildCspHeader(nonce: string): string {
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https:",
     "font-src 'self' data:",
-    `connect-src 'self' https://*.sentry.io https://*.stripe.com https://*.basemaps.cartocdn.com https://*.cartocdn.com https://nominatim.openstreetmap.org https://analytics.711x.de https://challenges.cloudflare.com${process.env.NODE_ENV !== "production" ? " https://127.0.0.1:41951" : ""}`,
+    `connect-src 'self' https://*.sentry.io https://*.stripe.com https://*.basemaps.cartocdn.com https://*.cartocdn.com https://nominatim.openstreetmap.org${analyticsOrigin ? ` ${analyticsOrigin}` : ""} https://challenges.cloudflare.com${process.env.NODE_ENV !== "production" ? " https://127.0.0.1:41951" : ""}`,
     "worker-src 'self' blob:",
     "frame-src 'self' https://*.stripe.com https://challenges.cloudflare.com",
     "object-src 'none'",
