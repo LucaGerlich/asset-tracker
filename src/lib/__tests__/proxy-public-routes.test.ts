@@ -6,6 +6,12 @@ vi.mock("@/lib/org-lock-redirect", () => ({
   getLockedRedirect: vi.fn(async () => null),
 }));
 
+const checkRateLimitMock = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/rate-limit", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/rate-limit")>()),
+  checkRateLimit: checkRateLimitMock,
+}));
+
 import { proxy } from "@/proxy";
 
 describe("proxy public routes", () => {
@@ -59,5 +65,69 @@ describe("proxy Content-Security-Policy analytics source", () => {
       .find((directive) => directive.startsWith("connect-src"));
 
     expect(connectSrc).toContain("https://analytics.example");
+  });
+});
+
+describe("proxy client address", () => {
+  const forwardedClientIp = (res: Response) =>
+    res.headers.get("x-middleware-request-x-client-ip");
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    checkRateLimitMock.mockReset();
+  });
+
+  it("forwards the address from the trusted proxy hop as x-client-ip", async () => {
+    const res = await proxy(
+      new NextRequest("http://localhost/login", {
+        headers: { "x-forwarded-for": "6.6.6.6, 203.0.113.5" },
+      }),
+    );
+
+    expect(forwardedClientIp(res)).toBe("203.0.113.5");
+  });
+
+  it("overwrites an x-client-ip sent by the client", async () => {
+    const res = await proxy(
+      new NextRequest("http://localhost/login", {
+        headers: {
+          "x-client-ip": "9.9.9.9",
+          "x-forwarded-for": "203.0.113.5",
+        },
+      }),
+    );
+
+    expect(forwardedClientIp(res)).toBe("203.0.113.5");
+  });
+
+  it("removes a spoofed x-client-ip when no address can be resolved", async () => {
+    const res = await proxy(
+      new NextRequest("http://localhost/login", {
+        headers: { "x-client-ip": "9.9.9.9" },
+      }),
+    );
+
+    expect(forwardedClientIp(res)).toBe("unknown");
+  });
+
+  it("keys the rate limit on the resolved address, not the first entry", async () => {
+    checkRateLimitMock.mockResolvedValue({
+      success: true,
+      remaining: 99,
+      resetTime: Date.now() + 1000,
+      total: 100,
+    });
+
+    const res = await proxy(
+      new NextRequest("http://localhost/api/assets", {
+        headers: { "x-forwarded-for": "6.6.6.6, 203.0.113.5" },
+      }),
+    );
+
+    expect(checkRateLimitMock).toHaveBeenCalledWith(
+      "203.0.113.5:/api/assets",
+      expect.anything(),
+    );
+    expect(forwardedClientIp(res)).toBe("203.0.113.5");
   });
 });

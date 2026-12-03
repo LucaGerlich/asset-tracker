@@ -7,6 +7,7 @@ import { setUserPassword, verifyUserPassword } from "@/lib/auth-utils";
 import { getAuthUser, requireNotDemoMode, rejectApiKey } from "@/lib/api-auth";
 import { apiErrorResponse, UnauthorizedError } from "@/lib/errors";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { getClientIp } from "@/lib/client-ip";
 import { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITIES } from "@/lib/audit-log";
 import { queueEmail } from "@/lib/email";
 import { logger } from "@/lib/logger";
@@ -143,10 +144,7 @@ export async function POST(req: NextRequest) {
 
     // Optional notification email — fire-and-forget, queued via the existing pipeline
     if (sendNotificationEmail && user.email) {
-      const ip =
-        req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-        req.headers.get("x-real-ip") ||
-        "unknown";
+      const ip = getClientIp(req.headers);
       const userAgent = req.headers.get("user-agent") || "unknown";
       const subject = "Your Asset Tracker password was changed";
       const html = `

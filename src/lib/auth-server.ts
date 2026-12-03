@@ -17,6 +17,7 @@ import { createAuthMiddleware, APIError } from "better-auth/api";
 import prisma from "@/lib/prisma";
 import bcrypt from "bcryptjs";
 import { logger } from "@/lib/logger";
+import { getClientIp } from "@/lib/client-ip";
 import {
   formatLockoutMessage,
   isAccountLocked,
@@ -191,6 +192,10 @@ async function handleTwoFactorAfterHook(ctx: AuthHookContext) {
   }
 }
 
+function clientIpOf(headers: Headers | undefined): string {
+  return headers ? getClientIp(headers) : "unknown";
+}
+
 export const auth = betterAuth({
   appName: "AssetTracker",
   baseURL: process.env.BETTER_AUTH_URL || vercelOrigins[0],
@@ -362,6 +367,11 @@ export const auth = betterAuth({
   ],
 
   advanced: {
+    // BetterAuth's own address reads (sessions, its rate limiter) use the
+    // address the request proxy resolved, never the raw forwarding headers.
+    ipAddress: {
+      ipAddressHeaders: ["x-client-ip"],
+    },
     database: {
       generateId: () => crypto.randomUUID(),
     },
@@ -420,10 +430,8 @@ export const auth = betterAuth({
           });
         }
 
-        const ip =
-          ctx.headers?.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-          ctx.headers?.get("x-real-ip") ||
-          undefined;
+        const resolvedIp = clientIpOf(ctx.headers);
+        const ip = resolvedIp === "unknown" ? undefined : resolvedIp;
 
         const verifyRes = await fetch(
           "https://challenges.cloudflare.com/turnstile/v0/siteverify",
@@ -451,10 +459,7 @@ export const auth = betterAuth({
       }
 
       // Rate limit by IP
-      const ip =
-        ctx.headers?.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-        ctx.headers?.get("x-real-ip") ||
-        "127.0.0.1";
+      const ip = clientIpOf(ctx.headers);
       const rl = await checkRateLimit(`login:${ip}`, {
         maxRequests: 10,
         windowMs: 15 * 60 * 1000,
@@ -595,10 +600,7 @@ export const auth = betterAuth({
             },
           });
 
-          const ip =
-            ctx.headers?.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-            ctx.headers?.get("x-real-ip") ||
-            null;
+          const ip = clientIpOf(ctx.headers);
           const userAgent = ctx.headers?.get("user-agent") || null;
           await enrichLatestSession(user.userid, userAgent);
 
@@ -648,10 +650,7 @@ export const auth = betterAuth({
         await recordFailedAttempt(lockoutKeyFor(identifier, failedUser));
 
         // Record failed attempt for suspicious activity detection (IP-based)
-        const failedIp =
-          ctx.headers?.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-          ctx.headers?.get("x-real-ip") ||
-          "unknown";
+        const failedIp = clientIpOf(ctx.headers);
         const failedUa = ctx.headers?.get("user-agent") || "unknown";
         recordLoginAttempt(null, failedIp, failedUa, false);
       }

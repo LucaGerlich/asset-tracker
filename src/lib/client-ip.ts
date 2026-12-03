@@ -1,0 +1,51 @@
+/**
+ * The one place that decides which network address a request came from.
+ *
+ * `X-Forwarded-For` is a list: every proxy appends the address it received the
+ * request from, and a client can send entries of its own at the front. Only
+ * entries added by proxies we operate or trust can be believed, so the address
+ * is taken from the right: with `TRUSTED_PROXY_HOPS` proxies in front of the
+ * app, the entry that many places from the end is the client.
+ *
+ * The request proxy (src/proxy.ts) resolves the address once per request and
+ * forwards it as `x-client-ip`, replacing anything the client sent under that
+ * name. Everything else reads that header through `getClientIp`.
+ */
+
+export const CLIENT_IP_HEADER = "x-client-ip";
+
+const UNKNOWN_IP = "unknown";
+const DEFAULT_TRUSTED_PROXY_HOPS = 1;
+const MAX_TRUSTED_PROXY_HOPS = 10;
+
+type HeaderReader = Pick<Headers, "get">;
+
+/** Number of trusted proxies in front of the app (default 1, 0 = none). */
+export function getTrustedProxyHops(): number {
+  const raw = process.env.TRUSTED_PROXY_HOPS?.trim();
+  if (!raw || !/^\d+$/.test(raw)) return DEFAULT_TRUSTED_PROXY_HOPS;
+  const hops = Number(raw);
+  return hops <= MAX_TRUSTED_PROXY_HOPS ? hops : DEFAULT_TRUSTED_PROXY_HOPS;
+}
+
+/**
+ * Pick the client address out of `x-forwarded-for`. With 0 hops the header is
+ * ignored. A chain shorter than configured yields its leftmost entry.
+ */
+export function resolveClientIp(
+  headers: HeaderReader,
+  hops: number = getTrustedProxyHops(),
+): string {
+  if (hops <= 0) return UNKNOWN_IP;
+  const entries = (headers.get("x-forwarded-for") ?? "")
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter((entry) => entry.length > 0);
+  if (entries.length === 0) return UNKNOWN_IP;
+  return entries[Math.max(entries.length - hops, 0)] ?? UNKNOWN_IP;
+}
+
+/** The address the request proxy resolved for this request. */
+export function getClientIp(headers: HeaderReader): string {
+  return headers.get(CLIENT_IP_HEADER)?.trim() || UNKNOWN_IP;
+}

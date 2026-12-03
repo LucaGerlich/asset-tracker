@@ -8,6 +8,7 @@ import {
   renderTemplate,
 } from "@/lib/email";
 import { checkRateLimit, rateLimiters } from "@/lib/rate-limit";
+import { getClientIp } from "@/lib/client-ip";
 import { headers } from "next/headers";
 import { requireNotDemoMode } from "@/lib/api-auth";
 import { logger } from "@/lib/logger";
@@ -20,10 +21,7 @@ export async function POST(req: Request) {
     if (demoBlock) return demoBlock;
 
     const headersList = await headers();
-    const ip =
-      headersList.get("x-forwarded-for") ||
-      headersList.get("x-real-ip") ||
-      "unknown";
+    const ip = getClientIp(headersList);
 
     const rateLimit = await checkRateLimit(
       `password-reset:${ip}`,

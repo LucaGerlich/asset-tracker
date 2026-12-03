@@ -274,31 +274,19 @@ describe("createRateLimitResponse", () => {
 // getClientIP
 // ---------------------------------------------------------------------------
 describe("getClientIP", () => {
-  it("extracts the first IP from x-forwarded-for", () => {
+  it("reads the address the request proxy resolved", () => {
     const request = new Request("http://localhost", {
       headers: {
-        "x-forwarded-for": "203.0.113.50, 70.41.3.18, 150.172.238.178",
+        "x-client-ip": "203.0.113.50",
+        "x-forwarded-for": "6.6.6.6",
+        "x-real-ip": "198.51.100.42",
       },
     });
 
     expect(getClientIP(request)).toBe("203.0.113.50");
   });
 
-  it("returns x-real-ip when x-forwarded-for is absent", () => {
-    const request = new Request("http://localhost", {
-      headers: { "x-real-ip": "198.51.100.42" },
-    });
-
-    expect(getClientIP(request)).toBe("198.51.100.42");
-  });
-
-  it("falls back to 127.0.0.1 when no proxy headers are present", () => {
-    const request = new Request("http://localhost");
-
-    expect(getClientIP(request)).toBe("127.0.0.1");
-  });
-
-  it("prefers x-forwarded-for over x-real-ip when both are set", () => {
+  it("does not trust forwarding headers on their own", () => {
     const request = new Request("http://localhost", {
       headers: {
         "x-forwarded-for": "203.0.113.50",
@@ -306,6 +294,10 @@ describe("getClientIP", () => {
       },
     });
 
-    expect(getClientIP(request)).toBe("203.0.113.50");
+    expect(getClientIP(request)).toBe("unknown");
+  });
+
+  it("returns unknown when no address is available", () => {
+    expect(getClientIP(new Request("http://localhost"))).toBe("unknown");
   });
 });
