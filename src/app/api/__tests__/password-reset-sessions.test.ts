@@ -85,6 +85,8 @@ describe("POST /api/auth/set-password", () => {
       expiresAt: new Date(Date.now() + 60_000),
     } as never);
 
+    mockPrisma.user.findUnique.mockResolvedValue({ isActive: true } as never);
+
     const res = await setPassword(req());
     const { status } = await parseResponse(res);
 
@@ -95,6 +97,24 @@ describe("POST /api/auth/set-password", () => {
     expect(mockPrisma.verification.delete).toHaveBeenCalledWith({
       where: { id: "ver-1" },
     });
+  });
+
+  it("answers an inactive user like an invalid link and writes nothing", async () => {
+    mockPrisma.verification.findFirst.mockResolvedValue({
+      id: "ver-1",
+      identifier: `set-password:${USER_ID}`,
+      value: TOKEN,
+      expiresAt: new Date(Date.now() + 60_000),
+    } as never);
+    mockPrisma.user.findUnique.mockResolvedValue({ isActive: false } as never);
+
+    const res = await setPassword(req());
+    const { status, body } = await parseResponse<{ error: string }>(res);
+
+    expect(status).toBe(400);
+    expect(body.error).toBe("Invalid or expired link");
+    expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+    expect(mockPrisma.user.update).not.toHaveBeenCalled();
   });
 
   it("does not touch sessions when the link is invalid", async () => {

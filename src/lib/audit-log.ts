@@ -1,6 +1,7 @@
 import prisma from "@/lib/prisma";
 import { headers } from "next/headers";
 import { logger } from "@/lib/logger";
+import { getClientIp } from "@/lib/client-ip";
 
 interface AuditLogParams {
   userId: string | null;
@@ -69,10 +70,7 @@ export async function createAuditLog({
 }: AuditLogParams): Promise<void> {
   try {
     const headersList = await headers();
-    const ipAddress =
-      headersList.get("x-forwarded-for") ||
-      headersList.get("x-real-ip") ||
-      "unknown";
+    const ipAddress = getClientIp(headersList);
     const userAgent = headersList.get("user-agent") || "unknown";
 
     await prisma.audit_logs.create({
@@ -82,7 +80,7 @@ export async function createAuditLog({
         entity,
         entityId: entityId || null,
         details: details ? JSON.stringify(redactSensitive(details)) : null,
-        ipAddress: ipAddress.split(",")[0].trim(), // Get first IP if multiple
+        ipAddress,
         userAgent: userAgent.slice(0, 255), // Truncate if too long
       },
     });
@@ -229,4 +227,5 @@ export const AUDIT_ENTITIES = {
   REPORT_SCHEDULE: "report_schedule",
   INTUNE_SYNC: "intune_sync",
   DEPRECIATION_SETTINGS: "depreciation_settings",
+  TEAM_INVITATION: "team_invitation",
 } as const;

@@ -6,6 +6,46 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-03
+
+### Security
+
+- API keys are limited to their scopes and to the permissions their owner
+  currently holds. Keys are refused on admin endpoints and on endpoints that are
+  not tied to a permission, and a key can only be created with scopes its creator
+  holds.
+- Accepting an invitation no longer moves an account that belongs to another
+  organization. The invited person gets a clear message instead.
+- Anonymizing a user now deactivates the account, removes its sessions,
+  credentials, roles and two-factor data, and disables its API keys.
+- Account lockout applies regardless of how the email address is capitalized.
+  Locked and deactivated accounts get a proper error response instead of a
+  server error.
+- Rate limiting and audit entries use a client address derived from trusted
+  proxy hops instead of the first `X-Forwarded-For` value.
+- Creating an administrator, through the user form or an import, now requires an
+  administrator's own session.
+- Page requests ignore API keys, and the invitation list no longer contains
+  invitation tokens.
+
+### Changed
+
+- **API keys:** integrations that called admin endpoints or endpoints without a
+  permission (for example search, reports and dashboards) with an API key now
+  receive 403.
+- New setting `TRUSTED_PROXY_HOPS` (default `1`): the number of trusted reverse
+  proxies in front of the application. Deployments behind more than one proxy
+  must set it. Vercel needs no change.
+- Creating, cancelling and accepting a team invitation is recorded in the audit
+  log.
+
+## [0.16.5] - 2026-12-03
+
+### Changed
+
+- Vercel deployments run their server functions in Frankfurt (`fra1`), set in
+  `vercel.json`, so the application runs in the same region as its database.
+
 ## [0.16.4] - 2026-12-03
 
 ### Security

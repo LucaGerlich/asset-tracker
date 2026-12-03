@@ -4,6 +4,7 @@ import { hashPassword } from "@/lib/auth-utils";
 import { z } from "zod";
 import { logger } from "@/lib/logger";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { getClientIp } from "@/lib/client-ip";
 import { hashToken } from "@/lib/token-hash";
 
 const setPasswordSchema = z.object({
@@ -16,10 +17,7 @@ const setPasswordSchema = z.object({
 
 export async function POST(request: NextRequest) {
   try {
-    const ip =
-      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-      request.headers.get("x-real-ip") ||
-      "127.0.0.1";
+    const ip = getClientIp(request.headers);
     const rl = await checkRateLimit(`set-password:${ip}`, {
       maxRequests: 5,
       windowMs: 15 * 60 * 1000,
@@ -68,6 +66,19 @@ export async function POST(request: NextRequest) {
     }
 
     const userId = verification.identifier.replace("set-password:", "");
+
+    // A deactivated account (for example an anonymized one) cannot be revived
+    // by an old link; answer exactly like an unknown link.
+    const owner = await prisma.user.findUnique({
+      where: { userid: userId },
+      select: { isActive: true },
+    });
+    if (!owner?.isActive) {
+      return NextResponse.json(
+        { error: "Invalid or expired link" },
+        { status: 400 },
+      );
+    }
 
     const hashedPassword = await hashPassword(password);
 

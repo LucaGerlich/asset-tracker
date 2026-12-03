@@ -12,8 +12,13 @@ import { auth } from "@/lib/auth";
 import { checkUserLimit } from "@/lib/tenant-limits";
 import { resolveOrgStatus } from "@/lib/org-suspension";
 import { headers } from "next/headers";
+import { findUserByEmailInsensitive } from "@/lib/user-email-query";
+import { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITIES } from "@/lib/audit-log";
 
 export const dynamic = "force-dynamic";
+
+const OTHER_ORGANIZATION_MESSAGE =
+  "This account already belongs to another organisation. Ask your current administrator to remove you first.";
 
 const USER_LIMIT_MESSAGE =
   "This organization has reached its user limit. Ask an administrator to upgrade the plan.";
@@ -24,6 +29,25 @@ const UNAVAILABLE_MESSAGES: Record<string, string> = {
   revoked: "Invitation was revoked",
   cancelled: "Invitation was cancelled",
 };
+
+const ALREADY_USED_RESPONSE = {
+  error: UNAVAILABLE_MESSAGES.accepted,
+};
+
+/**
+ * Take the invitation: only one caller can move it from pending to accepted,
+ * so a double submit cannot accept it twice.
+ */
+async function claimInvitation(
+  db: Pick<typeof prisma, "teamInvitation">,
+  invitationId: string,
+): Promise<boolean> {
+  const { count } = await db.teamInvitation.updateMany({
+    where: { id: invitationId, status: "pending" },
+    data: { status: "accepted", acceptedAt: new Date() },
+  });
+  return count > 0;
+}
 
 async function findAndValidateInvitation(token: string) {
   const invitation = await prisma.teamInvitation.findUnique({
@@ -140,17 +164,19 @@ export async function POST(
       password: string;
     };
 
-    const existingUser = await prisma.user.findFirst({
-      where: { email: invitation.email },
-    });
+    const existingUser = await findUserByEmailInsensitive(invitation.email);
+    let acceptedUserId: string;
 
     if (existingUser) {
       // Existing users must be authenticated and own the invited email.
-      // Without this, anyone with the token can hijack the user into another org.
+      // Without this, anyone with the token could act on someone else's account.
       const session = await auth.api.getSession({
         headers: await headers(),
       });
-      if (!session?.user?.email || session.user.email !== invitation.email) {
+      if (
+        !session?.user?.email ||
+        session.user.email.toLowerCase() !== invitation.email.toLowerCase()
+      ) {
         return NextResponse.json(
           {
             error:
@@ -160,10 +186,21 @@ export async function POST(
         );
       }
 
-      const joinsNewOrganization =
-        existingUser.organizationId !== invitation.organization.id;
+      // An invitation never moves a user out of their organisation.
+      if (
+        existingUser.organizationId !== null &&
+        existingUser.organizationId !== invitation.organization.id
+      ) {
+        return NextResponse.json(
+          { error: OTHER_ORGANIZATION_MESSAGE },
+          { status: 409 },
+        );
+      }
 
-      if (joinsNewOrganization) {
+      acceptedUserId = existingUser.userid;
+      const joinsOrganization = existingUser.organizationId === null;
+
+      if (joinsOrganization) {
         const limitCheck = await checkUserLimit(invitation.organization.id);
         if (!limitCheck.allowed) {
           return NextResponse.json(
@@ -173,12 +210,13 @@ export async function POST(
         }
       }
 
-      await prisma.$transaction(async (tx) => {
-        if (joinsNewOrganization) {
-          // Switching organizations must not carry rights over: permissions
-          // are the union of all of a user's roles, so a surviving global
-          // role (e.g. the all-permissions Administrator) would keep full
-          // access in the new org. Drop every role, then grant the invited one.
+      const claimed = await prisma.$transaction(async (tx) => {
+        if (!(await claimInvitation(tx, invitation.id))) return false;
+
+        if (joinsOrganization) {
+          // A user without an organisation starts clean: permissions are the
+          // union of all of a user's roles, so leftover roles must not carry
+          // over. Drop every role, then grant the invited one.
           await tx.user.update({
             where: { userid: existingUser.userid },
             data: {
@@ -209,7 +247,11 @@ export async function POST(
             update: {},
           });
         }
+        return true;
       });
+      if (!claimed) {
+        return NextResponse.json(ALREADY_USED_RESPONSE, { status: 410 });
+      }
     } else {
       if (!firstname || !lastname || !password) {
         return NextResponse.json(
@@ -242,42 +284,60 @@ export async function POST(
         );
       }
 
-      // Create new user without a password column write — setUserPassword handles
-      // both user.password and accounts.password atomically right after creation.
-      const newUser = await prisma.user.create({
-        data: {
-          firstname,
-          lastname,
-          email,
-          username: email,
-          isadmin: false,
-          canrequest: true,
-          organizationId: invitation.organization.id,
-          creation_date: new Date(),
-        },
-      });
+      if (!(await claimInvitation(prisma, invitation.id))) {
+        return NextResponse.json(ALREADY_USED_RESPONSE, { status: 410 });
+      }
 
-      // Set credential password (writes to user.password + accounts.password upsert)
-      await setUserPassword(newUser.userid, password);
-
-      // Assign role if specified
-      if (invitation.role) {
-        await prisma.userRole.create({
+      try {
+        // Create new user without a password column write — setUserPassword handles
+        // both user.password and accounts.password atomically right after creation.
+        const newUser = await prisma.user.create({
           data: {
-            userId: newUser.userid,
-            roleId: invitation.role.id,
-            grantedBy: invitation.invitedBy,
+            firstname,
+            lastname,
+            email,
+            username: email,
+            isadmin: false,
+            canrequest: true,
+            organizationId: invitation.organization.id,
+            creation_date: new Date(),
           },
         });
+
+        acceptedUserId = newUser.userid;
+
+        // Set credential password (writes to user.password + accounts.password upsert)
+        await setUserPassword(newUser.userid, password);
+
+        // Assign role if specified
+        if (invitation.role) {
+          await prisma.userRole.create({
+            data: {
+              userId: newUser.userid,
+              roleId: invitation.role.id,
+              grantedBy: invitation.invitedBy,
+            },
+          });
+        }
+      } catch (creationError) {
+        // Give the invitation back so the person can try again.
+        await prisma.teamInvitation.updateMany({
+          where: { id: invitation.id, status: "accepted" },
+          data: { status: "pending", acceptedAt: null },
+        });
+        throw creationError;
       }
     }
 
-    // Mark invitation as accepted
-    await prisma.teamInvitation.update({
-      where: { id: invitation.id },
-      data: {
-        status: "accepted",
-        acceptedAt: new Date(),
+    await createAuditLog({
+      userId: acceptedUserId,
+      action: AUDIT_ACTIONS.UPDATE,
+      entity: AUDIT_ENTITIES.TEAM_INVITATION,
+      entityId: invitation.id,
+      details: {
+        event: "accepted",
+        invitationId: invitation.id,
+        role: invitation.role?.name ?? null,
       },
     });
 

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import {
   requirePermission,
+  isAdminActor,
   requireNotDemoMode,
   requirePlanFeature,
   requireWritableOrg,
@@ -140,7 +141,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
     }
 
     // Only requester or admin can update
-    if (existing.requesterId !== user.id && !user.isAdmin) {
+    if (existing.requesterId !== user.id && !isAdminActor(user)) {
       return NextResponse.json(
         { error: "Only the requester or an admin can update this request" },
         { status: 403 },
@@ -287,7 +288,7 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
     }
 
     // Only requester or admin can delete
-    if (existing.requesterId !== user.id && !user.isAdmin) {
+    if (existing.requesterId !== user.id && !isAdminActor(user)) {
       return NextResponse.json(
         { error: "Only the requester or an admin can delete this request" },
         { status: 403 },

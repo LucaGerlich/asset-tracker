@@ -21,6 +21,7 @@ vi.mock("@/lib/api-keys", () => ({
 vi.mock("@/lib/rbac", () => ({
   hasPermission: vi.fn(),
   hasAnyPermission: vi.fn(),
+  getUserPermissions: vi.fn(),
 }));
 
 vi.mock("@/lib/super-admin", () => ({
@@ -35,12 +36,14 @@ import {
   requireSuperAdmin,
   requirePermission,
   requireWritableOrg,
+  rejectApiKey,
+  isAdminActor,
 } from "@/lib/api-auth";
 import prisma from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { resolveOrgStatus } from "@/lib/org-suspension";
 import { validateApiKey } from "@/lib/api-keys";
-import { hasPermission } from "@/lib/rbac";
+import { hasPermission, getUserPermissions } from "@/lib/rbac";
 import { isSuperAdmin } from "@/lib/super-admin";
 import { ForbiddenError, UnauthorizedError } from "@/lib/errors";
 
@@ -49,6 +52,7 @@ const mockAuth = vi.mocked(auth, true);
 const mockResolveOrgStatus = vi.mocked(resolveOrgStatus);
 const mockHasPermission = vi.mocked(hasPermission);
 const mockIsSuperAdmin = vi.mocked(isSuperAdmin);
+const mockGetUserPermissions = vi.mocked(getUserPermissions);
 
 const activeSession = { user: { id: "user-1" } };
 
@@ -321,5 +325,135 @@ describe("requireSuperAdmin", () => {
       code: "not_admin",
     });
     expect(mockIsSuperAdmin).not.toHaveBeenCalled();
+  });
+});
+
+describe("API key callers", () => {
+  const asApiKey = (scopes: string[], dbUser = activeDbUser) => {
+    vi.mocked(validateApiKey).mockResolvedValue({
+      id: "key-1",
+      scopes,
+      user: dbUser,
+    } as any);
+    vi.mocked(headers).mockResolvedValue(
+      new Headers({ authorization: "Bearer at_test_key" }),
+    );
+  };
+  const adminUser = { ...activeDbUser, isadmin: true };
+
+  it("is refused by the admin guard even when the owner is an admin", async () => {
+    asApiKey(["asset:view"], adminUser);
+    await expect(requireApiAdmin()).rejects.toMatchObject({
+      code: "api_key_scope",
+    });
+  });
+
+  it("is refused by the super-admin guard", async () => {
+    asApiKey(["asset:view"], adminUser);
+    mockIsSuperAdmin.mockResolvedValue(true);
+    await expect(requireSuperAdmin()).rejects.toMatchObject({
+      code: "api_key_scope",
+    });
+    expect(mockIsSuperAdmin).not.toHaveBeenCalled();
+  });
+
+  it("is refused by bare requireApiAuth", async () => {
+    asApiKey(["asset:view"], adminUser);
+    await expect(requireApiAuth()).rejects.toMatchObject({
+      code: "api_key_scope",
+    });
+  });
+
+  it("is refused by requireApiCanRequest", async () => {
+    asApiKey(["asset:view"], adminUser);
+    await expect(requireApiCanRequest()).rejects.toMatchObject({
+      code: "api_key_scope",
+    });
+  });
+
+  it("is refused by rejectApiKey and allowed through for sessions", async () => {
+    expect(() => rejectApiKey({ apiKeyId: "key-1" } as any)).toThrow(
+      ForbiddenError,
+    );
+    expect(() => rejectApiKey({ id: "user-1" } as any)).not.toThrow();
+  });
+
+  it("passes requirePermission for a scope the owner holds", async () => {
+    asApiKey(["asset:view"], adminUser);
+    mockGetUserPermissions.mockResolvedValue(new Set(["asset:view"]) as any);
+    const user = await requirePermission("asset:view");
+    expect(user.apiKeyId).toBe("key-1");
+  });
+
+  it("refuses requirePermission for a permission outside the scopes", async () => {
+    asApiKey(["asset:view"], adminUser);
+    mockGetUserPermissions.mockResolvedValue(
+      new Set(["asset:view", "asset:edit"]) as any,
+    );
+    await expect(requirePermission("asset:edit")).rejects.toMatchObject({
+      code: "api_key_scope",
+    });
+  });
+
+  it("refuses requirePermission when the owner no longer holds the scope", async () => {
+    asApiKey(["asset:view"]);
+    mockGetUserPermissions.mockResolvedValue(new Set() as any);
+    await expect(requirePermission("asset:view")).rejects.toMatchObject({
+      code: "api_key_scope",
+    });
+  });
+
+  it("accepts any one of several permissions that is both scoped and held", async () => {
+    asApiKey(["asset:view"]);
+    mockGetUserPermissions.mockResolvedValue(new Set(["asset:view"]) as any);
+    await expect(
+      requirePermission("asset:edit", "asset:view"),
+    ).resolves.toMatchObject({ id: "user-1" });
+  });
+});
+
+describe("session callers on the guards touched for API keys", () => {
+  it("still pass requireApiAuth and requireApiCanRequest", async () => {
+    await expect(requireApiAuth()).resolves.toMatchObject({ id: "user-1" });
+    await expect(requireApiCanRequest()).resolves.toMatchObject({
+      id: "user-1",
+    });
+    expect(mockGetUserPermissions).not.toHaveBeenCalled();
+  });
+
+  it("still lets an admin session through requireApiAdmin and requirePermission", async () => {
+    mockPrisma.user.findUnique.mockResolvedValue({
+      ...activeDbUser,
+      isadmin: true,
+    } as any);
+    await expect(requireApiAdmin()).resolves.toMatchObject({ isAdmin: true });
+    await expect(requirePermission("asset:edit")).resolves.toMatchObject({
+      isAdmin: true,
+    });
+    expect(mockGetUserPermissions).not.toHaveBeenCalled();
+  });
+
+  it("still uses hasPermission for a non-admin session", async () => {
+    mockHasPermission.mockResolvedValue(true);
+    await requirePermission("asset:view");
+    expect(mockHasPermission).toHaveBeenCalledWith("user-1", "asset:view");
+    expect(mockGetUserPermissions).not.toHaveBeenCalled();
+  });
+});
+
+describe("isAdminActor", () => {
+  it("is true for an admin session", () => {
+    expect(isAdminActor({ isAdmin: true } as any)).toBe(true);
+  });
+
+  it("is false for a non-admin session", () => {
+    expect(isAdminActor({ isAdmin: false } as any)).toBe(false);
+    expect(isAdminActor({} as any)).toBe(false);
+  });
+
+  it("is false for the API key of an admin", () => {
+    expect(isAdminActor({ isAdmin: true, apiKeyId: "key-1" } as any)).toBe(
+      false,
+    );
   });
 });

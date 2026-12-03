@@ -30,6 +30,39 @@ export interface OrganizationContext {
   permissions: Set<string>;
 }
 
+type ContextUser = NonNullable<Awaited<ReturnType<typeof loadUser>>>;
+
+function loadUser(userId: string) {
+  return prisma.user.findUnique({
+    where: { userid: userId },
+    include: { organization: true, roles: { include: { role: true } } },
+  });
+}
+
+function toContext(
+  user: ContextUser,
+  permissions: Set<string>,
+  isAdmin: boolean,
+): OrganizationContext {
+  return {
+    organization: user.organization
+      ? {
+          id: user.organization.id,
+          name: user.organization.name,
+          slug: user.organization.slug,
+          settings: user.organization.settings as Record<
+            string,
+            unknown
+          > | null,
+        }
+      : null,
+    userId: user.userid,
+    departmentId: user.departmentId,
+    isAdmin,
+    permissions,
+  };
+}
+
 /**
  * Get the organization context for the current user.
  * Works with both session (cookie) and API key authentication.
@@ -37,6 +70,7 @@ export interface OrganizationContext {
 export async function getOrganizationContext(): Promise<OrganizationContext | null> {
   // Try session auth first
   let userId: string | undefined;
+  let apiKeyScopes: string[] | undefined;
 
   const session = await auth.api.getSession({ headers: await headers() });
   if (session?.user?.id) {
@@ -49,6 +83,7 @@ export async function getOrganizationContext(): Promise<OrganizationContext | nu
       const { getAuthUser } = await import("./api-auth");
       const authUser = await getAuthUser();
       userId = authUser.id;
+      apiKeyScopes = authUser.apiKeyScopes;
     } catch {
       return null;
     }
@@ -58,20 +93,25 @@ export async function getOrganizationContext(): Promise<OrganizationContext | nu
     return null;
   }
 
-  const user = await prisma.user.findUnique({
-    where: { userid: userId },
-    include: {
-      organization: true,
-      roles: {
-        include: {
-          role: true,
-        },
-      },
-    },
-  });
+  const user = await loadUser(userId);
 
-  if (!user) {
+  // A deactivated account has no context, even with a still-valid cookie.
+  if (!user || !user.isActive) {
     return null;
+  }
+
+  // An API key never acts as an admin and never exceeds its scopes: it holds
+  // the scopes its owner still has (same rule as requirePermission).
+  if (apiKeyScopes !== undefined) {
+    const { getUserPermissions } = await import("./rbac");
+    const ownerPermissions = await getUserPermissions(user.userid);
+    return toContext(
+      user,
+      new Set(
+        apiKeyScopes.filter((scope) => ownerPermissions.has(scope as never)),
+      ),
+      false,
+    );
   }
 
   // Collect permissions from roles
@@ -88,23 +128,7 @@ export async function getOrganizationContext(): Promise<OrganizationContext | nu
     Object.keys(PERMISSIONS).forEach((perm) => permissions.add(perm));
   }
 
-  return {
-    organization: user.organization
-      ? {
-          id: user.organization.id,
-          name: user.organization.name,
-          slug: user.organization.slug,
-          settings: user.organization.settings as Record<
-            string,
-            unknown
-          > | null,
-        }
-      : null,
-    userId: user.userid,
-    departmentId: user.departmentId,
-    isAdmin: user.isadmin,
-    permissions,
-  };
+  return toContext(user, permissions, user.isadmin);
 }
 
 /**

@@ -8,6 +8,7 @@
 
 import prisma from "@/lib/prisma";
 import { logger } from "@/lib/logger";
+import { getClientIp } from "@/lib/client-ip";
 
 const S = process.env.DB_SCHEMA || "assettool";
 if (!/^[a-zA-Z0-9_]+$/.test(S)) {
@@ -195,22 +196,10 @@ export const rateLimiters = {
 };
 
 /**
- * Get the client IP address from request headers.
+ * The client address the request proxy resolved for this request.
  */
 export function getClientIP(request: Request): string {
-  const forwardedFor = request.headers.get("x-forwarded-for");
-  if (forwardedFor) {
-    // Take the first IP in the list (client IP)
-    return forwardedFor.split(",")[0].trim();
-  }
-
-  const realIP = request.headers.get("x-real-ip");
-  if (realIP) {
-    return realIP;
-  }
-
-  // Fallback for local development
-  return "127.0.0.1";
+  return getClientIp(request.headers);
 }
 
 /**

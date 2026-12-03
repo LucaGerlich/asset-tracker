@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import {
   requirePermission,
+  isAdminActor,
   requireNotDemoMode,
   requireWritableOrg,
 } from "@/lib/api-auth";
@@ -71,11 +72,21 @@ export async function POST(request) {
       accessExpiresAt,
     } = validationResult.data;
 
+    // Creating an administrator takes an administrator's own session, not just
+    // the user:create permission or an admin's API key.
+    if (isadmin && !isAdminActor(admin)) {
+      return NextResponse.json(
+        { error: "Only administrators can create administrators" },
+        { status: 403 },
+      );
+    }
+
     // Reject reserved and already-used addresses; from here on `email` is the
     // normalised form that gets stored and used for invitations.
     const email = requestedEmail
       ? await assertEmailAssignable(requestedEmail, {
-          callerIsSuperAdmin: await isSuperAdmin(admin),
+          callerIsSuperAdmin:
+            admin.apiKeyId === undefined && (await isSuperAdmin(admin)),
         })
       : requestedEmail;
 

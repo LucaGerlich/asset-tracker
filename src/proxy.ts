@@ -1,11 +1,11 @@
 import { getSessionCookie } from "better-auth/cookies";
 import { NextResponse, type NextRequest } from "next/server";
 import { generateCorrelationId } from "@/lib/logger";
+import { CLIENT_IP_HEADER, resolveClientIp } from "@/lib/client-ip";
 import {
   checkRateLimit,
   createRateLimitHeaders,
   createRateLimitResponse,
-  getClientIP,
   rateLimiters,
 } from "@/lib/rate-limit";
 import { isFeatureEnabled } from "@/lib/feature-flags";
@@ -47,6 +47,10 @@ export async function proxy(req: NextRequest) {
   const correlationId =
     req.headers.get("x-correlation-id") || generateCorrelationId();
 
+  // Forwarded as x-client-ip (replacing any client-sent value) for BetterAuth
+  // only; application code derives the address itself via getClientIp.
+  const clientIP = resolveClientIp(req.headers);
+
   // Generate per-request CSP nonce
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
   const cspHeader = buildCspHeader(nonce);
@@ -65,6 +69,9 @@ export async function proxy(req: NextRequest) {
   function nextWithNonce(): NextResponse {
     const requestHeaders = new Headers(req.headers);
     requestHeaders.set("x-nonce", nonce);
+    requestHeaders.set(CLIENT_IP_HEADER, clientIP);
+    // API keys are only valid on API routes; page code must never see one.
+    if (!isApiRoute) requestHeaders.delete("authorization");
     return withHeaders(
       NextResponse.next({ request: { headers: requestHeaders } }),
     );
@@ -139,7 +146,6 @@ export async function proxy(req: NextRequest) {
 
   // Apply rate limiting if enabled
   if (isFeatureEnabled("rateLimiting") && isApiRoute) {
-    const clientIP = getClientIP(req);
     const isWriteOperation = ["POST", "PUT", "PATCH", "DELETE"].includes(
       req.method,
     );
