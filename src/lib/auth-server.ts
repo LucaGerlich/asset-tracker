@@ -21,11 +21,10 @@ import { getClientIp } from "@/lib/client-ip";
 import {
   formatLockoutMessage,
   isAccountLocked,
-  recordFailedAttempt,
   recordSuccessfulLogin,
 } from "@/lib/account-lockout";
 import { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITIES } from "@/lib/audit-log";
-import { auditFailedSignIn } from "@/lib/audit-events";
+import { handleFailedSignIn } from "@/lib/failed-sign-in";
 import {
   classifyTwoFactorCall,
   auditTwoFactorEvent,
@@ -646,22 +645,7 @@ export const auth = betterAuth({
         }
       } else {
         // Login failed — single place for recording failed attempts
-        const failedUser = await findUserByLoginIdentifier(identifier, {
-          userid: true,
-          email: true,
-        });
-        const failedAttempt = await recordFailedAttempt(
-          lockoutKeyFor(identifier, failedUser),
-        );
-        await auditFailedSignIn(
-          failedUser?.userid ?? null,
-          failedAttempt.locked,
-        );
-
-        // Record failed attempt for suspicious activity detection (IP-based)
-        const failedIp = clientIpOf(ctx.headers);
-        const failedUa = ctx.headers?.get("user-agent") || "unknown";
-        recordLoginAttempt(null, failedIp, failedUa, false);
+        await handleFailedSignIn(identifier, ctx.headers);
       }
     }),
   },

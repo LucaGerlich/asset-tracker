@@ -58,6 +58,11 @@ vi.mock("@/lib/auth-utils", () => ({
 vi.mock("@/lib/webhooks", () => ({
   triggerWebhook: vi.fn().mockResolvedValue(undefined),
 }));
+// The retention route stores its settings in a JSON file; never touch disk.
+vi.mock("@/lib/gdpr-settings", () => ({
+  getGDPRSettings: vi.fn(),
+  saveGDPRSettings: vi.fn((settings: Record<string, unknown>) => settings),
+}));
 vi.mock("@/lib/cache", () => ({
   invalidateCacheByPrefix: vi.fn().mockResolvedValue(undefined),
 }));
