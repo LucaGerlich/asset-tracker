@@ -31,6 +31,8 @@ export interface OrganizationContext {
   departmentId: string | null;
   isAdmin: boolean;
   permissions: Set<string>;
+  /** Start of the current browser session in ms; null for an API-key caller. */
+  sessionStartedAt: number | null;
 }
 
 type ContextUser = NonNullable<Awaited<ReturnType<typeof loadUser>>>;
@@ -46,6 +48,7 @@ function toContext(
   user: ContextUser,
   permissions: Set<string>,
   isAdmin: boolean,
+  sessionStartedAt: number | null = null,
 ): OrganizationContext {
   return {
     organization: user.organization
@@ -64,6 +67,7 @@ function toContext(
     departmentId: user.departmentId,
     isAdmin,
     permissions,
+    sessionStartedAt,
   };
 }
 
@@ -80,10 +84,14 @@ export const getOrganizationContext = cache(
     // Try session auth first
     let userId: string | undefined;
     let apiKeyScopes: string[] | undefined;
+    let sessionStartedAt: number | null = null;
 
     const session = await auth.api.getSession({ headers: await headers() });
     if (session?.user?.id) {
       userId = session.user.id;
+      const createdAt = session.session?.createdAt;
+      const startedAt = createdAt ? new Date(createdAt).getTime() : NaN;
+      sessionStartedAt = Number.isFinite(startedAt) ? startedAt : null;
     }
 
     // Fall back to API key auth if no session
@@ -137,7 +145,7 @@ export const getOrganizationContext = cache(
       Object.keys(PERMISSIONS).forEach((perm) => permissions.add(perm));
     }
 
-    return toContext(user, permissions, user.isadmin);
+    return toContext(user, permissions, user.isadmin, sessionStartedAt);
   },
 );
 

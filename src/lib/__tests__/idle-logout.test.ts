@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { IDLE_WARNING_SECONDS, idleState } from "@/lib/idle-logout";
+import {
+  IDLE_WARNING_SECONDS,
+  effectiveLastActivity,
+  idleState,
+} from "@/lib/idle-logout";
 
 const MINUTE = 60_000;
 const NOW = 1_700_000_000_000;
@@ -33,5 +37,39 @@ describe("idleState", () => {
   it("warns from the first second when the limit is one minute", () => {
     expect(idleState(NOW, NOW, 1)).toBe("warning");
     expect(idleState(NOW, NOW - MINUTE, 1)).toBe("expired");
+  });
+});
+
+describe("effectiveLastActivity", () => {
+  const sessionStart = NOW - 10 * MINUTE;
+
+  it("uses the session start when nothing is stored", () => {
+    expect(effectiveLastActivity(null, sessionStart, NOW)).toBe(sessionStart);
+  });
+
+  it("uses the session start when the stored time is older (re-login)", () => {
+    expect(effectiveLastActivity(NOW - 500 * MINUTE, sessionStart, NOW)).toBe(
+      sessionStart,
+    );
+  });
+
+  it("uses the stored time when it is newer than the session start", () => {
+    const stored = NOW - 2 * MINUTE;
+    expect(effectiveLastActivity(stored, sessionStart, NOW)).toBe(stored);
+  });
+
+  it("ignores garbage and future stored values", () => {
+    for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, NOW + MINUTE]) {
+      expect(effectiveLastActivity(bad, sessionStart, NOW)).toBe(sessionStart);
+    }
+  });
+
+  it("uses the stored time when there is no session start", () => {
+    expect(effectiveLastActivity(NOW - MINUTE, null, NOW)).toBe(NOW - MINUTE);
+  });
+
+  it("is now when both are missing", () => {
+    expect(effectiveLastActivity(null, null, NOW)).toBe(NOW);
+    expect(effectiveLastActivity(Number.NaN, null, NOW)).toBe(NOW);
   });
 });

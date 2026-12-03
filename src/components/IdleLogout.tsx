@@ -2,7 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { authClient } from "@/lib/auth-client";
-import { idleState, IDLE_WARNING_SECONDS } from "@/lib/idle-logout";
+import { toast } from "sonner";
+import {
+  IDLE_ACTIVITY_KEY,
+  IDLE_WARNING_SECONDS,
+  clearIdleActivity,
+  effectiveLastActivity,
+  idleState,
+} from "@/lib/idle-logout";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -13,7 +20,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
-const STORAGE_KEY = "idle-logout:last-activity";
 const WRITE_INTERVAL_MS = 5_000;
 const CHECK_INTERVAL_MS = 15_000;
 const ACTIVITY_EVENTS = [
@@ -26,7 +32,7 @@ const ACTIVITY_EVENTS = [
 
 function readLastActivity(): number | null {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = window.localStorage.getItem(IDLE_ACTIVITY_KEY);
     const value = raw === null ? NaN : Number(raw);
     return Number.isFinite(value) ? value : null;
   } catch {
@@ -36,7 +42,7 @@ function readLastActivity(): number | null {
 
 function writeLastActivity(timestamp: number): void {
   try {
-    window.localStorage.setItem(STORAGE_KEY, String(timestamp));
+    window.localStorage.setItem(IDLE_ACTIVITY_KEY, String(timestamp));
   } catch {
     // Storage can be blocked; the tab then falls back to its own clock.
   }
@@ -50,7 +56,13 @@ function writeLastActivity(timestamp: number): void {
  * upgrade path is a server-side last-activity check on the session.
  * All tabs share one timestamp in localStorage, so activity in any tab counts.
  */
-export function IdleLogout({ minutes }: { minutes: number }) {
+interface IdleLogoutProps {
+  minutes: number;
+  /** Start of the current session in ms; the clock never looks further back. */
+  sessionStartedAt: number | null;
+}
+
+export function IdleLogout({ minutes, sessionStartedAt }: IdleLogoutProps) {
   const [warning, setWarning] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(IDLE_WARNING_SECONDS);
   const signingOut = useRef(false);
@@ -59,8 +71,13 @@ export function IdleLogout({ minutes }: { minutes: number }) {
   const memoryActivity = useRef(0);
 
   const lastActivity = useCallback(
-    () => readLastActivity() ?? memoryActivity.current,
-    [],
+    () =>
+      effectiveLastActivity(
+        readLastActivity() ?? (memoryActivity.current || null),
+        sessionStartedAt,
+        Date.now(),
+      ),
+    [sessionStartedAt],
   );
 
   const recordActivity = useCallback((force = false) => {
@@ -81,11 +98,17 @@ export function IdleLogout({ minutes }: { minutes: number }) {
       setWarning(false);
       void authClient
         .signOut()
-        .catch(() => undefined)
-        .finally(() => {
+        .then((result) => {
+          if (result?.error) throw new Error(result.error.message);
+          clearIdleActivity();
           // A full load drops all client state and the stale layout props.
           // eslint-disable-next-line @next/next/no-location-assign-relative-destination
           window.location.assign("/login?reason=idle");
+        })
+        .catch(() => {
+          // Stay on the page; the next evaluation is still "expired" and retries.
+          signingOut.current = false;
+          toast.error("Signing out failed, retrying", { id: "idle-signout" });
         });
       return;
     }
@@ -98,10 +121,13 @@ export function IdleLogout({ minutes }: { minutes: number }) {
   }, [lastActivity, minutes]);
 
   useEffect(() => {
-    // A missing timestamp means a fresh browser session: the mount is activity.
+    // The stored time never predates the session: a time left over from an
+    // earlier session (or none at all) is replaced by the session start, or by
+    // now, so every tab agrees.
     const stored = readLastActivity();
-    if (stored === null) recordActivity(true);
-    else memoryActivity.current = stored;
+    const start = effectiveLastActivity(stored, sessionStartedAt, Date.now());
+    memoryActivity.current = start;
+    if (stored !== start) writeLastActivity(start);
     // Deferred so a reload after the limit expires immediately.
     const first = window.setTimeout(evaluate, 0);
 
@@ -123,7 +149,7 @@ export function IdleLogout({ minutes }: { minutes: number }) {
       window.clearInterval(interval);
       window.clearTimeout(first);
     };
-  }, [evaluate, recordActivity]);
+  }, [evaluate, recordActivity, sessionStartedAt]);
 
   // While the warning is open, tick every second so the countdown is true and
   // the sign-out is not up to 15 seconds late.

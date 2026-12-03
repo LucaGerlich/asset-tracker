@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { signOut } from "@/lib/auth-client";
+import { clearIdleActivity } from "@/lib/idle-logout";
 import { clearQueueOnSignOut } from "@/lib/offline-queue";
 
 export default function SignOutButton() {
@@ -15,6 +16,7 @@ export default function SignOutButton() {
     try {
       await clearQueueOnSignOut();
       await signOut();
+      clearIdleActivity();
       router.push("/login");
     } finally {
       setIsSigningOut(false);

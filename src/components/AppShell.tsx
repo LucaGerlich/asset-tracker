@@ -34,6 +34,8 @@ interface AppShellProps {
   permissions: string[];
   /** Idle logout in minutes for the signed-in user's organization; 0 is off. */
   autoLogoutMinutes?: number;
+  /** Start of the current session in ms; the idle timer never looks further back. */
+  sessionStartedAt?: number | null;
   initialPathname?: string;
 }
 
@@ -43,6 +45,7 @@ export default function AppShell({
   isDemo,
   permissions,
   autoLogoutMinutes = 0,
+  sessionStartedAt = null,
   initialPathname,
 }: AppShellProps) {
   const clientPathname = usePathname();
@@ -59,7 +62,12 @@ export default function AppShell({
   return (
     <>
       <KeyboardShortcuts />
-      {autoLogoutMinutes > 0 && <IdleLogout minutes={autoLogoutMinutes} />}
+      {autoLogoutMinutes > 0 && (
+        <IdleLogout
+          minutes={autoLogoutMinutes}
+          sessionStartedAt={sessionStartedAt}
+        />
+      )}
       <DemoBanner isDemo={isDemo} />
       <div className="bg-background flex h-screen overflow-hidden">
         <Sidebar

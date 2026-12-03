@@ -41,6 +41,7 @@ import {
 import { PlusIcon as SidebarPlusIcon } from "../ui/Icons";
 import SearchTypeahead from "./SearchTypeahead";
 import { useSession, signOut, type SessionUser } from "@/lib/auth-client";
+import { clearIdleActivity } from "@/lib/idle-logout";
 import { clearQueueOnSignOut } from "@/lib/offline-queue";
 import {
   navSections,
@@ -117,6 +118,7 @@ const Sidebar = ({ initialCollapsed = false, permissions }: SidebarProps) => {
   const handleLogout = async () => {
     await clearQueueOnSignOut();
     await signOut();
+    clearIdleActivity();
     router.push("/login");
   };
 

@@ -62,6 +62,7 @@ export default async function RootLayout({ children }) {
     : [];
   // 0 when idle logout is off or nobody is signed in.
   const autoLogoutMinutes = orgContext?.organization?.autoLogoutMinutes ?? 0;
+  const sessionStartedAt = orgContext?.sessionStartedAt ?? null;
 
   // Pass initial pathname so AppShell can render correctly on first frame
   const pathname = new URL(
@@ -86,6 +87,7 @@ export default async function RootLayout({ children }) {
               isDemo={isDemo}
               permissions={permissions}
               autoLogoutMinutes={autoLogoutMinutes}
+              sessionStartedAt={sessionStartedAt}
               initialPathname={pathname}
             >
               {children}
