@@ -13,7 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The session response and the session cookie no longer include the user's password hash.
 - The user detail, user edit, audit campaign detail and audit scan pages check the same
   permissions as their APIs.
-- Secrets are redacted before they are written to the audit log. A migration replaces
+- Values stored under keys such as `secret`, `password` or `token` are redacted before they are written to the audit log. A migration replaces
   webhook signing secrets in existing audit entries. Set a new signing secret on every
   webhook whose secret was changed through the edit form before this release.
 

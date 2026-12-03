@@ -21,6 +21,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { toast } from "sonner";
+import { changeSides } from "@/lib/audit-change";
 import {
   Dialog,
   DialogContent,
@@ -172,9 +173,7 @@ function DetailPanel({
     );
   }
 
-  const changes = parsed.changes as
-    | Record<string, { from: unknown; to: unknown }>
-    | undefined;
+  const changes = parsed.changes as Record<string, unknown> | undefined;
   const otherDetails = { ...parsed };
   delete otherDetails.changes;
   delete otherDetails.before;
@@ -213,29 +212,34 @@ function DetailPanel({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {Object.entries(changes).map(([field, change]) => (
-                  <TableRow key={field}>
-                    <TableCell className="font-mono text-sm">{field}</TableCell>
-                    <TableCell className="text-sm text-red-600 dark:text-red-400">
-                      <pre className="break-all whitespace-pre-wrap">
-                        {change.from === null
-                          ? "null"
-                          : typeof change.from === "object"
-                            ? JSON.stringify(change.from, null, 2)
-                            : String(change.from)}
-                      </pre>
-                    </TableCell>
-                    <TableCell className="text-sm text-green-600 dark:text-green-400">
-                      <pre className="break-all whitespace-pre-wrap">
-                        {change.to === null
-                          ? "null"
-                          : typeof change.to === "object"
-                            ? JSON.stringify(change.to, null, 2)
-                            : String(change.to)}
-                      </pre>
-                    </TableCell>
-                  </TableRow>
-                ))}
+                {Object.entries(changes).map(([field, change]) => {
+                  const { from, to } = changeSides(change);
+                  return (
+                    <TableRow key={field}>
+                      <TableCell className="font-mono text-sm">
+                        {field}
+                      </TableCell>
+                      <TableCell className="text-sm text-red-600 dark:text-red-400">
+                        <pre className="break-all whitespace-pre-wrap">
+                          {from === null
+                            ? "null"
+                            : typeof from === "object"
+                              ? JSON.stringify(from, null, 2)
+                              : String(from)}
+                        </pre>
+                      </TableCell>
+                      <TableCell className="text-sm text-green-600 dark:text-green-400">
+                        <pre className="break-all whitespace-pre-wrap">
+                          {to === null
+                            ? "null"
+                            : typeof to === "object"
+                              ? JSON.stringify(to, null, 2)
+                              : String(to)}
+                        </pre>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
               </TableBody>
             </Table>
           </div>
