@@ -211,7 +211,7 @@ export default function LoginPage({
                 <div className="text-sm text-amber-800 dark:text-amber-200">
                   <p className="mb-2 font-medium">Demo Mode</p>
                   <p className="mb-2">
-                    Data resets every 30 minutes. Use one of the demo accounts
+                    Data may be reset at any time. Use one of the demo accounts
                     below:
                   </p>
                   <div className="space-y-1">

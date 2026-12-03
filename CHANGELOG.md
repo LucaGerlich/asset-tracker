@@ -6,6 +6,68 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.16.4] - 2026-12-03
+
+### Security
+
+- The session response and the session cookie no longer include the user's password hash.
+- The user detail, user edit, audit campaign detail and audit scan pages check the same
+  permissions as their APIs.
+- Values stored under keys such as `secret`, `password` or `token` are redacted before they are written to the audit log. A migration replaces
+  webhook signing secrets in existing audit entries. Set a new signing secret on every
+  webhook whose secret was changed through the edit form before this release.
+
+### Fixed
+
+- Users with two-factor authentication reach the verification page after entering their
+  password.
+- The set-password link from the invitation email opens for logged-out users.
+
+### Changed
+
+- The analytics script is opt-in. It loads only when `ANALYTICS_SCRIPT_URL` and
+  `ANALYTICS_WEBSITE_ID` are set, and then only on the marketing pages.
+
+### Removed
+
+- The demo reset cron route `/api/cron/demo-reset`, `scripts/reset-demo-db.mjs` and the
+  `db:demo-reset` npm script. Demo data is seeded with `npm run db:demo-seed`.
+
+## [0.16.3] - 2026-11-16
+
+### Changed
+
+- Dependencies: every minor and patch update was applied.
+  - `next`, `eslint-config-next` and `@next/bundle-analyzer`: 16.4.4 → 16.4.6.
+  - `react`, `react-dom` and `react-is`: 19.2.6 → 19.3.1; `@types/react` → 19.3.0.
+  - `prisma` and `@prisma/client` → 7.10.1.
+  - `better-auth` → 1.6.34, the latest 1.6.
+  - Also updated: Radix UI, `lucide-react`, Tailwind 4.3.5, `@node-saml/node-saml` 5.2,
+    `jose`, `pg`, `maplibre-gl` 5.24.1, `stripe` 22.6.2, the AWS and Azure storage SDKs,
+    Playwright, Vite, Vitest and Prettier.
+  - Production advisories: 13 → 9. The remaining critical and high ones are in
+    better-auth 1.6 and maplibre-gl 5 and are not reachable (TECHNICAL_DEBT 91–92).
+- Major upgrades are listed as TECHNICAL_DEBT 111–116.
+
+## [0.16.2] - 2026-11-16
+
+### Changed
+
+- `prisma/demo-seed.js` is rewritten as an additive, re-runnable multi-tenant seed. It
+  creates three demo tenants with their own users, roles, locations, catalog, assets,
+  accessories, consumables, components, licences with seats, maintenance, reservations,
+  requests, audits, procurement (Professional and Enterprise only), custom fields and six
+  months of audit logs:
+  - Northwind Logistics: Professional, 250 assets;
+  - Brightside Dental: Starter, 60 assets;
+  - Helios Engineering: Enterprise, 400 assets.
+- It only touches organizations whose slug starts with `demo-`, and re-runs replace their
+  data. Before, it wiped every table, left its data without an organization, and created
+  users that couldn't sign in.
+- Run it with `DEMO_SEED_CONFIRM=yes DATABASE_URL=… node prisma/demo-seed.js`; `.env` is
+  not read. Logins: `admin@northwind.demo` (also `brightside`, `helios`) with
+  `DemoPass-2026!`.
+
 ## [0.16.1] - 2026-11-03
 
 Follow-up to the 0.16.0 audit: most of the items it left open (TECHNICAL_DEBT 91–110).

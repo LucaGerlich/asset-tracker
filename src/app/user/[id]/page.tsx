@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/table";
 import HistoryTimeline from "@/components/HistoryTimeline";
 import prisma from "@/lib/prisma";
+import { requirePageAccess } from "@/lib/page-guards";
 import {
   getUserById,
   getUserAssets,
@@ -31,6 +32,7 @@ export const metadata = {
 
 export default async function Page(props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
+  await requirePageAccess({ permission: "user:view", selfId: params.id });
   let user;
   try {
     user = await getUserById(params.id);

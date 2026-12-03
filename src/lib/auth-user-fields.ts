@@ -9,6 +9,10 @@
  * which needs only a session, so any user could make themselves admin or
  * move into another organization. These fields are written only by the
  * app's own routes and hooks, never through BetterAuth's input parsing.
+ *
+ * The password hash additionally has `returned: false`, because BetterAuth
+ * otherwise includes every additional field in the user object it sends to
+ * the browser (session, sign-in and update-user responses).
  */
 
 import type { BetterAuthOptions } from "better-auth";
@@ -67,5 +71,6 @@ export const USER_ADDITIONAL_FIELDS = {
     type: "string",
     required: false,
     input: false,
+    returned: false,
   },
 } satisfies UserAdditionalFields;

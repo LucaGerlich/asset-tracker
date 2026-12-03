@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { requireApiAdmin, requireWritableOrg } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
-import { createAuditLog } from "@/lib/audit-log";
+import { createAuditLog, isSensitiveKey } from "@/lib/audit-log";
 import { logger } from "@/lib/logger";
 import {
   findForeignReference,
@@ -118,6 +118,8 @@ function sanitizeSnapshot(
   for (const [key, value] of Object.entries(data)) {
     if (key === idField) continue;
     if (EXCLUDED_FIELDS.has(key)) continue;
+    // Redacted placeholders must never be written back into a column
+    if (isSensitiveKey(key)) continue;
     // Skip nested objects/arrays (relation data accidentally captured)
     if (Array.isArray(value)) continue;
     if (

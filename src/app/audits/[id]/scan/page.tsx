@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { getAuditCampaignById } from "@/lib/data";
+import { requirePageAccess } from "@/lib/page-guards";
 import Breadcrumb from "@/components/Breadcrumb";
 import AuditScanClient from "./ui/AuditScanClient";
 
@@ -7,18 +8,11 @@ interface PageProps {
   params: Promise<{ id: string }>;
 }
 
-export async function generateMetadata({ params }: PageProps) {
-  const { id } = await params;
-  try {
-    const campaign = await getAuditCampaignById(id);
-    return { title: `Scan - ${campaign.name} - Asset Tracker` };
-  } catch {
-    return { title: "Audit Scan - Asset Tracker" };
-  }
-}
+export const metadata = { title: "Asset Tracker - Audit Scan" };
 
 export default async function AuditScanPage({ params }: PageProps) {
   const { id } = await params;
+  await requirePageAccess({ permission: "audit_campaign:scan" });
 
   let campaign;
   try {

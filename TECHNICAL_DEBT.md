@@ -241,9 +241,9 @@ excluded from `tsconfig` and CI, and was last touched on 2026-06-01 (three commi
    resolves DNS, then `fetch` resolves again. Pin the validated IP with an undici
    `Agent({ connect: { lookup } })` dispatcher (add `undici` as a direct dep) or
    re-validate inside a custom lookup.
-2. **Demo reset wipes the whole database** (`api/cron/demo-reset`): triple-gated by
-   env, but unscoped `deleteMany()` on every table. Add `Organization.isDemo` and delete
-   only within demo orgs.
+2. **Demo reset wipes the whole database.** _Resolved in 0.16.4: the reset cron and script were
+   removed. Demo data is seeded with `npm run db:demo-seed`, which touches only
+   organisations whose slug starts with `demo-`._
 3. **`rejectUnauthorized: false`** for cloud DB TLS (`lib/prisma.ts:14`). Add
    `DATABASE_SSL_CA` support and verify in production.
 4. **CSP `'unsafe-eval'`** in `proxy.ts`. Identify the dependency that needs it and
@@ -375,8 +375,8 @@ Decide per item: finish it or remove the promise.
     `next-themes`/localStorage; `pageSize` is saved but no table seeds its default
     from it; `dashboardLayout` exists in schema, context and API with zero writers
     (`updatePreferences(` has no call sites). Effort S / M / L respectively.
-40. **`userHistory` is never written.** Only read by the GDPR export (always `[]`)
-    and wiped by demo-reset. Decide whether `audit_logs` superseded it, then delete or
+40. **`userHistory` is never written.** Only read by the GDPR export (always `[]`).
+    Decide whether `audit_logs` superseded it, then delete or
     implement. Effort S / L.
 41. **Docs promise plan-tiered audit retention** (30/90/unlimited days);
     `lib/gdpr-settings.ts` has one global `auditLogRetentionDays`. Fix the doc or
@@ -845,6 +845,26 @@ item 82 and still open:
       rebinding between validation and use remains item 1.
 110.  **FIXED in v0.16.1 (documented in the webhook settings, Help FAQ and SECURITY_GUIDE):** **Webhook endpoints that redirect fail permanently (low, by design):** deliveries use
       `redirect: "manual"`; document that the URL must be the final one.
+
+### Major dependency upgrades pending (checked 2026-11-16, v0.16.3)
+
+All minor and patch updates were applied in v0.16.3. Each major below needs its own
+planned upgrade (`better-auth` 1.7 is item 91, `maplibre-gl` 6 is item 92):
+
+111. **`@sentry/nextjs` 10 → 11 (low).** The build already warns that importing
+     `withSentryConfig` from `@sentry/nextjs` stops working in v11; import it from
+     `@sentry/nextjs/config`.
+112. **`stripe` 22 → 23 (medium):** a new pinned API version; the checkout, portal and
+     webhook flows need a test against Stripe test mode.
+113. **`typescript` 6 → 7 and `eslint` 9 → 10 (low):** tooling majors; expect new type and
+     lint errors.
+114. **`vitest` 4 → 5 (with `@vitest/coverage-v8`, `vitest-mock-extended` 6, `happy-dom`
+     21, `@testing-library/jest-dom` 7) (low):** upgrade the test stack together.
+115. **`prisma` / `@prisma/client` 8 (medium, not yet stable):** 8.0.0 is a release
+     candidate. Wait for the stable release, then rehearse on a copy of both production
+     databases like the 0.16.1 migrations.
+116. **Smaller tooling majors (low):** `@commitlint/*` 21, `lint-staged` 17, `dotenv` 18,
+     `@types/node` 26, `@aejkatappaja/phantom-ui` 1.x.
 
 ## Repository loose ends (2026-09-07)
 

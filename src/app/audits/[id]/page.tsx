@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { getAuditCampaignById } from "@/lib/data";
+import { requirePageAccess } from "@/lib/page-guards";
 import Breadcrumb from "@/components/Breadcrumb";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
@@ -33,6 +34,7 @@ export const metadata = {
 
 export default async function AuditCampaignDetailPage({ params }: PageProps) {
   const { id } = await params;
+  await requirePageAccess({ permission: "audit_campaign:view" });
 
   let campaign;
   try {
