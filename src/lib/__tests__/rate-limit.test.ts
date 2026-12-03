@@ -274,27 +274,16 @@ describe("createRateLimitResponse", () => {
 // getClientIP
 // ---------------------------------------------------------------------------
 describe("getClientIP", () => {
-  it("reads the address the request proxy resolved", () => {
+  it("uses the forwarding chain, not a client-sent x-client-ip", () => {
     const request = new Request("http://localhost", {
       headers: {
-        "x-client-ip": "203.0.113.50",
-        "x-forwarded-for": "6.6.6.6",
+        "x-client-ip": "9.9.9.9",
+        "x-forwarded-for": "6.6.6.6, 203.0.113.50",
         "x-real-ip": "198.51.100.42",
       },
     });
 
     expect(getClientIP(request)).toBe("203.0.113.50");
-  });
-
-  it("does not trust forwarding headers on their own", () => {
-    const request = new Request("http://localhost", {
-      headers: {
-        "x-forwarded-for": "203.0.113.50",
-        "x-real-ip": "198.51.100.42",
-      },
-    });
-
-    expect(getClientIP(request)).toBe("unknown");
   });
 
   it("returns unknown when no address is available", () => {

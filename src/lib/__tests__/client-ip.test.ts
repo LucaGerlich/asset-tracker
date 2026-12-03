@@ -83,17 +83,25 @@ describe("getTrustedProxyHops", () => {
 });
 
 describe("getClientIp", () => {
-  it("reads only the address the request proxy set", () => {
+  it("ignores a client-sent x-client-ip and follows x-forwarded-for", () => {
     const headers = headersWith({
-      [CLIENT_IP_HEADER]: "203.0.113.5",
-      "x-forwarded-for": "6.6.6.6",
+      [CLIENT_IP_HEADER]: "9.9.9.9",
+      "x-forwarded-for": "6.6.6.6, 203.0.113.5",
       "x-real-ip": "7.7.7.7",
     });
     expect(getClientIp(headers)).toBe("203.0.113.5");
   });
 
-  it("returns unknown when the proxy did not run", () => {
-    expect(getClientIp(headersWith({ "x-forwarded-for": "6.6.6.6" }))).toBe(
+  it("applies the hops rule", () => {
+    vi.stubEnv("TRUSTED_PROXY_HOPS", "2");
+    const headers = headersWith({
+      "x-forwarded-for": "6.6.6.6, 203.0.113.5, 10.0.0.1",
+    });
+    expect(getClientIp(headers)).toBe("203.0.113.5");
+  });
+
+  it("returns unknown with only x-client-ip", () => {
+    expect(getClientIp(headersWith({ [CLIENT_IP_HEADER]: "9.9.9.9" }))).toBe(
       "unknown",
     );
   });

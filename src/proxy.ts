@@ -47,8 +47,8 @@ export async function proxy(req: NextRequest) {
   const correlationId =
     req.headers.get("x-correlation-id") || generateCorrelationId();
 
-  // The one trusted reading of the client address; forwarded to the app as
-  // x-client-ip, replacing anything the client sent under that name.
+  // Forwarded as x-client-ip (replacing any client-sent value) for BetterAuth
+  // only; application code derives the address itself via getClientIp.
   const clientIP = resolveClientIp(req.headers);
 
   // Generate per-request CSP nonce

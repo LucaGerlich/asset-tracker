@@ -7,9 +7,10 @@
  * is taken from the right: with `TRUSTED_PROXY_HOPS` proxies in front of the
  * app, the entry that many places from the end is the client.
  *
- * The request proxy (src/proxy.ts) resolves the address once per request and
- * forwards it as `x-client-ip`, replacing anything the client sent under that
- * name. Everything else reads that header through `getClientIp`.
+ * Application code derives the address from the forwarding chain itself
+ * (`getClientIp`), because the request proxy does not run for every path. The
+ * `x-client-ip` header the proxy sets exists only as an input for BetterAuth,
+ * whose routes under /api/auth/ always pass the proxy; app code never reads it.
  */
 
 export const CLIENT_IP_HEADER = "x-client-ip";
@@ -45,7 +46,7 @@ export function resolveClientIp(
   return entries[Math.max(entries.length - hops, 0)] ?? UNKNOWN_IP;
 }
 
-/** The address the request proxy resolved for this request. */
+/** The client address of this request, derived from `x-forwarded-for`. */
 export function getClientIp(headers: HeaderReader): string {
-  return headers.get(CLIENT_IP_HEADER)?.trim() || UNKNOWN_IP;
+  return resolveClientIp(headers);
 }

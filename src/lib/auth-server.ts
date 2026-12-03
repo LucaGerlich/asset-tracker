@@ -368,7 +368,8 @@ export const auth = betterAuth({
 
   advanced: {
     // BetterAuth's own address reads (sessions, its rate limiter) use the
-    // address the request proxy resolved, never the raw forwarding headers.
+    // x-client-ip header that the request proxy sets on /api/auth/ requests,
+    // never the raw forwarding headers. App code uses getClientIp instead.
     ipAddress: {
       ipAddressHeaders: ["x-client-ip"],
     },
