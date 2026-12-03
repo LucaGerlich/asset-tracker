@@ -1,8 +1,5 @@
-import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
+import { requirePageAccess } from "@/lib/page-guards";
 import Breadcrumb from "@/components/Breadcrumb";
-import { getOrganizationContext } from "@/lib/organization-context";
 import { getReservations } from "./data";
 import ReservationsCalendarClient from "./ReservationsCalendarClient";
 import MyItemRequestsClient from "./MyItemRequestsClient";
@@ -13,19 +10,14 @@ export const metadata = {
 };
 
 export default async function ReservationsPage() {
-  const session = await auth.api.getSession({ headers: await headers() });
-
-  if (!session?.user) {
-    redirect("/login");
-  }
+  const ctx = await requirePageAccess({ permission: "reservation:view" });
 
   // Self-service restriction: non-admins only see their own reservations
-  const isAdmin = session.user.isadmin;
-  const ctx = isAdmin ? await getOrganizationContext() : null;
+  const isAdmin = ctx.isAdmin;
   const reservations = await getReservations({
-    userId: session.user.id,
+    userId: ctx.userId,
     isAdmin,
-    organizationId: ctx?.organization?.id ?? null,
+    organizationId: ctx.organization?.id ?? null,
   });
 
   // Serialize dates for the client component

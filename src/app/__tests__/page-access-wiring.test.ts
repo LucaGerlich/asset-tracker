@@ -4,28 +4,93 @@ import { join } from "node:path";
 
 // No test in this repo renders a page.tsx, so the wiring is asserted on the
 // source text: the guard must run before the first data load.
-const pages = [
+type Row = { file: string; guard: string };
+
+function permission(file: string, name: string): Row {
+  return {
+    file: `src/app/${file}/page.tsx`,
+    guard: `requirePageAccess({ permission: "${name}" })`,
+  };
+}
+
+function adminOnly(file: string): Row {
+  return {
+    file: `src/app/${file}/page.tsx`,
+    guard: "requirePageAccess({})",
+  };
+}
+
+function loginOnly(file: string): Row {
+  return { file: `src/app/${file}/page.tsx`, guard: "requireAuth()" };
+}
+
+const entities = [
+  { dir: "assets", name: "asset" },
+  { dir: "accessories", name: "accessory" },
+  { dir: "components", name: "component" },
+  { dir: "consumables", name: "consumable" },
+  { dir: "licences", name: "license" },
+  { dir: "kits", name: "kit" },
+];
+
+const adminOnlyLookups = [
+  "accessoryCategories",
+  "assetCategories",
+  "consumableCategories",
+  "licenceCategories",
+  "locations",
+  "manufacturers",
+  "models",
+  "suppliers",
+  "statusTypes",
+];
+
+const pages: Row[] = [
   {
     file: "src/app/user/[id]/page.tsx",
     guard: 'requirePageAccess({ permission: "user:view", selfId: params.id })',
-    loader: "getUserById(",
   },
   {
     file: "src/app/user/[id]/edit/page.tsx",
     guard: "requirePageAccess({ selfId: params.id })",
-    loader: "getUserById(",
   },
-  {
-    file: "src/app/audits/[id]/page.tsx",
-    guard: 'requirePageAccess({ permission: "audit_campaign:view" })',
-    loader: "getAuditCampaignById(",
-  },
-  {
-    file: "src/app/audits/[id]/scan/page.tsx",
-    guard: 'requirePageAccess({ permission: "audit_campaign:scan" })',
-    loader: "getAuditCampaignById(",
-  },
+  permission("audits/[id]", "audit_campaign:view"),
+  permission("audits/[id]/scan", "audit_campaign:scan"),
+  ...entities.flatMap(({ dir, name }) => [
+    permission(`${dir}/[id]`, `${name}:view`),
+    permission(`${dir}/create`, `${name}:create`),
+    permission(`${dir}/[id]/edit`, `${name}:edit`),
+  ]),
+  permission("components", "component:view"),
+  permission("kits", "kit:view"),
+  permission("audits", "audit_campaign:view"),
+  permission("audits/create", "audit_campaign:create"),
+  permission("import", "import:execute"),
+  permission("user/create", "user:create"),
+  permission("componentCategories/create", "component:create"),
+  permission("componentCategories/[id]/edit", "component:edit"),
+  ...adminOnlyLookups.flatMap((dir) => [
+    adminOnly(`${dir}/create`),
+    adminOnly(`${dir}/[id]/edit`),
+  ]),
+  permission("maintenance", "asset:edit"),
+  permission("approvals", "reservation:view"),
+  permission("reservations", "reservation:view"),
+  permission("reports", "report:view"),
+  permission("procurement", "procurement:view"),
+  permission("procurement/[id]", "procurement:view"),
+  permission("procurement/orders", "procurement:view"),
+  permission("procurement/orders/[id]", "procurement:view"),
+  permission("procurement/create", "procurement:create"),
+  permission("admin/audit-logs", "audit:view"),
+  adminOnly("duplicates"),
+  adminOnly("tco"),
+  loginOnly("scanner"),
+  loginOnly("api-docs"),
 ];
+
+// First call that loads data: a get…( or load…( function, or prisma access.
+const dataLoad = /\b(?:get|load)[A-Z]\w*\(|\bprisma\./;
 
 function readPageBody(file: string): string {
   const source = readFileSync(join(process.cwd(), file), "utf8");
@@ -35,14 +100,16 @@ function readPageBody(file: string): string {
 }
 
 describe("page permission wiring", () => {
-  for (const { file, guard, loader } of pages) {
+  for (const { file, guard } of pages) {
     it(`${file} guards before loading data`, () => {
       const body = readPageBody(file);
       const guardIndex = body.indexOf(guard);
-      const loaderIndex = body.indexOf(loader);
       expect(guardIndex).toBeGreaterThan(-1);
-      expect(loaderIndex).toBeGreaterThan(-1);
-      expect(guardIndex).toBeLessThan(loaderIndex);
+
+      const load = dataLoad.exec(body);
+      if (load) {
+        expect(guardIndex).toBeLessThan(load.index);
+      }
     });
   }
 

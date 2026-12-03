@@ -1,3 +1,4 @@
+import { requirePageAccess } from "@/lib/page-guards";
 import { Metadata } from "next";
 import Breadcrumb from "@/components/Breadcrumb";
 import ImportPageClient from "./ui/ImportPageClient";
@@ -8,7 +9,9 @@ export const metadata: Metadata = {
     "Bulk import assets, accessories, consumables, licences, users, and locations via CSV",
 };
 
-export default function ImportPage() {
+export default async function ImportPage() {
+  await requirePageAccess({ permission: "import:execute" });
+
   return (
     <>
       <Breadcrumb

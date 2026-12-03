@@ -1,6 +1,6 @@
 import Breadcrumb from "@/components/Breadcrumb";
 import ScannerPageClient from "./ui/ScannerPageClient";
-import { getOrganizationContext } from "@/lib/organization-context";
+import { requireAuth } from "@/lib/auth-guards";
 
 export const metadata = {
   title: "Asset Tracker - QR Scanner",
@@ -8,13 +8,8 @@ export const metadata = {
 };
 
 export default async function Page() {
-  let ctx;
-  try {
-    ctx = await getOrganizationContext();
-  } catch {
-    /* non-admin context resolution is optional */
-  }
-  const isAdmin = ctx?.isAdmin ?? true;
+  const session = await requireAuth();
+  const isAdmin = session.user.isAdmin ?? false;
 
   return (
     <>

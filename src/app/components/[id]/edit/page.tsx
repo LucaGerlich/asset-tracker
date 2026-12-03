@@ -1,3 +1,4 @@
+import { requirePageAccess } from "@/lib/page-guards";
 import ComponentCreateForm from "../../create/ui/ComponentCreateForm";
 import {
   getComponentById,
@@ -14,6 +15,7 @@ export const metadata = {
 
 export default async function Page(props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
+  await requirePageAccess({ permission: "component:edit" });
   const component = await getComponentById(params.id);
 
   const [categories, manufacturers, suppliers, locations] = await Promise.all([

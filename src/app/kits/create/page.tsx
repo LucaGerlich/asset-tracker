@@ -1,6 +1,4 @@
-import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
+import { requirePageAccess } from "@/lib/page-guards";
 import KitCreateForm from "./ui/KitCreateForm";
 import Breadcrumb from "@/components/Breadcrumb";
 
@@ -9,13 +7,7 @@ export const metadata = {
 };
 
 export default async function CreateKitPage() {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session?.user) {
-    redirect("/login");
-  }
-  if (!session.user.isadmin) {
-    redirect("/dashboard");
-  }
+  await requirePageAccess({ permission: "kit:create" });
 
   return (
     <div className="space-y-6 p-6">
