@@ -27,7 +27,12 @@ import {
 } from "@/lib/department-access";
 import { updateUserSchema } from "@/lib/validation";
 import { setUserPassword } from "@/lib/auth-utils";
-import { checkUserLimit } from "@/lib/tenant-limits";
+import {
+  assertSeatForReactivation,
+  SeatConflictError,
+  SeatLimitError,
+  withReactivationSeat,
+} from "@/lib/tenant-limits";
 import { hasExpired } from "@/lib/user-status";
 import {
   demotionFailureResponse,
@@ -354,17 +359,6 @@ export async function PUT(req: NextRequest) {
     const reactivating = requestedActive === true && "isActive" in updateData;
 
     if (reactivating) {
-      const limitCheck = await checkUserLimit(
-        authUser.organizationId ?? undefined,
-      );
-      if (!limitCheck.allowed) {
-        return NextResponse.json(
-          {
-            error: `User limit reached (${limitCheck.current}/${limitCheck.max}). Upgrade your plan to add more users.`,
-          },
-          { status: 403 },
-        );
-      }
       // An expiry that already passed would deactivate the user again.
       const effectiveExpiry =
         "accessExpiresAt" in updateData
@@ -403,6 +397,9 @@ export async function PUT(req: NextRequest) {
     // admins demoting each other at once cannot both pass. A deactivated user's
     // sessions are deleted in that transaction so they stop working at once.
     const applyGuardedUpdate = async (tx: Prisma.TransactionClient) => {
+      if (reactivating) {
+        await assertSeatForReactivation(tx, authUser.organizationId, userid);
+      }
       const result = await applyUpdate(tx);
       if (deactivating && result && result !== STALE_VERSION) {
         await tx.sessions.deleteMany({ where: { userId: userid } });
@@ -425,6 +422,12 @@ export async function PUT(req: NextRequest) {
       );
       if (outcome.status !== "ok") return demotionFailureResponse(outcome);
       updated = outcome.result;
+    } else if (reactivating) {
+      updated = await withReactivationSeat(
+        authUser.organizationId,
+        userid,
+        applyUpdate,
+      );
     } else {
       updated = await applyUpdate(prisma);
     }
@@ -476,6 +479,12 @@ export async function PUT(req: NextRequest) {
   } catch (error) {
     const denied = apiErrorResponse(error);
     if (denied) return denied;
+    if (error instanceof SeatLimitError) {
+      return NextResponse.json({ error: error.message }, { status: 403 });
+    }
+    if (error instanceof SeatConflictError) {
+      return NextResponse.json({ error: error.message }, { status: 409 });
+    }
     if (error instanceof EmailConflictError) {
       return NextResponse.json({ error: error.message }, { status: 409 });
     }

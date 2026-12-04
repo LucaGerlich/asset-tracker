@@ -948,6 +948,12 @@ planned upgrade (`better-auth` 1.7 is item 91, `maplibre-gl` 6 is item 92):
      line. Fix: reject NUL characters in row validation before the database call so no
      error is logged.
 
+121. **Seat limit is checked outside the creating transaction (low):** user creation
+     (add user, import, invite acceptance, SCIM create) checks the plan's seat limit
+     before the user is written, so concurrent creations can exceed the limit by a few
+     seats. Reactivation is already checked inside a Serializable transaction. Fix:
+     count and create in one Serializable transaction.
+
 ## Repository loose ends (2026-09-07)
 
 - **GitHub issue #86** (quick start fails with P1014 on the baseline migration):

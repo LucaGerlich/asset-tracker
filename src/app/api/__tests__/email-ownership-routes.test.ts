@@ -48,7 +48,8 @@ vi.mock("@/lib/audit-log", () => ({
 vi.mock("@/lib/integrations/slack-teams", () => ({
   notifyIntegrations: vi.fn().mockResolvedValue(undefined),
 }));
-vi.mock("@/lib/tenant-limits", () => ({
+vi.mock("@/lib/tenant-limits", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/tenant-limits")>()),
   checkUserLimit: vi.fn().mockResolvedValue({ allowed: true, max: -1 }),
   checkAssetLimit: vi.fn().mockResolvedValue({ allowed: true, max: -1 }),
 }));

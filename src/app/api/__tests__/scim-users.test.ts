@@ -47,6 +47,7 @@ vi.mock("@/lib/scim", async (importOriginal) => ({
 }));
 
 vi.mock("@/lib/logger");
+vi.mock("@/lib/deployment-mode", () => ({ isSelfHosted: () => false }));
 vi.mock("@/lib/org-suspension", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/org-suspension")>()),
   getOrgSuspensionStatus: vi.fn(),
@@ -755,5 +756,83 @@ describe("SCIM org suspension", () => {
 
     expect(res.status).toBe(401);
     expect(mockOrgStatus).not.toHaveBeenCalled();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Seat limit on reactivation
+// ---------------------------------------------------------------------------
+describe("SCIM reactivation and the seat limit", () => {
+  const inactive = { ...mockUser, isActive: false };
+  const send = (method: "PUT" | "PATCH", body: Record<string, unknown>) => {
+    const req = createMockRequest(
+      "http://localhost:3000/api/scim/v2/Users/user-001",
+      {
+        method,
+        body,
+      },
+    );
+    const ctx = { params: Promise.resolve({ id: "user-001" }) };
+    return method === "PUT" ? replaceUser(req, ctx) : patchUser(req, ctx);
+  };
+  const putBody = { userName: "jdoe", active: true };
+  const patchBody = {
+    Operations: [{ op: "replace", path: "active", value: true }],
+  };
+
+  beforeEach(() => {
+    mockPrisma.user.findFirst.mockResolvedValue(inactive as any);
+    mockPrisma.user.update.mockResolvedValue({
+      ...inactive,
+      isActive: true,
+    } as any);
+    mockPrisma.organization.findUnique.mockResolvedValue({
+      maxUsers: 3,
+    } as any);
+  });
+
+  it.each([
+    ["PUT", putBody],
+    ["PATCH", patchBody],
+  ] as const)(
+    "%s refuses reactivation at the limit with a SCIM error",
+    async (method, body) => {
+      mockPrisma.user.count.mockResolvedValue(3);
+
+      const { status, body: out } = await parseResponse<any>(
+        await send(method, body),
+      );
+
+      expect(status).toBe(403);
+      expect(out.schemas).toContain(
+        "urn:ietf:params:scim:api:messages:2.0:Error",
+      );
+      expect(mockPrisma.user.update).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ["PUT", putBody],
+    ["PATCH", patchBody],
+  ] as const)(
+    "%s allows reactivation below the limit",
+    async (method, body) => {
+      mockPrisma.user.count.mockResolvedValue(2);
+
+      const { status } = await parseResponse<any>(await send(method, body));
+
+      expect(status).toBe(200);
+      expect(mockPrisma.user.update).toHaveBeenCalled();
+    },
+  );
+
+  it("does not check seats for an already active user", async () => {
+    mockPrisma.user.findFirst.mockResolvedValue(mockUser as any);
+    mockPrisma.user.update.mockResolvedValue(mockUser as any);
+
+    const { status } = await parseResponse<any>(await send("PATCH", patchBody));
+
+    expect(status).toBe(200);
+    expect(mockPrisma.user.count).not.toHaveBeenCalled();
   });
 });

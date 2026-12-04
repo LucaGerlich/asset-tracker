@@ -9,6 +9,7 @@
 
 import ldap from "ldapjs";
 import prisma from "@/lib/prisma";
+import { withReactivationSeat } from "@/lib/tenant-limits";
 import { decrypt } from "@/lib/encryption";
 import bcrypt from "bcryptjs";
 import { logger } from "@/lib/logger";
@@ -295,20 +296,30 @@ export async function syncUsers(
         }
 
         if (existingUser) {
-          await prisma.user.update({
-            where: { userid: existingUser.userid },
-            data: {
-              firstname: firstName,
-              lastname: lastName,
-              email: assignableEmail ?? existingUser.email,
-              ldapDN: dn,
-              externalId,
-              authProvider: "ldap",
-              lastSyncedAt: new Date(),
-              isActive: true,
-              change_date: new Date(),
-            },
-          });
+          const writeUser = (db: Pick<typeof prisma, "user">) =>
+            db.user.update({
+              where: { userid: existingUser.userid },
+              data: {
+                firstname: firstName,
+                lastname: lastName,
+                email: assignableEmail ?? existingUser.email,
+                ldapDN: dn,
+                externalId,
+                authProvider: "ldap",
+                lastSyncedAt: new Date(),
+                isActive: true,
+                change_date: new Date(),
+              },
+            });
+          // A directory entry that brings a deactivated user back needs a seat.
+          if (existingUser.isActive) await writeUser(prisma);
+          else {
+            await withReactivationSeat(
+              existingUser.organizationId,
+              existingUser.userid,
+              writeUser,
+            );
+          }
           updated++;
         } else if (cfg.autoCreateUsers) {
           // Create new user with random password (they'll auth via LDAP)
