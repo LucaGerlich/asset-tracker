@@ -9,6 +9,12 @@ import {
   hasEffectivePermission,
 } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
+import {
+  createReservationSchema,
+  listReservationsQuerySchema,
+  updateReservationSchema,
+  validateBody,
+} from "@/lib/validation";
 import { logger, logCatchError } from "@/lib/logger";
 import { createAuditLog, AUDIT_ACTIONS } from "@/lib/audit-log";
 import { triggerWebhook } from "@/lib/webhooks";
@@ -71,8 +77,12 @@ export async function GET(req: NextRequest) {
   try {
     const user = await requirePermission("reservation:view");
 
-    const assetId = req.nextUrl.searchParams.get("assetId");
-    const status = req.nextUrl.searchParams.get("status");
+    const query = validateBody(listReservationsQuerySchema, {
+      assetId: req.nextUrl.searchParams.get("assetId") ?? undefined,
+      status: req.nextUrl.searchParams.get("status") ?? undefined,
+    });
+    if (query instanceof NextResponse) return query;
+    const { assetId, status } = query;
 
     // Tenant isolation: AssetReservation has no organizationId column, so scope
     // through the asset relation.
@@ -123,14 +133,9 @@ export async function POST(req: NextRequest) {
     await requireWritableOrg(user);
 
     const body = await req.json();
-    const { assetId, startDate, endDate, notes } = body;
-
-    if (!assetId || !startDate || !endDate) {
-      return NextResponse.json(
-        { error: "assetId, startDate, and endDate are required" },
-        { status: 400 },
-      );
-    }
+    const validated = validateBody(createReservationSchema, body);
+    if (validated instanceof NextResponse) return validated;
+    const { assetId, startDate, endDate, notes } = validated;
 
     const start = new Date(startDate);
     const end = new Date(endDate);
@@ -259,24 +264,9 @@ export async function PUT(req: NextRequest) {
     await requireWritableOrg(user);
 
     const body = await req.json();
-    const { id, status, notes } = body;
-
-    if (!id || !status) {
-      return NextResponse.json(
-        { error: "id and status are required" },
-        { status: 400 },
-      );
-    }
-
-    const validStatuses = ["approved", "rejected", "cancelled", "completed"];
-    if (!validStatuses.includes(status)) {
-      return NextResponse.json(
-        {
-          error: `Invalid status. Must be one of: ${validStatuses.join(", ")}`,
-        },
-        { status: 400 },
-      );
-    }
+    const validated = validateBody(updateReservationSchema, body);
+    if (validated instanceof NextResponse) return validated;
+    const { id, status, notes } = validated;
 
     const existing = await prisma.assetReservation.findUnique({
       where: { id },

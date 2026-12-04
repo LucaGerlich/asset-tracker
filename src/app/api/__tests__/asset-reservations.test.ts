@@ -68,7 +68,7 @@ const reserve = (startDate: string, endDate: string) =>
   );
 
 const stored = (status: string) => ({
-  id: "res-1",
+  id: "aaaaaaaa-0000-4000-8000-000000000001",
   assetId: ASSET,
   userId: "owner-1",
   status,
@@ -81,7 +81,7 @@ const put = (body: Record<string, unknown>) =>
   PUT(
     createMockRequest("/api/asset/reservations", {
       method: "PUT",
-      body: { id: "res-1", ...body },
+      body: { id: "aaaaaaaa-0000-4000-8000-000000000001", ...body },
     }) as NextRequest,
   );
 
@@ -106,6 +106,56 @@ beforeEach(() => {
       email: "o@x.test",
     },
   } as never);
+});
+
+describe("reservations: input validation", () => {
+  const postBody = (body: Record<string, unknown>) =>
+    POST(
+      createMockRequest("/api/asset/reservations", {
+        method: "POST",
+        body: {
+          assetId: ASSET,
+          startDate: "2026-12-01T00:00:00Z",
+          endDate: "2026-12-03T00:00:00Z",
+          ...body,
+        },
+      }) as NextRequest,
+    );
+
+  it("answers 400 for an asset id that is not a uuid", async () => {
+    const res = await postBody({ assetId: "not-a-uuid" });
+    expect(res.status).toBe(400);
+    expect(mockPrisma.assetReservation.create).not.toHaveBeenCalled();
+  });
+
+  it("answers 400 for notes that are an object", async () => {
+    const res = await postBody({ notes: { $gt: "" } });
+    expect(res.status).toBe(400);
+    expect(mockPrisma.assetReservation.create).not.toHaveBeenCalled();
+  });
+
+  it("answers 400 for a malformed date", async () => {
+    const res = await postBody({ startDate: "tomorrow-ish" });
+    expect(res.status).toBe(400);
+  });
+
+  it("answers 400 for an unknown status or a bad asset id in the list query", async () => {
+    vi.mocked(requirePermission).mockResolvedValue(admin as never);
+    for (const query of ["status=bogus", "assetId=nope"]) {
+      const res = await GET(
+        createMockRequest(`/api/asset/reservations?${query}`) as NextRequest,
+      );
+      expect(res.status).toBe(400);
+    }
+    expect(mockPrisma.assetReservation.findMany).not.toHaveBeenCalled();
+  });
+
+  it("answers 400 for a non-uuid id or object notes on update", async () => {
+    expect((await put({ id: "nope", status: "cancelled" })).status).toBe(400);
+    expect((await put({ status: "cancelled", notes: { a: 1 } })).status).toBe(
+      400,
+    );
+  });
 });
 
 describe("POST /api/asset/reservations: dates", () => {
@@ -216,7 +266,7 @@ describe("PUT /api/asset/reservations: decisions", () => {
     expect(mockPrisma.assetReservation.findFirst).toHaveBeenCalledWith({
       where: expect.objectContaining({
         assetId: ASSET,
-        id: { not: "res-1" },
+        id: { not: "aaaaaaaa-0000-4000-8000-000000000001" },
         status: { in: ["pending", "approved"] },
       }),
       select: { id: true },

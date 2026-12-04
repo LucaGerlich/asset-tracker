@@ -530,6 +530,36 @@ export const createEulaTemplateSchema = z.object({
 
 export const updateEulaTemplateSchema = createEulaTemplateSchema.partial();
 
+export const RESERVATION_STATUSES = [
+  "pending",
+  "approved",
+  "rejected",
+  "cancelled",
+  "completed",
+] as const;
+
+const reservationNotes = z.string().max(2000, "Notes too long").nullish();
+
+export const createReservationSchema = z.object({
+  assetId: uuidField,
+  startDate: z.string().min(1, "Required"),
+  endDate: z.string().min(1, "Required"),
+  notes: reservationNotes,
+});
+
+export const updateReservationSchema = z.object({
+  id: uuidField,
+  status: z.enum(["approved", "rejected", "cancelled", "completed"], {
+    message: "Must be approved, rejected, cancelled, or completed",
+  }),
+  notes: reservationNotes,
+});
+
+export const listReservationsQuerySchema = z.object({
+  assetId: uuidField.optional(),
+  status: z.enum(RESERVATION_STATUSES).optional(),
+});
+
 export const bulkCheckoutSchema = z
   .object({
     assetIds: z
