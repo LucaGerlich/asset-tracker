@@ -124,7 +124,10 @@ export async function GET(req: NextRequest) {
 
     // Paginated path
     const params = parsePaginationParams(searchParams);
-    const prismaArgs = buildPrismaArgs(params, USER_SORT_FIELDS);
+    const prismaArgs = buildPrismaArgs(params, USER_SORT_FIELDS, "userid", [
+      { lastname: "asc" },
+      { firstname: "asc" },
+    ]);
 
     const baseWhere: Record<string, unknown> = scopeToOrganization({}, orgId);
 
@@ -137,11 +140,8 @@ export async function GET(req: NextRequest) {
 
       if (matchingIds && matchingIds.length > 0) {
         baseWhere.userid = { in: matchingIds };
-      } else if (matchingIds) {
-        // tsvector returned no results — empty set
-        baseWhere.userid = { in: [] };
       } else {
-        // Fallback to ILIKE if tsvector query failed (e.g. migration not applied yet)
+        // Fallback to ILIKE when tsvector found nothing or the query failed (e.g. migration not applied yet)
         baseWhere.OR = [
           { firstname: { contains: params.search, mode: "insensitive" } },
           { lastname: { contains: params.search, mode: "insensitive" } },

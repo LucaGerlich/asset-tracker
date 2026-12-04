@@ -7,6 +7,10 @@ import {
   requireNotDemoMode,
   requireWritableOrg,
 } from "@/lib/api-auth";
+import {
+  DUPLICATE_ASSET_MESSAGE,
+  isUniqueViolation,
+} from "@/lib/asset-duplicate";
 import { apiErrorResponse } from "@/lib/errors";
 import {
   assetReferences,
@@ -51,18 +55,6 @@ const ASSET_SORT_FIELDS = [
   "purchaseprice",
 ];
 
-const DUPLICATE_ASSET_MESSAGE =
-  "An asset with this asset tag or serial number already exists";
-
-function isUniqueViolation(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    error.code === "P2002"
-  );
-}
-
 // Optional query: ?id=<assetid>
 // Pagination: ?page=1&pageSize=25&sortBy=assetname&sortOrder=asc&search=keyword&statusId=<id>
 export async function GET(req: NextRequest) {
@@ -106,11 +98,8 @@ export async function GET(req: NextRequest) {
 
       if (matchingIds && matchingIds.length > 0) {
         where.assetid = { in: matchingIds };
-      } else if (matchingIds) {
-        // tsvector returned no results — empty set
-        where.assetid = { in: [] };
       } else {
-        // Fallback to ILIKE if tsvector query failed (e.g. migration not applied yet)
+        // Fallback to ILIKE when tsvector found nothing or the query failed (e.g. migration not applied yet)
         where.OR = [
           { assetname: { contains: search, mode: "insensitive" } },
           { assettag: { contains: search, mode: "insensitive" } },
@@ -149,7 +138,9 @@ export async function GET(req: NextRequest) {
     }
 
     const params = parsePaginationParams(searchParams);
-    const prismaArgs = buildPrismaArgs(params, ASSET_SORT_FIELDS);
+    const prismaArgs = buildPrismaArgs(params, ASSET_SORT_FIELDS, "assetid", {
+      creation_date: "desc",
+    });
 
     const [assets, total] = await Promise.all([
       prisma.asset.findMany({ where, ...prismaArgs }),

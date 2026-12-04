@@ -1,4 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import prisma from "@/lib/prisma";
 import { requireApiAuth } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
@@ -28,6 +29,21 @@ const VALID_ENTITIES: SearchableEntity[] = [
   "licence",
   "component",
 ];
+
+// Shape of one parsed filter. Scalar values are accepted as the client may
+// send numbers or booleans; they are handled as text from here on.
+const filterSchema = z.object({
+  field: z
+    .union([z.string(), z.number()])
+    .transform((field) => String(field))
+    .pipe(z.string().min(1)),
+  op: z.string().min(1),
+  value: z
+    .union([z.string(), z.number(), z.boolean()])
+    .transform((value) => String(value)),
+  isCustom: z.boolean().optional(),
+});
+const filtersSchema = z.array(filterSchema);
 
 const VALID_OPS: FilterOperator[] = [
   "eq",
@@ -193,7 +209,7 @@ export async function GET(req: NextRequest) {
     const entity = entityParam as SearchableEntity;
 
     const filtersParam = searchParams.get("filters");
-    let filters: SearchFilter[] = [];
+    let filters: unknown = [];
     if (filtersParam) {
       try {
         filters = JSON.parse(filtersParam);
@@ -212,13 +228,15 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    for (const f of filters) {
-      if (!f.field || !f.op || f.value === undefined || f.value === null) {
-        return NextResponse.json(
-          { error: "Each filter must have field, op, and value" },
-          { status: 400 },
-        );
-      }
+    const parsedFilters = filtersSchema.safeParse(filters);
+    if (!parsedFilters.success) {
+      return NextResponse.json(
+        { error: "Each filter must have field, op, and value" },
+        { status: 400 },
+      );
+    }
+    const validFilters: SearchFilter[] = parsedFilters.data as SearchFilter[];
+    for (const f of validFilters) {
       if (!VALID_OPS.includes(f.op)) {
         return NextResponse.json(
           {
@@ -230,8 +248,8 @@ export async function GET(req: NextRequest) {
     }
 
     // Separate standard and custom field filters
-    const standardFilters = filters.filter((f) => !f.isCustom);
-    const customFilters = filters.filter((f) => f.isCustom);
+    const standardFilters = validFilters.filter((f) => !f.isCustom);
+    const customFilters = validFilters.filter((f) => f.isCustom);
 
     const where: Record<string, unknown> = scopeToOrganization({}, orgId);
 
@@ -363,10 +381,13 @@ export async function GET(req: NextRequest) {
         where,
         skip,
         take: pageSize,
-        orderBy: {
-          [ENTITY_ID_FIELD[entity] === "id" ? "createdAt" : "creation_date"]:
-            "desc" as const,
-        },
+        orderBy: [
+          {
+            [ENTITY_ID_FIELD[entity] === "id" ? "createdAt" : "creation_date"]:
+              "desc" as const,
+          },
+          { [ENTITY_ID_FIELD[entity]]: "asc" as const },
+        ],
       }),
       delegate.count({ where }),
     ]);

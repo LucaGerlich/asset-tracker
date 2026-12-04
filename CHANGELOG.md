@@ -6,6 +6,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.18.1] - 2026-12-04
+
+### Changed
+
+- Asset tags and serial numbers are unique within an organization instead of
+  across all organizations.
+- Search matches the beginning of words: "LAP-00" finds "LAP-0042" and "mac"
+  finds "MacBook". When the full-text search finds nothing, a plain text match
+  runs as before. Search text is limited to 200 characters and 10 words.
+- Lists without a chosen sort order show the newest entries first, or sort by
+  name for lookup lists such as categories, locations and manufacturers.
+
+### Fixed
+
+- Exports write amounts and numbers as plain values without surrounding quotes;
+  values are quoted only when CSV requires it, and dates stay plain dates. In
+  spreadsheet exports, amounts are number cells.
+- Paging through lists and exports no longer repeats or skips rows when several
+  rows share the sorted value, and the asset table sorts all rows before it shows
+  a page.
+- Invalid ids, dates and similar input are answered with an error message
+  (400) instead of a server error, and the audit log search works again.
+
 ## [0.18.0] - 2026-12-04
 
 ### Changed
