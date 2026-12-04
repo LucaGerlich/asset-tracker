@@ -41,24 +41,47 @@ export function parsePaginationParams(
   return { page, pageSize, sortBy, sortOrder, search };
 }
 
+export type SortDirection = "asc" | "desc";
+export type OrderByEntry = Record<string, SortDirection>;
+
+/**
+ * Append the model's id as the last sort key. Rows with equal sort values
+ * would otherwise come back in an undefined order, so consecutive pages could
+ * repeat or skip rows. Accepts a single entry, a list, or nothing.
+ */
+export function withIdTiebreaker(
+  orderBy: OrderByEntry | OrderByEntry[] | undefined,
+  idField: string,
+): OrderByEntry[] {
+  const entries = orderBy ? (Array.isArray(orderBy) ? orderBy : [orderBy]) : [];
+  if (entries.some((entry) => idField in entry)) return entries;
+  return [...entries, { [idField]: "asc" }];
+}
+
 /**
  * Build Prisma query args (skip, take, orderBy) from pagination params.
  * Only allows sorting by fields listed in `allowedSortFields` to prevent
  * injection of arbitrary field names.
+ *
+ * `idField` is the model's unique id column. It is always the last `orderBy`
+ * entry so that paging is stable. `defaultOrder` applies when no valid sort
+ * was requested.
  */
 export function buildPrismaArgs(
   params: PaginationParams,
   allowedSortFields: string[],
-): { skip: number; take: number; orderBy?: Record<string, "asc" | "desc"> } {
+  idField: string,
+  defaultOrder?: OrderByEntry,
+): { skip: number; take: number; orderBy: OrderByEntry[] } {
   const skip = (params.page - 1) * params.pageSize;
   const take = params.pageSize;
 
-  let orderBy: Record<string, "asc" | "desc"> | undefined;
-  if (params.sortBy && allowedSortFields.includes(params.sortBy)) {
-    orderBy = { [params.sortBy]: params.sortOrder ?? "asc" };
-  }
+  const requested =
+    params.sortBy && allowedSortFields.includes(params.sortBy)
+      ? { [params.sortBy]: params.sortOrder ?? "asc" }
+      : defaultOrder;
 
-  return { skip, take, ...(orderBy ? { orderBy } : {}) };
+  return { skip, take, orderBy: withIdTiebreaker(requested, idField) };
 }
 
 /**

@@ -15,6 +15,8 @@
  *   });
  */
 
+import { withIdTiebreaker, type OrderByEntry } from "@/lib/pagination";
+
 export interface CursorPaginationParams {
   /** The cursor value to start from (exclusive). Omit for the first page. */
   cursor?: string | null;
@@ -99,7 +101,12 @@ export async function cursorPaginate<T = unknown>(
   // Build findMany args --------------------------------------------------
   const findArgs: Record<string, unknown> = {
     where,
-    orderBy,
+    // The cursor field is appended as the last sort key: a cursor is only
+    // valid over a unique, stable order.
+    orderBy: withIdTiebreaker(
+      orderBy as OrderByEntry | OrderByEntry[] | undefined,
+      cursorField,
+    ),
     take: (direction === "forward" ? 1 : -1) * (limit + 1),
   };
 

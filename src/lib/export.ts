@@ -1,4 +1,5 @@
 import ExcelJS from "exceljs";
+import { csvField, exportText } from "@/lib/export-values";
 
 /**
  * Column definition for export.
@@ -17,8 +18,7 @@ export type ExportFormat = "csv" | "xlsx";
 
 function formatCellValue(value: unknown): string | number | boolean | null {
   if (value === null || value === undefined) return "";
-  if (value instanceof Date) return value.toISOString().split("T")[0];
-  if (typeof value === "object") return JSON.stringify(value);
+  if (typeof value === "object") return exportText(value);
   return value as string | number | boolean;
 }
 
@@ -29,38 +29,16 @@ function buildRows(
   return data.map((row) => columns.map((col) => formatCellValue(row[col.key])));
 }
 
-const FORMULA_PREFIXES = ["=", "+", "-", "@"];
-
-/**
- * Sanitize a string value for CSV output to prevent formula injection.
- * Prepends a single quote to values starting with formula characters
- * so Excel/Sheets treat them as text, not executable formulas.
- */
-function sanitizeCsvCell(value: string): string {
-  const sanitized = value.replace(/\t/g, " ").replace(/\r/g, "");
-  if (FORMULA_PREFIXES.some((p) => sanitized.startsWith(p))) {
-    return "'" + sanitized;
-  }
-  return sanitized;
-}
-
 export function generateCSV(
   data: Record<string, unknown>[],
   columns: ExportColumn[],
 ): string {
-  const headers = columns.map((c) => c.header);
-  const rows = buildRows(data, columns);
+  const headers = columns.map((c) => csvField(c.header)).join(",");
+  const lines = data.map((row) =>
+    columns.map((col) => csvField(row[col.key])).join(","),
+  );
 
-  return [headers, ...rows]
-    .map((row) =>
-      row
-        .map((cell) => {
-          const str = sanitizeCsvCell(String(cell ?? ""));
-          return `"${str.replace(/"/g, '""')}"`;
-        })
-        .join(","),
-    )
-    .join("\n");
+  return [headers, ...lines].join("\n");
 }
 
 export async function generateXLSX(

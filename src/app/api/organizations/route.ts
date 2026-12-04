@@ -61,7 +61,7 @@ export async function GET(req: NextRequest) {
 
     // Paginated path
     const params = parsePaginationParams(searchParams);
-    const prismaArgs = buildPrismaArgs(params, ORGANIZATION_SORT_FIELDS);
+    const prismaArgs = buildPrismaArgs(params, ORGANIZATION_SORT_FIELDS, "id");
 
     const where: Record<string, unknown> = { ...orgFilter };
 

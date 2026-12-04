@@ -47,7 +47,11 @@ export async function GET(req: NextRequest) {
 
     // Paginated path
     const params = parsePaginationParams(searchParams);
-    const prismaArgs = buildPrismaArgs(params, ASSET_CATEGORY_SORT_FIELDS);
+    const prismaArgs = buildPrismaArgs(
+      params,
+      ASSET_CATEGORY_SORT_FIELDS,
+      "assetcategorytypeid",
+    );
 
     const where: Record<string, unknown> = { organizationId: orgId ?? null };
 

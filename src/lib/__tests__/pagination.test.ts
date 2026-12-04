@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   parsePaginationParams,
   buildPrismaArgs,
+  withIdTiebreaker,
   buildPaginatedResponse,
 } from "@/lib/pagination";
 
@@ -74,46 +75,121 @@ describe("parsePaginationParams", () => {
 
 describe("buildPrismaArgs", () => {
   const allowedFields = ["name", "createdAt", "updatedAt"];
+  const build = (
+    params: Parameters<typeof buildPrismaArgs>[0],
+    defaultOrder?: Parameters<typeof buildPrismaArgs>[3],
+  ) => buildPrismaArgs(params, allowedFields, "id", defaultOrder);
 
   it("calculates correct skip and take for page 1", () => {
-    const result = buildPrismaArgs({ page: 1, pageSize: 25 }, allowedFields);
+    const result = build({ page: 1, pageSize: 25 });
     expect(result.skip).toBe(0);
     expect(result.take).toBe(25);
   });
 
   it("calculates correct skip for page 3 with pageSize 10", () => {
-    const result = buildPrismaArgs({ page: 3, pageSize: 10 }, allowedFields);
+    const result = build({ page: 3, pageSize: 10 });
     expect(result.skip).toBe(20);
     expect(result.take).toBe(10);
   });
 
-  it("includes orderBy when sortBy is in the allowed list", () => {
-    const result = buildPrismaArgs(
-      { page: 1, pageSize: 10, sortBy: "name", sortOrder: "asc" },
-      allowedFields,
-    );
-    expect(result.orderBy).toEqual({ name: "asc" });
+  it("ends the sort with the id field", () => {
+    const result = build({
+      page: 1,
+      pageSize: 10,
+      sortBy: "name",
+      sortOrder: "desc",
+    });
+    expect(result.orderBy).toEqual([{ name: "desc" }, { id: "asc" }]);
   });
 
-  it("respects sortOrder desc", () => {
-    const result = buildPrismaArgs(
-      { page: 1, pageSize: 10, sortBy: "createdAt", sortOrder: "desc" },
-      allowedFields,
-    );
-    expect(result.orderBy).toEqual({ createdAt: "desc" });
+  it("uses the id as default order when no sort is given", () => {
+    expect(build({ page: 1, pageSize: 10 }).orderBy).toEqual([{ id: "asc" }]);
   });
 
-  it("omits orderBy when sortBy is not in the allowed list", () => {
-    const result = buildPrismaArgs(
-      { page: 1, pageSize: 10, sortBy: "malicious_field", sortOrder: "asc" },
-      allowedFields,
-    );
-    expect(result.orderBy).toBeUndefined();
+  it("ignores a sort field that is not allowed", () => {
+    const result = build({
+      page: 1,
+      pageSize: 10,
+      sortBy: "malicious_field",
+      sortOrder: "asc",
+    });
+    expect(result.orderBy).toEqual([{ id: "asc" }]);
   });
 
-  it("omits orderBy when sortBy is undefined", () => {
-    const result = buildPrismaArgs({ page: 1, pageSize: 10 }, allowedFields);
-    expect(result.orderBy).toBeUndefined();
+  it("applies the default order before the id", () => {
+    const result = build({ page: 1, pageSize: 10 }, { createdAt: "desc" });
+    expect(result.orderBy).toEqual([{ createdAt: "desc" }, { id: "asc" }]);
+  });
+
+  it("does not repeat the id when sorting by it", () => {
+    const result = buildPrismaArgs(
+      { page: 1, pageSize: 10, sortBy: "id", sortOrder: "desc" },
+      ["id"],
+      "id",
+    );
+    expect(result.orderBy).toEqual([{ id: "desc" }]);
+  });
+
+  it("uses the model's own id field name", () => {
+    const result = buildPrismaArgs({ page: 1, pageSize: 10 }, [], "assetid");
+    expect(result.orderBy).toEqual([{ assetid: "asc" }]);
+  });
+});
+
+describe("stable paging", () => {
+  type Row = { id: string; name: string };
+  // Rows with many equal sort values, stored in a scrambled order.
+  const rows: Row[] = ["e", "b", "h", "a", "g", "c", "f", "d", "i", "j"].map(
+    (id, i) => ({ id, name: i % 2 === 0 ? "same" : "other" }),
+  );
+
+  // In-memory stand-in for the database: sorts by the orderBy list, and leaves
+  // equal rows in a different (reversed) order on every call, like a database
+  // that has no tie-break.
+  function query(
+    args: ReturnType<typeof buildPrismaArgs>,
+    call: number,
+  ): Row[] {
+    const source = call % 2 === 0 ? rows : [...rows].reverse();
+    const sorted = [...source].sort((a, b) => {
+      for (const entry of args.orderBy) {
+        const [[field, dir]] = Object.entries(entry);
+        const left = a[field as keyof Row];
+        const right = b[field as keyof Row];
+        if (left === right) continue;
+        return (left < right ? -1 : 1) * (dir === "desc" ? -1 : 1);
+      }
+      return 0;
+    });
+    return sorted.slice(args.skip, args.skip + args.take);
+  }
+
+  it("neither repeats nor skips a row across consecutive pages", () => {
+    const seen: string[] = [];
+    for (let page = 1; page <= 4; page++) {
+      const args = buildPrismaArgs(
+        { page, pageSize: 3, sortBy: "name", sortOrder: "asc" },
+        ["name"],
+        "id",
+      );
+      seen.push(...query(args, page).map((r) => r.id));
+    }
+    expect(seen).toHaveLength(rows.length);
+    expect(new Set(seen).size).toBe(rows.length);
+  });
+});
+
+describe("withIdTiebreaker", () => {
+  it("accepts a single entry, a list or nothing", () => {
+    expect(withIdTiebreaker({ a: "asc" }, "id")).toEqual([
+      { a: "asc" },
+      { id: "asc" },
+    ]);
+    expect(withIdTiebreaker([{ a: "desc" }], "id")).toEqual([
+      { a: "desc" },
+      { id: "asc" },
+    ]);
+    expect(withIdTiebreaker(undefined, "id")).toEqual([{ id: "asc" }]);
   });
 });
 

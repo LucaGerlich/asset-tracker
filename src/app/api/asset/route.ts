@@ -141,7 +141,9 @@ export async function GET(req: NextRequest) {
     }
 
     const params = parsePaginationParams(searchParams);
-    const prismaArgs = buildPrismaArgs(params, ASSET_SORT_FIELDS);
+    const prismaArgs = buildPrismaArgs(params, ASSET_SORT_FIELDS, "assetid", {
+      creation_date: "desc",
+    });
 
     const [assets, total] = await Promise.all([
       prisma.asset.findMany({ where, ...prismaArgs }),

@@ -143,7 +143,7 @@ const ENTITIES: Record<EntityKey, EntityConfig> = {
       const where = scopeToOrganization({}, orgId);
       const items = await prisma.asset.findMany({
         where,
-        orderBy: { creation_date: "desc" },
+        orderBy: [{ creation_date: "desc" }, { assetid: "asc" }],
         select: {
           assetname: true,
           assettag: true,
@@ -165,7 +165,7 @@ const ENTITIES: Record<EntityKey, EntityConfig> = {
       const where = scopeToOrganization({}, orgId);
       const items = await prisma.asset.findMany({
         where,
-        orderBy: { creation_date: "desc" },
+        orderBy: [{ creation_date: "desc" }, { assetid: "asc" }],
         skip,
         take,
         select: {
@@ -193,7 +193,7 @@ const ENTITIES: Record<EntityKey, EntityConfig> = {
       const where = scopeToOrganization({}, orgId);
       const items = await prisma.user.findMany({
         where,
-        orderBy: { lastname: "asc" },
+        orderBy: [{ lastname: "asc" }, { userid: "asc" }],
         select: {
           username: true,
           firstname: true,
@@ -210,7 +210,7 @@ const ENTITIES: Record<EntityKey, EntityConfig> = {
       const where = scopeToOrganization({}, orgId);
       const items = await prisma.user.findMany({
         where,
-        orderBy: { lastname: "asc" },
+        orderBy: [{ lastname: "asc" }, { userid: "asc" }],
         skip,
         take,
         select: {
@@ -233,7 +233,7 @@ const ENTITIES: Record<EntityKey, EntityConfig> = {
       const where = scopeToOrganization({}, orgId);
       const items = await prisma.licence.findMany({
         where,
-        orderBy: { creation_date: "desc" },
+        orderBy: [{ creation_date: "desc" }, { licenceid: "asc" }],
         select: {
           licencekey: true,
           licensedtoemail: true,
@@ -251,7 +251,7 @@ const ENTITIES: Record<EntityKey, EntityConfig> = {
       const where = scopeToOrganization({}, orgId);
       const items = await prisma.licence.findMany({
         where,
-        orderBy: { creation_date: "desc" },
+        orderBy: [{ creation_date: "desc" }, { licenceid: "asc" }],
         skip,
         take,
         select: {
@@ -275,7 +275,7 @@ const ENTITIES: Record<EntityKey, EntityConfig> = {
       const where = scopeToOrganization({}, orgId);
       const items = await prisma.accessories.findMany({
         where,
-        orderBy: { creation_date: "desc" },
+        orderBy: [{ creation_date: "desc" }, { accessorieid: "asc" }],
         select: {
           accessoriename: true,
           accessorietag: true,
@@ -291,7 +291,7 @@ const ENTITIES: Record<EntityKey, EntityConfig> = {
       const where = scopeToOrganization({}, orgId);
       const items = await prisma.accessories.findMany({
         where,
-        orderBy: { creation_date: "desc" },
+        orderBy: [{ creation_date: "desc" }, { accessorieid: "asc" }],
         skip,
         take,
         select: {
@@ -313,7 +313,7 @@ const ENTITIES: Record<EntityKey, EntityConfig> = {
       const where = scopeToOrganization({}, orgId);
       const items = await prisma.consumable.findMany({
         where,
-        orderBy: { consumablename: "asc" },
+        orderBy: [{ consumablename: "asc" }, { consumableid: "asc" }],
         select: {
           consumablename: true,
           quantity: true,
@@ -329,7 +329,7 @@ const ENTITIES: Record<EntityKey, EntityConfig> = {
       const where = scopeToOrganization({}, orgId);
       const items = await prisma.consumable.findMany({
         where,
-        orderBy: { consumablename: "asc" },
+        orderBy: [{ consumablename: "asc" }, { consumableid: "asc" }],
         skip,
         take,
         select: {
@@ -354,7 +354,7 @@ const ENTITIES: Record<EntityKey, EntityConfig> = {
       );
       const assets = await prisma.asset.findMany({
         where,
-        orderBy: { assetname: "asc" },
+        orderBy: [{ assetname: "asc" }, { assetid: "asc" }],
         select: {
           assetname: true,
           assettag: true,
@@ -383,7 +383,7 @@ const ENTITIES: Record<EntityKey, EntityConfig> = {
       const [assets, depSettings] = await Promise.all([
         prisma.asset.findMany({
           where,
-          orderBy: { assetname: "asc" },
+          orderBy: [{ assetname: "asc" }, { assetid: "asc" }],
           skip,
           take,
           select: {

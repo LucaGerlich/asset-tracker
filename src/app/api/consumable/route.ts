@@ -55,7 +55,11 @@ export async function GET(req: NextRequest) {
 
     // Paginated path
     const params = parsePaginationParams(searchParams);
-    const prismaArgs = buildPrismaArgs(params, CONSUMABLE_SORT_FIELDS);
+    const prismaArgs = buildPrismaArgs(
+      params,
+      CONSUMABLE_SORT_FIELDS,
+      "consumableid",
+    );
 
     const where: Record<string, unknown> = scopeToOrganization({}, orgId);
 

@@ -137,7 +137,7 @@ describe("GET /api/licence key presentation", () => {
     );
 
     const args = mockPrisma.licence.findMany.mock.calls[0][0];
-    expect(args).not.toHaveProperty("orderBy");
+    expect(args.orderBy).toEqual([{ licenceid: "asc" }]);
     expect(SEARCHABLE_FIELDS.licence.some((f) => f.key === "licencekey")).toBe(
       false,
     );

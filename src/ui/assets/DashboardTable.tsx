@@ -61,6 +61,7 @@ import PrintLabelDialog from "@/components/PrintLabelDialog";
 import RequestItemDialog from "@/components/RequestItemDialog";
 import { Undo2 as Undo2Icon } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
+import { sortAssets } from "@/ui/assets/sortAssets";
 
 const statusColorMap = {
   Active: "default",
@@ -605,101 +606,33 @@ export default function App({
 
   const pages = Math.ceil(filteredItems.length / rowsPerPage);
 
-  const items = useMemo(() => {
-    if (showAll) return filteredItems;
-    const start = (page - 1) * rowsPerPage;
-    return filteredItems.slice(start, start + rowsPerPage);
-  }, [page, filteredItems, rowsPerPage, showAll]);
+  // Sort the whole filtered list first, then cut the page, so the order holds
+  // across pages.
+  const sortedFilteredItems = useMemo(
+    () =>
+      sortAssets(filteredItems, sortDescriptor, {
+        locations,
+        manufacturers,
+        models,
+        categories,
+        status,
+      }),
+    [
+      filteredItems,
+      sortDescriptor,
+      locations,
+      manufacturers,
+      models,
+      categories,
+      status,
+    ],
+  );
 
   const sortedItems = useMemo(() => {
-    return [...items].sort((a, b) => {
-      let first, second;
-      switch (sortDescriptor.column) {
-        case "locationid":
-          const locationA = locations.find(
-            (loc) => loc.locationid === a.locationid,
-          );
-          const locationB = locations.find(
-            (loc) => loc.locationid === b.locationid,
-          );
-          first = locationA ? locationA.locationname : "";
-          second = locationB ? locationB.locationname : "";
-          break;
-        case "manufacturerid":
-          const manufacturerA = manufacturers.find(
-            (manu) => manu.manufacturerid === a.manufacturerid,
-          );
-          const manufacturerB = manufacturers.find(
-            (manu) => manu.manufacturerid === b.manufacturerid,
-          );
-          first = manufacturerA ? manufacturerA.manufacturername : "";
-          second = manufacturerB ? manufacturerB.manufacturername : "";
-          break;
-        case "modelid":
-          const modelA = models.find((mod) => mod.modelid === a.modelid);
-          const modelB = models.find((mod) => mod.modelid === b.modelid);
-          first = modelA ? modelA.modelname : "";
-          second = modelB ? modelB.modelname : "";
-          break;
-        case "assetcategorytypeid":
-          const categoryA = categories.find(
-            (cat) => cat.assetcategorytypeid === a.assetcategorytypeid,
-          );
-          const categoryB = categories.find(
-            (cat) => cat.assetcategorytypeid === b.assetcategorytypeid,
-          );
-          first = categoryA ? categoryA.assetcategorytypename : "";
-          second = categoryB ? categoryB.assetcategorytypename : "";
-          break;
-        case "statustypeid":
-          const statusA = status.find(
-            (st) => st.statustypeid === a.statustypeid,
-          );
-          const statusB = status.find(
-            (st) => st.statustypeid === b.statustypeid,
-          );
-          first = statusA ? statusA.statustypename : "";
-          second = statusB ? statusB.statustypename : "";
-          break;
-        case "creation_date":
-        case "change_date":
-        case "purchasedate":
-        case "warrantyExpires":
-          first = a[sortDescriptor.column]
-            ? new Date(a[sortDescriptor.column]).getTime()
-            : 0;
-          second = b[sortDescriptor.column]
-            ? new Date(b[sortDescriptor.column]).getTime()
-            : 0;
-          break;
-        case "mobile":
-        case "requestable":
-          first = a[sortDescriptor.column] ? 1 : 0;
-          second = b[sortDescriptor.column] ? 1 : 0;
-          break;
-        default:
-          first = a[sortDescriptor.column] || "";
-          second = b[sortDescriptor.column] || "";
-          break;
-      }
-      const cmp =
-        typeof first === "string"
-          ? first.localeCompare(second, undefined, {
-              numeric: true,
-              sensitivity: "base",
-            })
-          : first - second;
-      return sortDescriptor.direction === "descending" ? -cmp : cmp;
-    });
-  }, [
-    sortDescriptor,
-    items,
-    locations,
-    manufacturers,
-    models,
-    status,
-    categories,
-  ]);
+    if (showAll) return sortedFilteredItems;
+    const start = (page - 1) * rowsPerPage;
+    return sortedFilteredItems.slice(start, start + rowsPerPage);
+  }, [page, sortedFilteredItems, rowsPerPage, showAll]);
 
   const virtualizer = useVirtualizer({
     count: showAll ? sortedItems.length : 0,

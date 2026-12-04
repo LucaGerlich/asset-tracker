@@ -363,10 +363,13 @@ export async function GET(req: NextRequest) {
         where,
         skip,
         take: pageSize,
-        orderBy: {
-          [ENTITY_ID_FIELD[entity] === "id" ? "createdAt" : "creation_date"]:
-            "desc" as const,
-        },
+        orderBy: [
+          {
+            [ENTITY_ID_FIELD[entity] === "id" ? "createdAt" : "creation_date"]:
+              "desc" as const,
+          },
+          { [ENTITY_ID_FIELD[entity]]: "asc" as const },
+        ],
       }),
       delegate.count({ where }),
     ]);

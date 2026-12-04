@@ -68,7 +68,7 @@ export async function GET(req: NextRequest) {
 
     // Paginated path
     const params = parsePaginationParams(searchParams);
-    const prismaArgs = buildPrismaArgs(params, WEBHOOK_SORT_FIELDS);
+    const prismaArgs = buildPrismaArgs(params, WEBHOOK_SORT_FIELDS, "id");
 
     // Search filter
     if (params.search) {
