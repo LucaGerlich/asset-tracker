@@ -20,10 +20,10 @@ export const HERO = {
 } as const;
 
 export const FACTS = [
-  "SSO · OIDC · SAML",
-  "SCIM 2.0 provisioning",
+  "Role-based access",
   "MFA / TOTP",
-  "EU-hosted or self-hosted",
+  "Audit trail",
+  "Self-host free",
 ] as const;
 
 export const FEATURES = {
@@ -67,11 +67,11 @@ export const FEATURE_CELLS = {
   },
   identity: {
     label: "identity",
-    meta: "SCIM 2.0",
-    title: "SSO & SCIM provisioning",
+    meta: "roles · mfa",
+    title: "Roles, permissions & MFA",
     description:
-      "Sign in with your identity provider. Users are created and deactivated automatically.",
-    footer: "OIDC · SAML · /api/scim/v2",
+      "Give each person the access their job needs, protect sign-in with two-factor codes, and see who is signed in.",
+    footer: "roles · permissions · TOTP",
   },
   consumables: {
     label: "consumables",
@@ -79,7 +79,7 @@ export const FEATURE_CELLS = {
     title: "Consumables & stock",
     description:
       "Minimum quantities and stock alerts, so you reorder before you run out.",
-    footer: "GET /api/stock-alerts",
+    footer: "email alert · below minimum quantity",
   },
   audit: {
     label: "audit_log",
@@ -120,7 +120,7 @@ export const DEPLOY = {
   },
   cloud: {
     title: "Cloud",
-    body: "Hosted in the EU, with managed updates and backups. Start free, upgrade when you grow.",
+    body: "Use the hosted version without running a server. Start free, upgrade when you grow.",
   },
 } as const;
 

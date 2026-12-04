@@ -14,7 +14,7 @@ export function getSoftwareApplicationSchema(): Record<string, unknown> {
       "@type": "Offer",
       price: "0",
       priceCurrency: "USD",
-      description: "Free Starter plan with up to 250 assets and 5 users",
+      description: "Free Starter plan with up to 100 assets and 3 users",
     },
     featureList: [
       "Hardware asset tracking",
@@ -26,7 +26,6 @@ export function getSoftwareApplicationSchema(): Record<string, unknown> {
       "CSV import and export",
       "Check-in and check-out",
       "Audit history",
-      "SSO integration",
     ],
   };
 }

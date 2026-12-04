@@ -8,7 +8,7 @@ import PricingPageClient from "./PricingPageClient";
 export const metadata = createPageMetadata({
   title: "Pricing — Simple Plans for Every Team",
   description:
-    "Simple, transparent pricing for IT asset management. Start free with up to 250 assets. Scale to Professional or Enterprise as your team grows.",
+    "Simple, transparent pricing for IT asset management. Start free with up to 100 assets and 3 users. Scale to Professional or Enterprise as your team grows.",
   path: "/pricing",
 });
 
