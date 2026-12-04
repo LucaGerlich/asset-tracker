@@ -6,7 +6,7 @@ import { getGDPRSettings } from "./gdpr-settings";
  * Returns the number of deleted records.
  */
 export async function purgeExpiredAuditLogs(): Promise<number> {
-  const settings = getGDPRSettings();
+  const settings = await getGDPRSettings();
   const cutoffDate = new Date();
   cutoffDate.setDate(cutoffDate.getDate() - settings.auditLogRetentionDays);
 

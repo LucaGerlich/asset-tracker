@@ -40,6 +40,61 @@ with a recommended fix. The audits so far:
 
 ---
 
+## Hidden until built (hidden in 0.18.2)
+
+These settings stored a value and showed a control, but nothing in the application read
+the value. They were hidden in 0.18.2 on purpose: the screens no longer show them, while
+the API routes, the columns and any stored values stay. Each one must be built or
+removed (code and data) before its control comes back. Do not re-add a control without
+the behaviour behind it.
+
+Global settings live in the shared `system_settings` table (super-admin routes under
+`src/app/api/admin/settings/`).
+
+- **Maintenance mode** (`maintenance_mode`; route `settings/general`). Promised: only
+  admins can reach the app. Building it: a check in `proxy.ts` that answers 503 for
+  non-admins, with an allow-list for sign-in and health.
+- **Strong-password switch** (`require_strong_passwords`; route `settings/general`).
+  Promised: optional password rules. Strength is always enforced, so remove the key
+  rather than build it.
+- **Demo mode switch** (`demo_mode`; route `settings/general`). The real demo mode is
+  the `DEMO_MODE` environment variable. Remove the key rather than build it.
+- **Timezone, date format, currency, default language, company name, company logo**
+  (`timezone`, `date_format`, `currency`, `default_language`, `company_name`,
+  `company_logo`; route `settings/general`). Promised: organisation-wide branding and
+  formatting. Building it: per-organisation columns (the keys are global and shared by
+  every tenant), read in the formatters, the mail templates and the layout.
+- **Notification settings tab** (`NotificationSettingsTab.tsx`, route
+  `settings/notifications`; keys `notify_*`, `license_expiry_days`,
+  `maintenance_reminder_days`, `warranty_expiry_days`). Promised: choose which
+  notifications go out and how early. The cron uses per-user preferences and fixed
+  windows. Building it: per-organisation values read by the notification cron.
+- **Status transition required role and notify flag** (`requiredRole`,
+  `notifyOnTransition` on the status workflow transitions; `StatusWorkflowTab.tsx`,
+  `api/admin/status-workflow`). Promised: restrict a transition to a role and mail on
+  it. Building it: read both in the asset status update route and send the mail.
+- **EULA templates tab** (`EulaTab.tsx`, `EulaTemplate` and `EulaAcceptance` models, `src/app/api/eula`). Promised:
+  users accept an EULA at hand-over. Building it: enforce acceptance in the check-out
+  flow and store the acceptance per user.
+- **Consumable stock alert "email notify" toggle** (`StockAlert.emailNotify`,
+  `ConsumableDetailClient.tsx`). New alerts are still created with the default
+  (`true`); the field is not shown. Building it: make the low-stock mail respect it.
+- **Language selector of the user settings** (`user_preferences.locale`,
+  `UserSettingsClient.tsx`). Promised: translated interface. The app has no
+  translations. Building it: an i18n layer; the stored value is kept untouched.
+- **Report subscription format** (`ReportSchedule.format`, `ReportSubscriptions.tsx`).
+  The subscription mail only links to `/reports`; no file is attached. The form sends
+  `csv` because the API still requires the field. Building it: generate and attach the
+  CSV or XLSX in the scheduled-reports cron.
+- **Deleted-user and export retention** (`deletedUserRetentionDays`,
+  `exportRetentionDays` in the old GDPR settings file; Retention Policy tab in
+  `GDPRDashboard.tsx`, compliance report). Nothing purged anonymised users or export
+  files. The old file store is gone; only the audit-log retention (stored in
+  `system_settings` as `gdpr.audit_log_retention_days`) is enforced. Building it: a
+  purge step in `src/app/api/cron/gdpr-retention`.
+
+---
+
 ## FIXED in v0.16.1 (2026-11-03)
 
 Items 93 (partly), 95–97, 99–102, 104, 107, 108 and 110 (details in CHANGELOG 0.16.1).
@@ -885,6 +940,13 @@ planned upgrade (`better-auth` 1.7 is item 91, `maplibre-gl` 6 is item 92):
      requests look for "Active", "Available" and the blocking names
      (`src/lib/asset-status.ts`). An organisation that renames them loses the automatic
      status change. Fix: a kind column on status types.
+
+### Left open by 0.18.1
+
+120. **CSV import logs an error for a row with a NUL character (low):** such a row gives
+     the user a clean row error but also writes an error-level "Import row failed" log
+     line. Fix: reject NUL characters in row validation before the database call so no
+     error is logged.
 
 ## Repository loose ends (2026-09-07)
 

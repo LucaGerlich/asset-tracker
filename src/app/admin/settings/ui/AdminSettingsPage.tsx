@@ -10,7 +10,6 @@ import {
   Tag,
   Calculator,
   FileText,
-  Bell,
   Shield,
   Ticket,
   Building2,
@@ -23,7 +22,6 @@ import {
   Gauge,
   GitBranch,
   FileKey,
-  ScrollText,
   LayoutTemplate,
   Monitor,
   CreditCard,
@@ -44,7 +42,6 @@ import UsersSettingsTab from "./UsersSettingsTab";
 import LabelSettingsTab from "./LabelSettingsTab";
 import DepreciationSettingsTab from "./DepreciationSettingsTab";
 import CustomFieldsAdminTab from "./CustomFieldsAdminTab";
-import NotificationSettingsTab from "./NotificationSettingsTab";
 import GeneralSettingsTab from "./GeneralSettingsTab";
 import FreshdeskSettingsTab from "./FreshdeskSettingsTab";
 import OrganizationsTab from "./OrganizationsTab";
@@ -59,7 +56,6 @@ import LocationTrackingTab from "./LocationTrackingTab";
 import RateLimitTab from "./RateLimitTab";
 import StatusWorkflowTab from "./StatusWorkflowTab";
 import ApiKeysTab from "./ApiKeysTab";
-import EulaTab from "./EulaTab";
 import AssetTemplatesTab from "./AssetTemplatesTab";
 import { PlanGate } from "@/components/PlanGate";
 import BillingTab from "./BillingTab";
@@ -91,7 +87,6 @@ const settingsNav: NavGroup[] = [
     title: "Communication",
     items: [
       { value: "email", label: "Email", icon: Mail },
-      { value: "notifications", label: "Notifications", icon: Bell },
       { value: "labels", label: "Labels", icon: Tag },
     ],
   },
@@ -106,7 +101,6 @@ const settingsNav: NavGroup[] = [
         label: "Asset Templates",
         icon: LayoutTemplate,
       },
-      { value: "eula", label: "EULA Templates", icon: ScrollText },
     ],
   },
   {
@@ -333,9 +327,6 @@ export default function AdminSettingsPage({
           {activeTab === "freshdesk" && (
             <FreshdeskSettingsTab settings={settings.freshdesk || []} />
           )}
-          {activeTab === "notifications" && (
-            <NotificationSettingsTab settings={settings.notifications || []} />
-          )}
           {activeTab === "users" && <UsersSettingsTab users={users} />}
           {activeTab === "labels" && (
             <LabelSettingsTab templates={labelTemplates} />
@@ -366,7 +357,6 @@ export default function AdminSettingsPage({
               <ApiKeysTab />
             </PlanGate>
           )}
-          {activeTab === "eula" && <EulaTab />}
           {activeTab === "asset-templates" && <AssetTemplatesTab />}
           {activeTab === "storage" && <StorageSettingsTab />}
           {activeTab === "session" && <SessionSettingsTab />}

@@ -28,10 +28,8 @@ describe("purgeExpiredAuditLogs", () => {
   });
 
   it("deletes audit logs older than retention period", async () => {
-    vi.mocked(getGDPRSettings).mockReturnValue({
+    vi.mocked(getGDPRSettings).mockResolvedValue({
       auditLogRetentionDays: 365,
-      deletedUserRetentionDays: 90,
-      exportRetentionDays: 30,
       updatedAt: null,
     });
     vi.mocked(prisma.audit_logs.deleteMany).mockResolvedValue({ count: 42 });
@@ -49,10 +47,8 @@ describe("purgeExpiredAuditLogs", () => {
   });
 
   it("uses custom retention period from settings", async () => {
-    vi.mocked(getGDPRSettings).mockReturnValue({
+    vi.mocked(getGDPRSettings).mockResolvedValue({
       auditLogRetentionDays: 30,
-      deletedUserRetentionDays: 90,
-      exportRetentionDays: 30,
       updatedAt: null,
     });
     vi.mocked(prisma.audit_logs.deleteMany).mockResolvedValue({ count: 5 });
@@ -70,10 +66,8 @@ describe("purgeExpiredAuditLogs", () => {
   });
 
   it("returns 0 when no logs to purge", async () => {
-    vi.mocked(getGDPRSettings).mockReturnValue({
+    vi.mocked(getGDPRSettings).mockResolvedValue({
       auditLogRetentionDays: 365,
-      deletedUserRetentionDays: 90,
-      exportRetentionDays: 30,
       updatedAt: null,
     });
     vi.mocked(prisma.audit_logs.deleteMany).mockResolvedValue({ count: 0 });

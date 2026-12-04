@@ -39,14 +39,6 @@ const THEMES = [
   { value: "dark", label: "Dark" },
 ];
 
-const LOCALES = [
-  { value: "en", label: "English" },
-  { value: "de", label: "German" },
-  { value: "fr", label: "French" },
-  { value: "es", label: "Spanish" },
-  { value: "nl", label: "Dutch" },
-];
-
 const CURRENCIES = [
   { value: "USD", label: "USD ($)" },
   { value: "EUR", label: "EUR (\u20ac)" },
@@ -167,24 +159,6 @@ export default function UserSettingsClient({
             Regional
           </h2>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <Label htmlFor="locale">Language</Label>
-              <Select
-                value={form.locale}
-                onValueChange={(v) => setForm((f) => ({ ...f, locale: v }))}
-              >
-                <SelectTrigger id="locale">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {LOCALES.map((l) => (
-                    <SelectItem key={l.value} value={l.value}>
-                      {l.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
             <div>
               <Label htmlFor="currency">Currency</Label>
               <Select
