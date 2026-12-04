@@ -1,6 +1,6 @@
 # Technical Debt
 
-Last updated: 2026-12-04 (v0.18.0, item flows)
+Last updated: 2026-12-04 (v0.18.1, data correctness)
 
 This document tracks issues found by whole-application audits. Items marked
 **FIXED** were resolved in the version noted; **DEFERRED** items are documented
@@ -297,8 +297,8 @@ migrates (item 7).
 12. `IntuneSyncLog.organizationId` has no index or FK.
 13. **Timestamp columns without timezone** (150 fields `@db.Timestamp(6)`, no `Timestamptz` anywhere) — migrate
     to `Timestamptz`. (carried from v0.9.4)
-14. **Global unique `asset.assettag` / `serialnumber`** — should be per-org.
-    (carried from v0.9.4)
+14. **FIXED in v0.18.1 (unique per organization):** **Global unique `asset.assettag` /
+    `serialnumber`** — should be per-org. (carried from v0.9.4)
 15. **Quota TOCTOU** in `tenant-limits.ts`, and quota checks skipped in
     `procurement/receive`, `integrations/intune.ts`, `ldap.ts`. (carried from v0.9.4)
 
