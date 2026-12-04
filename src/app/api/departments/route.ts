@@ -166,10 +166,10 @@ export async function POST(req: NextRequest) {
   } catch (error) {
     const denied = apiErrorResponse(error);
     if (denied) return denied;
-    logger.error("Error creating department", { error });
     if (error instanceof z.ZodError) {
       return NextResponse.json({ error: error.issues }, { status: 400 });
     }
+    logger.error("Error creating department", { error });
     return NextResponse.json(
       { error: "Failed to create department" },
       { status: 500 },

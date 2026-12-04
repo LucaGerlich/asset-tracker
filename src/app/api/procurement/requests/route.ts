@@ -215,10 +215,10 @@ export async function POST(req: NextRequest) {
   } catch (error) {
     const denied = apiErrorResponse(error);
     if (denied) return denied;
-    logger.error("POST /api/procurement/requests error", { error });
     if (error instanceof z.ZodError) {
       return NextResponse.json({ error: error.issues }, { status: 400 });
     }
+    logger.error("POST /api/procurement/requests error", { error });
     return NextResponse.json(
       { error: "Failed to create purchase request" },
       { status: 500 },

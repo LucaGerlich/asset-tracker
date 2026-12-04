@@ -93,8 +93,16 @@ const INVALID_INPUT_PRISMA_CODES = new Set([
 ]);
 
 // Postgres SQLSTATEs: 22P02 invalid text representation (malformed uuid or
-// number), 22007 invalid datetime format, 22008 datetime field overflow.
-const INVALID_INPUT_SQLSTATES = new Set(["22P02", "22007", "22008"]);
+// number), 22007 invalid datetime format, 22008 datetime field overflow,
+// 22021 invalid byte sequence (a NUL character in text), 22P05 untranslatable
+// character.
+const INVALID_INPUT_SQLSTATES = new Set([
+  "22P02",
+  "22007",
+  "22008",
+  "22021",
+  "22P05",
+]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;

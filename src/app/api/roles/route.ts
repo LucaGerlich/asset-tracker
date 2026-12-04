@@ -164,10 +164,10 @@ export async function POST(req: NextRequest) {
   } catch (error) {
     const denied = apiErrorResponse(error);
     if (denied) return denied;
-    logger.error("Error creating role", { error });
     if (error instanceof z.ZodError) {
       return NextResponse.json({ error: error.issues }, { status: 400 });
     }
+    logger.error("Error creating role", { error });
     return NextResponse.json(
       { error: "Failed to create role" },
       { status: 500 },

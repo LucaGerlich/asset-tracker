@@ -141,7 +141,7 @@ describe("apiErrorResponse invalid database input", () => {
     expect(warn).not.toHaveBeenCalled();
   });
 
-  it.each(["22P02", "22007", "22008"])(
+  it.each(["22P02", "22007", "22008", "22021", "22P05"])(
     "maps SQLSTATE %s wrapped by Prisma (driverAdapterError meta) to 400",
     (sqlState) => {
       const res = apiErrorResponse(
@@ -153,7 +153,7 @@ describe("apiErrorResponse invalid database input", () => {
     },
   );
 
-  it.each(["22P02", "22007", "22008"])(
+  it.each(["22P02", "22007", "22008", "22021", "22P05"])(
     "maps a raw DriverAdapterError with SQLSTATE %s to 400",
     (sqlState) => {
       const error = Object.assign(new Error("DriverAdapterError"), {
