@@ -419,8 +419,8 @@ model accounts {
 model asset {
   assetid                  String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   assetname                String                  @db.VarChar
-  assettag                 String                  @unique @db.VarChar
-  serialnumber             String                  @unique @db.VarChar
+  assettag                 String                  @db.VarChar
+  serialnumber             String                  @db.VarChar
   modelid                  String?                 @db.Uuid
   specs                    String?
   notes                    String?
@@ -458,6 +458,8 @@ model asset {
   userAssets               userAssets[]
   auditEntries             AuditEntry[]
 
+  @@unique([organizationId, assettag])
+  @@unique([organizationId, serialnumber])
   @@index([assetname])
   @@index([statustypeid])
   @@index([assetcategorytypeid])

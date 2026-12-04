@@ -7,6 +7,10 @@ import {
   requireNotDemoMode,
   requireWritableOrg,
 } from "@/lib/api-auth";
+import {
+  DUPLICATE_ASSET_MESSAGE,
+  isUniqueViolation,
+} from "@/lib/asset-duplicate";
 import { apiErrorResponse } from "@/lib/errors";
 import {
   assetReferences,
@@ -149,6 +153,11 @@ export async function POST(req: NextRequest) {
   } catch (error) {
     const denied = apiErrorResponse(error);
     if (denied) return denied;
+    if (isUniqueViolation(error)) {
+      return new Response(JSON.stringify({ error: DUPLICATE_ASSET_MESSAGE }), {
+        status: 409,
+      });
+    }
     logger.error("Error creating asset", { error });
     return new Response(JSON.stringify({ error: "Error creating asset" }), {
       status: 500,

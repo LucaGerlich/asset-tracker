@@ -4,6 +4,10 @@ import {
   MASKED_LICENCE_KEY_MESSAGE,
   sealLicenceKey,
 } from "@/lib/licence-key";
+import {
+  DUPLICATE_ASSET_MESSAGE,
+  isUniqueViolation,
+} from "@/lib/asset-duplicate";
 import { licenceKeyExists } from "@/lib/licence-key-duplicate";
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
@@ -601,25 +605,34 @@ async function createEntity(
 
   switch (entityType) {
     case "asset":
-      await prisma.asset.create({
-        data: {
-          assetname: data.assetname,
-          assettag: data.assettag,
-          serialnumber: data.serialnumber,
-          specs: data.specs || null,
-          notes: data.notes || null,
-          purchaseprice: data.purchaseprice
-            ? parseFloat(data.purchaseprice)
-            : null,
-          purchasedate: data.purchasedate ? new Date(data.purchasedate) : null,
-          mobile: data.mobile ? data.mobile.toLowerCase() === "true" : null,
-          requestable: data.requestable
-            ? data.requestable.toLowerCase() === "true"
-            : null,
-          creation_date: now,
-          organizationId,
-        },
-      });
+      try {
+        await prisma.asset.create({
+          data: {
+            assetname: data.assetname,
+            assettag: data.assettag,
+            serialnumber: data.serialnumber,
+            specs: data.specs || null,
+            notes: data.notes || null,
+            purchaseprice: data.purchaseprice
+              ? parseFloat(data.purchaseprice)
+              : null,
+            purchasedate: data.purchasedate
+              ? new Date(data.purchasedate)
+              : null,
+            mobile: data.mobile ? data.mobile.toLowerCase() === "true" : null,
+            requestable: data.requestable
+              ? data.requestable.toLowerCase() === "true"
+              : null,
+            creation_date: now,
+            organizationId,
+          },
+        });
+      } catch (error) {
+        if (isUniqueViolation(error)) {
+          throw new ImportRowError(DUPLICATE_ASSET_MESSAGE);
+        }
+        throw error;
+      }
       break;
 
     case "accessory": {

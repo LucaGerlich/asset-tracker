@@ -7,6 +7,10 @@ import {
   requireNotDemoMode,
   requireWritableOrg,
 } from "@/lib/api-auth";
+import {
+  DUPLICATE_ASSET_MESSAGE,
+  isUniqueViolation,
+} from "@/lib/asset-duplicate";
 import { apiErrorResponse } from "@/lib/errors";
 import {
   assetReferences,
@@ -50,18 +54,6 @@ const ASSET_SORT_FIELDS = [
   "change_date",
   "purchaseprice",
 ];
-
-const DUPLICATE_ASSET_MESSAGE =
-  "An asset with this asset tag or serial number already exists";
-
-function isUniqueViolation(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    error.code === "P2002"
-  );
-}
 
 // Optional query: ?id=<assetid>
 // Pagination: ?page=1&pageSize=25&sortBy=assetname&sortOrder=asc&search=keyword&statusId=<id>
