@@ -42,7 +42,6 @@ export async function createSessionRecord(
       userAgent: userAgent || null,
       deviceName: `${parseDeviceName(userAgent)} - ${parseBrowser(userAgent)}`,
       lastActive: new Date(),
-      isCurrent: true,
     },
   });
 
@@ -62,8 +61,16 @@ export async function updateSessionActivity(
   }
 }
 
-export async function getUserSessions(userId: string) {
-  return prisma.sessions.findMany({
+/**
+ * Active sessions of a user. `currentSessionId` is the caller's own session id
+ * taken from the request; the stored `isCurrent` column is not used because
+ * it was set on whichever session logged in last, not on the caller's.
+ */
+export async function getUserSessions(
+  userId: string,
+  currentSessionId: string | null,
+) {
+  const sessions = await prisma.sessions.findMany({
     where: {
       userId,
       expiresAt: { gt: new Date() },
@@ -76,9 +83,13 @@ export async function getUserSessions(userId: string) {
       deviceName: true,
       lastActive: true,
       createdAt: true,
-      isCurrent: true,
     },
   });
+
+  return sessions.map((session) => ({
+    ...session,
+    isCurrent: session.id === currentSessionId,
+  }));
 }
 
 // Revoke a specific session
