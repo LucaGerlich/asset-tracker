@@ -571,6 +571,134 @@ describe("SCIM email ownership", () => {
 });
 
 // ---------------------------------------------------------------------------
+// Reactivation and deactivation through SCIM
+// ---------------------------------------------------------------------------
+describe("SCIM status changes", () => {
+  const inactive = {
+    ...mockUser,
+    isActive: false,
+    accessExpiresAt: new Date("2026-01-01T00:00:00.000Z"),
+  };
+  const params = { params: Promise.resolve({ id: "user-001" }) };
+  const send = (method: "PUT" | "PATCH", body: Record<string, unknown>) =>
+    createMockRequest("http://localhost:3000/api/scim/v2/Users/user-001", {
+      method,
+      body,
+    });
+  const activate = {
+    PUT: () => send("PUT", { userName: "jdoe", active: true }),
+    PATCH: () =>
+      send("PATCH", {
+        Operations: [{ op: "replace", path: "active", value: true }],
+      }),
+  };
+  const deactivate = {
+    PUT: () => send("PUT", { userName: "jdoe", active: false }),
+    PATCH: () =>
+      send("PATCH", {
+        Operations: [{ op: "replace", path: "active", value: false }],
+      }),
+  };
+  const handler = { PUT: replaceUser, PATCH: patchUser };
+
+  beforeEach(() => {
+    mockPrisma.organization.findUnique.mockResolvedValue({
+      maxUsers: -1,
+    } as never);
+    mockPrisma.user.update.mockResolvedValue(mockUser as never);
+  });
+
+  it.each(["PUT", "PATCH"] as const)(
+    "%s reactivation clears an access expiry that has passed",
+    async (method) => {
+      mockPrisma.user.findFirst.mockResolvedValue(inactive as never);
+
+      const res = await handler[method](activate[method](), params);
+
+      expect(res.status).toBe(200);
+      expect(mockPrisma.user.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            isActive: true,
+            accessExpiresAt: null,
+          }),
+        }),
+      );
+    },
+  );
+
+  it.each(["PUT", "PATCH"] as const)(
+    "%s reactivation keeps a future access expiry",
+    async (method) => {
+      mockPrisma.user.findFirst.mockResolvedValue({
+        ...inactive,
+        accessExpiresAt: new Date(Date.now() + 86_400_000),
+      } as never);
+
+      await handler[method](activate[method](), params);
+
+      const data = mockPrisma.user.update.mock.calls[0][0].data as Record<
+        string,
+        unknown
+      >;
+      expect(data).not.toHaveProperty("accessExpiresAt");
+    },
+  );
+
+  it.each(["PUT", "PATCH"] as const)(
+    "%s refuses to reactivate an anonymized user with 409",
+    async (method) => {
+      mockPrisma.user.findFirst.mockResolvedValue({
+        ...inactive,
+        email: "deleted-1@anonymized.local",
+      } as never);
+
+      const res = await handler[method](activate[method](), params);
+
+      expect(res.status).toBe(409);
+      expect(mockPrisma.user.update).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["PUT", "PATCH"] as const)(
+    "%s deactivation deletes the user's sessions",
+    async (method) => {
+      mockPrisma.user.findFirst.mockResolvedValue(mockUser as never);
+
+      const res = await handler[method](deactivate[method](), params);
+
+      expect(res.status).toBe(200);
+      expect(mockPrisma.sessions.deleteMany).toHaveBeenCalledWith({
+        where: { userId: "user-001" },
+      });
+    },
+  );
+
+  it("DELETE deletes the user's sessions", async () => {
+    mockPrisma.user.findFirst.mockResolvedValue(mockUser as never);
+
+    await deleteUser(
+      createMockRequest("http://localhost:3000/api/scim/v2/Users/user-001", {
+        method: "DELETE",
+      }),
+      params,
+    );
+
+    expect(mockPrisma.sessions.deleteMany).toHaveBeenCalledWith({
+      where: { userId: "user-001" },
+    });
+  });
+
+  it("an update that does not deactivate leaves sessions alone", async () => {
+    mockPrisma.user.findFirst.mockResolvedValue(mockUser as never);
+
+    await replaceUser(send("PUT", { userName: "jdoe", active: true }), params);
+
+    expect(mockPrisma.sessions.deleteMany).not.toHaveBeenCalled();
+  });
+});
+
+// ---------------------------------------------------------------------------
 // DELETE /api/scim/v2/Users/:id
 // ---------------------------------------------------------------------------
 describe("DELETE /api/scim/v2/Users/:id", () => {

@@ -173,6 +173,19 @@ describe("PUT /api/user with isActive", () => {
     );
   });
 
+  it("refuses to reactivate an anonymized user with 409", async () => {
+    setTarget({
+      isActive: false,
+      email: "deleted-1234@anonymized.local",
+    });
+
+    const res = await put({ userid: TARGET_ID, isActive: true });
+
+    expect(res.status).toBe(409);
+    expect(mockPrisma.user.update).not.toHaveBeenCalled();
+    expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+  });
+
   it("keeps a future access expiry on reactivation", async () => {
     const future = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
     setTarget({ isActive: false, accessExpiresAt: future });

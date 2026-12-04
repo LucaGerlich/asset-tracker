@@ -33,7 +33,11 @@ import {
   SeatLimitError,
   withReactivationSeat,
 } from "@/lib/tenant-limits";
-import { hasExpired } from "@/lib/user-status";
+import {
+  ANONYMIZED_REACTIVATION_MESSAGE,
+  hasExpired,
+  isAnonymizedEmail,
+} from "@/lib/user-status";
 import {
   demotionFailureResponse,
   guardedAdminDemotion,
@@ -357,6 +361,13 @@ export async function PUT(req: NextRequest) {
     if (requestedActive === targetUser.isActive) delete updateData.isActive;
     const deactivating = requestedActive === false && "isActive" in updateData;
     const reactivating = requestedActive === true && "isActive" in updateData;
+
+    if (reactivating && isAnonymizedEmail(targetUser.email)) {
+      return NextResponse.json(
+        { error: ANONYMIZED_REACTIVATION_MESSAGE },
+        { status: 409 },
+      );
+    }
 
     if (reactivating) {
       // An expiry that already passed would deactivate the user again.

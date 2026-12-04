@@ -10,6 +10,7 @@
 import ldap from "ldapjs";
 import prisma from "@/lib/prisma";
 import { withReactivationSeat } from "@/lib/tenant-limits";
+import { isAnonymizedEmail, passedExpiryReset } from "@/lib/user-status";
 import { decrypt } from "@/lib/encryption";
 import bcrypt from "bcryptjs";
 import { logger } from "@/lib/logger";
@@ -295,6 +296,15 @@ export async function syncUsers(
           }
         }
 
+        if (
+          existingUser &&
+          !existingUser.isActive &&
+          isAnonymizedEmail(existingUser.email)
+        ) {
+          errors.push(`Entry ${dn}: user was anonymized and stays inactive`);
+          continue;
+        }
+
         if (existingUser) {
           const writeUser = (db: Pick<typeof prisma, "user">) =>
             db.user.update({
@@ -308,6 +318,9 @@ export async function syncUsers(
                 authProvider: "ldap",
                 lastSyncedAt: new Date(),
                 isActive: true,
+                ...(existingUser.isActive
+                  ? {}
+                  : passedExpiryReset(existingUser.accessExpiresAt)),
                 change_date: new Date(),
               },
             });

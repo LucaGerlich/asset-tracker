@@ -67,3 +67,24 @@ export function hasExpired(
   if (!accessExpiresAt) return false;
   return new Date(accessExpiresAt).getTime() <= now.getTime();
 }
+
+/** Domain of the placeholder address an anonymized user is left with. */
+export const ANONYMIZED_EMAIL_DOMAIN = "anonymized.local";
+
+export const ANONYMIZED_REACTIVATION_MESSAGE =
+  "This user's personal data was removed. The account cannot be reactivated.";
+
+export function isAnonymizedEmail(email: string | null | undefined): boolean {
+  return Boolean(email?.toLowerCase().endsWith(`@${ANONYMIZED_EMAIL_DOMAIN}`));
+}
+
+/**
+ * Data to merge into a reactivation write: drops an access expiry that already
+ * passed (the expiry job would deactivate the user again). Shared by the user
+ * form, SCIM and LDAP so every path behaves the same.
+ */
+export function passedExpiryReset(
+  accessExpiresAt: Date | string | null | undefined,
+): { accessExpiresAt: null } | Record<string, never> {
+  return hasExpired(accessExpiresAt) ? { accessExpiresAt: null } : {};
+}
