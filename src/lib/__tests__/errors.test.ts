@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { Prisma } from "@prisma/client";
 import {
   ForbiddenError,
   UnauthorizedError,
@@ -79,5 +80,81 @@ describe("apiErrorResponse malformed JSON bodies", () => {
     expect(
       apiErrorResponse(new SyntaxError("Invalid regular expression")),
     ).toBeNull();
+  });
+});
+
+describe("apiErrorResponse invalid database input", () => {
+  const known = (code: string, meta?: Record<string, unknown>) =>
+    new Prisma.PrismaClientKnownRequestError("db message", {
+      code,
+      clientVersion: "test",
+      meta,
+    });
+
+  // What @prisma/adapter-pg throws for a Postgres error it has no dedicated kind for.
+  const adapterCause = (originalCode: string) => ({
+    kind: "postgres",
+    originalCode,
+    code: originalCode,
+  });
+
+  it.each(["P2000", "P2007", "P2019", "P2020", "P2023"])(
+    "maps %s to 400 without echoing the database message",
+    async (code) => {
+      const res = apiErrorResponse(known(code));
+      expect(res?.status).toBe(400);
+      await expect(res?.json()).resolves.toEqual({ error: "Invalid input" });
+    },
+  );
+
+  it("maps a validation error to 400", async () => {
+    const res = apiErrorResponse(
+      new Prisma.PrismaClientValidationError("Argument `x` is missing", {
+        clientVersion: "test",
+      }),
+    );
+    expect(res?.status).toBe(400);
+    await expect(res?.json()).resolves.toEqual({ error: "Invalid input" });
+  });
+
+  it.each(["22P02", "22007", "22008"])(
+    "maps SQLSTATE %s wrapped by Prisma (driverAdapterError meta) to 400",
+    (sqlState) => {
+      const res = apiErrorResponse(
+        known("P2039", {
+          driverAdapterError: { cause: adapterCause(sqlState) },
+        }),
+      );
+      expect(res?.status).toBe(400);
+    },
+  );
+
+  it.each(["22P02", "22007", "22008"])(
+    "maps a raw DriverAdapterError with SQLSTATE %s to 400",
+    (sqlState) => {
+      const error = Object.assign(new Error("DriverAdapterError"), {
+        name: "DriverAdapterError",
+        cause: adapterCause(sqlState),
+      });
+      expect(apiErrorResponse(error)?.status).toBe(400);
+    },
+  );
+
+  it("leaves other SQLSTATEs to the caller", () => {
+    const error = Object.assign(new Error("DriverAdapterError"), {
+      name: "DriverAdapterError",
+      cause: adapterCause("40001"),
+    });
+    expect(apiErrorResponse(error)).toBeNull();
+  });
+
+  it("leaves P2002 and P2025 to the route", () => {
+    expect(apiErrorResponse(known("P2002"))).toBeNull();
+    expect(apiErrorResponse(known("P2025"))).toBeNull();
+  });
+
+  it("leaves unrelated errors to the caller", () => {
+    expect(apiErrorResponse(new Error("boom"))).toBeNull();
+    expect(apiErrorResponse("P2000")).toBeNull();
   });
 });

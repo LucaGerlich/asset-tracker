@@ -11,6 +11,7 @@
  */
 
 import { NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 
 export type ForbiddenCode =
   | "org_locked"
@@ -79,6 +80,55 @@ export class RateLimitError extends AppError {
   }
 }
 
+// Prisma codes for a value the database cannot accept: too long, wrong type,
+// malformed id, out of range. P2002 and P2025 are deliberately absent: routes
+// answer those themselves (409 / 404) after apiErrorResponse returns null.
+const INVALID_INPUT_PRISMA_CODES = new Set([
+  "P2000",
+  "P2007",
+  "P2019",
+  "P2020",
+  "P2023",
+]);
+
+// Postgres SQLSTATEs: 22P02 invalid text representation (malformed uuid or
+// number), 22007 invalid datetime format, 22008 datetime field overflow.
+const INVALID_INPUT_SQLSTATES = new Set(["22P02", "22007", "22008"]);
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+/**
+ * SQLSTATE from a driver adapter error. @prisma/adapter-pg throws a
+ * DriverAdapterError whose `cause.originalCode` is the Postgres code. Prisma
+ * wraps most of them into a PrismaClientKnownRequestError (P2039, or P2010 for
+ * raw queries) that keeps it at `meta.driverAdapterError.cause`.
+ */
+function driverAdapterSqlState(error: unknown): string | null {
+  let cause: unknown;
+  if (error instanceof Prisma.PrismaClientKnownRequestError) {
+    const wrapped = error.meta?.driverAdapterError;
+    cause = isRecord(wrapped) ? wrapped.cause : undefined;
+  } else if (error instanceof Error && error.name === "DriverAdapterError") {
+    cause = (error as { cause?: unknown }).cause;
+  }
+  if (!isRecord(cause)) return null;
+  return typeof cause.originalCode === "string" ? cause.originalCode : null;
+}
+
+function isInvalidInputError(error: unknown): boolean {
+  if (error instanceof Prisma.PrismaClientValidationError) return true;
+  if (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    INVALID_INPUT_PRISMA_CODES.has(error.code)
+  ) {
+    return true;
+  }
+  const sqlState = driverAdapterSqlState(error);
+  return sqlState !== null && INVALID_INPUT_SQLSTATES.has(sqlState);
+}
+
 /**
  * Map guard errors and malformed JSON request bodies (the SyntaxError that
  * `req.json()` throws) to a JSON response. Returns null for anything else, so
@@ -100,6 +150,11 @@ export function apiErrorResponse(error: unknown): NextResponse | null {
   // That is a client error, not a server fault. All engines mention "JSON".
   if (error instanceof SyntaxError && error.message.includes("JSON")) {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+  }
+  // A malformed id, date or number that reached the database is a client
+  // error. The message is fixed: Prisma's own text names tables and columns.
+  if (isInvalidInputError(error)) {
+    return NextResponse.json({ error: "Invalid input" }, { status: 400 });
   }
   return null;
 }
