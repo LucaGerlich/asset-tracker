@@ -9,6 +9,14 @@ import { createMockRequest } from "../../../../tests/setup/test-helpers";
 vi.mock("@/lib/prisma");
 vi.mock("@/lib/api-auth");
 vi.mock("@/lib/logger");
+vi.mock("@/lib/item-lock", () => ({
+  lockItem: vi.fn().mockResolvedValue(true),
+}));
+vi.mock("@/lib/asset-assignment", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/asset-assignment")>()),
+  checkOutAsset: vi.fn().mockResolvedValue({ ok: true }),
+  checkInAsset: vi.fn().mockResolvedValue({ ok: true }),
+}));
 vi.mock("@/lib/cache", () => ({
   invalidateCacheByPrefix: vi.fn().mockResolvedValue(undefined),
 }));

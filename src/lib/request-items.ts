@@ -1,0 +1,311 @@
+import type { Prisma } from "@prisma/client";
+import {
+  checkInAsset,
+  checkOutAsset,
+  refusalStatus,
+} from "@/lib/asset-assignment";
+import { findStatusId, isBlockingStatus, STATUS } from "@/lib/asset-status";
+import { lockItem, type LockableEntity } from "@/lib/item-lock";
+
+type Tx = Prisma.TransactionClient;
+
+export type RequestRefusalStatus = 400 | 403 | 404 | 409;
+
+/** An expected refusal of a request flow: the route turns it into its status. */
+export interface RequestRefusal extends Error {
+  requestRefusal: true;
+  status: RequestRefusalStatus;
+}
+
+export function refuse(
+  status: RequestRefusalStatus,
+  message: string,
+): RequestRefusal {
+  return Object.assign(new Error(message), {
+    requestRefusal: true as const,
+    status,
+  });
+}
+
+export function isRequestRefusal(error: unknown): error is RequestRefusal {
+  return (
+    error instanceof Error &&
+    (error as Partial<RequestRefusal>).requestRefusal === true
+  );
+}
+
+/** Message used when a consumable has too little stock for a request. */
+export const INSUFFICIENT_STOCK_MESSAGE =
+  "Not enough stock to approve this request";
+
+const LOCK_TYPES: Record<string, LockableEntity> = {
+  asset: "asset",
+  accessory: "accessory",
+  consumable: "consumable",
+  licence: "licence",
+};
+
+/** Row-locks the requested item so concurrent decisions on it queue up. */
+export async function lockRequestedItem(
+  tx: Tx,
+  entityType: string,
+  entityId: string,
+  organizationId: string | null,
+): Promise<void> {
+  const lockType = LOCK_TYPES[entityType];
+  if (!lockType) throw refuse(400, "Invalid entity type");
+  if (!(await lockItem(tx, lockType, entityId, organizationId))) {
+    throw refuse(404, "Entity not found");
+  }
+}
+
+/**
+ * Refuses a new request for an item that cannot be requested: blocking status,
+ * not requestable (an available item can always be requested, as in the UI) or
+ * more consumables than are in stock. Run after `lockRequestedItem`.
+ */
+export async function assertCanBeRequested(
+  tx: Tx,
+  entityType: string,
+  entityId: string,
+  organizationId: string | null,
+  quantity: number,
+): Promise<void> {
+  switch (entityType) {
+    case "asset":
+    case "accessory": {
+      const select = {
+        requestable: true,
+        statusType: { select: { statustypename: true } },
+      } as const;
+      const item =
+        entityType === "asset"
+          ? await tx.asset.findFirst({
+              where: { assetid: entityId, organizationId },
+              select,
+            })
+          : await tx.accessories.findFirst({
+              where: { accessorieid: entityId, organizationId },
+              select,
+            });
+      if (!item) throw refuse(404, "Entity not found");
+      const statusName = item.statusType?.statustypename ?? null;
+      if (isBlockingStatus(statusName)) {
+        throw refuse(
+          409,
+          "This item is not available for requests in its current status",
+        );
+      }
+      const available = statusName?.toLowerCase() === "available";
+      if (item.requestable !== true && !available) {
+        throw refuse(403, "This item cannot be requested");
+      }
+      return;
+    }
+    case "licence": {
+      const licence = await tx.licence.findFirst({
+        where: { licenceid: entityId, organizationId },
+        select: { requestable: true },
+      });
+      if (!licence) throw refuse(404, "Entity not found");
+      if (licence.requestable !== true) {
+        throw refuse(403, "This item cannot be requested");
+      }
+      return;
+    }
+    case "consumable": {
+      const consumable = await tx.consumable.findFirst({
+        where: { consumableid: entityId, organizationId },
+        select: { quantity: true },
+      });
+      if (!consumable) throw refuse(404, "Entity not found");
+      if (consumable.quantity < quantity) {
+        throw refuse(409, "Not enough stock for this request");
+      }
+      return;
+    }
+    default:
+      throw refuse(400, "Invalid entity type");
+  }
+}
+
+/** Marks an available asset as "Pending" while a request waits for a decision. */
+export async function markAssetPending(
+  tx: Tx,
+  assetId: string,
+  organizationId: string | null,
+): Promise<void> {
+  const asset = await tx.asset.findFirst({
+    where: { assetid: assetId, organizationId },
+    select: { statusType: { select: { statustypename: true } } },
+  });
+  // A held asset keeps its status while other people queue for it.
+  if (asset?.statusType?.statustypename?.toLowerCase() !== "available") return;
+  const pendingId = await findStatusId(tx, organizationId, STATUS.pending);
+  if (!pendingId) return;
+  await tx.asset.update({
+    where: { assetid: assetId },
+    data: { statustypeid: pendingId, change_date: new Date() },
+  });
+}
+
+/**
+ * After a rejection or cancellation: an asset that only shows "Pending" because
+ * of requests goes back to "Available" once no other request waits for it.
+ */
+export async function releaseAssetPending(
+  tx: Tx,
+  assetId: string,
+  organizationId: string | null,
+): Promise<void> {
+  const asset = await tx.asset.findFirst({
+    where: { assetid: assetId, organizationId },
+    select: { statusType: { select: { statustypename: true } } },
+  });
+  if (asset?.statusType?.statustypename?.toLowerCase() !== "pending") return;
+  const waiting = await tx.itemRequest.count({
+    where: { entityType: "asset", entityId: assetId, status: "pending" },
+  });
+  if (waiting > 0) return;
+  const availableId = await findStatusId(tx, organizationId, STATUS.available);
+  if (!availableId) return;
+  await tx.asset.update({
+    where: { assetid: assetId },
+    data: { statustypeid: availableId, change_date: new Date() },
+  });
+}
+
+export interface HandOutInput {
+  entityType: string;
+  entityId: string;
+  userId: string;
+  quantity: number;
+  organizationId: string | null;
+  actorId: string;
+}
+
+/**
+ * Hands an approved item to the requester. Run after `lockRequestedItem`.
+ * Refusals (held asset, no free quantity or seat) throw a `RequestRefusal`.
+ */
+export async function handOutItem(tx: Tx, input: HandOutInput): Promise<void> {
+  const { entityType, entityId, userId, quantity, organizationId } = input;
+  switch (entityType) {
+    case "asset": {
+      const result = await checkOutAsset(tx, {
+        assetId: entityId,
+        organizationId,
+        actorId: input.actorId,
+        target: { type: "user", userId },
+      });
+      if (result.ok === false) {
+        throw refuse(refusalStatus(result.reason), result.message);
+      }
+      return;
+    }
+    case "accessory": {
+      // Accessories have no quantity: one holder at a time.
+      const holder = await tx.userAccessoires.findFirst({
+        where: { accessorieid: entityId },
+      });
+      if (holder && holder.userid !== userId) {
+        throw refuse(409, "This accessory is already assigned to someone else");
+      }
+      if (!holder) {
+        await tx.userAccessoires.create({
+          data: {
+            accessorieid: entityId,
+            userid: userId,
+            creation_date: new Date(),
+          },
+        });
+      }
+      return;
+    }
+    case "consumable": {
+      // The stock guard lives in the WHERE clause so the check and the
+      // decrement are one atomic statement.
+      const reserved = await tx.consumable.updateMany({
+        where: { consumableid: entityId, quantity: { gte: quantity } },
+        data: { quantity: { decrement: quantity } },
+      });
+      if (reserved.count === 0) {
+        throw refuse(409, INSUFFICIENT_STOCK_MESSAGE);
+      }
+      await tx.consumable_checkouts.create({
+        data: { consumableId: entityId, userId, quantity },
+      });
+      return;
+    }
+    case "licence": {
+      const licence = await tx.licence.findFirst({
+        where: { licenceid: entityId, organizationId },
+        select: { seatCount: true, licenceduserid: true },
+      });
+      if (!licence) throw refuse(404, "Entity not found");
+      const seats = await tx.licenceSeatAssignment.findMany({
+        where: { licenceId: entityId, unassignedAt: null },
+        select: { userId: true },
+      });
+      const holderCounted =
+        licence.licenceduserid !== null &&
+        !seats.some((seat) => seat.userId === licence.licenceduserid);
+      const used = seats.length + (holderCounted ? 1 : 0);
+      const alreadyHolds =
+        licence.licenceduserid === userId ||
+        seats.some((seat) => seat.userId === userId);
+      if (!alreadyHolds && used >= licence.seatCount) {
+        throw refuse(409, "No free licence seat for this request");
+      }
+      await tx.licence.update({
+        where: { licenceid: entityId },
+        data: { licenceduserid: userId },
+      });
+      return;
+    }
+    default:
+      throw refuse(400, "Invalid entity type");
+  }
+}
+
+export interface TakeBackInput {
+  entityType: string;
+  entityId: string;
+  userId: string;
+  organizationId: string | null;
+}
+
+/** Takes an item back from the user who held it. A missing assignment is fine. */
+export async function takeBackItem(
+  tx: Tx,
+  input: TakeBackInput,
+): Promise<void> {
+  const { entityType, entityId, userId, organizationId } = input;
+  switch (entityType) {
+    case "asset": {
+      const result = await checkInAsset(tx, {
+        assetId: entityId,
+        organizationId,
+        userId,
+      });
+      if (result.ok === false) throw refuse(404, result.message);
+      return;
+    }
+    case "accessory": {
+      await tx.userAccessoires.deleteMany({
+        where: { accessorieid: entityId, userid: userId },
+      });
+      return;
+    }
+    case "licence": {
+      await tx.licence.updateMany({
+        where: { licenceid: entityId, licenceduserid: userId },
+        data: { licenceduserid: null },
+      });
+      return;
+    }
+    default:
+      // Consumables are consumed, there is nothing to take back.
+      return;
+  }
+}

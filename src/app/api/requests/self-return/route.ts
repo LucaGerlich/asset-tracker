@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import {
   requireApiAuth,
@@ -11,12 +12,19 @@ import {
   scopeToOrganization,
 } from "@/lib/organization-context";
 import { logger } from "@/lib/logger";
+import {
+  isRequestRefusal,
+  lockRequestedItem,
+  refuse,
+  takeBackItem,
+} from "@/lib/request-items";
 
 /**
  * POST /api/requests/self-return
  * Allows a non-admin user to return an asset that is assigned to them
  * even if no ItemRequest exists (e.g. admin-assigned assets).
- * Creates a "returned" ItemRequest record for audit trail and unassigns the item.
+ * Closes the caller's own open request (no second row) and checks the item in;
+ * an item handed out without a request gets one "returned" row as the record.
  */
 export async function POST(req: NextRequest) {
   try {
@@ -91,61 +99,57 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Create a "returned" ItemRequest for audit trail and unassign in a transaction
+    // Close the caller's own open request (or log the return when the item
+    // was handed out without one) and take the item back, in one transaction.
     const now = new Date();
+    const organizationId = orgId ?? null;
+    const userId = user.id;
     const result = await prisma.$transaction(async (tx) => {
-      const createData: Record<string, unknown> = {
-        entityType,
-        entityId,
-        userId: user.id!,
-        status: "returned",
-        notes: notes || null,
-        quantity: 1,
-        returnedAt: now,
-        updatedAt: now,
-      };
-      const request = await tx.itemRequest.create({
-        data: createData as never,
+      await lockRequestedItem(tx, entityType, entityId, organizationId);
+
+      const active = await tx.itemRequest.findFirst({
+        where: {
+          entityType,
+          entityId,
+          userId,
+          status: { in: ["approved", "return_pending"] },
+        },
       });
 
-      switch (entityType) {
-        case "asset": {
-          await tx.userAssets.deleteMany({
-            where: { assetid: entityId, userid: user.id },
-          });
-          // Returns always set status to Available, bypassing workflow transition rules (intentional)
-          const available = await tx.statusType.findFirst({
-            where: {
-              statustypename: { equals: "Available", mode: "insensitive" },
-              organizationId: orgId ?? null,
-            },
-          });
-          if (available) {
-            await tx.asset.update({
-              where: { assetid: entityId },
-              data: {
-                statustypeid: available.statustypeid,
-                change_date: new Date(),
-              },
-            });
-          }
-          break;
+      let request;
+      if (active) {
+        const closed = await tx.itemRequest.updateMany({
+          where: { id: active.id, status: active.status },
+          data: {
+            status: "returned",
+            returnedAt: now,
+            updatedAt: now,
+            ...(notes ? { notes } : {}),
+          },
+        });
+        if (closed.count !== 1) {
+          throw refuse(
+            409,
+            "This request was modified by another user. Please refresh and try again.",
+          );
         }
-        case "accessory": {
-          await tx.userAccessoires.deleteMany({
-            where: { accessorieid: entityId, userid: user.id },
-          });
-          break;
-        }
-        case "licence": {
-          await tx.licence.update({
-            where: { licenceid: entityId },
-            data: { licenceduserid: null },
-          });
-          break;
-        }
+        request = { ...active, status: "returned", returnedAt: now };
+      } else {
+        request = await tx.itemRequest.create({
+          data: {
+            entityType,
+            entityId,
+            userId,
+            status: "returned",
+            notes: notes || null,
+            quantity: 1,
+            returnedAt: now,
+            updatedAt: now,
+          },
+        });
       }
 
+      await takeBackItem(tx, { entityType, entityId, userId, organizationId });
       return request;
     });
 
@@ -153,6 +157,21 @@ export async function POST(req: NextRequest) {
   } catch (error) {
     const denied = apiErrorResponse(error);
     if (denied) return denied;
+    if (isRequestRefusal(error)) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: error.status },
+      );
+    }
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002"
+    ) {
+      return NextResponse.json(
+        { error: "This item already has an open request" },
+        { status: 409 },
+      );
+    }
     logger.error("POST /api/requests/self-return error", { error });
     return NextResponse.json(
       { error: "Failed to process return" },

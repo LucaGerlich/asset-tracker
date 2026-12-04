@@ -1,0 +1,487 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { NextRequest } from "next/server";
+import { Prisma } from "@prisma/client";
+import {
+  createMockRequest,
+  parseResponse,
+} from "../../../../tests/setup/test-helpers";
+
+vi.mock("@/lib/prisma");
+vi.mock("@/lib/api-auth");
+vi.mock("@/lib/logger");
+vi.mock("@/lib/audit-log", () => ({
+  createAuditLog: vi.fn().mockResolvedValue(undefined),
+  AUDIT_ACTIONS: { REQUEST: "REQUEST", APPROVE: "APPROVE", REJECT: "REJECT" },
+}));
+vi.mock("@/lib/item-lock", () => ({
+  lockItem: vi.fn().mockResolvedValue(true),
+}));
+vi.mock("@/lib/asset-assignment", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/asset-assignment")>()),
+  checkOutAsset: vi.fn(),
+  checkInAsset: vi.fn(),
+}));
+vi.mock("@/lib/organization-context", () => ({
+  getOrganizationContext: vi.fn().mockResolvedValue({
+    organization: { id: "org-uuid-001" },
+  }),
+  scopeToOrganization: (where: object, organizationId?: string | null) => ({
+    ...where,
+    organizationId: organizationId ?? null,
+  }),
+  verifyEntityOrgOwnership: vi.fn().mockResolvedValue(true),
+}));
+
+import { POST, PUT } from "@/app/api/requests/route";
+import { POST as selfReturn } from "@/app/api/requests/self-return/route";
+import prisma from "@/lib/prisma";
+import { hasEffectivePermission, requireApiAuth } from "@/lib/api-auth";
+import { checkInAsset, checkOutAsset } from "@/lib/asset-assignment";
+import { createAuditLog } from "@/lib/audit-log";
+import { lockItem } from "@/lib/item-lock";
+
+const mockPrisma = vi.mocked(prisma, true);
+
+const ORG = "org-uuid-001";
+const admin = {
+  id: "admin-1",
+  isAdmin: true,
+  organizationId: ORG,
+  orgStatus: "active" as const,
+};
+const assetManager = { ...admin, id: "manager-1", isAdmin: false };
+const member = { ...admin, id: "user-1", isAdmin: false };
+
+const stored = (status: string, overrides: Record<string, unknown> = {}) => ({
+  id: "req-1",
+  entityType: "asset",
+  entityId: "asset-1",
+  userId: "user-1",
+  status,
+  quantity: 1,
+  updatedAt: new Date(),
+  ...overrides,
+});
+
+const put = (body: Record<string, unknown>) =>
+  PUT(
+    createMockRequest("/api/requests", {
+      method: "PUT",
+      body: { id: "req-1", ...body },
+    }) as NextRequest,
+  );
+
+const post = (body: Record<string, unknown>) =>
+  POST(
+    createMockRequest("/api/requests", {
+      method: "POST",
+      body: { entityType: "asset", entityId: "asset-1", ...body },
+    }) as NextRequest,
+  );
+
+const uniqueViolation = () =>
+  new Prisma.PrismaClientKnownRequestError("unique", {
+    code: "P2002",
+    clientVersion: "test",
+  });
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(requireApiAuth).mockResolvedValue(member as never);
+  vi.mocked(hasEffectivePermission).mockImplementation(
+    async (user) => user.isAdmin === true || user.id === "manager-1",
+  );
+  vi.mocked(lockItem).mockResolvedValue(true);
+  vi.mocked(checkOutAsset).mockResolvedValue({ ok: true } as never);
+  vi.mocked(checkInAsset).mockResolvedValue({ ok: true } as never);
+  mockPrisma.itemRequest.findFirst.mockResolvedValue(null);
+  mockPrisma.itemRequest.updateMany.mockResolvedValue({ count: 1 } as never);
+  mockPrisma.itemRequest.create.mockResolvedValue({ id: "req-1" } as never);
+  mockPrisma.asset.findFirst.mockResolvedValue({
+    requestable: true,
+    statusType: { statustypename: "Available" },
+  } as never);
+  mockPrisma.statusType.findFirst.mockResolvedValue({
+    statustypeid: "status-1",
+  } as never);
+});
+
+describe("POST /api/requests: queue and availability", () => {
+  it("lets a second person queue for an asset someone else holds", async () => {
+    mockPrisma.asset.findFirst.mockResolvedValue({
+      requestable: true,
+      statusType: { statustypename: "Active" },
+    } as never);
+
+    const res = await post({});
+
+    expect(res.status).toBe(201);
+    expect(mockPrisma.itemRequest.create).toHaveBeenCalledTimes(1);
+    // The holder's "Active" status must survive the queued request.
+    expect(mockPrisma.asset.update).not.toHaveBeenCalled();
+  });
+
+  it("takes the row lock before it checks anything", async () => {
+    await post({});
+    expect(lockItem).toHaveBeenCalledWith(
+      expect.anything(),
+      "asset",
+      "asset-1",
+      ORG,
+    );
+  });
+
+  it("answers 409 for a second open request of the same person", async () => {
+    mockPrisma.itemRequest.findFirst.mockResolvedValue(
+      stored("pending") as never,
+    );
+    const res = await post({});
+    expect(res.status).toBe(409);
+    expect(mockPrisma.itemRequest.create).not.toHaveBeenCalled();
+  });
+
+  it.each(["Retired", "Disposed", "Lost/Stolen", "Out for Repair", "Archived"])(
+    "refuses an asset in status %s",
+    async (statustypename) => {
+      mockPrisma.asset.findFirst.mockResolvedValue({
+        requestable: true,
+        statusType: { statustypename },
+      } as never);
+      const res = await post({});
+      expect(res.status).toBe(409);
+      expect(mockPrisma.itemRequest.create).not.toHaveBeenCalled();
+    },
+  );
+
+  it("refuses an item that is not requestable and not available", async () => {
+    mockPrisma.asset.findFirst.mockResolvedValue({
+      requestable: false,
+      statusType: { statustypename: "Active" },
+    } as never);
+    const res = await post({});
+    expect(res.status).toBe(403);
+    expect(mockPrisma.itemRequest.create).not.toHaveBeenCalled();
+  });
+
+  it("refuses a consumable request beyond the free quantity", async () => {
+    mockPrisma.consumable.findFirst.mockResolvedValue({ quantity: 2 } as never);
+    const res = await post({
+      entityType: "consumable",
+      entityId: "cons-1",
+      quantity: 3,
+    });
+    expect(res.status).toBe(409);
+    expect(mockPrisma.itemRequest.create).not.toHaveBeenCalled();
+  });
+
+  it("answers 404 when the row lock finds no item", async () => {
+    vi.mocked(lockItem).mockResolvedValue(false);
+    const res = await post({});
+    expect(res.status).toBe(404);
+  });
+
+  it("answers 409 on a unique violation instead of 500", async () => {
+    mockPrisma.itemRequest.create.mockRejectedValue(uniqueViolation());
+    const res = await post({});
+    const { body } = await parseResponse<{ error: string }>(res);
+    expect(res.status).toBe(409);
+    expect(body.error).toMatch(/open request/i);
+  });
+});
+
+describe("POST /api/requests: asking to return", () => {
+  it("moves the approved row to return_pending without a new row", async () => {
+    mockPrisma.itemRequest.findFirst.mockResolvedValue(
+      stored("return_pending") as never,
+    );
+
+    const res = await post({ status: "return_pending" });
+
+    expect(res.status).toBe(200);
+    expect(mockPrisma.itemRequest.updateMany).toHaveBeenCalledWith({
+      where: {
+        entityType: "asset",
+        entityId: "asset-1",
+        userId: "user-1",
+        status: "approved",
+      },
+      data: expect.objectContaining({ status: "return_pending" }),
+    });
+    expect(mockPrisma.itemRequest.create).not.toHaveBeenCalled();
+  });
+
+  it("answers 409 when the person has nothing approved to return", async () => {
+    mockPrisma.itemRequest.updateMany.mockResolvedValue({ count: 0 } as never);
+    const res = await post({ status: "return_pending" });
+    expect(res.status).toBe(409);
+    expect(mockPrisma.itemRequest.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("PUT /api/requests: approval", () => {
+  it("hands an asset out through the shared check-out after locking it", async () => {
+    mockPrisma.itemRequest.findUnique.mockResolvedValue(
+      stored("pending") as never,
+    );
+    vi.mocked(requireApiAuth).mockResolvedValue(admin as never);
+
+    const res = await put({ status: "approved" });
+
+    expect(res.status).toBe(200);
+    expect(checkOutAsset).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        assetId: "asset-1",
+        organizationId: ORG,
+        actorId: "admin-1",
+        target: { type: "user", userId: "user-1" },
+      }),
+    );
+    expect(vi.mocked(lockItem).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(checkOutAsset).mock.invocationCallOrder[0],
+    );
+    expect(createAuditLog).toHaveBeenCalledTimes(1);
+  });
+
+  it("answers 409 when the asset is held by someone else", async () => {
+    mockPrisma.itemRequest.findUnique.mockResolvedValue(
+      stored("pending") as never,
+    );
+    vi.mocked(requireApiAuth).mockResolvedValue(admin as never);
+    vi.mocked(checkOutAsset).mockResolvedValue({
+      ok: false,
+      reason: "already_assigned",
+      message: "Asset is already checked out",
+    });
+
+    const res = await put({ status: "approved" });
+    const { body } = await parseResponse<{ error: string }>(res);
+
+    expect(res.status).toBe(409);
+    expect(body.error).toBe("Asset is already checked out");
+    expect(createAuditLog).not.toHaveBeenCalled();
+  });
+
+  it("answers 409 when an accessory is already held by someone else", async () => {
+    mockPrisma.itemRequest.findUnique.mockResolvedValue(
+      stored("pending", {
+        entityType: "accessory",
+        entityId: "acc-1",
+      }) as never,
+    );
+    vi.mocked(requireApiAuth).mockResolvedValue(admin as never);
+    mockPrisma.userAccessoires.findFirst.mockResolvedValue({
+      userid: "someone-else",
+    } as never);
+
+    const res = await put({ status: "approved" });
+
+    expect(res.status).toBe(409);
+    expect(mockPrisma.userAccessoires.create).not.toHaveBeenCalled();
+  });
+
+  it("answers 409 when a licence has no free seat", async () => {
+    mockPrisma.itemRequest.findUnique.mockResolvedValue(
+      stored("pending", { entityType: "licence", entityId: "lic-1" }) as never,
+    );
+    vi.mocked(requireApiAuth).mockResolvedValue(admin as never);
+    mockPrisma.licence.findFirst.mockResolvedValue({
+      seatCount: 2,
+      licenceduserid: "holder-1",
+    } as never);
+    mockPrisma.licenceSeatAssignment.findMany.mockResolvedValue([
+      { userId: "holder-2" },
+    ] as never);
+
+    const res = await put({ status: "approved" });
+
+    expect(res.status).toBe(409);
+    expect(mockPrisma.licence.update).not.toHaveBeenCalled();
+  });
+
+  it("assigns a licence while a seat is free", async () => {
+    mockPrisma.itemRequest.findUnique.mockResolvedValue(
+      stored("pending", { entityType: "licence", entityId: "lic-1" }) as never,
+    );
+    vi.mocked(requireApiAuth).mockResolvedValue(admin as never);
+    mockPrisma.licence.findFirst.mockResolvedValue({
+      seatCount: 3,
+      licenceduserid: "holder-1",
+    } as never);
+    mockPrisma.licenceSeatAssignment.findMany.mockResolvedValue([
+      { userId: "holder-2" },
+    ] as never);
+
+    const res = await put({ status: "approved" });
+
+    expect(res.status).toBe(200);
+    expect(mockPrisma.licence.update).toHaveBeenCalledWith({
+      where: { licenceid: "lic-1" },
+      data: { licenceduserid: "user-1" },
+    });
+  });
+
+  it("answers 409 for a consumable beyond the free quantity", async () => {
+    mockPrisma.itemRequest.findUnique.mockResolvedValue(
+      stored("pending", {
+        entityType: "consumable",
+        entityId: "cons-1",
+        quantity: 5,
+      }) as never,
+    );
+    vi.mocked(requireApiAuth).mockResolvedValue(admin as never);
+    mockPrisma.consumable.updateMany.mockResolvedValue({ count: 0 } as never);
+
+    const res = await put({ status: "approved" });
+
+    expect(res.status).toBe(409);
+    expect(mockPrisma.consumable_checkouts.create).not.toHaveBeenCalled();
+  });
+
+  it("lets an Asset Manager with the approve permission approve", async () => {
+    mockPrisma.itemRequest.findUnique.mockResolvedValue(
+      stored("pending") as never,
+    );
+    vi.mocked(requireApiAuth).mockResolvedValue(assetManager as never);
+
+    const res = await put({ status: "approved" });
+
+    expect(res.status).toBe(200);
+    expect(hasEffectivePermission).toHaveBeenCalledWith(
+      assetManager,
+      "reservation:approve",
+    );
+  });
+
+  it("lets an Asset Manager reject", async () => {
+    mockPrisma.itemRequest.findUnique.mockResolvedValue(
+      stored("pending") as never,
+    );
+    vi.mocked(requireApiAuth).mockResolvedValue(assetManager as never);
+    const res = await put({ status: "rejected" });
+    expect(res.status).toBe(200);
+  });
+
+  it("refuses a standard user", async () => {
+    mockPrisma.itemRequest.findUnique.mockResolvedValue(
+      stored("pending") as never,
+    );
+    for (const status of ["approved", "rejected", "returned"]) {
+      const res = await put({ status });
+      expect(res.status).toBe(403);
+    }
+    expect(checkOutAsset).not.toHaveBeenCalled();
+  });
+
+  it("answers 409 when the approved-holder index rejects a second approval", async () => {
+    mockPrisma.itemRequest.findUnique.mockResolvedValue(
+      stored("pending") as never,
+    );
+    vi.mocked(requireApiAuth).mockResolvedValue(admin as never);
+    mockPrisma.itemRequest.updateMany.mockRejectedValue(uniqueViolation());
+
+    const res = await put({ status: "approved" });
+
+    expect(res.status).toBe(409);
+  });
+});
+
+describe("PUT /api/requests: completing a return", () => {
+  it.each(["approved", "return_pending"])(
+    "closes a %s row and checks the asset in",
+    async (from) => {
+      mockPrisma.itemRequest.findUnique.mockResolvedValue(
+        stored(from) as never,
+      );
+      vi.mocked(requireApiAuth).mockResolvedValue(admin as never);
+
+      const res = await put({ status: "returned" });
+
+      expect(res.status).toBe(200);
+      expect(mockPrisma.itemRequest.updateMany).toHaveBeenCalledWith({
+        where: { id: "req-1", status: from },
+        data: expect.objectContaining({ status: "returned" }),
+      });
+      expect(checkInAsset).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          assetId: "asset-1",
+          organizationId: ORG,
+          userId: "user-1",
+        }),
+      );
+    },
+  );
+});
+
+describe("POST /api/requests/self-return", () => {
+  const selfReturnAsset = () =>
+    selfReturn(
+      createMockRequest("/api/requests/self-return", {
+        method: "POST",
+        body: { entityType: "asset", entityId: "asset-1" },
+      }),
+    );
+
+  beforeEach(() => {
+    mockPrisma.asset.findFirst.mockResolvedValue({
+      assetid: "asset-1",
+    } as never);
+    mockPrisma.userAssets.findFirst.mockResolvedValue({
+      userassetsid: "ua-1",
+    } as never);
+  });
+
+  it("closes the caller's own row and checks the asset in, without a second row", async () => {
+    mockPrisma.itemRequest.findFirst.mockResolvedValue(
+      stored("approved") as never,
+    );
+
+    const res = await selfReturnAsset();
+    const { body } = await parseResponse<{ status: string }>(res);
+
+    expect(res.status).toBe(200);
+    expect(body.status).toBe("returned");
+    expect(mockPrisma.itemRequest.create).not.toHaveBeenCalled();
+    expect(mockPrisma.itemRequest.updateMany).toHaveBeenCalledWith({
+      where: { id: "req-1", status: "approved" },
+      data: expect.objectContaining({ status: "returned" }),
+    });
+    expect(checkInAsset).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ assetId: "asset-1", userId: "user-1" }),
+    );
+  });
+
+  it("also closes a row that is already return_pending", async () => {
+    mockPrisma.itemRequest.findFirst.mockResolvedValue(
+      stored("return_pending") as never,
+    );
+    const res = await selfReturnAsset();
+    expect(res.status).toBe(200);
+    expect(mockPrisma.itemRequest.create).not.toHaveBeenCalled();
+  });
+
+  it("records one returned row when the asset was handed out without a request", async () => {
+    const res = await selfReturnAsset();
+    expect(res.status).toBe(200);
+    expect(mockPrisma.itemRequest.create).toHaveBeenCalledTimes(1);
+    expect(checkInAsset).toHaveBeenCalledTimes(1);
+  });
+
+  it("answers 409 when another writer closed the row first", async () => {
+    mockPrisma.itemRequest.findFirst.mockResolvedValue(
+      stored("approved") as never,
+    );
+    mockPrisma.itemRequest.updateMany.mockResolvedValue({ count: 0 } as never);
+    const res = await selfReturnAsset();
+    expect(res.status).toBe(409);
+    expect(checkInAsset).not.toHaveBeenCalled();
+  });
+
+  it("answers 409 on a unique violation", async () => {
+    mockPrisma.itemRequest.create.mockRejectedValue(uniqueViolation());
+    const res = await selfReturnAsset();
+    expect(res.status).toBe(409);
+  });
+});

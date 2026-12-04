@@ -13,6 +13,9 @@ vi.mock("@/lib/audit-log", () => ({
   createAuditLog: vi.fn().mockResolvedValue(undefined),
   AUDIT_ACTIONS: { REQUEST: "REQUEST", APPROVE: "APPROVE", REJECT: "REJECT" },
 }));
+vi.mock("@/lib/item-lock", () => ({
+  lockItem: vi.fn().mockResolvedValue(true),
+}));
 vi.mock("@/lib/organization-context", () => ({
   getOrganizationContext: vi.fn().mockResolvedValue({
     organization: { id: "org-uuid-001" },
@@ -22,7 +25,7 @@ vi.mock("@/lib/organization-context", () => ({
 
 import { POST, PUT } from "@/app/api/requests/route";
 import prisma from "@/lib/prisma";
-import { requireApiAuth } from "@/lib/api-auth";
+import { hasEffectivePermission, requireApiAuth } from "@/lib/api-auth";
 
 const mockPrisma = vi.mocked(prisma, true);
 
@@ -56,6 +59,10 @@ const put = (body: Record<string, unknown>) =>
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(requireApiAuth).mockResolvedValue(admin as never);
+  vi.mocked(hasEffectivePermission).mockImplementation(
+    async (user) => user.isAdmin === true,
+  );
+  mockPrisma.consumable.findFirst.mockResolvedValue({ quantity: 10 } as never);
   mockPrisma.itemRequest.updateMany.mockResolvedValue({ count: 1 } as never);
   mockPrisma.consumable.updateMany.mockResolvedValue({ count: 1 } as never);
 });
