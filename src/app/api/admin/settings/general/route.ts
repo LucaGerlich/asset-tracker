@@ -71,17 +71,19 @@ export async function POST(req: Request) {
 
     const settingsToUpsert = [
       ...Object.entries({
-        company_name: [companyName, ""],
-        company_logo: [companyLogo, ""],
-        timezone: [timezone, "UTC"],
-        date_format: [dateFormat, "MM/DD/YYYY"],
-        currency: [currency, "USD"],
-        default_language: [defaultLanguage, "en"],
-      } as Record<string, [string | undefined, string]>)
-        .filter(([, [value]]) => value !== undefined)
-        .map(([key, [value, fallback]]) => ({
+        company_name: [companyName],
+        company_logo: [companyLogo],
+        timezone: [timezone],
+        date_format: [dateFormat],
+        currency: [currency],
+        default_language: [defaultLanguage],
+      } as Record<string, [string | undefined]>)
+        // Absent or empty means unchanged: an empty string never resets a
+        // stored value to its default.
+        .filter(([, [value]]) => value !== undefined && value !== "")
+        .map(([key, [value]]) => ({
           key,
-          value: value || fallback,
+          value: value as string,
           type: "string",
           category: "general",
         })),
@@ -99,6 +101,10 @@ export async function POST(req: Request) {
           category: "general",
         })),
     ];
+
+    if (settingsToUpsert.length === 0) {
+      return NextResponse.json({ success: true });
+    }
 
     // Use transaction for atomicity and Promise.all for performance
     await prisma.$transaction(
