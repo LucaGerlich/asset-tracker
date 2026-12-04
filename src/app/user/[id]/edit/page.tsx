@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { getUserById } from "@/lib/data";
+import { getUserById, isUserDirectoryLinked } from "@/lib/data";
 import { requireAuth } from "@/lib/auth-guards";
 import { requirePageAccess } from "@/lib/page-guards";
 import { getUserEditOptions } from "./data";
@@ -26,6 +26,9 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
     session.user.organizationId ?? null,
     params.id,
   );
+  const directoryLinked = session.user.isAdmin
+    ? await isUserDirectoryLinked(params.id)
+    : false;
   return (
     <>
       <Breadcrumb
@@ -39,6 +42,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
         initial={user}
         isAdmin={!!session.user.isAdmin}
         isSelf={session.user.id === params.id}
+        directoryLinked={directoryLinked}
         initialRoles={allRoles}
         initialUserRoles={userRoles}
         initialDepartments={departments}

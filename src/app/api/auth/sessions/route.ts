@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireApiAuth } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import { getUserSessions } from "@/lib/session-tracking";
+import { getCurrentSessionId } from "@/lib/current-session";
 import { logger } from "@/lib/logger";
 
 /**
@@ -16,7 +17,10 @@ export async function GET() {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const sessions = await getUserSessions(user.id);
+    const sessions = await getUserSessions(
+      user.id,
+      await getCurrentSessionId(),
+    );
 
     return NextResponse.json({ sessions });
   } catch (error) {

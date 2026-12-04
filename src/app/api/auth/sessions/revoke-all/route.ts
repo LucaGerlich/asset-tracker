@@ -2,15 +2,18 @@ import { NextResponse } from "next/server";
 import { requireApiAuth, requireNotDemoMode } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import { revokeOtherSessions } from "@/lib/session-tracking";
+import { getCurrentSessionId } from "@/lib/current-session";
 import { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITIES } from "@/lib/audit-log";
 import { logger } from "@/lib/logger";
 
 /**
  * POST /api/auth/sessions/revoke-all
  * Revoke all sessions except the current one.
- * Body: { currentSessionId: string }
+ * The session to keep is the caller's own, determined on the server; a body
+ * is not read.
  */
-export async function POST(req: Request) {
+// The request is intentionally unused: a client-supplied session id is never trusted.
+export async function POST(_req?: Request) {
   try {
     const demoBlock = requireNotDemoMode();
     if (demoBlock) return demoBlock;
@@ -21,12 +24,10 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const body = await req.json();
-    const { currentSessionId } = body;
-
+    const currentSessionId = await getCurrentSessionId();
     if (!currentSessionId) {
       return NextResponse.json(
-        { error: "currentSessionId is required" },
+        { error: "No current session found" },
         { status: 400 },
       );
     }

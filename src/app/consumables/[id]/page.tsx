@@ -231,12 +231,6 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
                     </dd>
                   </div>
                   <div className="flex justify-between">
-                    <dt className="text-foreground-500">Email Notify</dt>
-                    <dd className="font-medium">
-                      {stockAlert.emailNotify ? "Yes" : "No"}
-                    </dd>
-                  </div>
-                  <div className="flex justify-between">
                     <dt className="text-foreground-500">Last Alert</dt>
                     <dd className="font-medium">
                       {stockAlert.lastAlertSentAt

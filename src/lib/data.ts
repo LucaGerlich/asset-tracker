@@ -4,6 +4,7 @@ import { cached } from "./cache";
 import { getOrganizationContext } from "./organization-context";
 
 import { publicUserSelect } from "./user-select";
+import { isDirectoryLinked } from "./user-status";
 
 export { publicUserSelect };
 
@@ -96,6 +97,7 @@ export async function getUsers() {
           email: true,
           isadmin: true,
           canrequest: true,
+          isActive: true,
           lan: true,
           creation_date: true,
           change_date: true,
@@ -441,6 +443,18 @@ export async function getUserById(id: string) {
   }
 
   return user;
+}
+
+/**
+ * Whether a directory (SCIM or LDAP) provisions the user. The identifiers
+ * themselves stay on the server; pages only get the yes/no.
+ */
+export async function isUserDirectoryLinked(id: string): Promise<boolean> {
+  const user = await prisma.user.findFirst({
+    where: { userid: id, ...(await strictOrgWhere()) },
+    select: { scimProviderId: true, ldapDN: true },
+  });
+  return user ? isDirectoryLinked(user) : false;
 }
 
 // Category Type data functions

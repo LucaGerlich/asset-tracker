@@ -6,6 +6,48 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.18.2] - 2026-12-04
+
+### Added
+
+- Administrators can deactivate and reactivate users in the user edit form.
+  Deactivation ends the user's sessions at once; nobody can deactivate
+  themselves or the last active administrator. The user list shows inactive
+  users and filters by status. "Remove personal data" on the user edit form
+  anonymizes a user through the existing GDPR anonymization.
+
+### Changed
+
+- A plan's user limit counts active users only, so deactivating a user frees a
+  seat. Reactivating a user needs a free seat, also through SCIM and LDAP.
+- The label for users without request rights is now "Requests off" instead of
+  "Deactivated".
+- The active sessions list marks the session in use, and signing out other
+  sessions always keeps it. The list appears only on your own settings page.
+- The self-registration switch takes effect: when it is off, registration is
+  refused. When it was never set, registration stays open as before.
+- The audit log retention period is stored in the database instead of a local
+  file, so it persists on hosts with a temporary file system, and the retention
+  job uses it (30 to 3650 days).
+- Settings that had no effect are hidden until they are built: maintenance
+  mode, the strong-password and demo-mode switches, company name and logo,
+  timezone, date format, currency and language defaults, the system-wide
+  notification settings, EULA templates, the required role and notification of
+  status transitions, e-mails for stock alerts, the language selector, the
+  report file format, and the retention periods for deleted users and exports.
+  `TECHNICAL_DEBT.md` lists them under "Hidden until built".
+- Public pages claim only what the product does: plan limits match the plans
+  (Starter 100 assets and 3 users); per-customer SSO and SCIM, support tiers,
+  hosting location, annual billing, discounts and data retention after
+  cancellation are no longer promised.
+
+### Upgrade notes
+
+- Self-hosted installations: an audit log retention period saved earlier in
+  `data/gdpr-settings.json` is carried over automatically on the first run. If
+  that value is outside 30 to 3650 days (or the file cannot be read), the
+  purge pauses until an administrator sets a value on the GDPR page.
+
 ## [0.18.1] - 2026-12-04
 
 ### Changed

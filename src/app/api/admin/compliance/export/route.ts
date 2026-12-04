@@ -81,7 +81,7 @@ export async function GET() {
         prisma.consumable.count({ where: orgScope }),
       ]);
 
-    const gdprSettings = getGDPRSettings();
+    const gdprSettings = await getGDPRSettings();
 
     const report = {
       reportMetadata: {
@@ -138,8 +138,6 @@ export async function GET() {
         gdprConfigured: gdprSettings.updatedAt !== null,
         settings: {
           auditLogRetentionDays: gdprSettings.auditLogRetentionDays,
-          deletedUserRetentionDays: gdprSettings.deletedUserRetentionDays,
-          exportRetentionDays: gdprSettings.exportRetentionDays,
         },
         lastUpdated: gdprSettings.updatedAt,
       },

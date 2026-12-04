@@ -159,7 +159,7 @@ describe("explicit organizationId", () => {
       expect.objectContaining({ where: { id: "invite-org" } }),
     );
     expect(mockPrisma.user.count).toHaveBeenCalledWith({
-      where: { organizationId: "invite-org" },
+      where: { organizationId: "invite-org", isActive: true },
     });
   });
 

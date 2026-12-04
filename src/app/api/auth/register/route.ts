@@ -60,6 +60,22 @@ export async function POST(req: Request) {
     const demoBlock = requireNotDemoMode();
     if (demoBlock) return demoBlock;
 
+    // Super-admin switch (system settings). A missing value keeps sign-up
+    // open; only an explicit "false" closes it.
+    const selfRegistration = await prisma.system_settings.findUnique({
+      where: { settingKey: "allow_self_registration" },
+      select: { settingValue: true },
+    });
+    if (selfRegistration?.settingValue === "false") {
+      return NextResponse.json(
+        {
+          message:
+            "Self-registration is disabled. Ask an administrator for an invitation.",
+        },
+        { status: 403 },
+      );
+    }
+
     // Rate limit: 5 registrations per hour per IP
     const ip = getClientIP(req);
     const rl = await checkRateLimit(`register:${ip}`, {

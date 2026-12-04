@@ -118,6 +118,19 @@ describe("POST /api/admin/gdpr/anonymize/[userId]", () => {
     );
   });
 
+  it("refuses a caller without an organization, even for a user without one", async () => {
+    vi.mocked(getOrganizationContext).mockResolvedValue(null);
+    mockPrisma.user.findUnique.mockResolvedValue(
+      target({ organizationId: null }) as never,
+    );
+
+    const { status } = await parseResponse(await anonymize());
+
+    expect(status).toBe(403);
+    expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+    expect(mockPrisma.user.update).not.toHaveBeenCalled();
+  });
+
   it("refuses an admin target and writes nothing", async () => {
     mockPrisma.user.findUnique.mockResolvedValue(
       target({ isadmin: true }) as never,

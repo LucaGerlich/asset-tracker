@@ -58,10 +58,13 @@ vi.mock("@/lib/auth-utils", () => ({
 vi.mock("@/lib/webhooks", () => ({
   triggerWebhook: vi.fn().mockResolvedValue(undefined),
 }));
-// The retention route stores its settings in a JSON file; never touch disk.
-vi.mock("@/lib/gdpr-settings", () => ({
+vi.mock("@/lib/gdpr-settings", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/gdpr-settings")>()),
   getGDPRSettings: vi.fn(),
-  saveGDPRSettings: vi.fn((settings: Record<string, unknown>) => settings),
+  saveAuditLogRetentionDays: vi.fn((days: number) => ({
+    auditLogRetentionDays: days,
+    updatedAt: null,
+  })),
 }));
 vi.mock("@/lib/cache", () => ({
   invalidateCacheByPrefix: vi.fn().mockResolvedValue(undefined),
@@ -134,11 +137,6 @@ const cases: Case[] = [
         section: "general",
         changedKeys: [
           "company_name",
-          "company_logo",
-          "timezone",
-          "date_format",
-          "currency",
-          "default_language",
           "demo_mode",
           "require_strong_passwords",
           "allow_self_registration",
@@ -208,8 +206,6 @@ const cases: Case[] = [
       saveRetention(
         json("/api/admin/gdpr/retention", "PUT", {
           auditLogRetentionDays: 777,
-          deletedUserRetentionDays: 888,
-          exportRetentionDays: 999,
         }),
       ),
     expected: {
@@ -219,11 +215,7 @@ const cases: Case[] = [
       entityId: null,
       details: {
         section: "gdpr_retention",
-        changedKeys: [
-          "auditLogRetentionDays",
-          "deletedUserRetentionDays",
-          "exportRetentionDays",
-        ],
+        changedKeys: ["auditLogRetentionDays"],
       },
     },
   },

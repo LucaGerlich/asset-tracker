@@ -40,7 +40,9 @@ export async function GET() {
 
     const [assetCount, userCount] = await Promise.all([
       prisma.asset.count({ where: { organizationId: user.organizationId } }),
-      prisma.user.count({ where: { organizationId: user.organizationId } }),
+      prisma.user.count({
+        where: { organizationId: user.organizationId, isActive: true },
+      }),
     ]);
 
     // Use plan-defined limits as the source of truth.

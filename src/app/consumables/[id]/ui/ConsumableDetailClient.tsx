@@ -19,7 +19,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
 import { PackageMinus, PackagePlus, Bell } from "lucide-react";
 
@@ -67,7 +66,6 @@ export default function ConsumableDetailClient({
   // Stock alert form
   const [alertMin, setAlertMin] = useState("10");
   const [alertCritical, setAlertCritical] = useState("5");
-  const [alertEmail, setAlertEmail] = useState(true);
 
   const handleCheckout = async () => {
     if (!checkoutUserId) {
@@ -176,7 +174,6 @@ export default function ConsumableDetailClient({
           consumableId,
           minThreshold: minVal,
           criticalThreshold: critVal,
-          emailNotify: alertEmail,
           webhookNotify: false,
         }),
       });
@@ -368,16 +365,6 @@ export default function ConsumableDetailClient({
               <p className="text-foreground-500 mt-1 text-xs">
                 Urgent alert when stock drops to this level
               </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <Checkbox
-                id="alert-email"
-                checked={alertEmail}
-                onCheckedChange={(checked) => setAlertEmail(checked === true)}
-              />
-              <Label htmlFor="alert-email" className="text-sm font-normal">
-                Send email notifications
-              </Label>
             </div>
           </div>
           <DialogFooter>

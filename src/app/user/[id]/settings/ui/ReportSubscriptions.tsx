@@ -18,7 +18,6 @@ interface Schedule {
   id: string;
   reportType: string;
   frequency: string;
-  format: string;
   isActive: boolean;
   nextRunAt: string;
   lastSentAt: string | null;
@@ -37,11 +36,6 @@ const FREQUENCIES = [
   { value: "monthly", label: "Monthly" },
 ];
 
-const FORMATS = [
-  { value: "csv", label: "CSV" },
-  { value: "xlsx", label: "Excel (XLSX)" },
-];
-
 export default function ReportSubscriptions() {
   const [schedules, setSchedules] = useState<Schedule[]>([]);
   const [loading, setLoading] = useState(true);
@@ -50,7 +44,6 @@ export default function ReportSubscriptions() {
 
   const [newReportType, setNewReportType] = useState("summary");
   const [newFrequency, setNewFrequency] = useState("weekly");
-  const [newFormat, setNewFormat] = useState("csv");
 
   const fetchSchedules = useCallback(async () => {
     try {
@@ -77,7 +70,8 @@ export default function ReportSubscriptions() {
         body: JSON.stringify({
           reportType: newReportType,
           frequency: newFrequency,
-          format: newFormat,
+          // The API still requires a format; the mail only links to /reports.
+          format: "csv",
         }),
       });
 
@@ -159,7 +153,7 @@ export default function ReportSubscriptions() {
         <div>
           <h3 className="text-sm font-semibold">Report Subscriptions</h3>
           <p className="text-muted-foreground text-xs">
-            Receive automated reports via email
+            Get an email on a schedule with a link to the report in the app
           </p>
         </div>
         <Button
@@ -174,7 +168,7 @@ export default function ReportSubscriptions() {
 
       {showForm && (
         <div className="border-default-200 space-y-3 rounded-lg border p-3">
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-2 gap-3">
             <div>
               <Label className="mb-1 text-xs">Report Type</Label>
               <Select value={newReportType} onValueChange={setNewReportType}>
@@ -198,21 +192,6 @@ export default function ReportSubscriptions() {
                 </SelectTrigger>
                 <SelectContent>
                   {FREQUENCIES.map((f) => (
-                    <SelectItem key={f.value} value={f.value}>
-                      {f.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div>
-              <Label className="mb-1 text-xs">Format</Label>
-              <Select value={newFormat} onValueChange={setNewFormat}>
-                <SelectTrigger className="h-8 text-xs">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {FORMATS.map((f) => (
                     <SelectItem key={f.value} value={f.value}>
                       {f.label}
                     </SelectItem>
@@ -250,7 +229,6 @@ export default function ReportSubscriptions() {
             const freqLabel =
               FREQUENCIES.find((f) => f.value === schedule.frequency)?.label ??
               schedule.frequency;
-            const formatLabel = schedule.format.toUpperCase();
 
             return (
               <div
@@ -260,7 +238,7 @@ export default function ReportSubscriptions() {
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium">{typeLabel}</p>
                   <p className="text-muted-foreground text-xs">
-                    {freqLabel} &middot; {formatLabel}
+                    {freqLabel}
                     {schedule.nextRunAt && (
                       <>
                         {" "}

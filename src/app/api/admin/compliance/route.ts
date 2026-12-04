@@ -65,7 +65,7 @@ export async function GET() {
       totalAssets + totalAccessories + totalLicences + totalConsumables;
     const auditedEntityCount = auditedEntitiesRaw.length;
 
-    const gdprSettings = getGDPRSettings();
+    const gdprSettings = await getGDPRSettings();
     const gdprConfigured = gdprSettings.updatedAt !== null;
 
     const statusCounts = await prisma.asset.groupBy({
@@ -129,8 +129,6 @@ export async function GET() {
       dataRetention: {
         gdprConfigured,
         auditLogRetentionDays: gdprSettings.auditLogRetentionDays,
-        deletedUserRetentionDays: gdprSettings.deletedUserRetentionDays,
-        exportRetentionDays: gdprSettings.exportRetentionDays,
         lastUpdated: gdprSettings.updatedAt,
       },
       assetInventory: {

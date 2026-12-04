@@ -1,9 +1,9 @@
 const PROVIDERS = [
-  "Entra ID",
-  "Okta",
-  "Google Workspace",
-  "SAML 2.0",
-  "OIDC",
+  "Roles",
+  "Permissions",
+  "Two-factor sign-in",
+  "Audit log",
+  "Active sessions",
 ] as const;
 const MONO = "var(--font-geist-mono)";
 

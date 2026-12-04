@@ -81,6 +81,8 @@ export const updateUserSchema = z.object({
     .optional(),
   isadmin: z.boolean().optional(),
   canrequest: z.boolean().optional(),
+  // Admin only: the route's non-admin schema omits it.
+  isActive: z.boolean().optional(),
   lan: z.string().max(50).optional().nullable(),
   departmentId: z.string().uuid().optional().nullable(),
   accessExpiresAt: z.string().datetime({ offset: true }).optional().nullable(),

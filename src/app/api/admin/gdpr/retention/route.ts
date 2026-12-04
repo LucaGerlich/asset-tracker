@@ -6,9 +6,23 @@ import {
   requireWritableOrg,
 } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
-import { getGDPRSettings, saveGDPRSettings } from "@/lib/gdpr-settings";
+import { z } from "zod";
+import {
+  getGDPRSettings,
+  saveAuditLogRetentionDays,
+  MAX_AUDIT_LOG_RETENTION_DAYS,
+  MIN_AUDIT_LOG_RETENTION_DAYS,
+} from "@/lib/gdpr-settings";
 import { logger } from "@/lib/logger";
 import { auditSettingsChange } from "@/lib/audit-events";
+
+const retentionSchema = z.object({
+  auditLogRetentionDays: z
+    .number()
+    .int()
+    .min(MIN_AUDIT_LOG_RETENTION_DAYS)
+    .max(MAX_AUDIT_LOG_RETENTION_DAYS),
+});
 
 /**
  * GET /api/admin/gdpr/retention
@@ -19,7 +33,7 @@ import { auditSettingsChange } from "@/lib/audit-events";
 export async function GET() {
   try {
     await requireApiAdmin();
-    const settings = getGDPRSettings();
+    const settings = await getGDPRSettings();
     return NextResponse.json(settings);
   } catch (error) {
     const denied = apiErrorResponse(error);
@@ -34,7 +48,7 @@ export async function GET() {
 
 /**
  * PUT /api/admin/gdpr/retention
- * Updates GDPR retention settings. The settings file is shared by the whole
+ * Updates GDPR retention settings. The setting is shared by the whole
  * deployment and the retention cron applies it to every organization's audit
  * logs, so only a platform super-admin may change it.
  */
@@ -45,46 +59,22 @@ export async function PUT(req: Request) {
 
     const user = await requireSuperAdmin();
     await requireWritableOrg(user);
-    const body = await req.json();
-
-    const {
-      auditLogRetentionDays,
-      deletedUserRetentionDays,
-      exportRetentionDays,
-    } = body;
-
-    if (
-      typeof auditLogRetentionDays !== "number" ||
-      typeof deletedUserRetentionDays !== "number" ||
-      typeof exportRetentionDays !== "number"
-    ) {
+    const parsed = retentionSchema.safeParse(await req.json());
+    if (!parsed.success) {
       return NextResponse.json(
-        { error: "All retention values must be numbers" },
+        {
+          error: `Audit log retention must be a whole number of days between ${MIN_AUDIT_LOG_RETENTION_DAYS} and ${MAX_AUDIT_LOG_RETENTION_DAYS}`,
+        },
         { status: 400 },
       );
     }
 
-    if (
-      auditLogRetentionDays < 1 ||
-      deletedUserRetentionDays < 1 ||
-      exportRetentionDays < 1
-    ) {
-      return NextResponse.json(
-        { error: "Retention values must be at least 1 day" },
-        { status: 400 },
-      );
-    }
-
-    const updated = saveGDPRSettings({
-      auditLogRetentionDays,
-      deletedUserRetentionDays,
-      exportRetentionDays,
-    });
+    const updated = await saveAuditLogRetentionDays(
+      parsed.data.auditLogRetentionDays,
+    );
 
     await auditSettingsChange(user.id ?? null, "gdpr_retention", [
       "auditLogRetentionDays",
-      "deletedUserRetentionDays",
-      "exportRetentionDays",
     ]);
 
     return NextResponse.json(updated);
