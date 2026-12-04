@@ -32,6 +32,7 @@ const makeTx = () => ({
     deleteMany: vi.fn(),
   },
   assetReservation: { findFirst: vi.fn() },
+  itemRequest: { updateMany: vi.fn() },
   statusType: { findFirst: vi.fn() },
 });
 
@@ -58,6 +59,7 @@ beforeEach(() => {
   });
   tx.userAssets.deleteMany.mockResolvedValue({ count: 0 });
   tx.assetReservation.findFirst.mockResolvedValue(null);
+  tx.itemRequest.updateMany.mockResolvedValue({ count: 0 });
   tx.statusType.findFirst.mockImplementation(
     async ({ where }: { where: { statustypename: { equals: string } } }) => ({
       statustypeid: `status-${where.statustypename.equals}`,
@@ -282,6 +284,33 @@ describe("checkInAsset", () => {
       where: { assetid: ASSET },
       data: { statustypeid: "status-Available" },
     });
+  });
+
+  it("closes the open holder requests of the asset", async () => {
+    tx.itemRequest.updateMany.mockResolvedValue({ count: 1 });
+    const result = await checkIn();
+    expect(result).toMatchObject({ ok: true, closedRequests: 1 });
+    expect(tx.itemRequest.updateMany).toHaveBeenCalledWith({
+      where: {
+        entityType: "asset",
+        entityId: ASSET,
+        status: { in: ["approved", "return_pending"] },
+      },
+      data: {
+        status: "returned",
+        returnedAt: expect.any(Date),
+        updatedAt: expect.any(Date),
+      },
+    });
+  });
+
+  it("closes only the named user's request when a user is named", async () => {
+    await checkIn({ userId: USER });
+    expect(tx.itemRequest.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ userId: USER }),
+      }),
+    );
   });
 
   it("leaves a retired asset retired", async () => {

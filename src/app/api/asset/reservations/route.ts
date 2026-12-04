@@ -5,6 +5,7 @@ import {
   requireApiAuth,
   requireNotDemoMode,
   requireWritableOrg,
+  hasEffectivePermission,
 } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import { logger } from "@/lib/logger";
@@ -254,14 +255,17 @@ export async function PUT(req: NextRequest) {
       );
     }
 
-    const isAdmin = user.isAdmin;
+    const isAdmin = await hasEffectivePermission(user, "reservation:approve");
     const isOwner = existing.userId === user.id;
 
     // Only admins can approve or reject
     if (status === "approved" || status === "rejected") {
       if (!isAdmin) {
         return NextResponse.json(
-          { error: "Only admins can approve or reject reservations" },
+          {
+            error:
+              "You need the reservation approval permission to approve or reject reservations",
+          },
           { status: 403 },
         );
       }
@@ -270,7 +274,10 @@ export async function PUT(req: NextRequest) {
     // Completing a reservation is an admin action
     if (status === "completed" && !isAdmin) {
       return NextResponse.json(
-        { error: "Only admins can complete reservations" },
+        {
+          error:
+            "You need the reservation approval permission to complete reservations",
+        },
         { status: 403 },
       );
     }

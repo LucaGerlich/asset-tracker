@@ -36,6 +36,8 @@ export type CheckInResult =
       checkout: AssetCheckout | null;
       closedCheckouts: number;
       removedAssignments: number;
+      /** Open approved or return_pending requests that were closed. */
+      closedRequests: number;
       statusChanged: boolean;
     }
   | { ok: false; reason: "not_found"; message: string };
@@ -241,6 +243,18 @@ export async function checkInAsset(
     where: { assetid: assetId, ...(userId ? { userid: userId } : {}) },
   });
 
+  // The holder's request rows end with the hand-over, so a new approval on the
+  // asset does not collide with a stale approved row.
+  const closedRequests = await tx.itemRequest.updateMany({
+    where: {
+      entityType: "asset",
+      entityId: assetId,
+      status: { in: ["approved", "return_pending"] },
+      ...(userId ? { userId } : {}),
+    },
+    data: { status: "returned", returnedAt: returnDate, updatedAt: returnDate },
+  });
+
   // Someone else still holds the asset (partial unassign): leave its status.
   const stillHeld = userId
     ? (await tx.userAssets.findFirst({
@@ -279,6 +293,7 @@ export async function checkInAsset(
     checkout,
     closedCheckouts,
     removedAssignments: removed.count,
+    closedRequests: closedRequests.count,
     statusChanged,
   };
 }

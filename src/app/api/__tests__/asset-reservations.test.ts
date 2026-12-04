@@ -18,7 +18,7 @@ vi.mock("@/lib/notifications", () => ({
 
 import { POST, PUT } from "@/app/api/asset/reservations/route";
 import prisma from "@/lib/prisma";
-import { requireApiAuth } from "@/lib/api-auth";
+import { hasEffectivePermission, requireApiAuth } from "@/lib/api-auth";
 import { lockItem } from "@/lib/item-lock";
 
 const mockPrisma = vi.mocked(prisma, true);
@@ -70,6 +70,9 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(requireApiAuth).mockResolvedValue(owner as never);
   vi.mocked(lockItem).mockResolvedValue(true);
+  vi.mocked(hasEffectivePermission).mockImplementation(
+    async (user) => user.isAdmin === true || user.id === "manager-1",
+  );
   mockPrisma.asset.findFirst.mockResolvedValue({ assetid: ASSET } as never);
   mockPrisma.assetReservation.findFirst.mockResolvedValue(null);
   mockPrisma.assetReservation.create.mockResolvedValue(created as never);
@@ -217,6 +220,33 @@ describe("PUT /api/asset/reservations: decisions", () => {
     expect(res.status).toBe(409);
     expect(mockPrisma.assetReservation.update).not.toHaveBeenCalled();
   });
+
+  it.each(["approved", "rejected", "completed"])(
+    "lets an Asset Manager with the approve permission set %s",
+    async (to) => {
+      vi.mocked(requireApiAuth).mockResolvedValue({
+        ...admin,
+        id: "manager-1",
+        isAdmin: false,
+      } as never);
+      mockPrisma.assetReservation.findUnique.mockResolvedValue(
+        stored(to === "completed" ? "approved" : "pending") as never,
+      );
+      const res = await put({ status: to });
+      expect(res.status).toBe(200);
+    },
+  );
+
+  it.each(["rejected", "completed"])(
+    "refuses a standard user for %s",
+    async (to) => {
+      mockPrisma.assetReservation.findUnique.mockResolvedValue(
+        stored(to === "completed" ? "approved" : "pending") as never,
+      );
+      const res = await put({ status: to });
+      expect(res.status).toBe(403);
+    },
+  );
 
   it("refuses approval by a standard user", async () => {
     mockPrisma.assetReservation.findUnique.mockResolvedValue(

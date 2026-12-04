@@ -322,6 +322,15 @@ describe("PUT /api/asset/checkout/[id] check-in", () => {
       where: { assetid: ASSET_A },
       data: { statustypeid: "status-Available" },
     });
+    // The holder's approved request ends too, so a new approval cannot collide.
+    expect(mockPrisma.itemRequest.updateMany).toHaveBeenCalledWith({
+      where: {
+        entityType: "asset",
+        entityId: ASSET_A,
+        status: { in: ["approved", "return_pending"] },
+      },
+      data: expect.objectContaining({ status: "returned" }),
+    });
   });
 });
 
