@@ -17,6 +17,14 @@ vi.mock("@/lib/audit-log", () => ({
     REJECT: "REJECT",
   },
 }));
+vi.mock("@/lib/item-lock", () => ({
+  lockItem: vi.fn().mockResolvedValue(true),
+}));
+vi.mock("@/lib/asset-assignment", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/asset-assignment")>()),
+  checkOutAsset: vi.fn().mockResolvedValue({ ok: true }),
+  checkInAsset: vi.fn().mockResolvedValue({ ok: true }),
+}));
 vi.mock("@/lib/organization-context", () => ({
   getOrganizationContext: vi.fn().mockResolvedValue({
     organization: { id: "org-uuid-001" },
@@ -35,6 +43,7 @@ import {
 import { POST as selfReturn } from "@/app/api/requests/self-return/route";
 import prisma from "@/lib/prisma";
 import { requireApiAuth } from "@/lib/api-auth";
+import { checkInAsset, checkOutAsset } from "@/lib/asset-assignment";
 
 const mockPrisma = vi.mocked(prisma, true);
 
@@ -60,7 +69,16 @@ beforeEach(() => {
   mockPrisma.itemRequest.updateMany.mockResolvedValue({ count: 1 } as never);
   mockPrisma.itemRequest.create.mockResolvedValue({ id: "req-1" } as never);
   mockPrisma.asset.update.mockResolvedValue({} as never);
+  mockPrisma.asset.findFirst.mockResolvedValue(assetWithStatus("Available"));
 });
+
+function assetWithStatus(name: string) {
+  return {
+    assetid: "asset-1",
+    requestable: true,
+    statusType: { statustypename: name },
+  } as never;
+}
 
 describe("request status changes use the caller's organization's statuses", () => {
   it("POST sets the asset to the organization's Pending status", async () => {
@@ -103,19 +121,23 @@ describe("request status changes use the caller's organization's statuses", () =
     );
   };
 
-  it("approval sets the Active status of the organization", async () => {
+  it("approval checks the asset out inside the caller's organization", async () => {
     const res = await decide("approved");
 
     expect(res.status).toBe(200);
-    expect(statusLookups()).toEqual([
-      {
-        statustypename: { equals: "Active", mode: "insensitive" },
+    expect(checkOutAsset).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        assetId: "asset-1",
         organizationId: OWN_ORG,
-      },
-    ]);
+        target: { type: "user", userId: "user-1" },
+      }),
+    );
   });
 
   it("rejection restores the Available status of the organization", async () => {
+    mockPrisma.asset.findFirst.mockResolvedValue(assetWithStatus("Pending"));
+    mockPrisma.itemRequest.count.mockResolvedValue(0);
     await decide("rejected");
 
     expect(statusLookups()).toEqual([
@@ -126,18 +148,20 @@ describe("request status changes use the caller's organization's statuses", () =
     ]);
   });
 
-  it("a confirmed return sets the Available status of the organization", async () => {
+  it("a confirmed return checks the asset in inside the caller's organization", async () => {
     await decide("returned", "approved");
 
-    expect(statusLookups()).toEqual([
-      {
-        statustypename: { equals: "Available", mode: "insensitive" },
+    expect(checkInAsset).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        assetId: "asset-1",
         organizationId: OWN_ORG,
-      },
-    ]);
+        userId: "user-1",
+      }),
+    );
   });
 
-  it("a self-return sets the Available status of the organization", async () => {
+  it("a self-return checks the asset in inside the caller's organization", async () => {
     mockPrisma.asset.findFirst.mockResolvedValue({
       assetid: "asset-1",
     } as never);
@@ -153,11 +177,9 @@ describe("request status changes use the caller's organization's statuses", () =
     );
 
     expect(res.status).toBeLessThan(300);
-    expect(statusLookups()).toEqual([
-      {
-        statustypename: { equals: "Available", mode: "insensitive" },
-        organizationId: OWN_ORG,
-      },
-    ]);
+    expect(checkInAsset).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ assetId: "asset-1", organizationId: OWN_ORG }),
+    );
   });
 });

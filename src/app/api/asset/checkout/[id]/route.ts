@@ -11,6 +11,8 @@ import { triggerWebhook } from "@/lib/webhooks";
 import { notifyIntegrations } from "@/lib/integrations/slack-teams";
 import { logger, logCatchError } from "@/lib/logger";
 import { ACTIVE_CHECKOUT_STATUSES } from "@/lib/asset-checkout";
+import { checkInAsset } from "@/lib/asset-assignment";
+import { invalidateCacheByPrefix } from "@/lib/cache";
 import { getOrganizationContext } from "@/lib/organization-context";
 
 // GET /api/asset/checkout/[id]
@@ -125,14 +127,22 @@ export async function PUT(
 
     // Compare-and-set: a concurrent check-in that already flipped the status
     // matches no row (P2025), so returnDate is not overwritten and the
-    // check-in webhook does not fire a second time.
-    const updated = await prisma.assetCheckout.update({
-      where: { id, status: { in: ACTIVE_CHECKOUT_STATUSES } },
-      data: {
-        returnDate: new Date(),
-        status: "returned",
-      },
-    });
+    // check-in webhook does not fire a second time. The assignment and the
+    // asset status change in the same transaction.
+    const outcome = await prisma.$transaction((tx) =>
+      checkInAsset(tx, {
+        assetId: existing.assetId,
+        organizationId: existing.asset?.organizationId ?? null,
+        checkoutId: id,
+      }),
+    );
+    if (outcome.ok === false) {
+      return NextResponse.json({ error: outcome.message }, { status: 404 });
+    }
+    const updated = outcome.checkout;
+
+    await invalidateCacheByPrefix("assets_all").catch(() => {});
+    await invalidateCacheByPrefix("user_assets_all").catch(() => {});
 
     createAuditLog({
       userId: user.id as string,

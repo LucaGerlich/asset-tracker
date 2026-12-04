@@ -7,6 +7,7 @@ import {
   scopeToOrganization,
 } from "@/lib/organization-context";
 import { logger } from "@/lib/logger";
+import { DISPOSAL_STATUSES } from "@/lib/asset-status";
 
 export const dynamic = "force-dynamic";
 
@@ -33,7 +34,7 @@ export async function GET() {
       where: {
         ...orgScope,
         statusType: {
-          statustypename: { in: ["Disposed", "Archived"] },
+          statustypename: { in: [...DISPOSAL_STATUSES] },
         },
         change_date: { gte: twelveMonthsAgo },
       },

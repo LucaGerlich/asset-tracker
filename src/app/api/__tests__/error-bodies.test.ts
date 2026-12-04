@@ -310,9 +310,9 @@ describe("PUT /api/asset/updateStatus", () => {
 });
 
 describe("POST /api/userAssets/assign", () => {
-  it("does not expose the internal status-lookup message", async () => {
+  it("does not expose an unexpected database error", async () => {
     mockPrisma.$transaction.mockRejectedValue(
-      new Error("Status 'Active' not found in statusType"),
+      new Error('relation "statusType" does not exist'),
     );
 
     const { status, body } = await parseResponse(
@@ -325,9 +325,7 @@ describe("POST /api/userAssets/assign", () => {
     );
 
     expect(status).toBe(500);
-    expect(body).toEqual({
-      error: "The 'Active' status is not configured for this organization",
-    });
+    expect(body).toEqual({ error: "Error assigning asset" });
     expect(JSON.stringify(body)).not.toContain("statusType");
   });
 });
