@@ -3,12 +3,15 @@ import type { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import {
   requireApiAuth,
+  requirePermission,
   requireNotDemoMode,
   requireWritableOrg,
   hasEffectivePermission,
 } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
-import { logger } from "@/lib/logger";
+import { logger, logCatchError } from "@/lib/logger";
+import { createAuditLog, AUDIT_ACTIONS } from "@/lib/audit-log";
+import { triggerWebhook } from "@/lib/webhooks";
 import { lockItem } from "@/lib/item-lock";
 import {
   notifyReservationRequest,
@@ -66,7 +69,7 @@ function handleReservationError(
 // GET: List reservations, optionally filtered by assetId and/or status
 export async function GET(req: NextRequest) {
   try {
-    const user = await requireApiAuth();
+    const user = await requirePermission("reservation:view");
 
     const assetId = req.nextUrl.searchParams.get("assetId");
     const status = req.nextUrl.searchParams.get("status");
@@ -74,12 +77,17 @@ export async function GET(req: NextRequest) {
     // Tenant isolation: AssetReservation has no organizationId column, so scope
     // through the asset relation.
     const where: {
+      userId?: string;
       assetId?: string;
       status?: string;
       asset: { organizationId: string | null };
     } = {
       asset: { organizationId: user.organizationId ?? null },
     };
+    // Without reservation:approve a caller only sees their own reservations
+    if (!(await hasEffectivePermission(user, "reservation:approve"))) {
+      where.userId = user.id!;
+    }
     if (assetId) {
       where.assetId = assetId;
     }
@@ -111,7 +119,7 @@ export async function POST(req: NextRequest) {
   try {
     const demoBlock = requireNotDemoMode();
     if (demoBlock) return demoBlock;
-    const user = await requireApiAuth();
+    const user = await requirePermission("reservation:create");
     await requireWritableOrg(user);
 
     const body = await req.json();
@@ -144,11 +152,18 @@ export async function POST(req: NextRequest) {
     // Verify the asset exists and belongs to the caller's organization.
     const asset = await prisma.asset.findFirst({
       where: { assetid: assetId, organizationId: user.organizationId ?? null },
-      select: { assetid: true },
+      select: { assetid: true, requestable: true, organizationId: true },
     });
 
     if (!asset) {
       return NextResponse.json({ error: "Asset not found" }, { status: 404 });
+    }
+
+    if (asset.requestable === false) {
+      return NextResponse.json(
+        { error: "Asset is not available for reservation" },
+        { status: 400 },
+      );
     }
 
     // The row lock on the asset makes concurrent creates queue up, so the
@@ -194,6 +209,27 @@ export async function POST(req: NextRequest) {
       }
       throw error;
     }
+
+    await createAuditLog({
+      userId: user.id!,
+      action: AUDIT_ACTIONS.REQUEST,
+      entity: "AssetReservation",
+      entityId: reservation.id,
+      details: {
+        assetId,
+        startDate: start.toISOString(),
+        endDate: end.toISOString(),
+      },
+    }).catch(logCatchError("Audit log failed"));
+    await triggerWebhook(
+      "asset.reserved",
+      {
+        reservation,
+        asset: reservation.asset,
+        user: reservation.user,
+      },
+      asset.organizationId,
+    ).catch(logCatchError("Webhook failed"));
 
     // Notify admins about the new request (fire-and-forget)
     notifyReservationRequest({
@@ -372,6 +408,32 @@ export async function PUT(req: NextRequest) {
         },
       });
     });
+
+    const auditAction =
+      status === "approved"
+        ? AUDIT_ACTIONS.APPROVE
+        : status === "rejected"
+          ? AUDIT_ACTIONS.REJECT
+          : AUDIT_ACTIONS.UPDATE;
+    await createAuditLog({
+      userId: user.id!,
+      action: auditAction,
+      entity: "AssetReservation",
+      entityId: reservation.id,
+      details: { status, notes: notes ?? null },
+    }).catch(logCatchError("Audit log failed"));
+
+    if (status === "approved") {
+      await triggerWebhook(
+        "asset.reservation_approved",
+        {
+          reservation,
+          asset: reservation.asset,
+          user: reservation.user,
+        },
+        existing.asset.organizationId,
+      ).catch(logCatchError("Webhook failed"));
+    }
 
     // Notify the requester about approval/rejection (fire-and-forget)
     if (status === "approved" || status === "rejected") {

@@ -11,14 +11,33 @@ vi.mock("@/lib/logger");
 vi.mock("@/lib/item-lock", () => ({
   lockItem: vi.fn().mockResolvedValue(true),
 }));
+vi.mock("@/lib/audit-log", () => ({
+  createAuditLog: vi.fn().mockResolvedValue(undefined),
+  AUDIT_ACTIONS: {
+    REQUEST: "REQUEST",
+    APPROVE: "APPROVE",
+    REJECT: "REJECT",
+    UPDATE: "UPDATE",
+  },
+}));
+vi.mock("@/lib/webhooks", () => ({
+  triggerWebhook: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("@/lib/notifications", () => ({
   notifyReservationRequest: vi.fn().mockResolvedValue(undefined),
   notifyReservationDecision: vi.fn().mockResolvedValue(undefined),
 }));
 
-import { POST, PUT } from "@/app/api/asset/reservations/route";
+import { GET, POST, PUT } from "@/app/api/asset/reservations/route";
 import prisma from "@/lib/prisma";
-import { hasEffectivePermission, requireApiAuth } from "@/lib/api-auth";
+import {
+  hasEffectivePermission,
+  requireApiAuth,
+  requirePermission,
+} from "@/lib/api-auth";
+import { ForbiddenError } from "@/lib/errors";
+import { createAuditLog } from "@/lib/audit-log";
+import { triggerWebhook } from "@/lib/webhooks";
 import { lockItem } from "@/lib/item-lock";
 
 const mockPrisma = vi.mocked(prisma, true);
@@ -70,6 +89,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(requireApiAuth).mockResolvedValue(owner as never);
   vi.mocked(lockItem).mockResolvedValue(true);
+  vi.mocked(requirePermission).mockResolvedValue(owner as never);
   vi.mocked(hasEffectivePermission).mockImplementation(
     async (user) => user.isAdmin === true || user.id === "manager-1",
   );
@@ -325,5 +345,124 @@ describe("PUT /api/asset/reservations: decisions", () => {
     const res = await put({ status: "approved" });
 
     expect(res.status).toBe(409);
+  });
+});
+
+describe("GET /api/asset/reservations: visibility", () => {
+  const list = () =>
+    GET(createMockRequest("/api/asset/reservations") as NextRequest);
+
+  it("requires reservation:view", async () => {
+    vi.mocked(requirePermission).mockRejectedValue(
+      new ForbiddenError("insufficient_permission", "Forbidden"),
+    );
+    const res = await list();
+    expect(res.status).toBe(403);
+    expect(requirePermission).toHaveBeenCalledWith("reservation:view");
+  });
+
+  it("shows a standard user only their own reservations", async () => {
+    await list();
+    expect(mockPrisma.assetReservation.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ userId: "owner-1" }),
+      }),
+    );
+  });
+
+  it("shows an approver everybody's reservations of the organization", async () => {
+    vi.mocked(requirePermission).mockResolvedValue(admin as never);
+    await list();
+    const where = mockPrisma.assetReservation.findMany.mock.calls[0][0]?.where;
+    expect(where).not.toHaveProperty("userId");
+    expect(where).toHaveProperty("asset", { organizationId: ORG });
+  });
+});
+
+describe("POST /api/asset/reservations: gates and records", () => {
+  it("requires reservation:create", async () => {
+    vi.mocked(requirePermission).mockRejectedValue(
+      new ForbiddenError("insufficient_permission", "Forbidden"),
+    );
+    const res = await reserve("2026-12-01T00:00:00Z", "2026-12-03T00:00:00Z");
+    expect(res.status).toBe(403);
+    expect(requirePermission).toHaveBeenCalledWith("reservation:create");
+    expect(mockPrisma.assetReservation.create).not.toHaveBeenCalled();
+  });
+
+  it("refuses an asset that is not requestable", async () => {
+    mockPrisma.asset.findFirst.mockResolvedValue({
+      assetid: ASSET,
+      requestable: false,
+    } as never);
+    const res = await reserve("2026-12-01T00:00:00Z", "2026-12-03T00:00:00Z");
+    expect(res.status).toBe(400);
+    expect(mockPrisma.assetReservation.create).not.toHaveBeenCalled();
+  });
+
+  it("writes an audit entry and fires the webhook on create", async () => {
+    mockPrisma.asset.findFirst.mockResolvedValue({
+      assetid: ASSET,
+      requestable: true,
+      organizationId: ORG,
+    } as never);
+    const res = await reserve("2026-12-01T00:00:00Z", "2026-12-03T00:00:00Z");
+    expect(res.status).toBe(201);
+    expect(createAuditLog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "REQUEST",
+        entity: "AssetReservation",
+        entityId: "res-new",
+      }),
+    );
+    expect(triggerWebhook).toHaveBeenCalledWith(
+      "asset.reserved",
+      expect.anything(),
+      ORG,
+    );
+  });
+});
+
+describe("PUT /api/asset/reservations: audit and webhook", () => {
+  it("records approval and fires asset.reservation_approved", async () => {
+    vi.mocked(requireApiAuth).mockResolvedValue(admin as never);
+    mockPrisma.assetReservation.findUnique.mockResolvedValue(
+      stored("pending") as never,
+    );
+    await put({ status: "approved" });
+    expect(createAuditLog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "APPROVE",
+        entity: "AssetReservation",
+      }),
+    );
+    expect(triggerWebhook).toHaveBeenCalledWith(
+      "asset.reservation_approved",
+      expect.anything(),
+      ORG,
+    );
+  });
+
+  it.each([
+    ["rejected", "pending", "REJECT"],
+    ["cancelled", "pending", "UPDATE"],
+    ["completed", "approved", "UPDATE"],
+  ])("records %s as %s", async (to, from, action) => {
+    vi.mocked(requireApiAuth).mockResolvedValue(admin as never);
+    mockPrisma.assetReservation.findUnique.mockResolvedValue(
+      stored(from) as never,
+    );
+    await put({ status: to });
+    expect(createAuditLog).toHaveBeenCalledWith(
+      expect.objectContaining({ action }),
+    );
+    expect(triggerWebhook).not.toHaveBeenCalled();
+  });
+
+  it("lets the owner cancel their own reservation", async () => {
+    mockPrisma.assetReservation.findUnique.mockResolvedValue(
+      stored("pending") as never,
+    );
+    expect((await put({ status: "cancelled" })).status).toBe(200);
   });
 });
