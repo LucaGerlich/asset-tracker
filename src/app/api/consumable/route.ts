@@ -76,11 +76,8 @@ export async function GET(req: NextRequest) {
 
       if (matchingIds && matchingIds.length > 0) {
         where.consumableid = { in: matchingIds };
-      } else if (matchingIds) {
-        // tsvector returned no results — empty set
-        where.consumableid = { in: [] };
       } else {
-        // Fallback to ILIKE if tsvector query failed (e.g. migration not applied yet)
+        // Fallback to ILIKE when tsvector found nothing or the query failed (e.g. migration not applied yet)
         where.consumablename = { contains: params.search, mode: "insensitive" };
       }
     }

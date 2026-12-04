@@ -103,11 +103,8 @@ export async function GET(req: NextRequest) {
 
       if (matchingIds && matchingIds.length > 0) {
         where.licenceid = { in: matchingIds };
-      } else if (matchingIds) {
-        // tsvector returned no results — empty set
-        where.licenceid = { in: [] };
       } else {
-        // Fallback to ILIKE if tsvector query failed (e.g. migration not applied yet)
+        // Fallback to ILIKE when tsvector found nothing or the query failed (e.g. migration not applied yet)
         where.OR = [
           { licensedtoemail: { contains: params.search, mode: "insensitive" } },
         ];
