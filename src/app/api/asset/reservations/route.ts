@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import type { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import {
   requireApiAuth,
@@ -7,10 +8,48 @@ import {
 } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import { logger } from "@/lib/logger";
+import { lockItem } from "@/lib/item-lock";
 import {
   notifyReservationRequest,
   notifyReservationDecision,
 } from "@/lib/notifications";
+
+/**
+ * Allowed status moves: current status -> targets. Rejected, cancelled and
+ * completed reservations are final, so they cannot be re-booked.
+ */
+const RESERVATION_TRANSITIONS: Record<string, readonly string[]> = {
+  pending: ["approved", "rejected", "cancelled"],
+  approved: ["cancelled", "completed"],
+};
+
+/** Thrown inside a transaction for an expected refusal, mapped to its status. */
+const OVERLAP = "RESERVATION_OVERLAP";
+const ASSET_NOT_FOUND = "RESERVATION_ASSET_NOT_FOUND";
+
+/**
+ * True when another pending or approved reservation of the asset covers part of
+ * the period. Periods are half-open: one may end when the next begins.
+ */
+async function hasOverlap(
+  tx: Prisma.TransactionClient,
+  assetId: string,
+  start: Date,
+  end: Date,
+  excludeId?: string,
+): Promise<boolean> {
+  const overlapping = await tx.assetReservation.findFirst({
+    where: {
+      assetId,
+      ...(excludeId ? { id: { not: excludeId } } : {}),
+      status: { in: ["pending", "approved"] },
+      startDate: { lt: end },
+      endDate: { gt: start },
+    },
+    select: { id: true },
+  });
+  return overlapping !== null;
+}
 
 /** Map auth errors to their HTTP status; everything else is a 500. */
 function handleReservationError(
@@ -111,50 +150,48 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Asset not found" }, { status: 404 });
     }
 
-    // Atomic overlap check + create to prevent race conditions
-    const reservation = await prisma.$transaction(async (tx) => {
-      const overlapping = await tx.assetReservation.findFirst({
-        where: {
-          assetId,
-          status: { notIn: ["cancelled", "rejected"] },
-          OR: [
-            {
-              startDate: { lte: end },
-              endDate: { gte: start },
+    // The row lock on the asset makes concurrent creates queue up, so the
+    // overlap check and the insert cannot interleave.
+    const organizationId = user.organizationId ?? null;
+    let reservation;
+    try {
+      reservation = await prisma.$transaction(async (tx) => {
+        if (!(await lockItem(tx, "asset", assetId, organizationId))) {
+          throw new Error(ASSET_NOT_FOUND);
+        }
+        if (await hasOverlap(tx, assetId, start, end)) {
+          throw new Error(OVERLAP);
+        }
+        return tx.assetReservation.create({
+          data: {
+            assetId,
+            userId: user.id!,
+            startDate: start,
+            endDate: end,
+            notes: notes || null,
+            status: "pending",
+          },
+          include: {
+            asset: {
+              select: { assetid: true, assetname: true, assettag: true },
             },
-          ],
-        },
+            user: {
+              select: { userid: true, firstname: true, lastname: true },
+            },
+          },
+        });
       });
-
-      if (overlapping) {
-        return null;
+    } catch (error) {
+      if (error instanceof Error && error.message === OVERLAP) {
+        return NextResponse.json(
+          { error: "Asset already has a reservation for the selected dates" },
+          { status: 409 },
+        );
       }
-
-      return tx.assetReservation.create({
-        data: {
-          assetId,
-          userId: user.id!,
-          startDate: start,
-          endDate: end,
-          notes: notes || null,
-          status: "pending",
-        },
-        include: {
-          asset: {
-            select: { assetid: true, assetname: true, assettag: true },
-          },
-          user: {
-            select: { userid: true, firstname: true, lastname: true },
-          },
-        },
-      });
-    });
-
-    if (!reservation) {
-      return NextResponse.json(
-        { error: "Asset already has a reservation for the selected dates" },
-        { status: 409 },
-      );
+      if (error instanceof Error && error.message === ASSET_NOT_FOUND) {
+        return NextResponse.json({ error: "Asset not found" }, { status: 404 });
+      }
+      throw error;
     }
 
     // Notify admins about the new request (fire-and-forget)
@@ -194,7 +231,7 @@ export async function PUT(req: NextRequest) {
       );
     }
 
-    const validStatuses = ["pending", "approved", "rejected", "cancelled"];
+    const validStatuses = ["approved", "rejected", "cancelled", "completed"];
     if (!validStatuses.includes(status)) {
       return NextResponse.json(
         {
@@ -230,6 +267,14 @@ export async function PUT(req: NextRequest) {
       }
     }
 
+    // Completing a reservation is an admin action
+    if (status === "completed" && !isAdmin) {
+      return NextResponse.json(
+        { error: "Only admins can complete reservations" },
+        { status: 403 },
+      );
+    }
+
     // Only the creator can cancel their own (or admin can cancel any)
     if (status === "cancelled") {
       if (!isOwner && !isAdmin) {
@@ -238,6 +283,15 @@ export async function PUT(req: NextRequest) {
           { status: 403 },
         );
       }
+    }
+
+    if (!RESERVATION_TRANSITIONS[existing.status]?.includes(status)) {
+      return NextResponse.json(
+        {
+          error: `A reservation with status "${existing.status}" cannot be set to "${status}"`,
+        },
+        { status: 400 },
+      );
     }
 
     const updateData: {
@@ -257,99 +311,60 @@ export async function PUT(req: NextRequest) {
       updateData.approvedAt = new Date();
     }
 
-    // Wrap status update + auto-assign in a transaction to prevent race conditions
-    // (e.g. two admins approving different reservations for the same asset)
-    const { reservation, autoAssignResult } = await prisma.$transaction(
-      async (tx) => {
-        // Re-check the reservation status inside the transaction
-        const current = await tx.assetReservation.findUnique({
-          where: { id },
-        });
+    // Approving only blocks the dates; the hand-over is the normal check-out.
+    // The asset lock serialises decisions and new reservations of that asset.
+    const reservation = await prisma.$transaction(async (tx) => {
+      if (
+        !(await lockItem(
+          tx,
+          "asset",
+          existing.assetId,
+          user.organizationId ?? null,
+        ))
+      ) {
+        throw new Error("RESERVATION_NOT_FOUND");
+      }
 
-        if (!current) {
-          throw new Error("RESERVATION_NOT_FOUND");
-        }
+      // Re-check the reservation status inside the transaction
+      const current = await tx.assetReservation.findUnique({ where: { id } });
+      if (!current) {
+        throw new Error("RESERVATION_NOT_FOUND");
+      }
+      if (current.status !== existing.status) {
+        throw new Error(`ALREADY_PROCESSED:${current.status}`);
+      }
 
-        // If another admin already processed this reservation, fail gracefully
-        if (current.status !== "pending" && existing.status === "pending") {
-          throw new Error(`ALREADY_PROCESSED:${current.status}`);
-        }
+      if (
+        status === "approved" &&
+        (await hasOverlap(
+          tx,
+          existing.assetId,
+          current.startDate,
+          current.endDate,
+          id,
+        ))
+      ) {
+        throw new Error(OVERLAP);
+      }
 
-        const updatedReservation = await tx.assetReservation.update({
-          where: { id },
-          data: updateData,
-          include: {
-            asset: {
-              select: { assetid: true, assetname: true, assettag: true },
-            },
-            user: {
-              select: {
-                userid: true,
-                firstname: true,
-                lastname: true,
-                email: true,
-              },
+      return tx.assetReservation.update({
+        where: { id },
+        data: updateData,
+        include: {
+          asset: {
+            select: { assetid: true, assetname: true, assettag: true },
+          },
+          user: {
+            select: {
+              userid: true,
+              firstname: true,
+              lastname: true,
+              email: true,
             },
           },
-        });
-
-        let assignResult: "assigned" | "already_assigned" | "skipped" =
-          "skipped";
-
-        // Auto-assign the asset to the requesting user on approval
-        if (status === "approved") {
-          const existingAssignment = await tx.userAssets.findFirst({
-            where: { assetid: updatedReservation.asset.assetid },
-          });
-
-          if (!existingAssignment) {
-            await tx.userAssets.create({
-              data: {
-                assetid: updatedReservation.asset.assetid,
-                userid: updatedReservation.user.userid,
-                creation_date: new Date(),
-              },
-            });
-
-            const activeStatus = await tx.statusType.findFirst({
-              where: {
-                statustypename: "Active",
-                organizationId: user.organizationId ?? null,
-              },
-            });
-
-            if (activeStatus) {
-              await tx.asset.update({
-                where: { assetid: updatedReservation.asset.assetid },
-                data: { statustypeid: activeStatus.statustypeid },
-              });
-            }
-
-            assignResult = "assigned";
-          } else {
-            assignResult = "already_assigned";
-          }
-        }
-
-        return {
-          reservation: updatedReservation,
-          autoAssignResult: assignResult,
-        };
-      },
-    );
-
-    if (status === "approved") {
-      if (autoAssignResult === "assigned") {
-        logger.info("Auto-assigned asset to user on reservation approval", {
-          assetId: reservation.asset.assetid,
-          userId: reservation.user.userid,
-        });
-      } else if (autoAssignResult === "already_assigned") {
-        logger.info("Skipped auto-assign: asset already assigned to a user", {
-          assetId: reservation.asset.assetid,
-        });
-      }
-    }
+        },
+      });
+    });
 
     // Notify the requester about approval/rejection (fire-and-forget)
     if (status === "approved" || status === "rejected") {
@@ -379,6 +394,12 @@ export async function PUT(req: NextRequest) {
         return NextResponse.json(
           { error: "Reservation not found" },
           { status: 404 },
+        );
+      }
+      if (error.message === OVERLAP) {
+        return NextResponse.json(
+          { error: "Asset already has a reservation for these dates" },
+          { status: 409 },
         );
       }
       if (error.message.startsWith("ALREADY_PROCESSED:")) {

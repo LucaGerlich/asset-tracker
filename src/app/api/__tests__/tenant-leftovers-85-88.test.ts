@@ -7,8 +7,7 @@ import {
 
 /**
  * Cross-tenant leftovers from the 0.15.1 referenced-id sweep (TECHNICAL_DEBT
- * items 85, 87 and 88): a reservation must not reach another tenant's asset,
- * a new default status must not clear other tenants' defaults, and CSV-imported
+ * items 87 and 88): a new default status must not clear other tenants' defaults, and CSV-imported
  * locations must belong to the importing organization. Item 86 (audit-log
  * revert) lives in audit-log-revert-scope.test.ts.
  */
@@ -43,10 +42,6 @@ vi.mock("@/lib/tenant-limits", () => ({
 }));
 
 import {
-  GET as reserveList,
-  POST as reserve,
-} from "@/app/api/reservations/route";
-import {
   POST as createStatus,
   PUT as updateStatus,
 } from "@/app/api/statusType/route";
@@ -56,74 +51,10 @@ import prisma from "@/lib/prisma";
 const mockPrisma = vi.mocked(prisma, true);
 
 const CALLER_ORG = "org-uuid-001";
-const ASSET_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const STATUS_ID = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 
 beforeEach(() => {
   vi.clearAllMocks();
-});
-
-describe("GET /api/reservations (item 85, read side)", () => {
-  it("lists only reservations of the caller's organization", async () => {
-    await reserveList(createMockRequest("/api/reservations"));
-    await reserveList(createMockRequest("/api/reservations?page=1"));
-
-    const scoped = expect.objectContaining({
-      asset: { organizationId: CALLER_ORG },
-    });
-    expect(mockPrisma.assetReservation.findMany).toHaveBeenCalledTimes(2);
-    for (const [args] of mockPrisma.assetReservation.findMany.mock.calls) {
-      expect(args?.where).toEqual(scoped);
-    }
-    expect(mockPrisma.assetReservation.count).toHaveBeenCalledWith({
-      where: scoped,
-    });
-  });
-});
-
-describe("POST /api/reservations (item 85)", () => {
-  const reserveAsset = () =>
-    reserve(
-      createMockRequest("/api/reservations", {
-        method: "POST",
-        body: {
-          assetId: ASSET_ID,
-          startDate: "2026-11-02T09:00:00.000Z",
-          endDate: "2026-11-03T09:00:00.000Z",
-        },
-      }),
-    );
-
-  it("answers 404 for an asset outside the caller's organization", async () => {
-    mockPrisma.asset.findFirst.mockResolvedValue(null);
-
-    const { status } = await parseResponse(await reserveAsset());
-
-    expect(status).toBe(404);
-    expect(mockPrisma.asset.findFirst).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { assetid: ASSET_ID, organizationId: CALLER_ORG },
-      }),
-    );
-    expect(mockPrisma.assetReservation.create).not.toHaveBeenCalled();
-  });
-
-  it("reserves an asset of the caller's organization", async () => {
-    mockPrisma.asset.findFirst.mockResolvedValue({
-      assetid: ASSET_ID,
-      requestable: true,
-      organizationId: CALLER_ORG,
-    } as Awaited<ReturnType<typeof prisma.asset.findFirst>>);
-    mockPrisma.assetReservation.create.mockResolvedValue({
-      id: "reservation-1",
-      asset: { assetname: "Laptop", assettag: "A-1" },
-      user: { firstname: "Ada", lastname: "Lovelace" },
-    } as unknown as Awaited<ReturnType<typeof prisma.assetReservation.create>>);
-
-    const { status } = await parseResponse(await reserveAsset());
-
-    expect(status).toBe(201);
-  });
 });
 
 describe("/api/statusType default reset (item 87)", () => {

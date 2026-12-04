@@ -563,7 +563,7 @@
         }
       }
     },
-    "/reservations": {
+    "/asset/reservations": {
       "get": {
         "tags": ["Reservations"],
         "summary": "List asset reservations",
@@ -616,44 +616,41 @@
         },
         "responses": {
           "201": { "description": "Reservation created" },
-          "400": { "description": "Asset already reserved or validation error" }
+          "400": { "description": "Validation error" },
+          "409": { "description": "Dates overlap another reservation" }
         }
-      }
-    },
-    "/reservations/{id}": {
+      },
       "put": {
         "tags": ["Reservations"],
-        "summary": "Update reservation (approve/reject/cancel)",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": { "type": "string", "format": "uuid" }
-          }
-        ],
+        "summary": "Update reservation (approve/reject/cancel/complete)",
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "type": "object",
                 "properties": {
+                  "id": { "type": "string", "format": "uuid" },
                   "status": {
                     "type": "string",
-                    "enum": ["approved", "rejected", "cancelled"]
+                    "enum": ["approved", "rejected", "cancelled", "completed"]
                   },
                   "notes": { "type": "string" }
-                }
+                },
+                "required": ["id", "status"]
               }
             }
           }
         },
         "responses": {
           "200": { "description": "Reservation updated" },
-          "403": { "description": "Forbidden" }
+          "400": { "description": "Status change not allowed" },
+          "403": { "description": "Forbidden" },
+          "409": { "description": "Dates overlap another reservation" }
         }
       }
     },
+
     "/stock-alerts": {
       "get": {
         "tags": ["Stock Alerts"],
