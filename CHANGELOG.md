@@ -6,6 +6,45 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-04
+
+### Changed
+
+- Checking an asset out to a person now also assigns it to that person and sets
+  its status to "Active"; checking it in removes the assignment and sets it to
+  "Available". Assets that are retired, disposed, lost or stolen, out for repair
+  or archived cannot be checked out, nor can an asset another person holds or has
+  reserved for the day, and deactivated users cannot receive assets. Check-outs
+  made before this version have no assignment; checking them in still works.
+- A retired, lost or similar asset keeps its status when it is checked in.
+- Approving a reservation only blocks its period: the asset is handed over with a
+  normal check-out when the day comes. Overlapping reservations are refused, and
+  a period may start when the previous one ends.
+- Several people may request the same item and wait in turn; each person has at
+  most one open request per item and an asset has one holder at a time. Requests
+  for items that are not requestable or not available are refused.
+- Returning a requested item works again: the request moves to "return pending"
+  instead of failing, and a self-return closes the request. Checking an asset in
+  closes its open request.
+- Users with the `reservation:approve` permission (for example Asset Managers) may
+  approve and reject requests and reservations, not only administrators. Users
+  without it see only their own reservations.
+
+### Fixed
+
+- A purchase request can no longer be turned into two purchase orders, and
+  receipts can no longer exceed the ordered quantity, also when two people act at
+  the same time.
+- The purchase order list and detail pages load again, and recording a receipt
+  from the detail page works.
+- Concurrent check-outs, approvals and reservations of the same item no longer
+  both succeed.
+
+### Removed
+
+- The unused `/api/reservations` endpoints. Reservations are managed through
+  `/api/asset/reservations`.
+
 ## [0.17.2] - 2026-12-03
 
 ### Security
