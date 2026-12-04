@@ -2,9 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
   Card,
   CardContent,
@@ -49,8 +47,6 @@ interface Transition {
   id: string;
   fromStatusId: string;
   toStatusId: string;
-  requiredRole: string | null;
-  notifyOnTransition: boolean;
   fromStatus: StatusType;
   toStatus: StatusType;
 }
@@ -66,8 +62,6 @@ export default function StatusWorkflowTab({
   const [formData, setFormData] = useState({
     fromStatusId: "",
     toStatusId: "",
-    requiredRole: "",
-    notifyOnTransition: false,
   });
 
   const fetchTransitions = useCallback(async () => {
@@ -95,10 +89,7 @@ export default function StatusWorkflowTab({
       const res = await fetch("/api/admin/status-workflow", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...formData,
-          requiredRole: formData.requiredRole || null,
-        }),
+        body: JSON.stringify(formData),
       });
       if (res.ok) {
         const newTransition = await res.json();
@@ -107,8 +98,6 @@ export default function StatusWorkflowTab({
         setFormData({
           fromStatusId: "",
           toStatusId: "",
-          requiredRole: "",
-          notifyOnTransition: false,
         });
         toast.success("Transition added");
       } else {
@@ -213,33 +202,6 @@ export default function StatusWorkflowTab({
                     </Select>
                   </div>
                 </div>
-
-                <div className="space-y-2">
-                  <Label>Required Role (optional)</Label>
-                  <Input
-                    value={formData.requiredRole}
-                    onChange={(e) =>
-                      setFormData({ ...formData, requiredRole: e.target.value })
-                    }
-                    placeholder="e.g., admin (leave blank for any role)"
-                  />
-                </div>
-
-                <div className="flex items-center space-x-2">
-                  <Checkbox
-                    id="notifyOnTransition"
-                    checked={formData.notifyOnTransition}
-                    onCheckedChange={(checked) =>
-                      setFormData({
-                        ...formData,
-                        notifyOnTransition: checked as boolean,
-                      })
-                    }
-                  />
-                  <label htmlFor="notifyOnTransition" className="text-sm">
-                    Send notification when this transition occurs
-                  </label>
-                </div>
               </div>
               <DialogFooter>
                 <Button
@@ -263,8 +225,6 @@ export default function StatusWorkflowTab({
                   <TableHead>From</TableHead>
                   <TableHead />
                   <TableHead>To</TableHead>
-                  <TableHead>Required Role</TableHead>
-                  <TableHead>Notify</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
@@ -284,16 +244,6 @@ export default function StatusWorkflowTab({
                         {t.toStatus.statustypename}
                       </Badge>
                     </TableCell>
-                    <TableCell className="text-muted-foreground text-sm">
-                      {t.requiredRole || "Any"}
-                    </TableCell>
-                    <TableCell>
-                      {t.notifyOnTransition ? (
-                        <Badge variant="secondary">Yes</Badge>
-                      ) : (
-                        <span className="text-muted-foreground">No</span>
-                      )}
-                    </TableCell>
                     <TableCell className="text-right">
                       <Button
                         variant="ghost"
@@ -307,7 +257,7 @@ export default function StatusWorkflowTab({
                 ))}
                 {transitions.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={6} className="py-8 text-center">
+                    <TableCell colSpan={4} className="py-8 text-center">
                       <p className="text-muted-foreground">
                         No transitions defined — all status changes are
                         currently allowed

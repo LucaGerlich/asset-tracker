@@ -89,6 +89,39 @@ describe("POST /api/auth/register", () => {
     expect(mockCheckRateLimit).not.toHaveBeenCalled();
   });
 
+  it("returns 403 when the super-admin switched self-registration off", async () => {
+    mockPrisma.system_settings.findUnique.mockResolvedValue({
+      settingValue: "false",
+    } as any);
+
+    const res = await POST(
+      createMockRequest("/api/auth/register", {
+        method: "POST",
+        body: validBody,
+      }),
+    );
+    const { status, body } = await parseResponse<any>(res);
+    expect(status).toBe(403);
+    expect(body.message).toContain("disabled");
+    expect(mockPrisma.user.findFirst).not.toHaveBeenCalled();
+    expect(mockPrisma.organization.create).not.toHaveBeenCalled();
+  });
+
+  it("stays open when the self-registration setting is missing", async () => {
+    mockPrisma.system_settings.findUnique.mockResolvedValue(null);
+    mockPrisma.user.findFirst.mockResolvedValue(null);
+    mockPrisma.organization.create.mockResolvedValue({ id: "o" } as any);
+    mockPrisma.user.create.mockResolvedValue({ userid: "u" } as any);
+
+    const res = await POST(
+      createMockRequest("/api/auth/register", {
+        method: "POST",
+        body: validBody,
+      }),
+    );
+    expect(res.status).toBe(201);
+  });
+
   it("returns 201 on successful registration", async () => {
     mockPrisma.user.findFirst.mockResolvedValue(null);
     mockPrisma.organization.create.mockResolvedValue({

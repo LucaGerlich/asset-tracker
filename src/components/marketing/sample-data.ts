@@ -227,7 +227,7 @@ export const SAMPLE_AUDIT_EVENTS: readonly SampleAuditEvent[] = [
   },
   {
     time: "14:12:30",
-    action: "scim.deactivate",
+    action: "user.deactivate",
     text: "l.fischer",
     assetTag: null,
     person: "l.fischer",

@@ -247,3 +247,60 @@ describe("syncUsers email ownership", () => {
     expect(mockPrisma.$queryRaw).not.toHaveBeenCalled();
   });
 });
+
+describe("syncUsers reactivation", () => {
+  const inactiveUser = {
+    userid: "erin-id",
+    email: "erin@example.com",
+    isActive: false,
+    organizationId: null,
+    accessExpiresAt: new Date("2026-01-01T00:00:00.000Z"),
+  };
+
+  it("clears an access expiry that has passed when it reactivates a user", async () => {
+    directory.entries = [entry("erin", "erin@example.com", "guid-7")];
+    stubLookups({ existing: inactiveUser });
+
+    const result = await syncUsers("org-1");
+
+    expect(result.updated).toBe(1);
+    expect(mockPrisma.user.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          isActive: true,
+          accessExpiresAt: null,
+        }),
+      }),
+    );
+  });
+
+  it("keeps a future access expiry", async () => {
+    directory.entries = [entry("erin", "erin@example.com", "guid-7")];
+    stubLookups({
+      existing: {
+        ...inactiveUser,
+        accessExpiresAt: new Date(Date.now() + 86_400_000),
+      },
+    });
+
+    await syncUsers("org-1");
+
+    const data = mockPrisma.user.update.mock.calls[0][0].data as Record<
+      string,
+      unknown
+    >;
+    expect(data).not.toHaveProperty("accessExpiresAt");
+  });
+
+  it("leaves an anonymized user inactive", async () => {
+    directory.entries = [entry("erin", "erin@example.com", "guid-7")];
+    stubLookups({
+      existing: { ...inactiveUser, email: "deleted-1@anonymized.local" },
+    });
+
+    const result = await syncUsers("org-1");
+
+    expect(result.updated).toBe(0);
+    expect(mockPrisma.user.update).not.toHaveBeenCalled();
+  });
+});

@@ -50,7 +50,11 @@ describe("GET /api/organizations", () => {
       select: { _count: unknown };
     };
     expect(args.select._count).toEqual({
-      select: { users: true, assets: true, departments: true },
+      select: {
+        users: { where: { isActive: true } },
+        assets: true,
+        departments: true,
+      },
     });
   });
 });

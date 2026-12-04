@@ -15,6 +15,7 @@ export const publicUserSelect = {
   email: true,
   isadmin: true,
   canrequest: true,
+  isActive: true,
   lan: true,
   organizationId: true,
   departmentId: true,
@@ -31,4 +32,5 @@ export const publicUserSelect = {
 export const memberUserSelect = {
   ...publicUserSelect,
   accessExpiresAt: false,
+  isActive: false,
 } satisfies Prisma.userSelect;

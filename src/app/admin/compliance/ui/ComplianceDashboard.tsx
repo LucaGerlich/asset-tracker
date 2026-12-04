@@ -23,8 +23,6 @@ interface ComplianceData {
   dataRetention: {
     gdprConfigured: boolean;
     auditLogRetentionDays: number;
-    deletedUserRetentionDays: number;
-    exportRetentionDays: number;
     lastUpdated: string | null;
   };
   assetInventory: {
@@ -464,22 +462,6 @@ export default function ComplianceDashboard() {
               </span>
               <span className="text-sm font-medium">
                 {data.dataRetention.auditLogRetentionDays} days
-              </span>
-            </div>
-            <div className="flex items-center justify-between border-b py-2">
-              <span className="text-muted-foreground text-sm">
-                Deleted User Retention
-              </span>
-              <span className="text-sm font-medium">
-                {data.dataRetention.deletedUserRetentionDays} days
-              </span>
-            </div>
-            <div className="flex items-center justify-between border-b py-2">
-              <span className="text-muted-foreground text-sm">
-                Export Retention
-              </span>
-              <span className="text-sm font-medium">
-                {data.dataRetention.exportRetentionDays} days
               </span>
             </div>
             <div className="flex items-center justify-between py-2">

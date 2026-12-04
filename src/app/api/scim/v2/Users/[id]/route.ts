@@ -8,8 +8,48 @@ import {
   scimEmailRejection,
 } from "@/lib/scim";
 import { logger } from "@/lib/logger";
+import {
+  SeatConflictError,
+  SeatLimitError,
+  withReactivationSeat,
+} from "@/lib/tenant-limits";
 import { assertEmailAssignable } from "@/lib/email-ownership";
+import {
+  ANONYMIZED_REACTIVATION_MESSAGE,
+  isAnonymizedEmail,
+  passedExpiryReset,
+} from "@/lib/user-status";
 import { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITIES } from "@/lib/audit-log";
+
+/** SCIM answer for a refused or conflicting reactivation, or null. */
+function seatRejection(error: unknown): NextResponse | null {
+  if (error instanceof SeatLimitError) {
+    return NextResponse.json(scimError(error.message, 403), {
+      status: 403,
+      headers: scimHeaders(),
+    });
+  }
+  if (error instanceof SeatConflictError) {
+    return NextResponse.json(scimError(error.message, 409), {
+      status: 409,
+      headers: scimHeaders(),
+    });
+  }
+  return null;
+}
+
+/** SCIM answer for reactivating an anonymized user. */
+function anonymizedRejection(): NextResponse {
+  return NextResponse.json(scimError(ANONYMIZED_REACTIVATION_MESSAGE, 409), {
+    status: 409,
+    headers: scimHeaders(),
+  });
+}
+
+/** A deactivated user's sessions end at once, as with the user form. */
+function endSessions(userId: string) {
+  return prisma.sessions.deleteMany({ where: { userId } });
+}
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -82,7 +122,12 @@ export async function PUT(req: Request, { params }: RouteParams) {
 
     const existing = await prisma.user.findFirst({
       where: { userid: id, organizationId },
-      select: { userid: true },
+      select: {
+        userid: true,
+        isActive: true,
+        email: true,
+        accessExpiresAt: true,
+      },
     });
 
     if (!existing) {
@@ -102,20 +147,31 @@ export async function PUT(req: Request, { params }: RouteParams) {
           })
         : undefined;
 
-    const user = await prisma.user.update({
-      where: { userid: id },
-      data: {
-        username: body.userName || undefined,
-        firstname: body.name?.givenName || undefined,
-        lastname: body.name?.familyName || undefined,
-        email,
-        isActive: body.active !== undefined ? body.active : undefined,
-        externalId: body.externalId || undefined,
-        scimLastSync: new Date(),
-        change_date: new Date(),
-      },
-      select: USER_SELECT,
-    });
+    const reactivating = body.active === true && !existing.isActive;
+    if (reactivating && isAnonymizedEmail(existing.email)) {
+      return anonymizedRejection();
+    }
+
+    const writeUser = (db: Pick<typeof prisma, "user">) =>
+      db.user.update({
+        where: { userid: id },
+        data: {
+          ...(reactivating ? passedExpiryReset(existing.accessExpiresAt) : {}),
+          username: body.userName || undefined,
+          firstname: body.name?.givenName || undefined,
+          lastname: body.name?.familyName || undefined,
+          email,
+          isActive: body.active !== undefined ? body.active : undefined,
+          externalId: body.externalId || undefined,
+          scimLastSync: new Date(),
+          change_date: new Date(),
+        },
+        select: USER_SELECT,
+      });
+    const user = reactivating
+      ? await withReactivationSeat(organizationId, id, writeUser)
+      : await writeUser(prisma);
+    if (body.active === false) await endSessions(id);
 
     await createAuditLog({
       userId: user.userid,
@@ -129,7 +185,7 @@ export async function PUT(req: Request, { params }: RouteParams) {
       headers: scimHeaders(),
     });
   } catch (error) {
-    const rejection = scimEmailRejection(error);
+    const rejection = scimEmailRejection(error) ?? seatRejection(error);
     if (rejection) return rejection;
     logger.error("SCIM PUT /Users/:id error", { error });
     return NextResponse.json(scimError("Internal server error", 500), {
@@ -157,7 +213,12 @@ export async function PATCH(req: Request, { params }: RouteParams) {
 
     const existing = await prisma.user.findFirst({
       where: { userid: id, organizationId },
-      select: { userid: true },
+      select: {
+        userid: true,
+        isActive: true,
+        email: true,
+        accessExpiresAt: true,
+      },
     });
 
     if (!existing) {
@@ -238,15 +299,26 @@ export async function PATCH(req: Request, { params }: RouteParams) {
           : undefined;
     }
 
-    const user = await prisma.user.update({
-      where: { userid: id },
-      data: {
-        ...sanitized,
-        scimLastSync: new Date(),
-        change_date: new Date(),
-      },
-      select: USER_SELECT,
-    });
+    const reactivating = sanitized.isActive === true && !existing.isActive;
+    if (reactivating && isAnonymizedEmail(existing.email)) {
+      return anonymizedRejection();
+    }
+
+    const writeUser = (db: Pick<typeof prisma, "user">) =>
+      db.user.update({
+        where: { userid: id },
+        data: {
+          ...(reactivating ? passedExpiryReset(existing.accessExpiresAt) : {}),
+          ...sanitized,
+          scimLastSync: new Date(),
+          change_date: new Date(),
+        },
+        select: USER_SELECT,
+      });
+    const user = reactivating
+      ? await withReactivationSeat(organizationId, id, writeUser)
+      : await writeUser(prisma);
+    if (sanitized.isActive === false) await endSessions(id);
 
     await createAuditLog({
       userId: user.userid,
@@ -260,7 +332,7 @@ export async function PATCH(req: Request, { params }: RouteParams) {
       headers: scimHeaders(),
     });
   } catch (error) {
-    const rejection = scimEmailRejection(error);
+    const rejection = scimEmailRejection(error) ?? seatRejection(error);
     if (rejection) return rejection;
     logger.error("SCIM PATCH /Users/:id error", { error });
     return NextResponse.json(scimError("Internal server error", 500), {
@@ -304,6 +376,7 @@ export async function DELETE(req: Request, { params }: RouteParams) {
         change_date: new Date(),
       },
     });
+    await endSessions(id);
 
     await createAuditLog({
       userId: id,

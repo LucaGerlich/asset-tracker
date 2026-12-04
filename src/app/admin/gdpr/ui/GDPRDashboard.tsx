@@ -28,8 +28,6 @@ interface User {
 
 interface RetentionSettings {
   auditLogRetentionDays: number;
-  deletedUserRetentionDays: number;
-  exportRetentionDays: number;
   updatedAt: string | null;
 }
 
@@ -420,8 +418,6 @@ function DataAnonymizationTab() {
 function RetentionPolicyTab({ canEdit }: { canEdit: boolean }) {
   const [settings, setSettings] = useState<RetentionSettings>({
     auditLogRetentionDays: 365,
-    deletedUserRetentionDays: 90,
-    exportRetentionDays: 30,
     updatedAt: null,
   });
   const [loading, setLoading] = useState(true);
@@ -452,8 +448,6 @@ function RetentionPolicyTab({ canEdit }: { canEdit: boolean }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           auditLogRetentionDays: settings.auditLogRetentionDays,
-          deletedUserRetentionDays: settings.deletedUserRetentionDays,
-          exportRetentionDays: settings.exportRetentionDays,
         }),
       });
       if (!res.ok) {
@@ -491,9 +485,8 @@ function RetentionPolicyTab({ canEdit }: { canEdit: boolean }) {
       </CardHeader>
       <CardContent className="space-y-6">
         <p className="text-muted-foreground text-sm">
-          Configure how long different types of data are retained before they
-          become eligible for cleanup. These settings help maintain GDPR
-          compliance.
+          Configure how long audit log entries are retained before the scheduled
+          cleanup removes them.
         </p>
         {!canEdit && (
           <p className="text-muted-foreground text-sm">
@@ -509,61 +502,20 @@ function RetentionPolicyTab({ canEdit }: { canEdit: boolean }) {
             <Input
               id="audit-retention"
               type="number"
-              min={1}
+              min={30}
+              max={3650}
               disabled={!canEdit}
               value={settings.auditLogRetentionDays}
               onChange={(e) =>
                 setSettings((s) => ({
                   ...s,
-                  auditLogRetentionDays: parseInt(e.target.value) || 1,
+                  auditLogRetentionDays: parseInt(e.target.value) || 30,
                 }))
               }
             />
             <p className="text-muted-foreground text-xs">
-              How long audit log entries are kept before automatic cleanup.
-            </p>
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="deleted-user-retention">
-              Deleted User Retention (days)
-            </Label>
-            <Input
-              id="deleted-user-retention"
-              type="number"
-              min={1}
-              disabled={!canEdit}
-              value={settings.deletedUserRetentionDays}
-              onChange={(e) =>
-                setSettings((s) => ({
-                  ...s,
-                  deletedUserRetentionDays: parseInt(e.target.value) || 1,
-                }))
-              }
-            />
-            <p className="text-muted-foreground text-xs">
-              How long anonymized user records are retained before permanent
-              deletion.
-            </p>
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="export-retention">Export Retention (days)</Label>
-            <Input
-              id="export-retention"
-              type="number"
-              min={1}
-              disabled={!canEdit}
-              value={settings.exportRetentionDays}
-              onChange={(e) =>
-                setSettings((s) => ({
-                  ...s,
-                  exportRetentionDays: parseInt(e.target.value) || 1,
-                }))
-              }
-            />
-            <p className="text-muted-foreground text-xs">
-              How long generated data export files are available for download.
+              How long audit log entries are kept before automatic cleanup (30
+              to 3650 days).
             </p>
           </div>
         </div>

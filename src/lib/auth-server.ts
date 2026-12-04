@@ -141,7 +141,7 @@ async function enrichLatestSession(userId: string, userAgent: string | null) {
     if (latestSession) {
       await prisma.sessions.update({
         where: { id: latestSession.id },
-        data: { deviceName, lastActive: new Date(), isCurrent: true },
+        data: { deviceName, lastActive: new Date() },
       });
     }
   } catch {

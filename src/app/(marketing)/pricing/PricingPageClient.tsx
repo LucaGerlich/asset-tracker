@@ -11,7 +11,7 @@ const tiers = [
     price: "$0",
     period: "/mo",
     description: "Perfect for small teams getting started with asset tracking.",
-    features: ["Up to 100 assets", "3 users", "Basic reports", "Email support"],
+    features: ["Up to 100 assets", "3 users", "Basic reports"],
     cta: "Get Started Free",
     ctaHref: "/register",
     highlighted: false,
@@ -28,7 +28,9 @@ const tiers = [
       "Advanced reports",
       "Custom fields",
       "Workflow automation",
-      "Priority support",
+      "API access",
+      "Procurement",
+      "Cost dashboard",
     ],
     cta: "Start Free Trial",
     ctaHref: "/register",
@@ -38,17 +40,13 @@ const tiers = [
     name: "Enterprise",
     price: "$99",
     period: "/mo",
-    description:
-      "For large organizations with advanced security and integration needs.",
+    description: "For organizations that outgrow the Professional limits.",
     features: [
       "Unlimited assets",
       "Unlimited users",
-      "SSO / SAML",
-      "API access",
-      "Custom integrations",
-      "Dedicated support",
+      "Everything in Professional",
     ],
-    cta: "Contact Sales",
+    cta: "Get Started",
     ctaHref: "/register",
     highlighted: false,
   },
@@ -56,29 +54,9 @@ const tiers = [
 
 const faqs = [
   {
-    question: "Can I switch plans at any time?",
-    answer:
-      "Yes, you can upgrade or downgrade your plan at any time. Changes take effect at the start of your next billing cycle. When upgrading, you'll receive a prorated credit for the remainder of your current cycle.",
-  },
-  {
     question: "Is there a free trial for paid plans?",
     answer:
-      "Absolutely. All paid plans come with a 14-day free trial, no credit card required. You'll have full access to all features during the trial period so you can evaluate everything before committing.",
-  },
-  {
-    question: "What happens to my data if I cancel?",
-    answer:
-      "Your data remains accessible for 30 days after cancellation, giving you time to export everything you need. After that period, data is securely deleted from our servers in accordance with our data retention policy.",
-  },
-  {
-    question: "Do you offer discounts for nonprofits or education?",
-    answer:
-      "Yes, we offer a 50% discount for verified nonprofit organizations and educational institutions. Contact our sales team with proof of status to apply for the discount.",
-  },
-  {
-    question: "What payment methods do you accept?",
-    answer:
-      "We accept all major credit cards (Visa, Mastercard, American Express), as well as ACH bank transfers for annual plans. Enterprise customers can also pay via invoice with net-30 terms.",
+      "Yes. New organizations start with a 14-day trial of Professional, no credit card required. You have access to all Professional features during the trial.",
   },
 ];
 

@@ -28,6 +28,17 @@ import {
 import { updateUserSchema } from "@/lib/validation";
 import { setUserPassword } from "@/lib/auth-utils";
 import {
+  assertSeatForReactivation,
+  SeatConflictError,
+  SeatLimitError,
+  withReactivationSeat,
+} from "@/lib/tenant-limits";
+import {
+  ANONYMIZED_REACTIVATION_MESSAGE,
+  hasExpired,
+  isAnonymizedEmail,
+} from "@/lib/user-status";
+import {
   demotionFailureResponse,
   guardedAdminDemotion,
 } from "@/lib/admin-demotion";
@@ -209,7 +220,13 @@ export async function PUT(req: NextRequest) {
     // below): a foreign and a missing user must look the same.
     const targetUser = await prisma.user.findFirst({
       where: scopeToOrganization({ userid }, authUser.organizationId),
-      select: { change_date: true, email: true, username: true },
+      select: {
+        change_date: true,
+        email: true,
+        username: true,
+        isActive: true,
+        accessExpiresAt: true,
+      },
     });
     if (!targetUser) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
@@ -267,6 +284,7 @@ export async function PUT(req: NextRequest) {
       : updateUserSchema.omit({
           isadmin: true,
           canrequest: true,
+          isActive: true,
           departmentId: true,
           accessExpiresAt: true,
         });
@@ -332,6 +350,34 @@ export async function PUT(req: NextRequest) {
         : null;
     }
 
+    // Activation status: only a real change is applied and audited.
+    const requestedActive = updateData.isActive as boolean | undefined;
+    if (requestedActive !== undefined && isSelf && !requestedActive) {
+      return NextResponse.json(
+        { error: "You cannot deactivate your own account." },
+        { status: 400 },
+      );
+    }
+    if (requestedActive === targetUser.isActive) delete updateData.isActive;
+    const deactivating = requestedActive === false && "isActive" in updateData;
+    const reactivating = requestedActive === true && "isActive" in updateData;
+
+    if (reactivating && isAnonymizedEmail(targetUser.email)) {
+      return NextResponse.json(
+        { error: ANONYMIZED_REACTIVATION_MESSAGE },
+        { status: 409 },
+      );
+    }
+
+    if (reactivating) {
+      // An expiry that already passed would deactivate the user again.
+      const effectiveExpiry =
+        "accessExpiresAt" in updateData
+          ? (updateData.accessExpiresAt as Date | null)
+          : targetUser.accessExpiresAt;
+      if (hasExpired(effectiveExpiry)) updateData.accessExpiresAt = null;
+    }
+
     const applyUpdate = async (db: Pick<typeof prisma, "user">) => {
       if (_expectedVersion) {
         // Atomic optimistic-lock write: only update if change_date still
@@ -356,22 +402,43 @@ export async function PUT(req: NextRequest) {
       });
     };
 
-    // Removing admin rights goes through the same guard as the permissions
-    // routes: no self-demotion and never the org's last active admin. The
-    // check and the write share one Serializable transaction so two admins
-    // demoting each other at once cannot both pass.
+    // Removing admin rights or deactivating goes through the same guard as the
+    // permissions routes: no self-demotion and never the org's last active
+    // admin. The check and the write share one Serializable transaction so two
+    // admins demoting each other at once cannot both pass. A deactivated user's
+    // sessions are deleted in that transaction so they stop working at once.
+    const applyGuardedUpdate = async (tx: Prisma.TransactionClient) => {
+      if (reactivating) {
+        await assertSeatForReactivation(tx, authUser.organizationId, userid);
+      }
+      const result = await applyUpdate(tx);
+      if (deactivating && result && result !== STALE_VERSION) {
+        await tx.sessions.deleteMany({ where: { userId: userid } });
+      }
+      return result;
+    };
+
     let updated: Awaited<ReturnType<typeof applyUpdate>>;
-    if ((validationResult.data as { isadmin?: boolean }).isadmin === false) {
+    if (
+      (validationResult.data as { isadmin?: boolean }).isadmin === false ||
+      deactivating
+    ) {
       const outcome = await guardedAdminDemotion(
         {
           callerId: authUser.id,
           targetUserIds: [userid],
           organizationId: authUser.organizationId,
         },
-        applyUpdate,
+        applyGuardedUpdate,
       );
       if (outcome.status !== "ok") return demotionFailureResponse(outcome);
       updated = outcome.result;
+    } else if (reactivating) {
+      updated = await withReactivationSeat(
+        authUser.organizationId,
+        userid,
+        applyUpdate,
+      );
     } else {
       updated = await applyUpdate(prisma);
     }
@@ -423,6 +490,12 @@ export async function PUT(req: NextRequest) {
   } catch (error) {
     const denied = apiErrorResponse(error);
     if (denied) return denied;
+    if (error instanceof SeatLimitError) {
+      return NextResponse.json({ error: error.message }, { status: 403 });
+    }
+    if (error instanceof SeatConflictError) {
+      return NextResponse.json({ error: error.message }, { status: 409 });
+    }
     if (error instanceof EmailConflictError) {
       return NextResponse.json({ error: error.message }, { status: 409 });
     }

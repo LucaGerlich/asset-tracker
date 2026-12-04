@@ -109,18 +109,10 @@ export default function SessionManagement() {
   };
 
   const handleRevokeAll = async () => {
-    const currentSession = sessions.find((s) => s.isCurrent);
-    if (!currentSession) {
-      toast.error("Could not identify current session");
-      return;
-    }
-
     setRevokingAll(true);
     try {
       const res = await fetch("/api/auth/sessions/revoke-all", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ currentSessionId: currentSession.id }),
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));

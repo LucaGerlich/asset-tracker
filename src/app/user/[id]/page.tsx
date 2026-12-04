@@ -164,6 +164,9 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            {user.isActive === false ? (
+              <Badge variant="secondary">Inactive</Badge>
+            ) : null}
             {user.isadmin ? (
               <span className="bg-foreground-200/60 text-foreground inline-flex items-center rounded-full px-2 py-1 text-xs font-medium">
                 Admin

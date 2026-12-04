@@ -13,6 +13,15 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ResponsiveTable } from "@/components/ui/responsive-table";
+import { Badge } from "@/components/ui/badge";
+import {
+  ROLE_LABELS,
+  STATUS_FILTER_OPTIONS,
+  isUserActive,
+  matchesStatusFilter,
+  parseStatusFilter,
+  resolveUserRole,
+} from "@/lib/user-status";
 import { EditIcon, EyeIcon, PlusIcon, SearchIcon } from "../Icons";
 
 const ROWS_PER_PAGE_OPTIONS = ["10", "20", "50", "100"];
@@ -20,7 +29,7 @@ const roleOptions = [
   { key: "all", label: "All roles" },
   { key: "admin", label: "Admins" },
   { key: "requester", label: "Requesters" },
-  { key: "deactivated", label: "Deactivated" },
+  { key: "requests-off", label: "Requests off" },
 ];
 
 function formatDateStable(value) {
@@ -33,17 +42,12 @@ function formatDateStable(value) {
   }
 }
 
-function resolveRole(user) {
-  if (user?.isadmin) return "admin";
-  if (user?.canrequest) return "requester";
-  return "deactivated";
-}
-
 function DashboardTable({ data, columns: propColumns }) {
   // -- URL-synced state for shareable filter / pagination URLs --
   const [urlState, setUrlState] = useUrlState({
     search: "",
     role: "all",
+    status: "active",
     page: "1",
     pageSize: ROWS_PER_PAGE_OPTIONS[0],
   });
@@ -51,6 +55,7 @@ function DashboardTable({ data, columns: propColumns }) {
   // Derived values from URL state
   const searchValue = urlState.search;
   const roleFilter = urlState.role;
+  const statusFilter = parseStatusFilter(urlState.status);
   const page = Number(urlState.page) || 1;
   const rowsPerPage =
     Number(urlState.pageSize) || Number(ROWS_PER_PAGE_OPTIONS[0]);
@@ -62,6 +67,10 @@ function DashboardTable({ data, columns: propColumns }) {
   );
   const setRoleFilter = useCallback(
     (v: string) => setUrlState({ role: v, page: "1" }),
+    [setUrlState],
+  );
+  const setStatusFilter = useCallback(
+    (v: string) => setUrlState({ status: v, page: "1" }),
     [setUrlState],
   );
   const setRowsPerPage = useCallback(
@@ -84,11 +93,13 @@ function DashboardTable({ data, columns: propColumns }) {
           .some((value) => value.toLowerCase().includes(normalizedQuery));
 
       const matchesRole =
-        roleFilter === "all" || resolveRole(user) === roleFilter;
+        roleFilter === "all" || resolveUserRole(user) === roleFilter;
 
-      return matchesSearch && matchesRole;
+      return (
+        matchesSearch && matchesRole && matchesStatusFilter(user, statusFilter)
+      );
     });
-  }, [data, searchValue, roleFilter]);
+  }, [data, searchValue, roleFilter, statusFilter]);
 
   const pages = Math.max(1, Math.ceil(filteredUsers.length / rowsPerPage));
   const paginatedUsers = useMemo(() => {
@@ -152,7 +163,16 @@ function DashboardTable({ data, columns: propColumns }) {
             </Link>
           );
         case "role":
-          return <span className="capitalize">{resolveRole(user)}</span>;
+          return (
+            <span className="flex items-center gap-2">
+              {ROLE_LABELS[resolveUserRole(user)]}
+              {!isUserActive(user) && (
+                <Badge variant="secondary" className="text-xs">
+                  Inactive
+                </Badge>
+              )}
+            </span>
+          );
         case "actions":
           return (
             <div className="relative flex items-center gap-2">
@@ -204,6 +224,18 @@ function DashboardTable({ data, columns: propColumns }) {
               </SelectTrigger>
               <SelectContent>
                 {roleOptions.map((option) => (
+                  <SelectItem key={option.key} value={option.key}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select value={statusFilter} onValueChange={setStatusFilter}>
+              <SelectTrigger className="w-40">
+                <SelectValue placeholder="Status" />
+              </SelectTrigger>
+              <SelectContent>
+                {STATUS_FILTER_OPTIONS.map((option) => (
                   <SelectItem key={option.key} value={option.key}>
                     {option.label}
                   </SelectItem>

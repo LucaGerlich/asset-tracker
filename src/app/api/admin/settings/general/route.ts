@@ -31,11 +31,18 @@ export async function POST(req: Request) {
       maintenanceMode,
     } = body;
 
+    const booleans = {
+      enableDemoMode,
+      requireStrongPasswords,
+      allowSelfRegistration,
+      maintenanceMode,
+    };
+    // Every field is optional so a client can save just the settings it
+    // shows; a field that is present must have the right type.
     if (
-      typeof enableDemoMode !== "boolean" ||
-      typeof requireStrongPasswords !== "boolean" ||
-      typeof allowSelfRegistration !== "boolean" ||
-      typeof maintenanceMode !== "boolean"
+      Object.values(booleans).some(
+        (value) => value !== undefined && typeof value !== "boolean",
+      )
     ) {
       return NextResponse.json(
         { error: "Invalid boolean values provided" },
@@ -43,69 +50,61 @@ export async function POST(req: Request) {
       );
     }
 
-    // Upsert general settings
+    const stringFields = {
+      company_name: companyName,
+      company_logo: companyLogo,
+      timezone,
+      date_format: dateFormat,
+      currency,
+      default_language: defaultLanguage,
+    };
+    if (
+      Object.values(stringFields).some(
+        (value) => value !== undefined && typeof value !== "string",
+      )
+    ) {
+      return NextResponse.json(
+        { error: "Invalid string values provided" },
+        { status: 400 },
+      );
+    }
+
     const settingsToUpsert = [
-      {
-        key: "company_name",
-        value: companyName || "",
-        type: "string",
-        category: "general",
-      },
-      {
-        key: "company_logo",
-        value: companyLogo || "",
-        type: "string",
-        category: "general",
-      },
-      {
-        key: "timezone",
-        value: timezone || "UTC",
-        type: "string",
-        category: "general",
-      },
-      {
-        key: "date_format",
-        value: dateFormat || "MM/DD/YYYY",
-        type: "string",
-        category: "general",
-      },
-      {
-        key: "currency",
-        value: currency || "USD",
-        type: "string",
-        category: "general",
-      },
-      {
-        key: "default_language",
-        value: defaultLanguage || "en",
-        type: "string",
-        category: "general",
-      },
-      {
-        key: "demo_mode",
-        value: String(enableDemoMode),
-        type: "boolean",
-        category: "general",
-      },
-      {
-        key: "require_strong_passwords",
-        value: String(requireStrongPasswords),
-        type: "boolean",
-        category: "general",
-      },
-      {
-        key: "allow_self_registration",
-        value: String(allowSelfRegistration),
-        type: "boolean",
-        category: "general",
-      },
-      {
-        key: "maintenance_mode",
-        value: String(maintenanceMode),
-        type: "boolean",
-        category: "general",
-      },
+      ...Object.entries({
+        company_name: [companyName],
+        company_logo: [companyLogo],
+        timezone: [timezone],
+        date_format: [dateFormat],
+        currency: [currency],
+        default_language: [defaultLanguage],
+      } as Record<string, [string | undefined]>)
+        // Absent or empty means unchanged: an empty string never resets a
+        // stored value to its default.
+        .filter(([, [value]]) => value !== undefined && value !== "")
+        .map(([key, [value]]) => ({
+          key,
+          value: value as string,
+          type: "string",
+          category: "general",
+        })),
+      ...Object.entries({
+        demo_mode: enableDemoMode,
+        require_strong_passwords: requireStrongPasswords,
+        allow_self_registration: allowSelfRegistration,
+        maintenance_mode: maintenanceMode,
+      } as Record<string, boolean | undefined>)
+        .filter(([, value]) => value !== undefined)
+        .map(([key, value]) => ({
+          key,
+          value: String(value),
+          type: "boolean",
+          category: "general",
+        })),
     ];
+
+    if (settingsToUpsert.length === 0) {
+      return NextResponse.json({ success: true });
+    }
 
     // Use transaction for atomicity and Promise.all for performance
     await prisma.$transaction(

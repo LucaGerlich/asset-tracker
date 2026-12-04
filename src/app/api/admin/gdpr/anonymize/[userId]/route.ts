@@ -11,6 +11,7 @@ import { randomUUID } from "crypto";
 import { logger } from "@/lib/logger";
 import { recordSuccessfulLogin } from "@/lib/account-lockout";
 import { getOrganizationContext } from "@/lib/organization-context";
+import { ANONYMIZED_EMAIL_DOMAIN } from "@/lib/user-status";
 
 interface RouteParams {
   params: Promise<{ userId: string }>;
@@ -48,10 +49,17 @@ export async function POST(req: Request, { params }: RouteParams) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
-    // Verify target user belongs to admin's organization
+    // Verify target user belongs to admin's organization. A caller without an
+    // organization is refused so it cannot act on other organization-less users.
     const orgContext = await getOrganizationContext();
     const orgId = orgContext?.organization?.id;
-    if ((orgId ?? null) !== (targetUser.organizationId ?? null)) {
+    if (!orgId) {
+      return NextResponse.json(
+        { error: "An organization is required to anonymize users." },
+        { status: 403 },
+      );
+    }
+    if (orgId !== targetUser.organizationId) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
@@ -73,7 +81,7 @@ export async function POST(req: Request, { params }: RouteParams) {
       );
     }
 
-    const anonymizedEmail = `deleted-${randomUUID()}@anonymized.local`;
+    const anonymizedEmail = `deleted-${randomUUID()}@${ANONYMIZED_EMAIL_DOMAIN}`;
 
     await prisma.$transaction(async (tx) => {
       // 1. Anonymize the user record
