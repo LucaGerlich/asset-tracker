@@ -460,6 +460,10 @@ model asset {
 
   @@unique([organizationId, assettag])
   @@unique([organizationId, serialnumber])
+  // NOTE: two partial unique indexes exist in SQL only (migration 20261207_org_scoped_asset_keys):
+  // `asset_assettag_no_org_key` ON (assettag) and `asset_serialnumber_no_org_key` ON
+  // (serialnumber), both WHERE organizationId IS NULL, so assets without an organization stay
+  // unique. Prisma cannot express them; do not let a future `migrate dev` drop them.
   @@index([assetname])
   @@index([statustypeid])
   @@index([assetcategorytypeid])

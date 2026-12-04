@@ -18,3 +18,12 @@ CREATE UNIQUE INDEX IF NOT EXISTS "asset_organizationId_serialnumber_key"
   ON "public"."asset"("organizationId", "serialnumber");
 ALTER TABLE "public"."asset" DROP CONSTRAINT IF EXISTS "asset_serialnumber_key";
 DROP INDEX IF EXISTS "public"."asset_serialnumber_key";
+
+-- Assets without an organization keep the old protection. A composite index treats NULLs as
+-- distinct, so it no longer stops two org-less assets from sharing a tag or serial number.
+-- These partial indexes cannot fail on existing data: until this migration the global unique
+-- indexes enforced exactly this for every row, org-less rows included.
+CREATE UNIQUE INDEX IF NOT EXISTS "asset_assettag_no_org_key"
+  ON "public"."asset"("assettag") WHERE "organizationId" IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS "asset_serialnumber_no_org_key"
+  ON "public"."asset"("serialnumber") WHERE "organizationId" IS NULL;
