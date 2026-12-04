@@ -202,7 +202,11 @@ describe("PUT /api/asset/checkout/[id] check-in", () => {
     const res = await put();
     expect(res.status).toBe(200);
     expect(mockPrisma.assetCheckout.update).toHaveBeenCalledWith({
-      where: { id: "co-1", status: { in: ["checked_out", "overdue"] } },
+      where: {
+        id: "co-1",
+        assetId: ASSET_A,
+        status: { in: ["checked_out", "overdue"] },
+      },
       data: { returnDate: expect.any(Date), status: "returned" },
     });
   });

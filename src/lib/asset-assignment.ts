@@ -217,7 +217,11 @@ export async function checkInAsset(
   let closedCheckouts = 0;
   if (checkoutId) {
     checkout = await tx.assetCheckout.update({
-      where: { id: checkoutId, status: { in: ACTIVE_CHECKOUT_STATUSES } },
+      where: {
+        id: checkoutId,
+        assetId,
+        status: { in: ACTIVE_CHECKOUT_STATUSES },
+      },
       data: { returnDate, status: "returned" },
     });
     closedCheckouts = 1;
@@ -245,8 +249,17 @@ export async function checkInAsset(
       })) !== null
     : false;
 
+  // A retired, lost or in-repair asset keeps that status when it comes back.
+  const current = stillHeld
+    ? null
+    : await tx.asset.findFirst({
+        where: { assetid: assetId, organizationId },
+        select: { statusType: { select: { statustypename: true } } },
+      });
+  const keepStatus = isBlockingStatus(current?.statusType?.statustypename);
+
   let statusChanged = false;
-  if (!stillHeld) {
+  if (!stillHeld && !keepStatus) {
     const availableId = await findStatusId(
       tx,
       organizationId,

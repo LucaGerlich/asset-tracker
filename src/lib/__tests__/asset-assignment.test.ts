@@ -284,6 +284,16 @@ describe("checkInAsset", () => {
     });
   });
 
+  it("leaves a retired asset retired", async () => {
+    tx.asset.findFirst.mockResolvedValue({
+      statusType: { statustypename: "Retired" },
+    });
+    tx.userAssets.deleteMany.mockResolvedValue({ count: 1 });
+    const result = await checkIn();
+    expect(result).toMatchObject({ ok: true, statusChanged: false });
+    expect(tx.asset.update).not.toHaveBeenCalled();
+  });
+
   it("is fine without any assignment or checkout", async () => {
     const result = await checkIn();
     expect(result).toMatchObject({
@@ -306,7 +316,11 @@ describe("checkInAsset", () => {
       closedCheckouts: 1,
     });
     expect(tx.assetCheckout.update).toHaveBeenCalledWith({
-      where: { id: "co-1", status: { in: ["checked_out", "overdue"] } },
+      where: {
+        id: "co-1",
+        assetId: ASSET,
+        status: { in: ["checked_out", "overdue"] },
+      },
       data: { returnDate: expect.any(Date), status: "returned" },
     });
     expect(tx.assetCheckout.updateMany).not.toHaveBeenCalled();
