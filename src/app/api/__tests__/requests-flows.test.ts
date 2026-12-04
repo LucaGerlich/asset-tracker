@@ -486,6 +486,22 @@ describe("PUT /api/requests: completing a return", () => {
   );
 });
 
+describe("PUT /api/requests: return with a waiting request", () => {
+  it("sets the asset to Pending after the return", async () => {
+    mockPrisma.itemRequest.findUnique.mockResolvedValue(
+      stored("approved") as never,
+    );
+    vi.mocked(requireApiAuth).mockResolvedValue(admin as never);
+    mockPrisma.itemRequest.count.mockResolvedValue(2);
+    const res = await put({ status: "returned" });
+    expect(res.status).toBe(200);
+    expect(mockPrisma.asset.update).toHaveBeenCalledWith({
+      where: { assetid: "asset-1" },
+      data: expect.objectContaining({ statustypeid: "status-1" }),
+    });
+  });
+});
+
 describe("POST /api/requests/self-return", () => {
   const selfReturnAsset = () =>
     selfReturn(
@@ -523,6 +539,40 @@ describe("POST /api/requests/self-return", () => {
       expect.anything(),
       expect.objectContaining({ assetId: "asset-1", userId: "user-1" }),
     );
+  });
+
+  it("sets the asset to Pending when another request is still waiting", async () => {
+    mockPrisma.itemRequest.findFirst.mockResolvedValue(
+      stored("approved") as never,
+    );
+    mockPrisma.itemRequest.count.mockResolvedValue(1);
+    // checkInAsset is mocked: the asset reads as Available afterwards.
+    mockPrisma.asset.findFirst.mockResolvedValue({
+      assetid: "asset-1",
+      statusType: { statustypename: "Available" },
+    } as never);
+    const res = await selfReturnAsset();
+    expect(res.status).toBe(200);
+    expect(mockPrisma.asset.update).toHaveBeenCalledWith({
+      where: { assetid: "asset-1" },
+      data: expect.objectContaining({ statustypeid: "status-1" }),
+    });
+    expect(mockPrisma.statusType.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          statustypename: { equals: "Pending", mode: "insensitive" },
+        }),
+      }),
+    );
+  });
+
+  it("leaves the asset alone when nobody is waiting", async () => {
+    mockPrisma.itemRequest.findFirst.mockResolvedValue(
+      stored("approved") as never,
+    );
+    mockPrisma.itemRequest.count.mockResolvedValue(0);
+    await selfReturnAsset();
+    expect(mockPrisma.asset.update).not.toHaveBeenCalled();
   });
 
   it("also closes a row that is already return_pending", async () => {

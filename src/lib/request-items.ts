@@ -304,6 +304,12 @@ export async function takeBackItem(
         userId,
       });
       if (result.ok === false) throw refuse(404, result.message);
+      // Someone else may already be waiting: the asset is then "Pending", as
+      // it would be had their request come in while it was available.
+      const waiting = await tx.itemRequest.count({
+        where: { entityType: "asset", entityId, status: "pending" },
+      });
+      if (waiting > 0) await markAssetPending(tx, entityId, organizationId);
       return;
     }
     case "accessory": {
