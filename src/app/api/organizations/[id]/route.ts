@@ -182,7 +182,6 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
   } catch (error) {
     const denied = apiErrorResponse(error);
     if (denied) return denied;
-    logger.error("Error updating organization", { error });
     if (error instanceof z.ZodError) {
       return NextResponse.json(
         {
@@ -192,6 +191,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
         { status: 400 },
       );
     }
+    logger.error("Error updating organization", { error });
     return NextResponse.json(
       { error: "Failed to update organization" },
       { status: 500 },

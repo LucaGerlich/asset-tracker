@@ -244,10 +244,10 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
   } catch (error) {
     const denied = apiErrorResponse(error);
     if (denied) return denied;
-    logger.error("PUT /api/procurement/requests/[id] error", { error });
     if (error instanceof z.ZodError) {
       return NextResponse.json({ error: error.issues }, { status: 400 });
     }
+    logger.error("PUT /api/procurement/requests/[id] error", { error });
     return NextResponse.json(
       { error: "Failed to update purchase request" },
       { status: 500 },

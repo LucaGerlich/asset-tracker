@@ -252,7 +252,7 @@ describe("GET /api/asset full-text search", () => {
     ];
     expect(sql).toContain('"organizationId" = $2');
     expect(sql).toContain("LIMIT 1001");
-    expect(params).toEqual(["laptop", "org-uuid-001"]);
+    expect(params).toEqual(["laptop:*", "org-uuid-001"]);
   });
 
   it("flags a paginated search whose matches were capped", async () => {

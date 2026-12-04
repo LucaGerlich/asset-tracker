@@ -63,7 +63,9 @@ export async function GET(req: NextRequest) {
 
     // Paginated path
     const params = parsePaginationParams(searchParams);
-    const prismaArgs = buildPrismaArgs(params, APPROVAL_SORT_FIELDS);
+    const prismaArgs = buildPrismaArgs(params, APPROVAL_SORT_FIELDS, "id", {
+      createdAt: "desc",
+    });
 
     const [approvals, total] = await Promise.all([
       prisma.approvalRequest.findMany({ where, include, ...prismaArgs }),

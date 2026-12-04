@@ -48,7 +48,9 @@ export async function GET(req: NextRequest) {
     };
 
     const params = parsePaginationParams(searchParams);
-    const prismaArgs = buildPrismaArgs(params, ORDER_SORT_FIELDS);
+    const prismaArgs = buildPrismaArgs(params, ORDER_SORT_FIELDS, "id", {
+      createdAt: "desc",
+    });
 
     if (params.search) {
       where.OR = [
@@ -61,7 +63,6 @@ export async function GET(req: NextRequest) {
         where,
         include,
         ...prismaArgs,
-        orderBy: prismaArgs.orderBy ?? { createdAt: "desc" },
       }),
       prisma.purchaseOrder.count({ where }),
     ]);

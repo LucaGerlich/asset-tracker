@@ -86,7 +86,9 @@ export async function GET(req: NextRequest) {
     };
 
     const params = parsePaginationParams(searchParams);
-    const prismaArgs = buildPrismaArgs(params, REQUEST_SORT_FIELDS);
+    const prismaArgs = buildPrismaArgs(params, REQUEST_SORT_FIELDS, "id", {
+      createdAt: "desc",
+    });
 
     if (params.search) {
       where.OR = [{ title: { contains: params.search, mode: "insensitive" } }];
@@ -97,7 +99,6 @@ export async function GET(req: NextRequest) {
         where,
         include,
         ...prismaArgs,
-        orderBy: prismaArgs.orderBy ?? { createdAt: "desc" },
       }),
       prisma.purchaseRequest.count({ where }),
     ]);
@@ -214,10 +215,10 @@ export async function POST(req: NextRequest) {
   } catch (error) {
     const denied = apiErrorResponse(error);
     if (denied) return denied;
-    logger.error("POST /api/procurement/requests error", { error });
     if (error instanceof z.ZodError) {
       return NextResponse.json({ error: error.issues }, { status: 400 });
     }
+    logger.error("POST /api/procurement/requests error", { error });
     return NextResponse.json(
       { error: "Failed to create purchase request" },
       { status: 500 },
