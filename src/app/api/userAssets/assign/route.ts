@@ -1,5 +1,4 @@
 import type { NextRequest } from "next/server";
-import { Prisma } from "@prisma/client";
 import prisma from "../../../../lib/prisma";
 import {
   requireApiAdmin,
@@ -9,6 +8,12 @@ import {
 import { apiErrorResponse } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import { invalidateCacheByPrefix } from "@/lib/cache";
+import {
+  checkInAsset,
+  checkOutAsset,
+  refusalStatus,
+} from "@/lib/asset-assignment";
+import { isRequestRefusal, refuse } from "@/lib/request-items";
 
 export async function POST(req: NextRequest) {
   try {
@@ -47,51 +52,36 @@ export async function POST(req: NextRequest) {
         throw new Error("USER_NOT_FOUND");
       }
 
-      // Resolve the "Active" status id (case-insensitive), scoped to the org.
-      const activeStatus = await tx.statusType.findFirst({
-        where: {
-          statustypename: { equals: "Active", mode: "insensitive" },
-          organizationId: orgId,
-        },
-      });
-      if (!activeStatus) {
-        throw new Error("Status 'Active' not found in statusType");
-      }
+      const checkOutInput = {
+        assetId,
+        organizationId: orgId,
+        actorId: admin.id as string,
+        target: { type: "user", userId } as const,
+      };
+      let outcome = await checkOutAsset(tx, checkOutInput);
 
-      // Check for existing assignment inside the transaction to prevent TOCTOU race
-      const existingAssignment = await tx.userAssets.findFirst({
-        where: { assetid: assetId },
-      });
-
-      let assignment;
-
-      if (existingAssignment) {
-        // Idempotent: if already assigned to the same user, no-op
-        if (existingAssignment.userid === userId) {
-          return { assignment: existingAssignment, idempotent: true };
+      // Assigning is also how an asset moves to another user: release the
+      // current holder first, then hand it out again in the same transaction.
+      if (
+        outcome.ok === false &&
+        outcome.reason === "already_assigned" &&
+        (await checkInAsset(tx, { assetId, organizationId: orgId })).ok
+      ) {
+        outcome = await checkOutAsset(tx, checkOutInput);
+        // The release above is already written: refuse by throwing so the
+        // whole transaction rolls back and the current holder keeps the asset.
+        if (outcome.ok === false) {
+          throw refuse(refusalStatus(outcome.reason), outcome.message);
         }
-        // Reassign to the new user within the transaction
-        assignment = await tx.userAssets.update({
-          where: { userassetsid: existingAssignment.userassetsid },
-          data: { userid: userId },
-        });
-      } else {
-        assignment = await tx.userAssets.create({
-          data: {
-            assetid: assetId,
-            userid: userId,
-            creation_date: new Date(),
-          } as Prisma.userAssetsUncheckedCreateInput,
-        });
       }
-
-      await tx.asset.update({
-        where: { assetid: assetId },
-        data: { statustypeid: activeStatus.statustypeid },
-      });
-
-      return { assignment, idempotent: false };
+      return outcome;
     });
+
+    if (result.ok === false) {
+      return new Response(JSON.stringify({ error: result.message }), {
+        status: refusalStatus(result.reason),
+      });
+    }
 
     await invalidateCacheByPrefix("user_assets_all").catch(() => {});
     // The asset's status changed too; assets_all caches the asset rows.
@@ -111,6 +101,11 @@ export async function POST(req: NextRequest) {
   } catch (error) {
     const denied = apiErrorResponse(error);
     if (denied) return denied;
+    if (isRequestRefusal(error)) {
+      return new Response(JSON.stringify({ error: error.message }), {
+        status: error.status,
+      });
+    }
     logger.error("Error assigning asset", { error });
     if (
       error instanceof Error &&
@@ -120,17 +115,6 @@ export async function POST(req: NextRequest) {
       return new Response(
         JSON.stringify({ error: "Asset or user not found" }),
         { status: 404 },
-      );
-    }
-    if (
-      error instanceof Error &&
-      error.message === "Status 'Active' not found in statusType"
-    ) {
-      return new Response(
-        JSON.stringify({
-          error: "The 'Active' status is not configured for this organization",
-        }),
-        { status: 500 },
       );
     }
     return new Response(JSON.stringify({ error: "Error assigning asset" }), {

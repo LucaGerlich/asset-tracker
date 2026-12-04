@@ -40,6 +40,13 @@ import {
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import {
+  buildReceivePayload,
+  toOrderDetailView,
+  type ApiPurchaseOrderDetail,
+  type OrderDetailView,
+  type ReceiptLineEntry,
+} from "../../orderViews";
+import {
   Loader2,
   FileText,
   Download,
@@ -47,54 +54,6 @@ import {
   ArrowLeft,
   ClipboardCheck,
 } from "lucide-react";
-
-interface OrderItem {
-  id: string;
-  entityType: string;
-  description: string;
-  quantity: number;
-  estimatedUnitCost: number;
-  receivedQuantity: number;
-}
-
-interface GoodsReceiptItem {
-  itemId: string;
-  quantityReceived: number;
-  condition: string;
-}
-
-interface GoodsReceipt {
-  id: string;
-  receivedAt: string;
-  receivedById: string;
-  receivedBy: {
-    firstname: string;
-    lastname: string;
-  } | null;
-  notes: string | null;
-  items: GoodsReceiptItem[];
-}
-
-interface PurchaseOrderDetail {
-  id: string;
-  poNumber: string;
-  supplier: string | null;
-  status: string;
-  total: number;
-  createdAt: string;
-  updatedAt: string;
-  items: OrderItem[];
-  goodsReceipts: GoodsReceipt[];
-  purchaseRequestId: string | null;
-}
-
-interface ReceiptLineEntry {
-  itemId: string;
-  description: string;
-  maxQuantity: number;
-  quantityReceived: number;
-  condition: string;
-}
 
 const formatCurrency = (amount: number): string =>
   new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(
@@ -154,7 +113,7 @@ export default function PurchaseOrderDetail() {
   const params = useParams();
   const orderId = params.id as string;
 
-  const [order, setOrder] = useState<PurchaseOrderDetail | null>(null);
+  const [order, setOrder] = useState<OrderDetailView | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [receiptDialogOpen, setReceiptDialogOpen] = useState(false);
   const [receiptLines, setReceiptLines] = useState<ReceiptLineEntry[]>([]);
@@ -170,8 +129,8 @@ export default function PurchaseOrderDetail() {
         toast.error(data.error || "Failed to fetch purchase order");
         return;
       }
-      const data = await response.json();
-      setOrder(data);
+      const data: ApiPurchaseOrderDetail = await response.json();
+      setOrder(toOrderDetailView(data));
     } catch (err) {
       console.error("Failed to connect to the server", err);
       toast.error("Failed to connect to the server");
@@ -239,16 +198,7 @@ export default function PurchaseOrderDetail() {
 
     setIsSubmittingReceipt(true);
     try {
-      const payload = {
-        items: receiptLines
-          .filter((l) => l.quantityReceived > 0)
-          .map((l) => ({
-            itemId: l.itemId,
-            quantityReceived: l.quantityReceived,
-            condition: l.condition,
-          })),
-        notes: receiptNotes.trim() || null,
-      };
+      const payload = buildReceivePayload(receiptLines, receiptNotes);
 
       const response = await fetch(
         `/api/procurement/orders/${orderId}/receive`,
@@ -311,9 +261,9 @@ export default function PurchaseOrderDetail() {
           </h1>
           <div className="mt-2 flex items-center gap-2">
             {getStatusBadge(order.status)}
-            {order.supplier && (
+            {order.supplierName && (
               <span className="text-muted-foreground text-sm">
-                Supplier: {order.supplier}
+                Supplier: {order.supplierName}
               </span>
             )}
           </div>
@@ -358,7 +308,7 @@ export default function PurchaseOrderDetail() {
             </div>
             <div>
               <p className="text-muted-foreground text-sm">Supplier</p>
-              <p className="font-medium">{order.supplier || "-"}</p>
+              <p className="font-medium">{order.supplierName || "-"}</p>
             </div>
             <div>
               <p className="text-muted-foreground text-sm">Total</p>
@@ -435,7 +385,7 @@ export default function PurchaseOrderDetail() {
       </Card>
 
       {/* Goods Receipt History */}
-      {order.goodsReceipts && order.goodsReceipts.length > 0 && (
+      {order.goodsReceipts.length > 0 && (
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -456,12 +406,8 @@ export default function PurchaseOrderDetail() {
                   </span>
                   <span className="text-muted-foreground text-sm">
                     {new Date(receipt.receivedAt).toLocaleString()}
-                    {receipt.receivedBy && (
-                      <>
-                        {" by "}
-                        {receipt.receivedBy.firstname}{" "}
-                        {receipt.receivedBy.lastname}
-                      </>
+                    {receipt.receivedByName && (
+                      <> by {receipt.receivedByName}</>
                     )}
                   </span>
                 </div>
@@ -483,7 +429,7 @@ export default function PurchaseOrderDetail() {
                         <span className="flex-1">
                           {matchedItem?.description || ri.itemId}
                         </span>
-                        <span>Qty: {ri.quantityReceived}</span>
+                        <span>Qty: {ri.receivedQty}</span>
                         <Badge
                           variant="outline"
                           className={

@@ -1,6 +1,6 @@
 # Technical Debt
 
-Last updated: 2026-10-12 (v0.15.0, SaaS boundary phase 1a)
+Last updated: 2026-12-04 (v0.18.0, item flows)
 
 This document tracks issues found by whole-application audits. Items marked
 **FIXED** were resolved in the version noted; **DEFERRED** items are documented
@@ -290,9 +290,10 @@ migrates (item 7).
 10. **Migration `20260505_scope_shared_tables`** backfilled every shared row to
     `(SELECT id FROM organizations LIMIT 1)`. If production had more than one org at
     that time, audit shared-table ownership now (rows whose org ≠ their dependants' org).
-11. **Partial unique index** `item_requests_active_unique` exists only in SQL, not in
-    `schema.prisma` (documented with a comment there in v0.9.5). A future
-    `migrate dev` could drop it — keep the comment and check `migrate diff` output.
+11. **Partial unique indexes** on `item_requests` exist only in SQL, not in
+    `schema.prisma` (documented with a comment there). Since 0.18.0 they are
+    `item_requests_open_per_user` and `item_requests_asset_holder`. A future
+    `migrate dev` could drop them — keep the comment and check `migrate diff` output.
 12. `IntuneSyncLog.organizationId` has no index or FK.
 13. **Timestamp columns without timezone** (150 fields `@db.Timestamp(6)`, no `Timestamptz` anywhere) — migrate
     to `Timestamptz`. (carried from v0.9.4)
@@ -870,6 +871,20 @@ planned upgrade (`better-auth` 1.7 is item 91, `maplibre-gl` 6 is item 92):
      databases like the 0.16.1 migrations.
 116. **Smaller tooling majors (low):** `@commitlint/*` 21, `lint-staged` 17, `dotenv` 18,
      `@types/node` 26, `@aejkatappaja/phantom-ui` 1.x.
+
+### Left open by 0.18.0 (item flows)
+
+117. **New-request notifications go to administrators only (low):** users who may
+     approve requests through `reservation:approve` (Asset Manager) are not notified.
+     Fix: resolve recipients by permission instead of the admin flag.
+118. **Licence requests do not create seat assignments (medium):** approving a licence
+     request overwrites `licenceduserid` and counts free seats from `seatCount`, so the
+     count is approximate for licences with several seats. Fix: approve into a seat
+     assignment row, as the licence seat routes do.
+119. **Statuses are recognised by their default names (low):** check-out, check-in and
+     requests look for "Active", "Available" and the blocking names
+     (`src/lib/asset-status.ts`). An organisation that renames them loses the automatic
+     status change. Fix: a kind column on status types.
 
 ## Repository loose ends (2026-09-07)
 

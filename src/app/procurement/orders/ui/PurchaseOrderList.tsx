@@ -13,17 +13,12 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { toast } from "sonner";
+import {
+  toOrderListRow,
+  type ApiPurchaseOrderListItem,
+  type OrderListRow,
+} from "../orderViews";
 import { Loader2, FileText, Eye, Download, ArrowLeft } from "lucide-react";
-
-interface PurchaseOrder {
-  id: string;
-  poNumber: string;
-  supplier: string | null;
-  status: string;
-  total: number;
-  createdAt: string;
-  updatedAt: string;
-}
 
 const formatCurrency = (amount: number): string =>
   new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(
@@ -74,7 +69,7 @@ function getStatusBadge(status: string) {
 }
 
 export default function PurchaseOrderList() {
-  const [orders, setOrders] = useState<PurchaseOrder[]>([]);
+  const [orders, setOrders] = useState<OrderListRow[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   const fetchOrders = useCallback(async () => {
@@ -88,7 +83,10 @@ export default function PurchaseOrderList() {
         return;
       }
       const data = await response.json();
-      setOrders(Array.isArray(data) ? data : data.data || []);
+      const rows: ApiPurchaseOrderListItem[] = Array.isArray(data)
+        ? data
+        : (data.data ?? []);
+      setOrders(rows.map(toOrderListRow));
     } catch {
       toast.error("Failed to connect to the server");
       setOrders([]);
@@ -157,7 +155,7 @@ export default function PurchaseOrderList() {
                   <TableCell className="font-mono text-sm font-medium">
                     {order.poNumber}
                   </TableCell>
-                  <TableCell>{order.supplier || "-"}</TableCell>
+                  <TableCell>{order.supplierName || "-"}</TableCell>
                   <TableCell>{getStatusBadge(order.status)}</TableCell>
                   <TableCell className="text-right">
                     {formatCurrency(order.total)}
