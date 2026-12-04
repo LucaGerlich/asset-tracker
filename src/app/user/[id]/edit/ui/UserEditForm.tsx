@@ -5,6 +5,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
+import { DIRECTORY_SYNC_HINT } from "@/lib/user-status";
+import RemovePersonalDataButton from "./RemovePersonalDataButton";
 import {
   Select,
   SelectContent,
@@ -23,6 +26,7 @@ export default function UserEditForm({
   initial,
   isAdmin = false,
   isSelf = false,
+  directoryLinked = false,
   initialRoles = [],
   initialUserRoles = [],
   initialDepartments = [],
@@ -31,6 +35,8 @@ export default function UserEditForm({
   isAdmin?: boolean;
   /** Editing one's own profile: email and password are managed elsewhere. */
   isSelf?: boolean;
+  /** A directory (SCIM or LDAP) provisions this user. */
+  directoryLinked?: boolean;
   initialRoles?: Array<{ id: string; name: string }>;
   initialUserRoles?: Array<{ id: string; name: string }>;
   initialDepartments?: Array<{ id: string; name: string }>;
@@ -49,6 +55,7 @@ export default function UserEditForm({
     lan: initial.lan ?? "",
     isadmin: Boolean(initial.isadmin),
     canrequest: Boolean(initial.canrequest),
+    isActive: initial.isActive !== false,
     departmentId: initial.departmentId ?? "",
     accessExpiresAt: initial.accessExpiresAt
       ? new Date(initial.accessExpiresAt).toISOString().slice(0, 16)
@@ -138,6 +145,7 @@ export default function UserEditForm({
         lan: initial.lan ?? "",
         isadmin: Boolean(initial.isadmin),
         canrequest: Boolean(initial.canrequest),
+        isActive: initial.isActive !== false,
         departmentId: initial.departmentId ?? "",
         accessExpiresAt: initial.accessExpiresAt
           ? new Date(initial.accessExpiresAt).toISOString().slice(0, 16)
@@ -233,6 +241,14 @@ export default function UserEditForm({
         // Own credentials change via the account settings, not this form.
         delete body.password;
         delete body.email;
+      }
+      // The status is only sent when an admin changed it on someone else.
+      if (
+        !isAdmin ||
+        isSelf ||
+        form.isActive === (initial.isActive !== false)
+      ) {
+        delete body.isActive;
       }
       if (!isAdmin) {
         delete body.isadmin;
@@ -435,6 +451,30 @@ export default function UserEditForm({
                 Permissions
               </h2>
               <div className="flex flex-col gap-3">
+                {!isSelf && (
+                  <div>
+                    <div className="flex items-center justify-between gap-3">
+                      <Label htmlFor="isActive">Active</Label>
+                      <Switch
+                        id="isActive"
+                        checked={form.isActive}
+                        onCheckedChange={(v) =>
+                          setForm((f) => ({ ...f, isActive: v }))
+                        }
+                      />
+                    </div>
+                    <p className="text-muted-foreground mt-1 text-[11px]">
+                      Inactive users cannot sign in and their sessions end when
+                      you save.
+                    </p>
+                    {directoryLinked && (
+                      <p className="text-muted-foreground mt-1 text-[11px]">
+                        {DIRECTORY_SYNC_HINT}
+                      </p>
+                    )}
+                  </div>
+                )}
+                <Separator className="my-1" />
                 <div className="flex flex-wrap gap-2">
                   <Button
                     type="button"
@@ -450,7 +490,7 @@ export default function UserEditForm({
                       }))
                     }
                   >
-                    Deactivated
+                    Requests off
                   </Button>
                   <Button
                     type="button"
@@ -755,6 +795,23 @@ export default function UserEditForm({
               </div>
             </section>
           </div>
+        )}
+
+        {isAdmin && !isSelf && !initial.isadmin && (
+          <section className="border-destructive/40 rounded-lg border p-4">
+            <h2 className="text-foreground-600 mb-1 text-sm font-semibold">
+              Remove personal data
+            </h2>
+            <p className="text-muted-foreground mb-3 text-xs">
+              Replaces the name, email and username with anonymous values and
+              ends all sessions. Asset and check-out history stays. This cannot
+              be undone.
+            </p>
+            <RemovePersonalDataButton
+              userId={initial.userid}
+              name={`${initial.firstname ?? ""} ${initial.lastname ?? ""}`.trim()}
+            />
+          </section>
         )}
 
         {(error || usernameTaken || emailTaken) && (
