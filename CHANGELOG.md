@@ -14,8 +14,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   its status to "Active"; checking it in removes the assignment and sets it to
   "Available". Assets that are retired, disposed, lost or stolen, out for repair
   or archived cannot be checked out, nor can an asset another person holds or has
-  reserved for the day, and deactivated users cannot receive assets. Check-outs
-  made before this version have no assignment; checking them in still works.
+  reserved for the day, and deactivated users cannot receive assets. Open
+  check-outs made before this version receive their missing assignment during
+  the upgrade. A bulk check-out takes at most 100 assets.
 - A retired, lost or similar asset keeps its status when it is checked in.
 - Approving a reservation only blocks its period: the asset is handed over with a
   normal check-out when the day comes. Overlapping reservations are refused, and
@@ -27,8 +28,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   instead of failing, and a self-return closes the request. Checking an asset in
   closes its open request.
 - Users with the `reservation:approve` permission (for example Asset Managers) may
-  approve and reject requests and reservations, not only administrators. Users
-  without it see only their own reservations.
+  approve and reject requests and reservations, not only administrators.
+  Approving a request also needs the right to hand out that kind of item
+  (`asset:assign`, `license:assign`, `accessory:edit` or `consumable:edit`).
+  Users without `reservation:approve` see only their own reservations.
+- Cancelling a return request keeps the item's request open; after a return the
+  asset shows "Pending" while another person's request for it is waiting.
 
 ### Fixed
 
