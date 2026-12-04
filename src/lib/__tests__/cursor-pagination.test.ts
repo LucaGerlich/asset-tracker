@@ -221,3 +221,17 @@ describe("cursorPaginate", () => {
     );
   });
 });
+
+describe("cursorPaginate ordering", () => {
+  it("ends the sort with the cursor field so the order is unique", async () => {
+    const findMany = vi.fn().mockResolvedValue([]);
+    await cursorPaginate(
+      { findMany },
+      { orderBy: { creation_date: "desc" }, cursorField: "assetid" },
+    );
+    expect(findMany.mock.calls[0][0].orderBy).toEqual([
+      { creation_date: "desc" },
+      { assetid: "asc" },
+    ]);
+  });
+});

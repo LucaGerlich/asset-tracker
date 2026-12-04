@@ -117,7 +117,9 @@ async function getLocalTickets(url: URL) {
 
     // Paginated path
     const params = parsePaginationParams(searchParams);
-    const prismaArgs = buildPrismaArgs(params, TICKET_SORT_FIELDS);
+    const prismaArgs = buildPrismaArgs(params, TICKET_SORT_FIELDS, "id", {
+      createdAt: "desc",
+    });
 
     // Search filter
     if (params.search) {

@@ -174,10 +174,10 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
   } catch (error) {
     const denied = apiErrorResponse(error);
     if (denied) return denied;
-    logger.error("Error updating role", { error });
     if (error instanceof z.ZodError) {
       return NextResponse.json({ error: error.issues }, { status: 400 });
     }
+    logger.error("Error updating role", { error });
     return NextResponse.json(
       { error: "Failed to update role" },
       { status: 500 },

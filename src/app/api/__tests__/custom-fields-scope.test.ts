@@ -554,6 +554,14 @@ describe("GET /api/search/advanced with custom field filters", () => {
     isCustom: true,
   });
 
+  it.each([[null], ["text"], [42], [{ field: "assetname" }]])(
+    "answers a malformed filter entry %j with 400",
+    async (entry) => {
+      const res = await search([entry]);
+      expect(res.status).toBe(400);
+    },
+  );
+
   it("looks up values only for fields of the caller's organization", async () => {
     mockPrisma.custom_field_values.findMany.mockResolvedValue([
       { entityId: "asset-1" },

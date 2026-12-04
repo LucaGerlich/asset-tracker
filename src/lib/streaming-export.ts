@@ -1,33 +1,5 @@
 import type { ExportColumn } from "./export";
-
-const FORMULA_PREFIXES = ["=", "+", "-", "@"];
-
-/**
- * Sanitize a string for CSV to prevent formula injection in Excel/Sheets.
- */
-function sanitizeCsvCell(value: string): string {
-  const sanitized = value.replace(/\t/g, " ").replace(/\r/g, "");
-  if (FORMULA_PREFIXES.some((p) => sanitized.startsWith(p))) {
-    return "'" + sanitized;
-  }
-  return sanitized;
-}
-
-/**
- * Escape a value for CSV output.
- * Wraps in double quotes, escaping internal quotes by doubling them.
- * Sanitizes formula characters to prevent injection.
- */
-function escapeCsvValue(value: unknown): string {
-  if (value === null || value === undefined) return '""';
-  if (value instanceof Date) return `"${value.toISOString().split("T")[0]}"`;
-  if (typeof value === "object") {
-    const json = sanitizeCsvCell(JSON.stringify(value)).replace(/"/g, '""');
-    return `"${json}"`;
-  }
-  const str = sanitizeCsvCell(String(value)).replace(/"/g, '""');
-  return `"${str}"`;
-}
+import { csvField } from "./export-values";
 
 /**
  * Convert a single row to a CSV line.
@@ -36,7 +8,7 @@ function rowToCsvLine(
   row: Record<string, unknown>,
   columns: ExportColumn[],
 ): string {
-  return columns.map((col) => escapeCsvValue(row[col.key])).join(",");
+  return columns.map((col) => csvField(row[col.key])).join(",");
 }
 
 /**
@@ -81,7 +53,7 @@ export function createStreamingCsvExport(
     async start(controller) {
       try {
         const headerLine =
-          columns.map((c) => escapeCsvValue(c.header)).join(",") + "\n";
+          columns.map((c) => csvField(c.header)).join(",") + "\n";
         controller.enqueue(encoder.encode(headerLine));
 
         let offset = 0;

@@ -98,7 +98,12 @@ export async function GET(req: NextRequest) {
 
     // Paginated path
     const params = parsePaginationParams(searchParams);
-    const prismaArgs = buildPrismaArgs(params, ACCESSORY_SORT_FIELDS);
+    const prismaArgs = buildPrismaArgs(
+      params,
+      ACCESSORY_SORT_FIELDS,
+      "accessorieid",
+      { creation_date: "desc" },
+    );
 
     const where: Record<string, unknown> = scopeToOrganization({}, orgId);
 
@@ -115,11 +120,8 @@ export async function GET(req: NextRequest) {
 
       if (matchingIds && matchingIds.length > 0) {
         where.accessorieid = { in: matchingIds };
-      } else if (matchingIds) {
-        // tsvector returned no results — empty set
-        where.accessorieid = { in: [] };
       } else {
-        // Fallback to ILIKE if tsvector query failed (e.g. migration not applied yet)
+        // Fallback to ILIKE when tsvector found nothing or the query failed (e.g. migration not applied yet)
         where.OR = [
           { accessoriename: { contains: params.search, mode: "insensitive" } },
           { accessorietag: { contains: params.search, mode: "insensitive" } },

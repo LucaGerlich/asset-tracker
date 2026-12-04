@@ -258,10 +258,10 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
         { status: 409 },
       );
     }
-    logger.error("POST /api/procurement/orders/[id]/receive error", { error });
     if (error instanceof z.ZodError) {
       return NextResponse.json({ error: error.issues }, { status: 400 });
     }
+    logger.error("POST /api/procurement/orders/[id]/receive error", { error });
     return NextResponse.json(
       { error: "Failed to record goods receipt" },
       { status: 500 },
