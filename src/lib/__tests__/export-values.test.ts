@@ -16,9 +16,7 @@ describe("csvField", () => {
   });
 
   it("writes dates as ISO strings", () => {
-    expect(csvField(new Date("2026-03-04T10:20:30.000Z"))).toBe(
-      "2026-03-04T10:20:30.000Z",
-    );
+    expect(csvField(new Date("2026-03-04T10:20:30.000Z"))).toBe("2026-03-04");
   });
 
   it("quotes a value with a comma", () => {

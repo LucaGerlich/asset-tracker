@@ -13,12 +13,12 @@ function hasMeaningfulToString(value: object): boolean {
 }
 
 /**
- * Text of a value as it appears in an export. Dates become ISO strings,
+ * Text of a value as it appears in an export. Dates become ISO dates (YYYY-MM-DD),
  * Decimal-like values plain text, other objects JSON.
  */
 export function exportText(value: unknown): string {
   if (value === null || value === undefined) return "";
-  if (value instanceof Date) return value.toISOString();
+  if (value instanceof Date) return value.toISOString().split("T")[0];
   if (typeof value === "object") {
     return hasMeaningfulToString(value)
       ? value.toString()
