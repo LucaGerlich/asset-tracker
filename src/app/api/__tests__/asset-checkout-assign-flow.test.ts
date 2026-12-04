@@ -40,6 +40,8 @@ import prisma from "@/lib/prisma";
 import { requireApiAdmin, requirePermission } from "@/lib/api-auth";
 import { invalidateCacheByPrefix } from "@/lib/cache";
 import { triggerWebhook } from "@/lib/webhooks";
+import { createAuditLog } from "@/lib/audit-log";
+import { notifyIntegrations } from "@/lib/integrations/slack-teams";
 
 const mockPrisma = vi.mocked(prisma, true);
 
@@ -219,10 +221,56 @@ describe("POST /api/asset/checkout", () => {
     expect(body.id).toBe("co-0");
     expect(mockPrisma.assetCheckout.create).not.toHaveBeenCalled();
     expect(mockPrisma.userAssets.create).not.toHaveBeenCalled();
+    // Nothing happened, so nothing is audited, announced or notified.
+    expect(createAuditLog).not.toHaveBeenCalled();
+    expect(triggerWebhook).not.toHaveBeenCalled();
+    expect(notifyIntegrations).not.toHaveBeenCalled();
   });
 });
 
 describe("POST /api/asset/checkout/bulk", () => {
+  const postBulk = (assetIds: string[]) =>
+    bulkCheckout(
+      createMockRequest("/api/asset/checkout/bulk", {
+        method: "POST",
+        body: { assetIds, checkedOutToType: "user", checkedOutTo: USER },
+      }),
+    );
+
+  it("rejects more than 100 assets with 400", async () => {
+    const ids = Array.from({ length: 101 }, (_, i) => uuid(1000 + i));
+    const res = await postBulk(ids);
+    expect(res.status).toBe(400);
+    expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("runs the batch with an explicit transaction timeout", async () => {
+    mockPrisma.asset.findMany.mockResolvedValue([assetRow(ASSET_A)] as never);
+    await postBulk([ASSET_A]);
+    expect(mockPrisma.$transaction).toHaveBeenCalledWith(
+      expect.any(Function),
+      expect.objectContaining({ timeout: 20_000 }),
+    );
+  });
+
+  it("writes no audit entry or webhook when every asset is already held by the user", async () => {
+    mockPrisma.asset.findMany.mockResolvedValue([assetRow(ASSET_A)] as never);
+    mockPrisma.assetCheckout.findFirst.mockResolvedValue({
+      id: "co-0",
+      assetId: ASSET_A,
+      checkedOutTo: USER,
+    } as never);
+    mockPrisma.userAssets.findFirst.mockResolvedValue({
+      userassetsid: "ua-0",
+      userid: USER,
+    } as never);
+    const res = await postBulk([ASSET_A]);
+    expect(res.status).toBe(201);
+    expect(createAuditLog).not.toHaveBeenCalled();
+    expect(triggerWebhook).not.toHaveBeenCalled();
+    expect(notifyIntegrations).not.toHaveBeenCalled();
+  });
+
   it("refuses one asset and still checks out the others", async () => {
     mockPrisma.asset.findMany.mockResolvedValue([
       assetRow(ASSET_A),

@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { NextRequest } from "next/server";
 import {
@@ -116,6 +117,19 @@ describe("POST /api/procurement/requests/[id]/generate-po", () => {
       "This request has already been ordered or is no longer approved",
     );
     expect(mockPrisma.purchaseOrder.create).not.toHaveBeenCalled();
+  });
+
+  it("answers 409 instead of 500 when the serialization failure outlasts the retries", async () => {
+    mockPrisma.purchaseRequest.updateMany.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError("conflict", {
+        code: "P2034",
+        clientVersion: "test",
+      }),
+    );
+    const res = await generate();
+    expect(res.status).toBe(409);
+    // first run plus three retries
+    expect(mockPrisma.purchaseRequest.updateMany).toHaveBeenCalledTimes(4);
   });
 
   it("keeps the 404 for a missing request", async () => {
@@ -251,6 +265,45 @@ describe("POST /api/procurement/orders/[id]/receive", () => {
     expect(
       (await receiveBody([{ itemId: foreign, receivedQty: 1 }])).status,
     ).toBe(400);
+  });
+
+  it("updates the lines in id order and merges a line that appears twice", async () => {
+    await receiveBody([
+      { itemId: ITEM_B, receivedQty: 1 },
+      { itemId: ITEM_A, receivedQty: 1 },
+      { itemId: ITEM_B, receivedQty: 1 },
+    ]);
+
+    const calls = mockPrisma.purchaseRequestItem.updateMany.mock.calls.map(
+      (call) => call[0] as { where: { id: string }; data: unknown },
+    );
+    expect(calls.map((c) => c.where.id)).toEqual(
+      [ITEM_A, ITEM_B].sort((a, b) => a.localeCompare(b)),
+    );
+    const forB = calls.find((c) => c.where.id === ITEM_B);
+    expect(forB?.data).toEqual({ receivedQuantity: { increment: 2 } });
+  });
+
+  it.each([
+    [
+      "a serialization failure",
+      new Prisma.PrismaClientKnownRequestError("conflict", {
+        code: "P2034",
+        clientVersion: "test",
+      }),
+    ],
+    [
+      "a deadlock",
+      new Prisma.PrismaClientKnownRequestError("deadlock", {
+        code: "P2010",
+        clientVersion: "test",
+        meta: { code: "40P01" },
+      }),
+    ],
+  ])("answers 409 on %s", async (_name, error) => {
+    mockPrisma.purchaseRequestItem.updateMany.mockRejectedValue(error);
+    const res = await receiveBody([{ itemId: ITEM_A, receivedQty: 1 }]);
+    expect(res.status).toBe(409);
   });
 
   it("gives auto-created assets distinct tags even within the same millisecond", async () => {

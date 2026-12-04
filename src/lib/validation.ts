@@ -532,7 +532,10 @@ export const updateEulaTemplateSchema = createEulaTemplateSchema.partial();
 
 export const bulkCheckoutSchema = z
   .object({
-    assetIds: z.array(uuidField).min(1, "At least one asset is required"),
+    assetIds: z
+      .array(uuidField)
+      .min(1, "At least one asset is required")
+      .max(100, "At most 100 assets can be checked out at once"),
     checkedOutToType: z.enum(["user", "location", "asset"]).default("user"),
     checkedOutTo: optionalUuid,
     checkedOutToLocationId: optionalUuid,

@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import { logger } from "@/lib/logger";
 
 // ponytail: statuses are identified by name, not by a kind column. An
 // organisation that renames "Available" or "Active" loses the automatic status
@@ -55,5 +56,12 @@ export async function findStatusId(
     },
     select: { statustypeid: true },
   });
+  if (!status) {
+    // The caller carries on without the status change; tell the admin why.
+    logger.warn("Status not found, asset status left unchanged", {
+      organizationId,
+      statusName: name,
+    });
+  }
   return status?.statustypeid ?? null;
 }

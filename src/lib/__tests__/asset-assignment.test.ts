@@ -197,7 +197,7 @@ describe("checkOutAsset", () => {
         assetId: ASSET,
         status: "approved",
         startDate: { lt: expect.any(Date) },
-        endDate: { gte: expect.any(Date) },
+        endDate: { gt: expect.any(Date) },
         userId: { not: USER },
       },
       select: { id: true },

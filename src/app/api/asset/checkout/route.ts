@@ -189,37 +189,41 @@ export async function POST(req: Request) {
     await invalidateCacheByPrefix("assets_all").catch(() => {});
     await invalidateCacheByPrefix("user_assets_all").catch(() => {});
 
-    createAuditLog({
-      userId: user.id as string,
-      action: AUDIT_ACTIONS.CREATE,
-      entity: AUDIT_ENTITIES.ASSET,
-      entityId: assetId,
-      details: {
-        checkoutId: checkout.id,
-        checkedOutToType,
-        targetLabel,
-      },
-    }).catch(logCatchError("Audit log failed"));
+    // A repeated check-out to the same user changes nothing: no second audit
+    // entry, webhook or notification.
+    if (!outcome.idempotent) {
+      createAuditLog({
+        userId: user.id as string,
+        action: AUDIT_ACTIONS.CREATE,
+        entity: AUDIT_ENTITIES.ASSET,
+        entityId: assetId,
+        details: {
+          checkoutId: checkout.id,
+          checkedOutToType,
+          targetLabel,
+        },
+      }).catch(logCatchError("Audit log failed"));
 
-    triggerWebhook(
-      "asset.checked_out",
-      {
-        assetId,
+      triggerWebhook(
+        "asset.checked_out",
+        {
+          assetId,
+          assetName: asset.assetname,
+          checkoutId: checkout.id,
+          checkedOutToType,
+          targetLabel,
+        },
+        asset.organizationId,
+      ).catch(() => {});
+
+      // Slack/Teams notification
+      notifyIntegrations("asset.checked_out", {
         assetName: asset.assetname,
-        checkoutId: checkout.id,
+        assetTag: asset.assettag,
         checkedOutToType,
         targetLabel,
-      },
-      asset.organizationId,
-    ).catch(() => {});
-
-    // Slack/Teams notification
-    notifyIntegrations("asset.checked_out", {
-      assetName: asset.assetname,
-      assetTag: asset.assettag,
-      checkedOutToType,
-      targetLabel,
-    }).catch(logCatchError("Integration notification failed"));
+      }).catch(logCatchError("Integration notification failed"));
+    }
 
     return NextResponse.json(checkout, { status: 201 });
   } catch (error: unknown) {

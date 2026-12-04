@@ -23,6 +23,9 @@ import {
 } from "@/lib/asset-assignment";
 import { invalidateCacheByPrefix } from "@/lib/cache";
 
+// Each asset costs several queries; the default 5 s limit is too tight for 100.
+const BULK_TRANSACTION_OPTIONS = { timeout: 20_000, maxWait: 10_000 };
+
 // POST /api/asset/checkout/bulk
 // Body: { assetIds, checkedOutToType, checkedOutTo?, checkedOutToLocationId?, checkedOutToAssetId?, expectedReturn?, notes? }
 export async function POST(req: Request) {
@@ -114,6 +117,7 @@ export async function POST(req: Request) {
     // refusal is reported for that asset only and does not abort the batch.
     // Assets are processed in id order so concurrent batches lock rows in the
     // same order.
+    const idempotentAssetIds = new Set<string>();
     const refused: {
       assetId: string;
       code: CheckOutRefusal;
@@ -130,6 +134,7 @@ export async function POST(req: Request) {
     );
     const checkouts = await prisma.$transaction(async (tx) => {
       refused.length = 0;
+      idempotentAssetIds.clear();
       const created = [];
       for (const asset of ordered) {
         const outcome = await checkOutAsset(tx, {
@@ -148,10 +153,11 @@ export async function POST(req: Request) {
           });
         } else {
           created.push(outcome.checkout);
+          if (outcome.idempotent) idempotentAssetIds.add(asset.assetid);
         }
       }
       return created;
-    });
+    }, BULK_TRANSACTION_OPTIONS);
 
     const failed = [
       ...missingAssetIds.map((id: string) => ({
@@ -181,37 +187,42 @@ export async function POST(req: Request) {
       await invalidateCacheByPrefix("user_assets_all").catch(() => {});
     }
 
-    createAuditLog({
-      userId: user.id as string,
-      action: AUDIT_ACTIONS.CREATE,
-      entity: AUDIT_ENTITIES.ASSET,
-      entityId: null,
-      details: {
-        bulkCheckout: true,
-        assetCount: checkouts.length,
-        checkedOutToType,
-        targetLabel,
-        assetIds: checkouts.map((c) => c.assetId),
-      },
-    }).catch(logCatchError("Audit log failed"));
+    // A repeated check-out of an asset the user already holds changes nothing,
+    // so it writes no audit entry and sends no webhook or notification.
+    const fresh = checkouts.filter((c) => !idempotentAssetIds.has(c.assetId));
+    if (fresh.length > 0) {
+      createAuditLog({
+        userId: user.id as string,
+        action: AUDIT_ACTIONS.CREATE,
+        entity: AUDIT_ENTITIES.ASSET,
+        entityId: null,
+        details: {
+          bulkCheckout: true,
+          assetCount: fresh.length,
+          checkedOutToType,
+          targetLabel,
+          assetIds: fresh.map((c) => c.assetId),
+        },
+      }).catch(logCatchError("Audit log failed"));
 
-    triggerWebhook(
-      "asset.bulk_checked_out",
-      {
-        count: checkouts.length,
-        checkedOutToType,
-        targetLabel,
-        assetIds: checkouts.map((c) => c.assetId),
-      },
-      orgId,
-    ).catch(() => {});
+      triggerWebhook(
+        "asset.bulk_checked_out",
+        {
+          count: fresh.length,
+          checkedOutToType,
+          targetLabel,
+          assetIds: fresh.map((c) => c.assetId),
+        },
+        orgId,
+      ).catch(() => {});
 
-    // Slack/Teams notification
-    notifyIntegrations("asset.bulk_checked_out", {
-      count: checkouts.length,
-      targetLabel,
-      checkedOutToType,
-    }).catch(logCatchError("Integration notification failed"));
+      // Slack/Teams notification
+      notifyIntegrations("asset.bulk_checked_out", {
+        count: fresh.length,
+        targetLabel,
+        checkedOutToType,
+      }).catch(logCatchError("Integration notification failed"));
+    }
 
     return NextResponse.json({ success: checkouts, failed }, { status: 201 });
   } catch (error: unknown) {

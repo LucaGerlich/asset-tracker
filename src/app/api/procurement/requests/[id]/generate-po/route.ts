@@ -15,6 +15,7 @@ import {
 } from "@/lib/organization-context";
 import { generatePONumber } from "@/lib/po-number";
 import { logger } from "@/lib/logger";
+import { isTransactionConflict } from "@/lib/db-errors";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -136,8 +137,9 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
         break;
       } catch (err) {
         const retryable =
-          err instanceof Prisma.PrismaClientKnownRequestError &&
-          (err.code === "P2002" || err.code === "P2034");
+          (err instanceof Prisma.PrismaClientKnownRequestError &&
+            err.code === "P2002") ||
+          isTransactionConflict(err);
         if (retryable && attempt < 3) {
           continue;
         }
@@ -169,6 +171,12 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       return NextResponse.json(
         { error: error.message },
         { status: error.statusCode },
+      );
+    }
+    if (isTransactionConflict(error)) {
+      return NextResponse.json(
+        { error: "Another order is being generated, please retry" },
+        { status: 409 },
       );
     }
     logger.error("POST /api/procurement/requests/[id]/generate-po error", {

@@ -144,7 +144,7 @@ export async function checkOutAsset(
       assetId,
       status: "approved",
       startDate: { lt: end },
-      endDate: { gte: start },
+      endDate: { gt: start },
       ...(targetUserId ? { userId: { not: targetUserId } } : {}),
     },
     select: { id: true },

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import type { Prisma } from "@prisma/client";
+import { logger } from "@/lib/logger";
 import {
   BLOCKING_STATUSES,
   DISPOSAL_STATUSES,
@@ -7,6 +8,8 @@ import {
   findStatusId,
   isBlockingStatus,
 } from "@/lib/asset-status";
+
+vi.mock("@/lib/logger");
 
 describe("isBlockingStatus", () => {
   it.each(BLOCKING_STATUSES)("blocks %s", (name) => {
@@ -57,5 +60,17 @@ describe("findStatusId", () => {
   it("returns null when the organisation has no such status", async () => {
     const { tx } = makeTx(null);
     await expect(findStatusId(tx, "org-1", "Active")).resolves.toBeNull();
+  });
+
+  it("warns with the organisation and the missing name", async () => {
+    const { tx } = makeTx(null);
+    await findStatusId(tx, "org-1", "Active");
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({
+        organizationId: "org-1",
+        statusName: "Active",
+      }),
+    );
   });
 });

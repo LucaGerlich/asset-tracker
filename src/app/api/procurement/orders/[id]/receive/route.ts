@@ -13,6 +13,7 @@ import {
   scopeToOrganization,
 } from "@/lib/organization-context";
 import { logger } from "@/lib/logger";
+import { isTransactionConflict } from "@/lib/db-errors";
 import { z } from "zod";
 import { randomUUID } from "node:crypto";
 import { receiveGoodsSchema } from "@/lib/procurement-receipt";
@@ -52,6 +53,20 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
 
     const body = await req.json();
     const validated = receiveGoodsSchema.parse(body);
+
+    // One total per item, updated in id order: two receipts that touch the
+    // same lines always lock the rows in the same order, so they cannot
+    // deadlock, and a line that appears twice is checked once with its sum.
+    const receivedByItem = new Map<string, number>();
+    for (const item of validated.items) {
+      receivedByItem.set(
+        item.itemId,
+        (receivedByItem.get(item.itemId) ?? 0) + item.receivedQty,
+      );
+    }
+    const orderedTotals = [...receivedByItem.entries()].sort(([a], [b]) =>
+      a.localeCompare(b),
+    );
 
     const result = await prisma.$transaction(async (tx) => {
       // Everything below is read inside the transaction so a concurrent
@@ -96,18 +111,16 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       // Raise each line only while it stays within the ordered quantity. The
       // condition is evaluated by the database on the current row, so two
       // concurrent receipts cannot both pass.
-      for (const receiveItem of validated.items) {
-        const line = requestItems.find(
-          (item) => item.id === receiveItem.itemId,
-        );
+      for (const [itemId, receivedQty] of orderedTotals) {
+        const line = requestItems.find((item) => item.id === itemId);
         if (!line) continue;
         const raised = await tx.purchaseRequestItem.updateMany({
           where: {
             id: line.id,
             purchaseRequestId: line.purchaseRequestId,
-            receivedQuantity: { lte: line.quantity - receiveItem.receivedQty },
+            receivedQuantity: { lte: line.quantity - receivedQty },
           },
-          data: { receivedQuantity: { increment: receiveItem.receivedQty } },
+          data: { receivedQuantity: { increment: receivedQty } },
         });
         if (raised.count !== 1) {
           throw new AppError(
@@ -237,6 +250,12 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       return NextResponse.json(
         { error: error.message },
         { status: error.statusCode },
+      );
+    }
+    if (isTransactionConflict(error)) {
+      return NextResponse.json(
+        { error: "Another receipt is in progress, please retry" },
+        { status: 409 },
       );
     }
     logger.error("POST /api/procurement/orders/[id]/receive error", { error });
