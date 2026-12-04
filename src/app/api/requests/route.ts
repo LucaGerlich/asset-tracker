@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import { Prisma, PrismaClient } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import {
   requireApiAuth,
   requireNotDemoMode,
@@ -14,17 +14,24 @@ import {
   createItemRequestSchema,
   updateItemRequestSchema,
 } from "@/lib/validation";
+import type { Permission } from "@/lib/rbac";
 import { createAuditLog, AUDIT_ACTIONS } from "@/lib/audit-log";
 import { logger, logCatchError } from "@/lib/logger";
-import { invalidateCacheByPrefix } from "@/lib/cache";
 import {
   getOrganizationContext,
   verifyEntityOrgOwnership,
 } from "@/lib/organization-context";
-
-// Transaction client type — works with both the full PrismaClient and the
-// transaction-scoped client that Prisma passes into $transaction callbacks.
-type TxClient = Parameters<Parameters<PrismaClient["$transaction"]>[0]>[0];
+import {
+  assertCanBeRequested,
+  handOutItem,
+  invalidateItemCaches,
+  isRequestRefusal,
+  lockRequestedItem,
+  markAssetPending,
+  refuse,
+  releaseAssetPending,
+  takeBackItem,
+} from "@/lib/request-items";
 
 export const dynamic = "force-dynamic";
 
@@ -35,27 +42,42 @@ export const dynamic = "force-dynamic";
  */
 const REQUEST_TRANSITIONS: Record<string, readonly string[]> = {
   pending: ["approved", "rejected", "cancelled"],
-  approved: ["returned"],
+  approved: ["returned"], // return_pending is only set by POST (requester)
+  // Cancelling a return request puts the row back to approved: the requester
+  // still holds the item.
   return_pending: ["returned", "cancelled"],
 };
 
-/** Cached list (src/lib/data.ts) that an approval or return of each entity type changes. */
-const REQUEST_ENTITY_CACHE_KEYS: Record<string, string> = {
-  asset: "user_assets_all",
-  accessory: "user_accessoires_all",
-  consumable: "consumables_all",
+/**
+ * Permission that hands out an item of each type, on top of the approval
+ * permission. Accessories and consumables have no assign permission, so their
+ * edit permission stands in for it.
+ */
+const HAND_OUT_PERMISSIONS: Record<string, Permission> = {
+  asset: "asset:assign",
+  licence: "license:assign",
+  accessory: "accessory:edit",
+  consumable: "consumable:edit",
 };
 
 /** Thrown inside the PUT transaction when another writer changed the status. */
 const STATUS_CONFLICT = "REQUEST_STATUS_CONFLICT";
 
-/** Thrown inside the PUT transaction when a consumable has too little stock. */
-const INSUFFICIENT_STOCK = "REQUEST_INSUFFICIENT_STOCK";
-
 /** True for the Prisma error raised when a Serializable transaction is aborted. */
 const isSerializationFailure = (error: unknown): boolean =>
   error instanceof Prisma.PrismaClientKnownRequestError &&
   error.code === "P2034";
+
+/** True for a unique-index violation (a second open request or a second holder). */
+const isUniqueViolation = (error: unknown): boolean =>
+  error instanceof Prisma.PrismaClientKnownRequestError &&
+  error.code === "P2002";
+
+const DUPLICATE_ACTIVE_MESSAGE =
+  "You already have an active request for this item";
+
+const UNIQUE_CONFLICT_MESSAGE =
+  "This item already has an open request from you or is held by someone else";
 
 export async function GET(req: NextRequest) {
   try {
@@ -79,8 +101,12 @@ export async function GET(req: NextRequest) {
       where.status = status;
     }
 
-    // Non-admins only see their own requests
-    if (!user.isAdmin || mine === "true") {
+    // Only people who may decide on requests see everybody's
+    const canApprove = await hasEffectivePermission(
+      user,
+      "reservation:approve",
+    );
+    if (!canApprove || mine === "true") {
       where.userId = user.id;
     }
 
@@ -236,13 +262,55 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Entity not found" }, { status: 404 });
     }
 
-    // Atomic duplicate check + create inside a serializable transaction
-    // to prevent the TOCTOU race where two concurrent POSTs both pass the
-    // duplicate check and insert two rows.
+    const organizationId = orgId ?? null;
     let request;
     try {
-      request = await prisma.$transaction(
-        async (tx) => {
+      if (initialStatus === "return_pending") {
+        // The requester asks to give the item back: their own approved row
+        // moves on, no second row is created.
+        const moved = await prisma.itemRequest.updateMany({
+          where: {
+            entityType,
+            entityId,
+            userId: user.id,
+            status: "approved",
+          },
+          data: { status: "return_pending", updatedAt: new Date() },
+        });
+        if (moved.count === 0) {
+          const open = await prisma.itemRequest.findFirst({
+            where: {
+              entityType,
+              entityId,
+              userId: user.id,
+              status: { notIn: ["returned", "rejected", "cancelled"] },
+            },
+            select: { status: true },
+          });
+          return NextResponse.json(
+            {
+              error:
+                open?.status === "return_pending"
+                  ? "You already asked to return this item"
+                  : "You have no approved request for this item",
+            },
+            { status: 409 },
+          );
+        }
+        request = await prisma.itemRequest.findFirst({
+          where: {
+            entityType,
+            entityId,
+            userId: user.id,
+            status: "return_pending",
+          },
+        });
+      } else {
+        // The row lock serialises concurrent requests for the same item; the
+        // unique indexes are the backstop.
+        request = await prisma.$transaction(async (tx) => {
+          await lockRequestedItem(tx, entityType, entityId, organizationId);
+
           const existingRequest = await tx.itemRequest.findFirst({
             where: {
               entityType,
@@ -251,25 +319,22 @@ export async function POST(req: NextRequest) {
               status: { notIn: ["returned", "rejected", "cancelled"] },
             },
           });
+          if (existingRequest) throw refuse(409, DUPLICATE_ACTIVE_MESSAGE);
 
-          if (initialStatus === "return_pending") {
-            // Return requests are only valid if user has an approved request
-            if (existingRequest && existingRequest.status !== "approved") {
-              throw new Error("DUPLICATE_PENDING");
-            }
-          } else {
-            // Regular requests blocked if any active record exists
-            if (existingRequest) {
-              throw new Error("DUPLICATE_ACTIVE");
-            }
-          }
+          await assertCanBeRequested(
+            tx,
+            entityType,
+            entityId,
+            organizationId,
+            quantity || 1,
+          );
 
           const created = await tx.itemRequest.create({
             data: {
               entityType,
               entityId,
               userId: user.id,
-              status: initialStatus,
+              status: "pending",
               startDate: startDate ? new Date(startDate) : null,
               endDate: endDate ? new Date(endDate) : null,
               notes: notes || null,
@@ -278,47 +343,27 @@ export async function POST(req: NextRequest) {
             },
           });
 
-          // Set item status to "Pending" while request is being reviewed
-          if (initialStatus === "pending" && entityType === "asset") {
-            // The status must belong to the entity's organization: a lookup by
-            // name alone could pick another tenant's "Pending".
-            const pendingStatus = await tx.statusType.findFirst({
-              where: {
-                statustypename: { equals: "Pending", mode: "insensitive" },
-                organizationId: orgId ?? null,
-              },
-            });
-            if (pendingStatus) {
-              await tx.asset.update({
-                where: { assetid: entityId },
-                data: {
-                  statustypeid: pendingStatus.statustypeid,
-                  change_date: new Date(),
-                },
-              });
-            }
+          if (entityType === "asset") {
+            await markAssetPending(tx, entityId, organizationId);
           }
 
           return created;
-        },
-        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
-      );
-    } catch (error) {
-      if (error instanceof Error) {
-        if (error.message === "DUPLICATE_PENDING") {
-          return NextResponse.json(
-            { error: "You already have a pending request for this item" },
-            { status: 409 },
-          );
-        }
-        if (error.message === "DUPLICATE_ACTIVE") {
-          return NextResponse.json(
-            { error: "You already have an active request for this item" },
-            { status: 409 },
-          );
-        }
+        });
       }
-      // A concurrent request aborted this Serializable transaction.
+    } catch (error) {
+      if (isRequestRefusal(error)) {
+        return NextResponse.json(
+          { error: error.message },
+          { status: error.status },
+        );
+      }
+      if (isUniqueViolation(error)) {
+        return NextResponse.json(
+          { error: UNIQUE_CONFLICT_MESSAGE },
+          { status: 409 },
+        );
+      }
+      // A concurrent request aborted this transaction.
       if (isSerializationFailure(error)) {
         return NextResponse.json(
           { error: "Request conflict, please retry" },
@@ -327,6 +372,9 @@ export async function POST(req: NextRequest) {
       }
       throw error;
     }
+
+    // A pending request can change the asset status.
+    if (initialStatus === "pending") await invalidateItemCaches(entityType);
 
     // Audit log
     const entityName = await getEntityName(entityType, entityId);
@@ -368,7 +416,9 @@ export async function POST(req: NextRequest) {
       // notification failures shouldn't block the request
     }
 
-    return NextResponse.json(request, { status: 201 });
+    return NextResponse.json(request, {
+      status: initialStatus === "return_pending" ? 200 : 201,
+    });
   } catch (error) {
     const denied = apiErrorResponse(error);
     if (denied) return denied;
@@ -431,25 +481,44 @@ export async function PUT(req: NextRequest) {
       );
     }
 
-    // Only admins can approve/reject/confirm returns
+    // Deciding needs the approve permission (admins and Asset Managers)
+    const canApprove = await hasEffectivePermission(
+      user,
+      "reservation:approve",
+    );
     if (
       (status === "approved" ||
         status === "rejected" ||
         status === "returned") &&
-      !user.isAdmin
+      !canApprove
     ) {
       return NextResponse.json(
-        { error: "Only admins can approve, reject, or confirm returns" },
+        {
+          error:
+            "You need the reservation approval permission to approve, reject, or confirm returns",
+        },
         { status: 403 },
       );
     }
 
+    // Handing an item out also needs that item type's own permission.
+    if (status === "approved") {
+      const handOutPermission = HAND_OUT_PERMISSIONS[existing.entityType];
+      if (
+        !handOutPermission ||
+        !(await hasEffectivePermission(user, handOutPermission))
+      ) {
+        return NextResponse.json(
+          {
+            error: "You do not have the permission to hand out this item type",
+          },
+          { status: 403 },
+        );
+      }
+    }
+
     // Only requester can cancel (or admin)
-    if (
-      status === "cancelled" &&
-      existing.userId !== user.id &&
-      !user.isAdmin
-    ) {
+    if (status === "cancelled" && existing.userId !== user.id && !canApprove) {
       return NextResponse.json(
         { error: "You can only cancel your own requests" },
         { status: 403 },
@@ -467,9 +536,22 @@ export async function PUT(req: NextRequest) {
       );
     }
 
+    const organizationId = orgId ?? null;
+    const storedStatus =
+      existing.status === "return_pending" && status === "cancelled"
+        ? "approved"
+        : status;
     await prisma.$transaction(async (tx) => {
+      // Decisions on one item run one after the other.
+      await lockRequestedItem(
+        tx,
+        existing.entityType,
+        existing.entityId,
+        organizationId,
+      );
+
       const updateData: Record<string, unknown> = {
-        status,
+        status: storedStatus,
         updatedAt: new Date(),
       };
 
@@ -492,50 +574,35 @@ export async function PUT(req: NextRequest) {
       });
       if (moved.count !== 1) throw new Error(STATUS_CONFLICT);
 
-      // On reject/cancel, revert asset status to "Available"
+      // On reject/cancel, an asset that only waited for this request is freed
       if (
         (status === "rejected" || status === "cancelled") &&
         existing.entityType === "asset" &&
         existing.status === "pending"
       ) {
-        const available = await tx.statusType.findFirst({
-          where: {
-            statustypename: { equals: "Available", mode: "insensitive" },
-            organizationId: orgId ?? null,
-          },
-        });
-        if (available) {
-          await tx.asset.update({
-            where: { assetid: existing.entityId },
-            data: {
-              statustypeid: available.statustypeid,
-              change_date: new Date(),
-            },
-          });
-        }
+        await releaseAssetPending(tx, existing.entityId, organizationId);
       }
 
-      // On return, unassign the item
+      // On return, take the item back
       if (status === "returned") {
-        await unassignItem(
-          tx,
-          existing.entityType,
-          existing.entityId,
-          existing.userId,
-          orgId ?? null,
-        );
+        await takeBackItem(tx, {
+          entityType: existing.entityType,
+          entityId: existing.entityId,
+          userId: existing.userId,
+          organizationId,
+        });
       }
 
-      // On approval, auto-assign the item
+      // On approval, hand the item to the requester
       if (status === "approved") {
-        await autoAssignItem(
-          tx,
-          existing.entityType,
-          existing.entityId,
-          existing.userId,
-          existing.quantity,
-          orgId ?? null,
-        );
+        await handOutItem(tx, {
+          entityType: existing.entityType,
+          entityId: existing.entityId,
+          userId: existing.userId,
+          quantity: existing.quantity,
+          organizationId,
+          actorId: user.id,
+        });
       }
 
       // Clean up old terminal records (keep recent ones so user sees the outcome)
@@ -553,10 +620,7 @@ export async function PUT(req: NextRequest) {
 
     // The decision changes who holds the item (or its stock): bust the cached
     // list of the entity type that was assigned, returned or decremented.
-    const staleKey = REQUEST_ENTITY_CACHE_KEYS[existing.entityType];
-    if (staleKey) {
-      await invalidateCacheByPrefix(staleKey).catch(() => {});
-    }
+    await invalidateItemCaches(existing.entityType);
 
     // Audit log for status change
     const actionMap: Record<string, string> = {
@@ -577,7 +641,7 @@ export async function PUT(req: NextRequest) {
       details: {
         entityName,
         previousStatus: existing.status,
-        newStatus: status,
+        newStatus: storedStatus,
         notes: notes || null,
       },
     }).catch(logCatchError("Audit log failed"));
@@ -597,8 +661,8 @@ export async function PUT(req: NextRequest) {
             userId: requester.userid,
             type: "request_decision",
             recipient: requester.email || "",
-            subject: `Request ${status}`,
-            body: `Your request for ${reqEntityName} has been ${status}`,
+            subject: `Request ${storedStatus}`,
+            body: `Your request for ${reqEntityName} has been ${storedStatus}`,
             status: "pending",
           },
         });
@@ -607,7 +671,7 @@ export async function PUT(req: NextRequest) {
       // notification failures shouldn't block
     }
 
-    return NextResponse.json({ success: true, status });
+    return NextResponse.json({ success: true, status: storedStatus });
   } catch (error) {
     const denied = apiErrorResponse(error);
     if (denied) return denied;
@@ -620,9 +684,15 @@ export async function PUT(req: NextRequest) {
         { status: 409 },
       );
     }
-    if (error instanceof Error && error.message === INSUFFICIENT_STOCK) {
+    if (isRequestRefusal(error)) {
       return NextResponse.json(
-        { error: "Not enough stock to approve this request" },
+        { error: error.message },
+        { status: error.status },
+      );
+    }
+    if (isUniqueViolation(error)) {
+      return NextResponse.json(
+        { error: UNIQUE_CONFLICT_MESSAGE },
         { status: 409 },
       );
     }
@@ -674,151 +744,4 @@ async function getEntityName(
     /* DB lookup failure falls back to "Unknown" */
   }
   return "Unknown";
-}
-
-/**
- * Idempotent auto-assignment of an item to a user.
- * Uses upsert / existence checks so calling this multiple times for the same
- * entity+user combination is a safe no-op.
- */
-async function autoAssignItem(
-  tx: TxClient,
-  entityType: string,
-  entityId: string,
-  userId: string,
-  quantity: number,
-  organizationId: string | null,
-): Promise<void> {
-  switch (entityType) {
-    case "asset": {
-      const existingAssignment = await tx.userAssets.findFirst({
-        where: { assetid: entityId, userid: userId },
-      });
-
-      if (!existingAssignment) {
-        await tx.userAssets.deleteMany({
-          where: { assetid: entityId },
-        });
-        await tx.userAssets.create({
-          data: {
-            assetid: entityId,
-            userid: userId,
-            creation_date: new Date(),
-          },
-        });
-      }
-
-      // Always ensure the asset status is "Active"
-      const active = await tx.statusType.findFirst({
-        where: {
-          statustypename: { equals: "Active", mode: "insensitive" },
-          organizationId,
-        },
-      });
-      if (active) {
-        await tx.asset.update({
-          where: { assetid: entityId },
-          data: {
-            statustypeid: active.statustypeid,
-            change_date: new Date(),
-          },
-        });
-      }
-      break;
-    }
-    case "accessory": {
-      const existingAccessory = await tx.userAccessoires.findFirst({
-        where: { accessorieid: entityId, userid: userId },
-      });
-      if (!existingAccessory) {
-        await tx.userAccessoires.create({
-          data: {
-            accessorieid: entityId,
-            userid: userId,
-            creation_date: new Date(),
-          },
-        });
-      }
-      break;
-    }
-    case "consumable": {
-      // The stock guard lives in the WHERE clause so the check and the
-      // decrement are one atomic statement: concurrent approvals cannot
-      // both pass a stale read and drive the quantity negative.
-      const reserved = await tx.consumable.updateMany({
-        where: { consumableid: entityId, quantity: { gte: quantity } },
-        data: { quantity: { decrement: quantity } },
-      });
-      if (reserved.count === 0) {
-        throw new Error(INSUFFICIENT_STOCK);
-      }
-      await tx.consumable_checkouts.create({
-        data: { consumableId: entityId, userId, quantity },
-      });
-      break;
-    }
-    case "licence": {
-      await tx.licence.update({
-        where: { licenceid: entityId },
-        data: { licenceduserid: userId },
-      });
-      break;
-    }
-  }
-}
-
-/**
- * Idempotent un-assignment of an item from a user.
- * If the item is already unassigned, this is a no-op (deleteMany returns 0,
- * and licence update sets null on an already-null field).
- */
-async function unassignItem(
-  tx: TxClient,
-  entityType: string,
-  entityId: string,
-  userId: string,
-  organizationId: string | null,
-): Promise<void> {
-  switch (entityType) {
-    case "asset": {
-      // deleteMany is inherently idempotent — returns count 0 if nothing to delete
-      await tx.userAssets.deleteMany({
-        where: { assetid: entityId, userid: userId },
-      });
-      const available = await tx.statusType.findFirst({
-        where: {
-          statustypename: { equals: "Available", mode: "insensitive" },
-          organizationId,
-        },
-      });
-      if (available) {
-        await tx.asset.update({
-          where: { assetid: entityId },
-          data: {
-            statustypeid: available.statustypeid,
-            change_date: new Date(),
-          },
-        });
-      }
-      break;
-    }
-    case "accessory": {
-      // deleteMany is inherently idempotent
-      await tx.userAccessoires.deleteMany({
-        where: { accessorieid: entityId, userid: userId },
-      });
-      break;
-    }
-    case "consumable": {
-      // Consumables are consumed, no return — intentional no-op
-      break;
-    }
-    case "licence": {
-      await tx.licence.update({
-        where: { licenceid: entityId },
-        data: { licenceduserid: null },
-      });
-      break;
-    }
-  }
 }

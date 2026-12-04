@@ -353,7 +353,7 @@ test.describe("API GET Endpoints", () => {
     "/api/maintenance",
     "/api/audits",
     "/api/approvals",
-    "/api/reservations",
+    "/api/asset/reservations",
     // Admin
     "/api/admin/workflows",
     "/api/admin/custom-fields",

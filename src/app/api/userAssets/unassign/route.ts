@@ -8,6 +8,7 @@ import {
 import { apiErrorResponse } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import { invalidateCacheByPrefix } from "@/lib/cache";
+import { checkInAsset } from "@/lib/asset-assignment";
 
 export async function DELETE(req: NextRequest) {
   try {
@@ -40,35 +41,14 @@ export async function DELETE(req: NextRequest) {
       });
     }
 
-    // Resolve the "Available" status id (case-insensitive), scoped to the org.
-    const availableStatus = await prisma.statusType.findFirst({
-      where: {
-        statustypename: { equals: "Available", mode: "insensitive" },
-        organizationId: orgId,
-      },
-    });
-    if (!availableStatus) {
-      return new Response(
-        JSON.stringify({ error: "Status 'Available' not found in statusType" }),
-        { status: 500 },
-      );
+    const outcome = await prisma.$transaction((tx) =>
+      checkInAsset(tx, { assetId, organizationId: orgId, userId }),
+    );
+    if (outcome.ok === false) {
+      return new Response(JSON.stringify({ error: outcome.message }), {
+        status: 404,
+      });
     }
-
-    const deletedAsset = await prisma.$transaction(async (tx) => {
-      const deleted = await tx.userAssets.deleteMany({
-        where: {
-          assetid: assetId,
-          userid: userId,
-        },
-      });
-
-      await tx.asset.update({
-        where: { assetid: assetId },
-        data: { statustypeid: availableStatus.statustypeid },
-      });
-
-      return deleted;
-    });
 
     await invalidateCacheByPrefix("user_assets_all").catch(() => {});
     // The asset's status changed too; assets_all caches the asset rows.
@@ -77,7 +57,7 @@ export async function DELETE(req: NextRequest) {
     return new Response(
       JSON.stringify({
         message: "Asset unassigned successfully",
-        asset: deletedAsset,
+        asset: { count: outcome.removedAssignments },
       }),
       {
         status: 200,
