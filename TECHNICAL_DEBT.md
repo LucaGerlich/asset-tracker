@@ -954,6 +954,12 @@ planned upgrade (`better-auth` 1.7 is item 91, `maplibre-gl` 6 is item 92):
      seats. Reactivation is already checked inside a Serializable transaction. Fix:
      count and create in one Serializable transaction.
 
+122. **Revoked sessions stay valid for up to 60 seconds (low):** BetterAuth's cookie cache
+     (`session.cookieCache`, 60 s in `src/lib/auth-server.ts`) keeps a session that "sign out
+     other sessions" deleted usable until the cache expires. Deactivated users are refused at
+     once, because every request checks `isActive`. Fix if needed: shorter cache or a revocation
+     check on sensitive routes.
+
 ## Repository loose ends (2026-09-07)
 
 - **GitHub issue #86** (quick start fails with P1014 on the baseline migration):
