@@ -124,7 +124,10 @@ export async function GET(req: NextRequest) {
 
     // Paginated path
     const params = parsePaginationParams(searchParams);
-    const prismaArgs = buildPrismaArgs(params, USER_SORT_FIELDS, "userid");
+    const prismaArgs = buildPrismaArgs(params, USER_SORT_FIELDS, "userid", [
+      { lastname: "asc" },
+      { firstname: "asc" },
+    ]);
 
     const baseWhere: Record<string, unknown> = scopeToOrganization({}, orgId);
 

@@ -1,5 +1,5 @@
 import ExcelJS from "exceljs";
-import { csvField, exportText } from "@/lib/export-values";
+import { csvField, exportText, isDecimalLike } from "@/lib/export-values";
 
 /**
  * Column definition for export.
@@ -18,6 +18,13 @@ export type ExportFormat = "csv" | "xlsx";
 
 function formatCellValue(value: unknown): string | number | boolean | null {
   if (value === null || value === undefined) return "";
+  // Decimal values become numeric cells so spreadsheets can sum and format
+  // them; a value that does not fit a double stays text.
+  if (isDecimalLike(value)) {
+    const text = exportText(value);
+    const numeric = Number(text);
+    return Number.isFinite(numeric) ? numeric : text;
+  }
   if (typeof value === "object") return exportText(value);
   return value as string | number | boolean;
 }

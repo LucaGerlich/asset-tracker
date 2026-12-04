@@ -16,6 +16,21 @@ export interface PaginatedResponse<T> {
   truncated?: boolean;
 }
 
+/** Longest search text and word count that reach a query. */
+export const SEARCH_MAX_LENGTH = 200;
+export const SEARCH_MAX_WORDS = 10;
+
+/**
+ * Cap the search text before any query is built from it: at most
+ * SEARCH_MAX_LENGTH characters and SEARCH_MAX_WORDS words.
+ */
+export function capSearch(raw: string | null | undefined): string | undefined {
+  if (!raw) return undefined;
+  const words = raw.slice(0, SEARCH_MAX_LENGTH).trim().split(/\s+/);
+  const capped = words.slice(0, SEARCH_MAX_WORDS).join(" ");
+  return capped.length > 0 ? capped : undefined;
+}
+
 /**
  * Parse pagination-related query parameters from a URLSearchParams object.
  * Defaults: page=1, pageSize=25, sortOrder="asc".
@@ -36,7 +51,7 @@ export function parsePaginationParams(
   const rawSortOrder = searchParams.get("sortOrder");
   const sortOrder: "asc" | "desc" = rawSortOrder === "desc" ? "desc" : "asc";
 
-  const search = searchParams.get("search") ?? undefined;
+  const search = capSearch(searchParams.get("search"));
 
   return { page, pageSize, sortBy, sortOrder, search };
 }
@@ -71,7 +86,7 @@ export function buildPrismaArgs(
   params: PaginationParams,
   allowedSortFields: string[],
   idField: string,
-  defaultOrder?: OrderByEntry,
+  defaultOrder?: OrderByEntry | OrderByEntry[],
 ): { skip: number; take: number; orderBy: OrderByEntry[] } {
   const skip = (params.page - 1) * params.pageSize;
   const take = params.pageSize;

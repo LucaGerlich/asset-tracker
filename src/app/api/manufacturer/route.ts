@@ -50,6 +50,7 @@ export async function GET(req: NextRequest) {
       params,
       MANUFACTURER_SORT_FIELDS,
       "manufacturerid",
+      { manufacturername: "asc" },
     );
 
     const where: Record<string, unknown> = { organizationId: orgId ?? null };

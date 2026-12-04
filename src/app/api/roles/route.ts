@@ -58,7 +58,10 @@ export async function GET(req: NextRequest) {
 
     // Paginated path
     const params = parsePaginationParams(searchParams);
-    const prismaArgs = buildPrismaArgs(params, ROLE_SORT_FIELDS, "id");
+    const prismaArgs = buildPrismaArgs(params, ROLE_SORT_FIELDS, "id", [
+      { isSystem: "desc" },
+      { name: "asc" },
+    ]);
 
     // Search filter
     if (params.search) {

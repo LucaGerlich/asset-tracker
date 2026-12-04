@@ -31,7 +31,9 @@ export async function GET(req: Request) {
       params.sortOrder = "desc";
     }
 
-    const prismaArgs = buildPrismaArgs(params, AUDIT_LOG_SORT_FIELDS, "id");
+    const prismaArgs = buildPrismaArgs(params, AUDIT_LOG_SORT_FIELDS, "id", {
+      createdAt: "desc",
+    });
 
     // A caller without an organization owns no audit logs. Never drop the
     // filter: it would list every organization's trail.

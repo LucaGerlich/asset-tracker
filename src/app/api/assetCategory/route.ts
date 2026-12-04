@@ -51,6 +51,7 @@ export async function GET(req: NextRequest) {
       params,
       ASSET_CATEGORY_SORT_FIELDS,
       "assetcategorytypeid",
+      { assetcategorytypename: "asc" },
     );
 
     const where: Record<string, unknown> = { organizationId: orgId ?? null };

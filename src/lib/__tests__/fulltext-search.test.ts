@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 vi.mock("@/lib/prisma");
+const { warn } = vi.hoisted(() => ({ warn: vi.fn() }));
+vi.mock("@/lib/logger", () => ({ logger: { warn } }));
 
 import prisma from "@/lib/prisma";
 import {
@@ -88,9 +90,25 @@ describe("searchIdsByFullText", () => {
     mockPrisma.$queryRawUnsafe.mockRejectedValue(new Error("no such column"));
     expect(await searchIdsByFullText("user", "org-1", "bob")).toBeNull();
   });
+
+  it("logs the failure at warn level before falling back", async () => {
+    mockPrisma.$queryRawUnsafe.mockRejectedValue(new Error("no such column"));
+    await searchIdsByFullText("user", "org-1", "bob");
+    expect(warn).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ table: "user", error: "no such column" }),
+    );
+  });
 });
 
 describe("buildPrefixTsQuery", () => {
+  it("caps the number of words and the text length", () => {
+    const many = Array.from({ length: 50 }, (_, i) => `w${i}`).join(" ");
+    expect(buildPrefixTsQuery(many)?.split(" & ")).toHaveLength(10);
+    const long = "a".repeat(5000);
+    expect(buildPrefixTsQuery(long)).toBe(`${"a".repeat(200)}:*`);
+  });
+
   it("turns a tag into prefix terms and keeps the hyphen", () => {
     expect(buildPrefixTsQuery("LAP-00")).toBe("LAP-00:*");
     expect(buildPrefixTsQuery("lap")).toBe("lap:*");

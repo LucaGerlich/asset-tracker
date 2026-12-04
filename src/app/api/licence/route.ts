@@ -86,6 +86,7 @@ export async function GET(req: NextRequest) {
       params,
       LICENCE_SORT_FIELDS,
       "licenceid",
+      { creation_date: "desc" },
     );
 
     const where: Record<string, unknown> = scopeToOrganization({}, orgId);

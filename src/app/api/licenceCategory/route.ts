@@ -51,6 +51,7 @@ export async function GET(req: NextRequest) {
       params,
       LICENCE_CATEGORY_SORT_FIELDS,
       "licencecategorytypeid",
+      { licencecategorytypename: "asc" },
     );
 
     const where: Record<string, unknown> = { organizationId: orgId ?? null };

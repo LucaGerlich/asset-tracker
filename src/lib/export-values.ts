@@ -1,4 +1,6 @@
-const FORMULA_PREFIXES = ["=", "+", "-", "@"];
+// Characters a spreadsheet reads as the start of a formula, including the
+// full-width forms some applications also accept.
+const FORMULA_START = /^\s*[=+\-@＝＋－＠]/;
 
 /**
  * True for objects whose own `toString` is meaningful, such as Prisma Decimal
@@ -13,6 +15,30 @@ function hasMeaningfulToString(value: object): boolean {
 }
 
 /**
+ * Plain decimal text of a Decimal-like value. `toFixed()` never switches to
+ * exponent notation, which `toString()` does for very large or small values.
+ */
+function decimalText(value: object): string {
+  const { toFixed } = value as { toFixed?: unknown };
+  return typeof toFixed === "function"
+    ? String(toFixed.call(value))
+    : String(value);
+}
+
+/**
+ * True for Decimal-like values (objects with a meaningful `toString`, other
+ * than dates), which spreadsheets should receive as numbers.
+ */
+export function isDecimalLike(value: unknown): value is object {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    !(value instanceof Date) &&
+    hasMeaningfulToString(value)
+  );
+}
+
+/**
  * Text of a value as it appears in an export. Dates become ISO dates (YYYY-MM-DD),
  * Decimal-like values plain text, other objects JSON.
  */
@@ -21,7 +47,7 @@ export function exportText(value: unknown): string {
   if (value instanceof Date) return value.toISOString().split("T")[0];
   if (typeof value === "object") {
     return hasMeaningfulToString(value)
-      ? value.toString()
+      ? decimalText(value)
       : JSON.stringify(value);
   }
   return String(value);
@@ -29,14 +55,13 @@ export function exportText(value: unknown): string {
 
 /**
  * Neutralise spreadsheet formulas: tabs and carriage returns are dropped and
- * a leading =, +, - or @ is prefixed with a single quote so the cell is read
- * as text.
+ * a value starting (after any leading whitespace) with =, +, - or @, or their
+ * full-width forms, is prefixed with a single quote so the cell is read as
+ * text. The test runs on the original value, before whitespace is rewritten.
  */
 export function neutraliseFormula(text: string): string {
   const cleaned = text.replace(/\t/g, " ").replace(/\r/g, "");
-  return FORMULA_PREFIXES.some((p) => cleaned.startsWith(p))
-    ? "'" + cleaned
-    : cleaned;
+  return FORMULA_START.test(text) ? "'" + cleaned : cleaned;
 }
 
 /**

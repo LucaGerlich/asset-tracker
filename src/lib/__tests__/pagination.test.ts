@@ -57,6 +57,19 @@ describe("parsePaginationParams", () => {
     );
   });
 
+  it("caps the search text at 200 characters and 10 words", () => {
+    const words = Array.from({ length: 30 }, (_, i) => `w${i}`).join(" ");
+    expect(
+      parsePaginationParams(params({ search: words })).search?.split(" "),
+    ).toHaveLength(10);
+    expect(
+      parsePaginationParams(params({ search: "x".repeat(900) })).search,
+    ).toHaveLength(200);
+    expect(
+      parsePaginationParams(params({ search: "   " })).search,
+    ).toBeUndefined();
+  });
+
   it("parses sortBy, sortOrder, and search", () => {
     const result = parsePaginationParams(
       params({ sortBy: "name", sortOrder: "desc", search: "macbook" }),

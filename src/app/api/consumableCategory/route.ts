@@ -51,6 +51,7 @@ export async function GET(req: NextRequest) {
       params,
       CONSUMABLE_CATEGORY_SORT_FIELDS,
       "consumablecategorytypeid",
+      { consumablecategorytypename: "asc" },
     );
 
     const where: Record<string, unknown> = { organizationId: orgId ?? null };

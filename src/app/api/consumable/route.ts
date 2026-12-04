@@ -59,6 +59,7 @@ export async function GET(req: NextRequest) {
       params,
       CONSUMABLE_SORT_FIELDS,
       "consumableid",
+      { consumablename: "asc" },
     );
 
     const where: Record<string, unknown> = scopeToOrganization({}, orgId);

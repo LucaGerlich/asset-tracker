@@ -102,6 +102,7 @@ export async function GET(req: NextRequest) {
       params,
       ACCESSORY_SORT_FIELDS,
       "accessorieid",
+      { creation_date: "desc" },
     );
 
     const where: Record<string, unknown> = scopeToOrganization({}, orgId);

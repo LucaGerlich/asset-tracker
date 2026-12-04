@@ -1,4 +1,6 @@
 import prisma from "@/lib/prisma";
+import { logger } from "@/lib/logger";
+import { capSearch } from "@/lib/pagination";
 
 /** Upper bound for ids returned by one full-text lookup. */
 export const FULLTEXT_RESULT_LIMIT = 1000;
@@ -48,7 +50,7 @@ export interface FullTextResult {
  * Postgres as a bound parameter.
  */
 export function buildPrefixTsQuery(search: string): string | null {
-  const terms = search
+  const terms = (capSearch(search) ?? "")
     .split(/\s+/)
     .map((word) =>
       word
@@ -86,7 +88,11 @@ export async function searchIdsByFullText(
       ids: rows.slice(0, FULLTEXT_RESULT_LIMIT).map((row) => row[idColumn]),
       truncated,
     };
-  } catch {
+  } catch (error) {
+    logger.warn("Full-text search failed, falling back to ILIKE", {
+      table,
+      error: error instanceof Error ? error.message : String(error),
+    });
     return null;
   }
 }

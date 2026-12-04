@@ -51,6 +51,7 @@ export async function GET(req: NextRequest) {
       params,
       ACCESSORY_CATEGORY_SORT_FIELDS,
       "accessoriecategorytypeid",
+      { accessoriecategorytypename: "asc" },
     );
 
     const where: Record<string, unknown> = { organizationId: orgId ?? null };

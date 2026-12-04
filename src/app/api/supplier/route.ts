@@ -50,6 +50,7 @@ export async function GET(req: NextRequest) {
       params,
       SUPPLIER_SORT_FIELDS,
       "supplierid",
+      { suppliername: "asc" },
     );
 
     const where: Record<string, unknown> = { organizationId: orgId ?? null };

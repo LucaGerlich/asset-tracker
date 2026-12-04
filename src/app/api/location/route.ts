@@ -61,6 +61,7 @@ export async function GET(req: NextRequest) {
       params,
       LOCATION_SORT_FIELDS,
       "locationid",
+      { locationname: "asc" },
     );
 
     const where: Record<string, unknown> = { organizationId: orgId ?? null };

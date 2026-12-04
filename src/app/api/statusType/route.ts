@@ -53,6 +53,7 @@ export async function GET(req: NextRequest) {
       params,
       STATUS_TYPE_SORT_FIELDS,
       "statustypeid",
+      { statustypename: "asc" },
     );
 
     const where: Record<string, unknown> = { organizationId: orgId ?? null };
