@@ -1,5 +1,8 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { Prisma } from "@prisma/client";
+
+const { warn } = vi.hoisted(() => ({ warn: vi.fn() }));
+vi.mock("@/lib/logger", () => ({ logger: { warn } }));
 import {
   ForbiddenError,
   UnauthorizedError,
@@ -84,6 +87,10 @@ describe("apiErrorResponse malformed JSON bodies", () => {
 });
 
 describe("apiErrorResponse invalid database input", () => {
+  beforeEach(() => {
+    warn.mockClear();
+  });
+
   const known = (code: string, meta?: Record<string, unknown>) =>
     new Prisma.PrismaClientKnownRequestError("db message", {
       code,
@@ -107,14 +114,31 @@ describe("apiErrorResponse invalid database input", () => {
     },
   );
 
-  it("maps a validation error to 400", async () => {
-    const res = apiErrorResponse(
-      new Prisma.PrismaClientValidationError("Argument `x` is missing", {
-        clientVersion: "test",
-      }),
+  it("logs a mapped error at warn level with its code and message", () => {
+    apiErrorResponse(known("P2023"));
+    expect(warn).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ code: "P2023", errorMessage: "db message" }),
     );
-    expect(res?.status).toBe(400);
-    await expect(res?.json()).resolves.toEqual({ error: "Invalid input" });
+  });
+
+  it("logs the SQLSTATE of a driver adapter error", () => {
+    apiErrorResponse(
+      known("P2039", { driverAdapterError: { cause: adapterCause("22P02") } }),
+    );
+    expect(warn).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ code: "22P02" }),
+    );
+  });
+
+  it("leaves a validation error (malformed query) to the route as a server error", () => {
+    const error = new Prisma.PrismaClientValidationError(
+      "Argument `x` is missing",
+      { clientVersion: "test" },
+    );
+    expect(apiErrorResponse(error)).toBeNull();
+    expect(warn).not.toHaveBeenCalled();
   });
 
   it.each(["22P02", "22007", "22008"])(

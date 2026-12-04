@@ -12,6 +12,7 @@
 
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
+import { logger } from "@/lib/logger";
 
 export type ForbiddenCode =
   | "org_locked"
@@ -117,16 +118,23 @@ function driverAdapterSqlState(error: unknown): string | null {
   return typeof cause.originalCode === "string" ? cause.originalCode : null;
 }
 
-function isInvalidInputError(error: unknown): boolean {
-  if (error instanceof Prisma.PrismaClientValidationError) return true;
+/**
+ * Code of a database error that means "the client sent a value the database
+ * cannot accept", or null. PrismaClientValidationError is deliberately not
+ * included: it means a route built a malformed query, which is a server bug
+ * that must stay a logged 500 and be fixed at the route.
+ */
+function invalidInputCode(error: unknown): string | null {
   if (
     error instanceof Prisma.PrismaClientKnownRequestError &&
     INVALID_INPUT_PRISMA_CODES.has(error.code)
   ) {
-    return true;
+    return error.code;
   }
   const sqlState = driverAdapterSqlState(error);
-  return sqlState !== null && INVALID_INPUT_SQLSTATES.has(sqlState);
+  return sqlState !== null && INVALID_INPUT_SQLSTATES.has(sqlState)
+    ? sqlState
+    : null;
 }
 
 /**
@@ -152,8 +160,13 @@ export function apiErrorResponse(error: unknown): NextResponse | null {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
   }
   // A malformed id, date or number that reached the database is a client
-  // error. The message is fixed: Prisma's own text names tables and columns.
-  if (isInvalidInputError(error)) {
+  // error. It is logged at warn level; the message sent is fixed: Prisma's own text names tables and columns.
+  const invalidCode = invalidInputCode(error);
+  if (invalidCode !== null) {
+    logger.warn("Rejected invalid input at the database", {
+      code: invalidCode,
+      errorMessage: error instanceof Error ? error.message : String(error),
+    });
     return NextResponse.json({ error: "Invalid input" }, { status: 400 });
   }
   return null;
