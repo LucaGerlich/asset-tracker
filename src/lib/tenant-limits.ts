@@ -53,6 +53,9 @@ export async function checkUserLimit(organizationId?: string): Promise<{
   if (!org || org.maxUsers === -1)
     return { allowed: true, current: 0, max: -1 };
 
-  const count = await prisma.user.count({ where: { organizationId: orgId } });
+  // Deactivated users do not use a seat.
+  const count = await prisma.user.count({
+    where: { organizationId: orgId, isActive: true },
+  });
   return { allowed: count < org.maxUsers, current: count, max: org.maxUsers };
 }

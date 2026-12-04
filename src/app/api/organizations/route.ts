@@ -45,7 +45,11 @@ export async function GET(req: NextRequest) {
     const select = {
       ...organizationApiSelect,
       _count: {
-        select: { users: true, assets: true, departments: true },
+        select: {
+          users: { where: { isActive: true } },
+          assets: true,
+          departments: true,
+        },
       },
     };
 

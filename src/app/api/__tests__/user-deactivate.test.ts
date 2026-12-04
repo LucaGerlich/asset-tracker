@@ -154,6 +154,19 @@ describe("PUT /api/user with isActive", () => {
     expect(mockPrisma.user.update).not.toHaveBeenCalled();
   });
 
+  it("allows reactivation while the active count is below the limit", async () => {
+    setTarget({ isActive: false });
+    vi.mocked(checkUserLimit).mockResolvedValue({
+      allowed: true,
+      current: 2,
+      max: 3,
+    });
+
+    const res = await put({ userid: TARGET_ID, isActive: true });
+
+    expect(res.status).toBe(200);
+  });
+
   it("clears an access expiry that has passed on reactivation", async () => {
     setTarget({
       isActive: false,
