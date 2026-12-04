@@ -6,7 +6,7 @@ import {
   requirePlanFeature,
   requireWritableOrg,
 } from "@/lib/api-auth";
-import { apiErrorResponse } from "@/lib/errors";
+import { AppError, apiErrorResponse } from "@/lib/errors";
 import { createAuditLog, AUDIT_ACTIONS } from "@/lib/audit-log";
 import {
   getOrganizationContext,
@@ -14,21 +14,20 @@ import {
 } from "@/lib/organization-context";
 import { logger } from "@/lib/logger";
 import { z } from "zod";
+import { randomUUID } from "node:crypto";
+import { receiveGoodsSchema } from "@/lib/procurement-receipt";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
 }
 
-const receiveItemSchema = z.object({
-  itemId: z.string().uuid(),
-  receivedQty: z.number().int().min(1).max(1000),
-  condition: z.string().min(1).max(50),
-});
-
-const receiveGoodsSchema = z.object({
-  notes: z.string().optional(),
-  items: z.array(receiveItemSchema).min(1),
-});
+// Orders that are cancelled or already fully received take no more goods.
+const RECEIVABLE_STATUSES = [
+  "draft",
+  "sent",
+  "acknowledged",
+  "partially_received",
+];
 
 // POST /api/procurement/orders/[id]/receive - Record goods receipt
 export async function POST(req: NextRequest, { params }: RouteParams) {
@@ -51,67 +50,73 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       );
     }
 
-    const purchaseOrder = await prisma.purchaseOrder.findFirst({
-      where: scopeToOrganization({ id }, orgId),
-      include: {
-        purchaseRequest: {
-          include: { items: true },
-        },
-      },
-    });
-
-    if (!purchaseOrder) {
-      return NextResponse.json(
-        { error: "Purchase order not found" },
-        { status: 404 },
-      );
-    }
-
-    if (purchaseOrder.status === "received") {
-      return NextResponse.json(
-        { error: "This purchase order has already been fully received" },
-        { status: 400 },
-      );
-    }
-
     const body = await req.json();
     const validated = receiveGoodsSchema.parse(body);
 
-    // Validate that all item IDs belong to the linked purchase request
-    const requestItems = purchaseOrder.purchaseRequest?.items ?? [];
-    const requestItemIds = new Set(requestItems.map((item) => item.id));
-
-    for (const receiveItem of validated.items) {
-      if (!requestItemIds.has(receiveItem.itemId)) {
-        return NextResponse.json(
-          {
-            error: `Item ${receiveItem.itemId} does not belong to this purchase order's request`,
-          },
-          { status: 400 },
-        );
-      }
-    }
-
-    // Reject receipts that would exceed what's still outstanding on the line
-    // item — the transaction below creates one asset per received unit, so an
-    // unbounded/over-large receivedQty must be caught before it starts.
-    for (const receiveItem of validated.items) {
-      const requestItem = requestItems.find(
-        (ri) => ri.id === receiveItem.itemId,
-      );
-      const remaining =
-        (requestItem?.quantity ?? 0) - (requestItem?.receivedQuantity ?? 0);
-      if (receiveItem.receivedQty > remaining) {
-        return NextResponse.json(
-          {
-            error: `Received quantity (${receiveItem.receivedQty}) for item ${receiveItem.itemId} exceeds the remaining quantity (${remaining})`,
-          },
-          { status: 400 },
-        );
-      }
-    }
-
     const result = await prisma.$transaction(async (tx) => {
+      // Everything below is read inside the transaction so a concurrent
+      // receipt or cancellation cannot slip between the checks and the writes.
+      const purchaseOrder = await tx.purchaseOrder.findFirst({
+        where: scopeToOrganization({ id }, orgId),
+        select: {
+          id: true,
+          poNumber: true,
+          status: true,
+          purchaseRequestId: true,
+        },
+      });
+
+      if (!purchaseOrder) {
+        throw new AppError("Purchase order not found", 404);
+      }
+
+      if (!RECEIVABLE_STATUSES.includes(purchaseOrder.status)) {
+        throw new AppError(
+          "This purchase order can no longer receive goods",
+          409,
+        );
+      }
+
+      const requestItems = purchaseOrder.purchaseRequestId
+        ? await tx.purchaseRequestItem.findMany({
+            where: { purchaseRequestId: purchaseOrder.purchaseRequestId },
+          })
+        : [];
+
+      // All item IDs must belong to the linked purchase request
+      for (const receiveItem of validated.items) {
+        if (!requestItems.some((item) => item.id === receiveItem.itemId)) {
+          throw new AppError(
+            `Item ${receiveItem.itemId} does not belong to this purchase order's request`,
+            400,
+          );
+        }
+      }
+
+      // Raise each line only while it stays within the ordered quantity. The
+      // condition is evaluated by the database on the current row, so two
+      // concurrent receipts cannot both pass.
+      for (const receiveItem of validated.items) {
+        const line = requestItems.find(
+          (item) => item.id === receiveItem.itemId,
+        );
+        if (!line) continue;
+        const raised = await tx.purchaseRequestItem.updateMany({
+          where: {
+            id: line.id,
+            purchaseRequestId: line.purchaseRequestId,
+            receivedQuantity: { lte: line.quantity - receiveItem.receivedQty },
+          },
+          data: { receivedQuantity: { increment: receiveItem.receivedQty } },
+        });
+        if (raised.count !== 1) {
+          throw new AppError(
+            "Received quantity would exceed the ordered quantity",
+            409,
+          );
+        }
+      }
+
       const goodsReceipt = await tx.goodsReceipt.create({
         data: {
           purchaseOrderId: id,
@@ -125,21 +130,8 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
         },
       });
 
-      for (const receiveItem of validated.items) {
-        await tx.purchaseRequestItem.update({
-          where: { id: receiveItem.itemId },
-          data: {
-            receivedQuantity: {
-              increment: receiveItem.receivedQty,
-            },
-          },
-        });
-      }
-
       const updatedItems = await tx.purchaseRequestItem.findMany({
-        where: {
-          purchaseRequestId: purchaseOrder.purchaseRequestId!,
-        },
+        where: { purchaseRequestId: purchaseOrder.purchaseRequestId! },
       });
 
       const allFullyReceived = updatedItems.every(
@@ -148,14 +140,23 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
 
       const newStatus = allFullyReceived ? "received" : "partially_received";
 
-      await tx.purchaseOrder.update({
-        where: { id },
+      const statusUpdated = await tx.purchaseOrder.updateMany({
+        where: {
+          id,
+          organizationId: orgId,
+          status: { in: RECEIVABLE_STATUSES },
+        },
         data: { status: newStatus },
       });
+      if (statusUpdated.count !== 1) {
+        throw new AppError(
+          "This purchase order can no longer receive goods",
+          409,
+        );
+      }
 
       // Auto-create assets for items with entityType === 'asset'
       const createdAssets = [];
-      const timestamp = Date.now();
 
       for (const receiveItem of validated.items) {
         const requestItem = requestItems.find(
@@ -164,7 +165,9 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
         if (!requestItem || requestItem.entityType !== "asset") continue;
 
         for (let i = 0; i < receiveItem.receivedQty; i++) {
-          const assetTag = `AUTO-${timestamp}-${createdAssets.length + 1}`;
+          // The random part keeps tags unique across receipts that happen in
+          // the same millisecond.
+          const assetTag = `AUTO-${Date.now()}-${randomUUID().slice(0, 8)}`;
           const asset = await tx.asset.create({
             data: {
               assetname: requestItem.description,
@@ -180,7 +183,12 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
         }
       }
 
-      return { goodsReceipt, newStatus, createdAssets };
+      return {
+        goodsReceipt,
+        newStatus,
+        createdAssets,
+        poNumber: purchaseOrder.poNumber,
+      };
     });
 
     // Audit log for goods receipt
@@ -191,7 +199,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       entityId: result.goodsReceipt.id,
       details: {
         purchaseOrderId: id,
-        poNumber: purchaseOrder.poNumber,
+        poNumber: result.poNumber,
         itemCount: validated.items.length,
         newPoStatus: result.newStatus,
       },
@@ -225,6 +233,12 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
   } catch (error) {
     const denied = apiErrorResponse(error);
     if (denied) return denied;
+    if (error instanceof AppError) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: error.statusCode },
+      );
+    }
     logger.error("POST /api/procurement/orders/[id]/receive error", { error });
     if (error instanceof z.ZodError) {
       return NextResponse.json({ error: error.issues }, { status: 400 });

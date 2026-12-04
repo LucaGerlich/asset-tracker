@@ -1,0 +1,422 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { NextRequest } from "next/server";
+import {
+  createMockRequest,
+  parseResponse,
+} from "../../../../tests/setup/test-helpers";
+
+vi.mock("@/lib/prisma");
+vi.mock("@/lib/api-auth");
+vi.mock("@/lib/logger");
+vi.mock("@/lib/audit-log", () => ({
+  createAuditLog: vi.fn().mockResolvedValue(undefined),
+  AUDIT_ACTIONS: { CREATE: "CREATE" },
+}));
+vi.mock("@/lib/organization-context", () => ({
+  getOrganizationContext: vi
+    .fn()
+    .mockResolvedValue({ organization: { id: "org-uuid-001" } }),
+  scopeToOrganization: <T extends Record<string, unknown>>(
+    where: T,
+    orgId?: string | null,
+  ) => ({ ...where, organizationId: orgId ?? null }),
+}));
+vi.mock("@/lib/po-number", () => ({
+  generatePONumber: vi.fn().mockResolvedValue("PO-202612-0001"),
+}));
+
+import { POST as generatePo } from "@/app/api/procurement/requests/[id]/generate-po/route";
+import { POST as receive } from "@/app/api/procurement/orders/[id]/receive/route";
+import prisma from "@/lib/prisma";
+import {
+  buildReceivePayload,
+  toOrderDetailView,
+  toOrderListRow,
+} from "@/app/procurement/orders/orderViews";
+import { receiveGoodsSchema } from "@/lib/procurement-receipt";
+
+const mockPrisma = vi.mocked(prisma, true);
+
+const ORG = "org-uuid-001";
+const REQUEST_ID = "11111111-1111-4111-8111-111111111111";
+const PO_ID = "22222222-2222-4222-8222-222222222222";
+const ITEM_A = "33333333-3333-4333-8333-333333333333";
+const ITEM_B = "44444444-4444-4444-8444-444444444444";
+
+const generate = () =>
+  generatePo(
+    createMockRequest(`/api/procurement/requests/${REQUEST_ID}/generate-po`, {
+      method: "POST",
+    }) as NextRequest,
+    { params: Promise.resolve({ id: REQUEST_ID }) },
+  );
+
+const receiveBody = (
+  items: { itemId: string; receivedQty: number; condition?: string }[],
+) =>
+  receive(
+    createMockRequest(`/api/procurement/orders/${PO_ID}/receive`, {
+      method: "POST",
+      body: {
+        items: items.map((item) => ({ condition: "good", ...item })),
+      },
+    }) as NextRequest,
+    { params: Promise.resolve({ id: PO_ID }) },
+  );
+
+describe("POST /api/procurement/requests/[id]/generate-po", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockPrisma.purchaseRequest.findFirst.mockResolvedValue({
+      id: REQUEST_ID,
+      title: "Laptops",
+      status: "approved",
+      items: [
+        {
+          id: ITEM_A,
+          supplierId: null,
+          quantity: 2,
+          estimatedUnitCost: 100,
+        },
+      ],
+    } as never);
+    mockPrisma.purchaseRequest.updateMany.mockResolvedValue({
+      count: 1,
+    } as never);
+    mockPrisma.purchaseOrder.create.mockResolvedValue({
+      id: PO_ID,
+      poNumber: "PO-202612-0001",
+      supplierId: null,
+    } as never);
+  });
+
+  it("moves the request to ordered before creating any order", async () => {
+    const res = await generate();
+
+    expect(res.status).toBe(201);
+    expect(mockPrisma.purchaseRequest.updateMany).toHaveBeenCalledWith({
+      where: { id: REQUEST_ID, organizationId: ORG, status: "approved" },
+      data: { status: "ordered" },
+    });
+    expect(
+      mockPrisma.purchaseRequest.updateMany.mock.invocationCallOrder[0],
+    ).toBeLessThan(mockPrisma.purchaseOrder.create.mock.invocationCallOrder[0]);
+  });
+
+  it("answers 409 for the second generation and creates nothing", async () => {
+    mockPrisma.purchaseRequest.updateMany.mockResolvedValue({
+      count: 0,
+    } as never);
+
+    const res = await generate();
+    const { status, body } = await parseResponse<{ error: string }>(res);
+
+    expect(status).toBe(409);
+    expect(body.error).toBe(
+      "This request has already been ordered or is no longer approved",
+    );
+    expect(mockPrisma.purchaseOrder.create).not.toHaveBeenCalled();
+  });
+
+  it("keeps the 404 for a missing request", async () => {
+    mockPrisma.purchaseRequest.findFirst.mockResolvedValue(null);
+    const res = await generate();
+    expect(res.status).toBe(404);
+    expect(mockPrisma.purchaseRequest.updateMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("POST /api/procurement/orders/[id]/receive", () => {
+  const line = (id: string, quantity: number, entityType = "other") => ({
+    id,
+    purchaseRequestId: REQUEST_ID,
+    entityType,
+    description: "Laptop",
+    quantity,
+    receivedQuantity: 0,
+    estimatedUnitCost: 100,
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockPrisma.purchaseOrder.findFirst.mockResolvedValue({
+      id: PO_ID,
+      poNumber: "PO-202612-0001",
+      status: "sent",
+      purchaseRequestId: REQUEST_ID,
+    } as never);
+    mockPrisma.purchaseRequestItem.findMany.mockResolvedValue([
+      line(ITEM_A, 5, "asset"),
+      line(ITEM_B, 3),
+    ] as never);
+    mockPrisma.purchaseRequestItem.updateMany.mockResolvedValue({
+      count: 1,
+    } as never);
+    mockPrisma.purchaseOrder.updateMany.mockResolvedValue({
+      count: 1,
+    } as never);
+    mockPrisma.goodsReceipt.create.mockResolvedValue({ id: "gr-1" } as never);
+    mockPrisma.asset.create.mockImplementation((async (args: {
+      data: { assettag: string };
+    }) => ({
+      assetid: `asset-${args.data.assettag}`,
+      assetname: "Laptop",
+      assettag: args.data.assettag,
+    })) as never);
+  });
+
+  it("raises each line only while the ordered quantity is not exceeded", async () => {
+    const res = await receiveBody([{ itemId: ITEM_A, receivedQty: 2 }]);
+
+    expect(res.status).toBe(201);
+    expect(mockPrisma.purchaseRequestItem.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: ITEM_A,
+        purchaseRequestId: REQUEST_ID,
+        receivedQuantity: { lte: 3 },
+      },
+      data: { receivedQuantity: { increment: 2 } },
+    });
+    expect(mockPrisma.asset.create).toHaveBeenCalledTimes(2);
+  });
+
+  it("answers 409 when a line would exceed the ordered quantity", async () => {
+    // Behave like the database: the stored quantity is 0, so the condition
+    // only matches when the upper bound is not negative.
+    mockPrisma.purchaseRequestItem.updateMany.mockImplementation((async (args: {
+      where: { receivedQuantity: { lte: number } };
+    }) => ({ count: 0 <= args.where.receivedQuantity.lte ? 1 : 0 })) as never);
+
+    const res = await receiveBody([{ itemId: ITEM_B, receivedQty: 4 }]);
+    const { status, body } = await parseResponse<{ error: string }>(res);
+
+    expect(status).toBe(409);
+    expect(body.error).toBe(
+      "Received quantity would exceed the ordered quantity",
+    );
+    expect(mockPrisma.purchaseRequestItem.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          receivedQuantity: { lte: -1 },
+        }),
+      }),
+    );
+    expect(mockPrisma.goodsReceipt.create).not.toHaveBeenCalled();
+  });
+
+  it("answers 409 when a concurrent receipt already raised the line", async () => {
+    mockPrisma.purchaseRequestItem.updateMany.mockResolvedValue({
+      count: 0,
+    } as never);
+
+    const res = await receiveBody([{ itemId: ITEM_A, receivedQty: 1 }]);
+
+    expect(res.status).toBe(409);
+    expect(mockPrisma.asset.create).not.toHaveBeenCalled();
+    expect(mockPrisma.goodsReceipt.create).not.toHaveBeenCalled();
+  });
+
+  it.each(["received", "cancelled"])(
+    "answers 409 for an order in status %s",
+    async (orderStatus) => {
+      mockPrisma.purchaseOrder.findFirst.mockResolvedValue({
+        id: PO_ID,
+        poNumber: "PO-202612-0001",
+        status: orderStatus,
+        purchaseRequestId: REQUEST_ID,
+      } as never);
+
+      const res = await receiveBody([{ itemId: ITEM_A, receivedQty: 1 }]);
+
+      expect(res.status).toBe(409);
+      expect(mockPrisma.purchaseRequestItem.updateMany).not.toHaveBeenCalled();
+    },
+  );
+
+  it("answers 409 when the order status changed before the final update", async () => {
+    mockPrisma.purchaseOrder.updateMany.mockResolvedValue({
+      count: 0,
+    } as never);
+    const res = await receiveBody([{ itemId: ITEM_B, receivedQty: 1 }]);
+    expect(res.status).toBe(409);
+  });
+
+  it("keeps the 404 for a missing order and 400 for a foreign item", async () => {
+    mockPrisma.purchaseOrder.findFirst.mockResolvedValueOnce(null);
+    expect(
+      (await receiveBody([{ itemId: ITEM_A, receivedQty: 1 }])).status,
+    ).toBe(404);
+
+    const foreign = "55555555-5555-4555-8555-555555555555";
+    expect(
+      (await receiveBody([{ itemId: foreign, receivedQty: 1 }])).status,
+    ).toBe(400);
+  });
+
+  it("gives auto-created assets distinct tags even within the same millisecond", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(1_700_000_000_000);
+    try {
+      await receiveBody([{ itemId: ITEM_A, receivedQty: 2 }]);
+      await receiveBody([{ itemId: ITEM_A, receivedQty: 2 }]);
+    } finally {
+      vi.mocked(Date.now).mockRestore();
+    }
+
+    const tags = mockPrisma.asset.create.mock.calls.map(
+      (call) => (call[0] as { data: { assettag: string } }).data.assettag,
+    );
+    expect(tags).toHaveLength(4);
+    expect(new Set(tags).size).toBe(4);
+    for (const tag of tags) expect(tag).toMatch(/^AUTO-/);
+  });
+});
+
+describe("order page mapping", () => {
+  const listItem = {
+    id: PO_ID,
+    poNumber: "PO-202612-0001",
+    supplier: { supplierid: "s-1", suppliername: "Acme" },
+    status: "sent",
+    totalAmount: "1234.50",
+    createdAt: "2026-12-01T10:00:00.000Z",
+    updatedAt: "2026-12-01T10:00:00.000Z",
+    purchaseRequest: { id: REQUEST_ID, title: "Laptops" },
+  };
+
+  it("maps a list row with supplier object and Decimal string total", () => {
+    expect(toOrderListRow(listItem)).toEqual({
+      id: PO_ID,
+      poNumber: "PO-202612-0001",
+      supplierName: "Acme",
+      status: "sent",
+      total: 1234.5,
+      createdAt: "2026-12-01T10:00:00.000Z",
+    });
+  });
+
+  it("maps a list row without supplier and total", () => {
+    const row = toOrderListRow({
+      ...listItem,
+      supplier: null,
+      totalAmount: null,
+    });
+    expect(row.supplierName).toBeNull();
+    expect(row.total).toBe(0);
+  });
+
+  const detail = {
+    ...listItem,
+    supplier: {
+      supplierid: "s-1",
+      suppliername: "Acme",
+      email: null,
+      phonenumber: null,
+      website: null,
+    },
+    purchaseRequestId: REQUEST_ID,
+    purchaseRequest: {
+      id: REQUEST_ID,
+      title: "Laptops",
+      items: [
+        {
+          id: ITEM_A,
+          entityType: "asset",
+          description: "Laptop",
+          quantity: 5,
+          estimatedUnitCost: "100.00",
+          receivedQuantity: 2,
+        },
+        {
+          id: ITEM_B,
+          entityType: "other",
+          description: "Dock",
+          quantity: 1,
+          estimatedUnitCost: null,
+          receivedQuantity: 0,
+        },
+      ],
+    },
+    goodsReceipts: [
+      {
+        id: "gr-1",
+        receivedAt: "2026-12-02T10:00:00.000Z",
+        receivedBy: "u-1",
+        notes: null,
+        items: [{ itemId: ITEM_A, receivedQty: 2, condition: "good" }],
+        receiver: {
+          userid: "u-1",
+          firstname: "Ada",
+          lastname: "Lovelace",
+          email: "ada@x.test",
+        },
+      },
+    ],
+  };
+
+  it("maps the detail from purchaseRequest.items, receiver and receivedQty", () => {
+    const view = toOrderDetailView(detail);
+
+    expect(view.supplierName).toBe("Acme");
+    expect(view.total).toBe(1234.5);
+    expect(view.items).toEqual([
+      {
+        id: ITEM_A,
+        entityType: "asset",
+        description: "Laptop",
+        quantity: 5,
+        estimatedUnitCost: 100,
+        receivedQuantity: 2,
+      },
+      {
+        id: ITEM_B,
+        entityType: "other",
+        description: "Dock",
+        quantity: 1,
+        estimatedUnitCost: 0,
+        receivedQuantity: 0,
+      },
+    ]);
+    expect(view.goodsReceipts[0]).toMatchObject({
+      receivedByName: "Ada Lovelace",
+      items: [{ itemId: ITEM_A, receivedQty: 2, condition: "good" }],
+    });
+  });
+
+  it("survives an order without request, receiver or valid receipt items", () => {
+    const view = toOrderDetailView({
+      ...detail,
+      supplier: null,
+      purchaseRequest: null,
+      goodsReceipts: [
+        { ...detail.goodsReceipts[0], receiver: null, items: "broken" },
+      ],
+    });
+
+    expect(view.items).toEqual([]);
+    expect(view.supplierName).toBeNull();
+    expect(view.goodsReceipts[0].receivedByName).toBeNull();
+    expect(view.goodsReceipts[0].items).toEqual([]);
+  });
+
+  it("builds a receive payload the API schema accepts", () => {
+    const payload = buildReceivePayload(
+      [
+        { itemId: ITEM_A, quantityReceived: 2, condition: "good" },
+        { itemId: ITEM_B, quantityReceived: 0, condition: "damaged" },
+      ],
+      "   ",
+    );
+
+    expect(payload).toEqual({
+      items: [{ itemId: ITEM_A, receivedQty: 2, condition: "good" }],
+    });
+    expect(receiveGoodsSchema.safeParse(payload).success).toBe(true);
+
+    const withNotes = buildReceivePayload(
+      [{ itemId: ITEM_A, quantityReceived: 1, condition: "good" }],
+      " box damaged ",
+    );
+    expect(withNotes.notes).toBe("box damaged");
+    expect(receiveGoodsSchema.safeParse(withNotes).success).toBe(true);
+  });
+});

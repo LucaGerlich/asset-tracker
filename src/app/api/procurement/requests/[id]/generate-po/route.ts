@@ -7,7 +7,7 @@ import {
   requirePlanFeature,
   requireWritableOrg,
 } from "@/lib/api-auth";
-import { apiErrorResponse } from "@/lib/errors";
+import { AppError, apiErrorResponse } from "@/lib/errors";
 import { createAuditLog } from "@/lib/audit-log";
 import {
   getOrganizationContext,
@@ -61,13 +61,6 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       );
     }
 
-    if (existing.status !== "approved") {
-      return NextResponse.json(
-        { error: "Only approved requests can generate purchase orders" },
-        { status: 400 },
-      );
-    }
-
     // Group items by supplier (null supplier is a separate group)
     const supplierGroups = new Map<string | null, typeof existing.items>();
     for (const item of existing.items) {
@@ -84,6 +77,19 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
     const runGeneration = () =>
       prisma.$transaction(
         async (tx) => {
+          // Claim the request first: only one concurrent generation can move
+          // it from approved to ordered.
+          const claimed = await tx.purchaseRequest.updateMany({
+            where: { id, organizationId: orgId, status: "approved" },
+            data: { status: "ordered" },
+          });
+          if (claimed.count !== 1) {
+            throw new AppError(
+              "This request has already been ordered or is no longer approved",
+              409,
+            );
+          }
+
           const pos = [];
 
           for (const [supplierId, items] of supplierGroups) {
@@ -117,11 +123,6 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
 
             pos.push(po);
           }
-
-          await tx.purchaseRequest.update({
-            where: { id },
-            data: { status: "ordered" },
-          });
 
           return pos;
         },
@@ -164,6 +165,12 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
   } catch (error) {
     const denied = apiErrorResponse(error);
     if (denied) return denied;
+    if (error instanceof AppError) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: error.statusCode },
+      );
+    }
     logger.error("POST /api/procurement/requests/[id]/generate-po error", {
       error,
     });
