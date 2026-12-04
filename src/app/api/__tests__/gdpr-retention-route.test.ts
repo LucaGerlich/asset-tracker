@@ -24,7 +24,11 @@ import {
 } from "@/lib/gdpr-settings";
 import { ForbiddenError } from "@/lib/errors";
 
-const settings = { auditLogRetentionDays: 365, updatedAt: null };
+const settings = {
+  auditLogRetentionDays: 365,
+  updatedAt: null,
+  legacyUnapplied: false,
+};
 
 const put = (body: Record<string, unknown>) =>
   PUT(createMockRequest("/api/admin/gdpr/retention", { method: "PUT", body }));

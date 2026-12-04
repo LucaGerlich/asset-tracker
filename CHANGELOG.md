@@ -43,9 +43,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Upgrade notes
 
-- Self-hosted installations: an audit log retention period set earlier is no
-  longer read from `data/gdpr-settings.json`. Set it again on the GDPR page
-  (default 365 days).
+- Self-hosted installations: an audit log retention period saved earlier in
+  `data/gdpr-settings.json` is carried over automatically on the first run. If
+  that value is outside 30 to 3650 days (or the file cannot be read), the
+  purge pauses until an administrator sets a value on the GDPR page.
 
 ## [0.18.1] - 2026-12-04
 
