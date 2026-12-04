@@ -69,7 +69,12 @@ const params = { params: Promise.resolve({ id: ID }) };
 beforeEach(() => {
   vi.clearAllMocks();
   mockPrisma.asset.findFirst.mockResolvedValue({ assetid: ID } as never);
-  mockPrisma.user.findFirst.mockResolvedValue({ userid: USER } as never);
+  mockPrisma.user.findFirst.mockResolvedValue({
+    userid: USER,
+    isActive: true,
+  } as never);
+  // Row lock of the assignment helpers finds the asset.
+  mockPrisma.$queryRaw.mockResolvedValue([{}]);
   mockPrisma.accessories.findFirst.mockResolvedValue({
     accessorieid: ID,
   } as never);

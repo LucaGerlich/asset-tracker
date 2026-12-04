@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import {
   requireNotDemoMode,
@@ -16,10 +15,13 @@ import {
   scopeToOrganization,
 } from "@/lib/organization-context";
 import { logger, logCatchError } from "@/lib/logger";
+import { isCheckoutConflict } from "@/lib/asset-checkout";
 import {
-  ACTIVE_CHECKOUT_STATUSES,
-  isCheckoutConflict,
-} from "@/lib/asset-checkout";
+  checkOutAsset,
+  toCheckoutTarget,
+  type CheckOutRefusal,
+} from "@/lib/asset-assignment";
+import { invalidateCacheByPrefix } from "@/lib/cache";
 
 // POST /api/asset/checkout/bulk
 // Body: { assetIds, checkedOutToType, checkedOutTo?, checkedOutToLocationId?, checkedOutToAssetId?, expectedReturn?, notes? }
@@ -108,57 +110,75 @@ export async function POST(req: Request) {
       }
     }
 
-    // Assets that are already out are reported as failed instead of being
-    // checked out a second time. The check and the inserts share one
-    // serializable transaction so concurrent requests cannot both win.
-    const alreadyOut = new Set<string>();
-    const checkouts = await prisma.$transaction(
-      async (tx) => {
-        alreadyOut.clear();
-        const active = await tx.assetCheckout.findMany({
-          where: {
-            assetId: { in: foundAssets.map((a) => a.assetid) },
-            status: { in: ACTIVE_CHECKOUT_STATUSES },
-          },
-          select: { assetId: true },
-        });
-        for (const checkout of active) alreadyOut.add(checkout.assetId);
-
-        const created = [];
-        for (const asset of foundAssets) {
-          if (alreadyOut.has(asset.assetid)) continue;
-          created.push(
-            await tx.assetCheckout.create({
-              data: {
-                assetId: asset.assetid,
-                checkedOutToType,
-                checkedOutTo: checkedOutToType === "user" ? checkedOutTo : null,
-                checkedOutToLocationId:
-                  checkedOutToType === "location"
-                    ? checkedOutToLocationId
-                    : null,
-                checkedOutToAssetId:
-                  checkedOutToType === "asset" ? checkedOutToAssetId : null,
-                checkedOutBy: user.id as string,
-                expectedReturn: expectedReturn
-                  ? new Date(expectedReturn)
-                  : null,
-                notes: notes || null,
-                status: "checked_out",
-              },
-            }),
-          );
-        }
-        return created;
-      },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    // Every asset goes through the same check-out as the single route. A
+    // refusal is reported for that asset only and does not abort the batch.
+    // Assets are processed in id order so concurrent batches lock rows in the
+    // same order.
+    const refused: {
+      assetId: string;
+      code: CheckOutRefusal;
+      reason: string;
+    }[] = [];
+    const target = toCheckoutTarget({
+      type: checkedOutToType,
+      userId: checkedOutTo,
+      locationId: checkedOutToLocationId,
+      assetId: checkedOutToAssetId,
+    });
+    const ordered = [...foundAssets].sort((a, b) =>
+      a.assetid.localeCompare(b.assetid),
     );
+    const checkouts = await prisma.$transaction(async (tx) => {
+      refused.length = 0;
+      const created = [];
+      for (const asset of ordered) {
+        const outcome = await checkOutAsset(tx, {
+          assetId: asset.assetid,
+          organizationId: orgId ?? null,
+          actorId: user.id as string,
+          target,
+          expectedReturn: expectedReturn ? new Date(expectedReturn) : null,
+          notes,
+        });
+        if (outcome.ok === false) {
+          refused.push({
+            assetId: asset.assetid,
+            code: outcome.reason,
+            reason: outcome.message,
+          });
+        } else {
+          created.push(outcome.checkout);
+        }
+      }
+      return created;
+    });
 
-    if (checkouts.length === 0 && alreadyOut.size > 0) {
+    const failed = [
+      ...missingAssetIds.map((id: string) => ({
+        assetId: id,
+        code: "not_found" as const,
+        reason: "Asset not found",
+      })),
+      ...refused,
+    ];
+
+    if (checkouts.length === 0 && refused.length > 0) {
+      const allOut = refused.every((r) => r.code === "already_assigned");
       return NextResponse.json(
-        { error: "All selected assets are already checked out" },
+        {
+          error: allOut
+            ? "All selected assets are already checked out"
+            : "None of the selected assets could be checked out",
+          failed,
+        },
         { status: 409 },
       );
+    }
+
+    if (checkouts.length > 0) {
+      // Status and holder of the checked-out assets changed; both lists are cached.
+      await invalidateCacheByPrefix("assets_all").catch(() => {});
+      await invalidateCacheByPrefix("user_assets_all").catch(() => {});
     }
 
     createAuditLog({
@@ -192,17 +212,6 @@ export async function POST(req: Request) {
       targetLabel,
       checkedOutToType,
     }).catch(logCatchError("Integration notification failed"));
-
-    const failed = [
-      ...missingAssetIds.map((id: string) => ({
-        assetId: id,
-        reason: "Asset not found",
-      })),
-      ...[...alreadyOut].map((id) => ({
-        assetId: id,
-        reason: "Asset is already checked out",
-      })),
-    ];
 
     return NextResponse.json({ success: checkouts, failed }, { status: 201 });
   } catch (error: unknown) {

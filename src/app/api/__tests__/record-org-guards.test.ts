@@ -13,6 +13,10 @@ import {
 vi.mock("@/lib/prisma");
 vi.mock("@/lib/api-auth");
 vi.mock("@/lib/logger");
+// The row lock is exercised in item-lock.test.ts; these ids are not uuids.
+vi.mock("@/lib/item-lock", () => ({
+  lockItem: vi.fn().mockResolvedValue(true),
+}));
 
 vi.mock("@/lib/organization-context", () => ({
   getOrganizationContext: vi.fn(),

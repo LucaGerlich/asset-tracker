@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import {
   requireApiAuth,
@@ -17,11 +16,13 @@ import {
   scopeToOrganization,
 } from "@/lib/organization-context";
 import { logger, logCatchError } from "@/lib/logger";
+import { isCheckoutConflict } from "@/lib/asset-checkout";
 import {
-  ACTIVE_CHECKOUT_STATUSES,
-  ALREADY_CHECKED_OUT,
-  isCheckoutConflict,
-} from "@/lib/asset-checkout";
+  checkOutAsset,
+  refusalStatus,
+  toCheckoutTarget,
+} from "@/lib/asset-assignment";
+import { invalidateCacheByPrefix } from "@/lib/cache";
 
 // GET /api/asset/checkout?assetId=<uuid>
 export async function GET(req: Request) {
@@ -159,34 +160,34 @@ export async function POST(req: Request) {
       targetLabel = targetAsset.assetname || targetAsset.assettag;
     }
 
-    // The "already out?" check and the insert share one serializable
+    // Lock, checks, checkout record, assignment and status change share one
     // transaction, so two concurrent checkouts cannot both succeed.
-    const checkout = await prisma.$transaction(
-      async (tx) => {
-        const active = await tx.assetCheckout.findFirst({
-          where: { assetId, status: { in: ACTIVE_CHECKOUT_STATUSES } },
-          select: { id: true },
-        });
-        if (active) throw new Error(ALREADY_CHECKED_OUT);
-
-        return tx.assetCheckout.create({
-          data: {
-            assetId,
-            checkedOutToType,
-            checkedOutTo: checkedOutToType === "user" ? checkedOutTo : null,
-            checkedOutToLocationId:
-              checkedOutToType === "location" ? checkedOutToLocationId : null,
-            checkedOutToAssetId:
-              checkedOutToType === "asset" ? checkedOutToAssetId : null,
-            checkedOutBy: user.id as string,
-            expectedReturn: expectedReturn ? new Date(expectedReturn) : null,
-            notes: notes || null,
-            status: "checked_out",
-          },
-        });
-      },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    const outcome = await prisma.$transaction((tx) =>
+      checkOutAsset(tx, {
+        assetId,
+        organizationId: orgId ?? null,
+        actorId: user.id as string,
+        target: toCheckoutTarget({
+          type: checkedOutToType,
+          userId: checkedOutTo,
+          locationId: checkedOutToLocationId,
+          assetId: checkedOutToAssetId,
+        }),
+        expectedReturn: expectedReturn ? new Date(expectedReturn) : null,
+        notes,
+      }),
     );
+    if (outcome.ok === false) {
+      return NextResponse.json(
+        { error: outcome.message },
+        { status: refusalStatus(outcome.reason) },
+      );
+    }
+    const checkout = outcome.checkout;
+
+    // The asset's status and holder changed; both lists are cached.
+    await invalidateCacheByPrefix("assets_all").catch(() => {});
+    await invalidateCacheByPrefix("user_assets_all").catch(() => {});
 
     createAuditLog({
       userId: user.id as string,

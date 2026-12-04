@@ -55,7 +55,10 @@ beforeEach(() => {
     userid: USER_ID,
     firstname: "A",
     lastname: "B",
+    isActive: true,
   } as never);
+  // Row lock of the check-out helper finds the asset.
+  mockPrisma.$queryRaw.mockResolvedValue([{}]);
 });
 
 describe("POST /api/asset/checkout", () => {
@@ -94,7 +97,6 @@ describe("POST /api/asset/checkout", () => {
     expect(res.status).toBe(201);
     expect(mockPrisma.assetCheckout.findFirst).toHaveBeenCalledWith({
       where: { assetId: ASSET_A, status: { in: ["checked_out", "overdue"] } },
-      select: { id: true },
     });
   });
 });
@@ -105,9 +107,12 @@ describe("POST /api/asset/checkout/bulk", () => {
       asset(ASSET_A),
       asset(ASSET_B),
     ] as never);
-    mockPrisma.assetCheckout.findMany.mockResolvedValue([
-      { assetId: ASSET_A },
-    ] as never);
+    mockPrisma.assetCheckout.findFirst.mockImplementation((async (args: {
+      where: { assetId: string };
+    }) =>
+      args.where.assetId === ASSET_A
+        ? { id: "co-0", checkedOutTo: "someone-else" }
+        : null) as never);
     mockPrisma.assetCheckout.create.mockResolvedValue({
       id: "co-2",
       assetId: ASSET_B,
@@ -131,16 +136,23 @@ describe("POST /api/asset/checkout/bulk", () => {
     expect(status).toBe(201);
     expect(body.success).toHaveLength(1);
     expect(body.failed).toEqual([
-      { assetId: ASSET_A, reason: "Asset is already checked out" },
+      {
+        assetId: ASSET_A,
+        code: "already_assigned",
+        reason: "Asset is already checked out",
+      },
     ]);
     expect(mockPrisma.assetCheckout.create).toHaveBeenCalledTimes(1);
   });
 
   it("returns 409 when every asset is already checked out", async () => {
     mockPrisma.asset.findMany.mockResolvedValue([asset(ASSET_A)] as never);
-    mockPrisma.assetCheckout.findMany.mockResolvedValue([
-      { assetId: ASSET_A },
-    ] as never);
+    mockPrisma.assetCheckout.findFirst.mockImplementation((async (args: {
+      where: { assetId: string };
+    }) =>
+      args.where.assetId === ASSET_A
+        ? { id: "co-0", checkedOutTo: "someone-else" }
+        : null) as never);
 
     const res = await bulkCheckout(
       createMockRequest("/api/asset/checkout/bulk", {

@@ -269,3 +269,27 @@ export async function checkInAsset(
     statusChanged,
   };
 }
+
+/** HTTP status for a refused check-out: missing asset is 404, the rest 409. */
+export function refusalStatus(reason: CheckOutRefusal): 404 | 409 {
+  return reason === "not_found" ? 404 : 409;
+}
+
+/** Builds the target of a validated checkout request body. */
+export function toCheckoutTarget(input: {
+  type: CheckoutTarget["type"];
+  userId?: string | null;
+  locationId?: string | null;
+  assetId?: string | null;
+}): CheckoutTarget {
+  if (input.type === "user" && input.userId) {
+    return { type: "user", userId: input.userId };
+  }
+  if (input.type === "location" && input.locationId) {
+    return { type: "location", locationId: input.locationId };
+  }
+  if (input.type === "asset" && input.assetId) {
+    return { type: "asset", assetId: input.assetId };
+  }
+  throw new Error(`Missing target id for checkout type ${input.type}`);
+}

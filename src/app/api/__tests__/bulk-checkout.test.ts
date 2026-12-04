@@ -30,6 +30,11 @@ vi.mock("@/lib/integrations/slack-teams", () => ({
 
 vi.mock("@/lib/logger");
 
+// The row lock is exercised in item-lock.test.ts; these ids are not uuids.
+vi.mock("@/lib/item-lock", () => ({
+  lockItem: vi.fn().mockResolvedValue(true),
+}));
+
 // Import route handler and mocked modules AFTER mocks
 import { POST } from "@/app/api/asset/checkout/bulk/route";
 import prisma from "@/lib/prisma";
@@ -44,6 +49,10 @@ beforeEach(() => {
   vi.clearAllMocks();
   // Default: authenticated admin user
   mockRequireApiAuth.mockResolvedValue({ id: "admin-uuid-001" } as any);
+  // Every asset the check-out helper reads is available.
+  mockPrisma.asset.findFirst.mockResolvedValue({
+    statusType: { statustypename: "Available" },
+  } as any);
 });
 
 const bulkCheckoutUrl = "/api/asset/checkout/bulk";
@@ -55,6 +64,7 @@ describe("POST /api/asset/checkout/bulk", () => {
       userid: "user-uuid-001",
       firstname: "John",
       lastname: "Doe",
+      isActive: true,
     } as any);
 
     // Both assets found
@@ -168,6 +178,7 @@ describe("POST /api/asset/checkout/bulk", () => {
       userid: "user-uuid-001",
       firstname: "Jane",
       lastname: "Smith",
+      isActive: true,
     } as any);
 
     // Only one of the two assets is found
@@ -197,6 +208,7 @@ describe("POST /api/asset/checkout/bulk", () => {
     expect(body.failed).toHaveLength(1);
     expect(body.failed[0]).toEqual({
       assetId: "asset-missing",
+      code: "not_found",
       reason: "Asset not found",
     });
   });

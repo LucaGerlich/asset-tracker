@@ -3,7 +3,12 @@ import type { Prisma } from "@prisma/client";
 
 vi.mock("@/lib/item-lock", () => ({ lockItem: vi.fn() }));
 
-import { checkInAsset, checkOutAsset } from "@/lib/asset-assignment";
+import {
+  checkInAsset,
+  checkOutAsset,
+  refusalStatus,
+  toCheckoutTarget,
+} from "@/lib/asset-assignment";
 import { lockItem } from "@/lib/item-lock";
 
 const ASSET = "00000000-0000-4000-8000-000000000001";
@@ -342,5 +347,41 @@ describe("checkInAsset", () => {
     vi.mocked(lockItem).mockResolvedValue(false);
     expect(await checkIn()).toMatchObject({ ok: false, reason: "not_found" });
     expect(tx.assetCheckout.updateMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("refusalStatus", () => {
+  it("maps a missing asset to 404 and every other refusal to 409", () => {
+    expect(refusalStatus("not_found")).toBe(404);
+    for (const reason of [
+      "blocked_status",
+      "inactive_user",
+      "foreign_user",
+      "already_assigned",
+      "reserved",
+    ] as const) {
+      expect(refusalStatus(reason)).toBe(409);
+    }
+  });
+});
+
+describe("toCheckoutTarget", () => {
+  it("builds the target of the chosen type", () => {
+    expect(toCheckoutTarget({ type: "user", userId: USER })).toEqual({
+      type: "user",
+      userId: USER,
+    });
+    expect(toCheckoutTarget({ type: "location", locationId: "l" })).toEqual({
+      type: "location",
+      locationId: "l",
+    });
+    expect(toCheckoutTarget({ type: "asset", assetId: "a" })).toEqual({
+      type: "asset",
+      assetId: "a",
+    });
+  });
+
+  it("throws when the id of the chosen type is missing", () => {
+    expect(() => toCheckoutTarget({ type: "user", locationId: "l" })).toThrow();
   });
 });
