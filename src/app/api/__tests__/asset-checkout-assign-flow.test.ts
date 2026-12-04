@@ -423,6 +423,34 @@ describe("POST /api/userAssets/assign", () => {
   });
 });
 
+describe("POST /api/userAssets/assign: refusal after the release", () => {
+  it("rolls the release back when the second check-out is refused", async () => {
+    // Held by OTHER; after the release another user's reservation blocks today.
+    mockPrisma.userAssets.findFirst
+      .mockResolvedValueOnce({ userassetsid: "ua-0", userid: OTHER } as never)
+      .mockResolvedValue(null);
+    mockPrisma.assetReservation.findFirst.mockResolvedValue({
+      id: "res-1",
+    } as never);
+    let transactionResult: Promise<unknown> | undefined;
+    mockPrisma.$transaction.mockImplementationOnce(((
+      callback: (tx: unknown) => Promise<unknown>,
+    ) => {
+      transactionResult = callback(mockPrisma);
+      return transactionResult;
+    }) as never);
+
+    const res = await postAssign();
+
+    expect(res.status).toBe(409);
+    // The release was written inside the transaction, so the callback must
+    // reject for Prisma to roll it back.
+    expect(mockPrisma.userAssets.deleteMany).toHaveBeenCalledTimes(1);
+    await expect(transactionResult).rejects.toThrow();
+    expect(mockPrisma.userAssets.create).not.toHaveBeenCalled();
+  });
+});
+
 describe("DELETE /api/userAssets/unassign", () => {
   it("removes the assignment and sets the asset Available", async () => {
     const res = await unassign(

@@ -13,11 +13,44 @@ import {
 } from "@/lib/organization-context";
 import { logger } from "@/lib/logger";
 import {
+  invalidateItemCaches,
   isRequestRefusal,
   lockRequestedItem,
   refuse,
   takeBackItem,
 } from "@/lib/request-items";
+
+/** Re-reads the caller's assignment inside the transaction, after the lock. */
+async function stillAssigned(
+  tx: Prisma.TransactionClient,
+  entityType: string,
+  entityId: string,
+  userId: string,
+): Promise<boolean> {
+  switch (entityType) {
+    case "asset":
+      return (
+        (await tx.userAssets.findFirst({
+          where: { assetid: entityId, userid: userId },
+          select: { userassetsid: true },
+        })) !== null
+      );
+    case "accessory":
+      return (
+        (await tx.userAccessoires.findFirst({
+          where: { accessorieid: entityId, userid: userId },
+          select: { userid: true },
+        })) !== null
+      );
+    default:
+      return (
+        (await tx.licence.findFirst({
+          where: { licenceid: entityId, licenceduserid: userId },
+          select: { licenceid: true },
+        })) !== null
+      );
+  }
+}
 
 /**
  * POST /api/requests/self-return
@@ -107,6 +140,11 @@ export async function POST(req: NextRequest) {
     const result = await prisma.$transaction(async (tx) => {
       await lockRequestedItem(tx, entityType, entityId, organizationId);
 
+      // The check above ran before the lock: the item may have moved on.
+      if (!(await stillAssigned(tx, entityType, entityId, userId))) {
+        throw refuse(409, "This item is no longer assigned to you");
+      }
+
       const active = await tx.itemRequest.findFirst({
         where: {
           entityType,
@@ -152,6 +190,8 @@ export async function POST(req: NextRequest) {
       await takeBackItem(tx, { entityType, entityId, userId, organizationId });
       return request;
     });
+
+    await invalidateItemCaches(entityType);
 
     return NextResponse.json(result, { status: 200 });
   } catch (error) {

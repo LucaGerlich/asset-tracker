@@ -14,9 +14,9 @@ import {
   createItemRequestSchema,
   updateItemRequestSchema,
 } from "@/lib/validation";
+import type { Permission } from "@/lib/rbac";
 import { createAuditLog, AUDIT_ACTIONS } from "@/lib/audit-log";
 import { logger, logCatchError } from "@/lib/logger";
-import { invalidateCacheByPrefix } from "@/lib/cache";
 import {
   getOrganizationContext,
   verifyEntityOrgOwnership,
@@ -24,6 +24,7 @@ import {
 import {
   assertCanBeRequested,
   handOutItem,
+  invalidateItemCaches,
   isRequestRefusal,
   lockRequestedItem,
   markAssetPending,
@@ -42,14 +43,21 @@ export const dynamic = "force-dynamic";
 const REQUEST_TRANSITIONS: Record<string, readonly string[]> = {
   pending: ["approved", "rejected", "cancelled"],
   approved: ["returned"], // return_pending is only set by POST (requester)
+  // Cancelling a return request puts the row back to approved: the requester
+  // still holds the item.
   return_pending: ["returned", "cancelled"],
 };
 
-/** Cached list (src/lib/data.ts) that an approval or return of each entity type changes. */
-const REQUEST_ENTITY_CACHE_KEYS: Record<string, string> = {
-  asset: "user_assets_all",
-  accessory: "user_accessoires_all",
-  consumable: "consumables_all",
+/**
+ * Permission that hands out an item of each type, on top of the approval
+ * permission. Accessories and consumables have no assign permission, so their
+ * edit permission stands in for it.
+ */
+const HAND_OUT_PERMISSIONS: Record<string, Permission> = {
+  asset: "asset:assign",
+  licence: "license:assign",
+  accessory: "accessory:edit",
+  consumable: "consumable:edit",
 };
 
 /** Thrown inside the PUT transaction when another writer changed the status. */
@@ -365,6 +373,9 @@ export async function POST(req: NextRequest) {
       throw error;
     }
 
+    // A pending request can change the asset status.
+    if (initialStatus === "pending") await invalidateItemCaches(entityType);
+
     // Audit log
     const entityName = await getEntityName(entityType, entityId);
     await createAuditLog({
@@ -490,6 +501,22 @@ export async function PUT(req: NextRequest) {
       );
     }
 
+    // Handing an item out also needs that item type's own permission.
+    if (status === "approved") {
+      const handOutPermission = HAND_OUT_PERMISSIONS[existing.entityType];
+      if (
+        !handOutPermission ||
+        !(await hasEffectivePermission(user, handOutPermission))
+      ) {
+        return NextResponse.json(
+          {
+            error: "You do not have the permission to hand out this item type",
+          },
+          { status: 403 },
+        );
+      }
+    }
+
     // Only requester can cancel (or admin)
     if (status === "cancelled" && existing.userId !== user.id && !canApprove) {
       return NextResponse.json(
@@ -510,6 +537,10 @@ export async function PUT(req: NextRequest) {
     }
 
     const organizationId = orgId ?? null;
+    const storedStatus =
+      existing.status === "return_pending" && status === "cancelled"
+        ? "approved"
+        : status;
     await prisma.$transaction(async (tx) => {
       // Decisions on one item run one after the other.
       await lockRequestedItem(
@@ -520,7 +551,7 @@ export async function PUT(req: NextRequest) {
       );
 
       const updateData: Record<string, unknown> = {
-        status,
+        status: storedStatus,
         updatedAt: new Date(),
       };
 
@@ -589,10 +620,7 @@ export async function PUT(req: NextRequest) {
 
     // The decision changes who holds the item (or its stock): bust the cached
     // list of the entity type that was assigned, returned or decremented.
-    const staleKey = REQUEST_ENTITY_CACHE_KEYS[existing.entityType];
-    if (staleKey) {
-      await invalidateCacheByPrefix(staleKey).catch(() => {});
-    }
+    await invalidateItemCaches(existing.entityType);
 
     // Audit log for status change
     const actionMap: Record<string, string> = {
@@ -613,7 +641,7 @@ export async function PUT(req: NextRequest) {
       details: {
         entityName,
         previousStatus: existing.status,
-        newStatus: status,
+        newStatus: storedStatus,
         notes: notes || null,
       },
     }).catch(logCatchError("Audit log failed"));
@@ -633,8 +661,8 @@ export async function PUT(req: NextRequest) {
             userId: requester.userid,
             type: "request_decision",
             recipient: requester.email || "",
-            subject: `Request ${status}`,
-            body: `Your request for ${reqEntityName} has been ${status}`,
+            subject: `Request ${storedStatus}`,
+            body: `Your request for ${reqEntityName} has been ${storedStatus}`,
             status: "pending",
           },
         });
@@ -643,7 +671,7 @@ export async function PUT(req: NextRequest) {
       // notification failures shouldn't block
     }
 
-    return NextResponse.json({ success: true, status });
+    return NextResponse.json({ success: true, status: storedStatus });
   } catch (error) {
     const denied = apiErrorResponse(error);
     if (denied) return denied;

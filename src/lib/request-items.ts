@@ -5,6 +5,7 @@ import {
   refusalStatus,
 } from "@/lib/asset-assignment";
 import { findStatusId, isBlockingStatus, STATUS } from "@/lib/asset-status";
+import { invalidateCacheByPrefix } from "@/lib/cache";
 import { lockItem, type LockableEntity } from "@/lib/item-lock";
 
 type Tx = Prisma.TransactionClient;
@@ -32,6 +33,20 @@ export function isRequestRefusal(error: unknown): error is RequestRefusal {
     error instanceof Error &&
     (error as Partial<RequestRefusal>).requestRefusal === true
   );
+}
+
+/** Cached lists (src/lib/data.ts) that a request flow changes, per entity type. */
+const ITEM_CACHE_KEYS: Record<string, readonly string[]> = {
+  asset: ["assets_all", "user_assets_all"],
+  accessory: ["user_accessoires_all"],
+  consumable: ["consumables_all"],
+};
+
+/** Busts the cached lists of an item type after a request flow changed it. */
+export async function invalidateItemCaches(entityType: string): Promise<void> {
+  for (const key of ITEM_CACHE_KEYS[entityType] ?? []) {
+    await invalidateCacheByPrefix(key).catch(() => {});
+  }
 }
 
 /** Message used when a consumable has too little stock for a request. */

@@ -13,6 +13,7 @@ import {
   checkOutAsset,
   refusalStatus,
 } from "@/lib/asset-assignment";
+import { isRequestRefusal, refuse } from "@/lib/request-items";
 
 export async function POST(req: NextRequest) {
   try {
@@ -67,6 +68,11 @@ export async function POST(req: NextRequest) {
         (await checkInAsset(tx, { assetId, organizationId: orgId })).ok
       ) {
         outcome = await checkOutAsset(tx, checkOutInput);
+        // The release above is already written: refuse by throwing so the
+        // whole transaction rolls back and the current holder keeps the asset.
+        if (outcome.ok === false) {
+          throw refuse(refusalStatus(outcome.reason), outcome.message);
+        }
       }
       return outcome;
     });
@@ -95,6 +101,11 @@ export async function POST(req: NextRequest) {
   } catch (error) {
     const denied = apiErrorResponse(error);
     if (denied) return denied;
+    if (isRequestRefusal(error)) {
+      return new Response(JSON.stringify({ error: error.message }), {
+        status: error.status,
+      });
+    }
     logger.error("Error assigning asset", { error });
     if (
       error instanceof Error &&

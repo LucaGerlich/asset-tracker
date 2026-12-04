@@ -13,6 +13,9 @@ vi.mock("@/lib/audit-log", () => ({
   createAuditLog: vi.fn().mockResolvedValue(undefined),
   AUDIT_ACTIONS: { REQUEST: "REQUEST", APPROVE: "APPROVE", REJECT: "REJECT" },
 }));
+vi.mock("@/lib/cache", () => ({
+  invalidateCacheByPrefix: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("@/lib/item-lock", () => ({
   lockItem: vi.fn().mockResolvedValue(true),
 }));
@@ -39,6 +42,7 @@ import { hasEffectivePermission, requireApiAuth } from "@/lib/api-auth";
 import { checkInAsset, checkOutAsset } from "@/lib/asset-assignment";
 import { createAuditLog } from "@/lib/audit-log";
 import { lockItem } from "@/lib/item-lock";
+import { invalidateCacheByPrefix } from "@/lib/cache";
 
 const mockPrisma = vi.mocked(prisma, true);
 
@@ -51,6 +55,14 @@ const admin = {
 };
 const assetManager = { ...admin, id: "manager-1", isAdmin: false };
 const member = { ...admin, id: "user-1", isAdmin: false };
+
+// The default Asset Manager role: no consumable permission.
+const MANAGER_PERMISSIONS = new Set<string>([
+  "reservation:approve",
+  "asset:assign",
+  "license:assign",
+  "accessory:edit",
+]);
 
 const stored = (status: string, overrides: Record<string, unknown> = {}) => ({
   id: "req-1",
@@ -89,7 +101,9 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(requireApiAuth).mockResolvedValue(member as never);
   vi.mocked(hasEffectivePermission).mockImplementation(
-    async (user) => user.isAdmin === true || user.id === "manager-1",
+    async (user, permission) =>
+      user.isAdmin === true ||
+      (user.id === "manager-1" && MANAGER_PERMISSIONS.has(permission)),
   );
   vi.mocked(lockItem).mockResolvedValue(true);
   vi.mocked(checkOutAsset).mockResolvedValue({ ok: true } as never);
@@ -119,6 +133,13 @@ describe("POST /api/requests: queue and availability", () => {
     expect(mockPrisma.itemRequest.create).toHaveBeenCalledTimes(1);
     // The holder's "Active" status must survive the queued request.
     expect(mockPrisma.asset.update).not.toHaveBeenCalled();
+  });
+
+  it("invalidates the asset list after a pending request", async () => {
+    await post({});
+    expect(vi.mocked(invalidateCacheByPrefix).mock.calls.flat()).toContain(
+      "assets_all",
+    );
   });
 
   it("takes the row lock before it checks anything", async () => {
@@ -353,6 +374,57 @@ describe("PUT /api/requests: approval", () => {
     );
   });
 
+  it("refuses an Asset Manager on an item type its role cannot hand out", async () => {
+    mockPrisma.itemRequest.findUnique.mockResolvedValue(
+      stored("pending", { entityType: "consumable" }) as never,
+    );
+    vi.mocked(requireApiAuth).mockResolvedValue(assetManager as never);
+
+    const res = await put({ status: "approved" });
+
+    expect(res.status).toBe(403);
+    expect(mockPrisma.consumable.updateMany).not.toHaveBeenCalled();
+    expect(mockPrisma.itemRequest.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("lets an Asset Manager reject an item type it cannot hand out", async () => {
+    mockPrisma.itemRequest.findUnique.mockResolvedValue(
+      stored("pending", { entityType: "consumable" }) as never,
+    );
+    vi.mocked(requireApiAuth).mockResolvedValue(assetManager as never);
+    const res = await put({ status: "rejected" });
+    expect(res.status).toBe(200);
+  });
+
+  it("moves a cancelled return request back to approved", async () => {
+    mockPrisma.itemRequest.findUnique.mockResolvedValue(
+      stored("return_pending") as never,
+    );
+
+    const res = await put({ status: "cancelled" });
+    const { body } = await parseResponse<{ status: string }>(res);
+
+    expect(res.status).toBe(200);
+    expect(body.status).toBe("approved");
+    expect(mockPrisma.itemRequest.updateMany).toHaveBeenCalledWith({
+      where: { id: "req-1", status: "return_pending" },
+      data: expect.objectContaining({ status: "approved" }),
+    });
+    expect(checkOutAsset).not.toHaveBeenCalled();
+    expect(checkInAsset).not.toHaveBeenCalled();
+  });
+
+  it("invalidates the asset caches after an approval", async () => {
+    mockPrisma.itemRequest.findUnique.mockResolvedValue(
+      stored("pending") as never,
+    );
+    vi.mocked(requireApiAuth).mockResolvedValue(admin as never);
+    await put({ status: "approved" });
+    expect(vi.mocked(invalidateCacheByPrefix).mock.calls.flat()).toEqual(
+      expect.arrayContaining(["assets_all", "user_assets_all"]),
+    );
+  });
+
   it("lets an Asset Manager reject", async () => {
     mockPrisma.itemRequest.findUnique.mockResolvedValue(
       stored("pending") as never,
@@ -477,6 +549,23 @@ describe("POST /api/requests/self-return", () => {
     const res = await selfReturnAsset();
     expect(res.status).toBe(409);
     expect(checkInAsset).not.toHaveBeenCalled();
+  });
+
+  it("answers 409 when the assignment is gone once the lock is held", async () => {
+    mockPrisma.userAssets.findFirst
+      .mockResolvedValueOnce({ userassetsid: "ua-1" } as never)
+      .mockResolvedValueOnce(null);
+    const res = await selfReturnAsset();
+    expect(res.status).toBe(409);
+    expect(mockPrisma.itemRequest.create).not.toHaveBeenCalled();
+    expect(checkInAsset).not.toHaveBeenCalled();
+  });
+
+  it("invalidates the asset caches after a return", async () => {
+    await selfReturnAsset();
+    expect(vi.mocked(invalidateCacheByPrefix).mock.calls.flat()).toEqual(
+      expect.arrayContaining(["assets_all", "user_assets_all"]),
+    );
   });
 
   it("answers 409 on a unique violation", async () => {
