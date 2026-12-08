@@ -1,16 +1,31 @@
 import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
+import { getBillingOrigin } from "@/lib/csp";
+import { isCloudMode } from "@/lib/deployment-mode";
+import { isLegacyBillingActive } from "@/lib/legacy-billing";
 import SignOutButton from "./SignOutButton";
 
 export const metadata = {
   title: "Organization Suspended",
 };
 
+type BillingAction = "handoff" | "portal" | "contact";
+
+/**
+ * What an admin can do about a suspended organization. The control plane's
+ * handoff (BILLING_URL) wins over the legacy Stripe portal while both exist;
+ * everyone else is told to contact an administrator.
+ */
+function resolveBillingAction(isAdmin: boolean): BillingAction {
+  if (!isAdmin || !isCloudMode()) return "contact";
+  if (getBillingOrigin() !== null) return "handoff";
+  return isLegacyBillingActive() ? "portal" : "contact";
+}
+
 export default async function SuspendedPage() {
   const session = await auth.api.getSession({ headers: await headers() });
-  const canManageBilling =
-    !!session?.user?.isadmin && !!process.env.STRIPE_SECRET_KEY;
+  const billingAction = resolveBillingAction(!!session?.user?.isadmin);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-gray-50 px-4 dark:bg-gray-900">
@@ -43,13 +58,21 @@ export default async function SuspendedPage() {
           </p>
 
           <div className="space-y-3">
-            {canManageBilling ? (
+            {billingAction === "handoff" && (
+              <form method="post" action="/api/billing/handoff">
+                <Button type="submit" className="w-full">
+                  Manage billing
+                </Button>
+              </form>
+            )}
+            {billingAction === "portal" && (
               <form method="post" action="/api/billing/portal">
                 <Button type="submit" className="w-full">
                   Manage subscription
                 </Button>
               </form>
-            ) : (
+            )}
+            {billingAction === "contact" && (
               <p className="text-sm text-gray-600 dark:text-gray-400">
                 Contact your administrator or support to reactivate this
                 organization.

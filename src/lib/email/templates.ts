@@ -3,20 +3,10 @@
  * Pre-defined templates for various notification types
  */
 
+import { escapeHtml } from "@/lib/html-escape";
+
 export interface TemplateVariables {
   [key: string]: string | number | boolean | undefined;
-}
-
-/**
- * Escape a value for safe interpolation into an HTML document body/attribute.
- */
-export function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
 }
 
 /**

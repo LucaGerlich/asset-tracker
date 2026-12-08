@@ -26,6 +26,7 @@ const WRITE_GUARD_EXEMPT = new Set([
   "billing/webhook/route.ts",
   "billing/portal/route.ts",
   "billing/checkout/route.ts",
+  "billing/handoff/route.ts",
   "user/preferences/route.ts",
   "user/notification-preferences/route.ts",
   "asset/qrcode/bulk/route.ts",
