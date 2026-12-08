@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.18.3] - 2026-12-08
+
+### Fixed
+
+- Table search fields (assets, users, accessories, licences, consumables) no
+  longer lose typed text. The search is written to the address bar without a
+  page reload, so filtering no longer reloads the page's data either.
+- The asset search finds an Apple serial number scanned from the box barcode,
+  which adds a leading "S".
+- The asset table shows "Page 1 of 1" with "Next" disabled when nothing
+  matches, instead of "Page 1 of 0".
+
 ## [0.18.2] - 2026-12-04
 
 ### Added
