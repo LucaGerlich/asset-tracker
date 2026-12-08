@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@plugin "tailwindcss-animate";
 
 /* Dark mode follows the `.dark` class that next-themes sets on <html>,
    not the OS preference (Tailwind 4's default). See docs/DESIGN.md §8. */
@@ -218,6 +219,20 @@
   /* Icons: 1.5px hairline stroke (docs/DESIGN.md §7, Icons). */
   .lucide {
     stroke-width: 1.5;
+  }
+}
+
+/* Reduced motion: overlays keep a short fade but drop scale and slide.
+   Unlayered so it wins over the animation utilities. */
+@media (prefers-reduced-motion: reduce) {
+  .animate-in,
+  .animate-out {
+    --tw-enter-scale: 1;
+    --tw-exit-scale: 1;
+    --tw-enter-translate-x: 0;
+    --tw-enter-translate-y: 0;
+    --tw-exit-translate-x: 0;
+    --tw-exit-translate-y: 0;
   }
 }
 
