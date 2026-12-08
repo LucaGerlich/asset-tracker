@@ -29,7 +29,7 @@ vi.mock("@/lib/organization-context", () => ({
   })),
 }));
 
-import { GET as listOrders } from "@/app/api/procurement/orders/route";
+import { POST as createRequest } from "@/app/api/procurement/requests/route";
 import { POST as createApiKey } from "@/app/api/admin/api-keys/route";
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/prisma";
@@ -87,8 +87,15 @@ function givenAdminOf(overrides: Partial<OrgRow> | null): void {
   } as never);
 }
 
-const listProcurementOrders = () =>
-  listOrders(createMockRequest("/api/procurement/orders"));
+// A gated write route: past the gate an empty body fails validation (400),
+// so "not 403" proves the feature check let the request through.
+const createProcurementRequest = () =>
+  createRequest(
+    createMockRequest("/api/procurement/requests", {
+      method: "POST",
+      body: {},
+    }),
+  );
 const createKey = () =>
   createApiKey(
     createMockRequest("/api/admin/api-keys", {
@@ -116,7 +123,9 @@ describe("cloud mode", () => {
   it("answers 403 feature_not_entitled on a procurement route when the org lacks the feature", async () => {
     givenAdminOf({ entitlements: API_KEYS_ONLY });
 
-    const { status, body } = await parseResponse(await listProcurementOrders());
+    const { status, body } = await parseResponse(
+      await createProcurementRequest(),
+    );
 
     expect(status).toBe(403);
     expect(body).toEqual({
@@ -124,23 +133,22 @@ describe("cloud mode", () => {
       code: "feature_not_entitled",
       feature: "procurement",
     });
-    expect(mockPrisma.purchaseOrder.findMany).not.toHaveBeenCalled();
+    expect(mockPrisma.purchaseRequest.create).not.toHaveBeenCalled();
     expect(mockPrisma.organization.findUnique).not.toHaveBeenCalled();
   });
 
   it("serves the route when the org has the feature", async () => {
     givenAdminOf({ entitlements: PROCUREMENT_ONLY });
 
-    const { status } = await parseResponse(await listProcurementOrders());
+    const { status } = await parseResponse(await createProcurementRequest());
 
-    expect(status).toBe(200);
-    expect(mockPrisma.purchaseOrder.findMany).toHaveBeenCalled();
+    expect(status).not.toBe(403);
   });
 
   it("treats NULL entitlements as the new-organization entitlements", async () => {
     givenAdminOf({ entitlements: null });
 
-    const { status } = await parseResponse(await listProcurementOrders());
+    const { status } = await parseResponse(await createProcurementRequest());
 
     expect(status).toBe(403);
   });
@@ -150,7 +158,7 @@ describe("cloud mode", () => {
       entitlements: { features: "everything", maxAssets: null, maxUsers: null },
     });
 
-    const { status } = await parseResponse(await listProcurementOrders());
+    const { status } = await parseResponse(await createProcurementRequest());
 
     expect(status).toBe(403);
     expect(logger.error).toHaveBeenCalledWith(
@@ -168,25 +176,27 @@ describe("cloud mode", () => {
       },
     });
 
-    const { status } = await parseResponse(await listProcurementOrders());
+    const { status } = await parseResponse(await createProcurementRequest());
 
-    expect(status).toBe(200);
+    expect(status).not.toBe(403);
   });
 
   it("gives an admin without an organization only the new-organization features", async () => {
     givenAdminOf(null);
 
-    expect((await listProcurementOrders()).status).toBe(403);
+    expect((await createProcurementRequest()).status).toBe(403);
 
     vi.stubEnv("NEW_ORG_ENTITLEMENTS", JSON.stringify(PROCUREMENT_ONLY));
-    expect((await listProcurementOrders()).status).toBe(200);
+    expect((await createProcurementRequest()).status).not.toBe(403);
     expect((await createKey()).status).toBe(403);
   });
 
   it("lets a control-plane lock beat a granted feature", async () => {
     givenAdminOf({ entitlements: PROCUREMENT_ONLY, lockedAt: new Date() });
 
-    const { status, body } = await parseResponse(await listProcurementOrders());
+    const { status, body } = await parseResponse(
+      await createProcurementRequest(),
+    );
 
     expect(status).toBe(403);
     expect(body).toEqual({
@@ -233,14 +243,14 @@ describe("outside cloud mode (stale SaaS data)", () => {
   it("ignores restrictive entitlements, a lock and an old suspension on every gate", async () => {
     givenAdminOf(staleSaasRow);
 
-    expect((await listProcurementOrders()).status).toBe(200);
+    expect((await createProcurementRequest()).status).not.toBe(403);
     expect((await createKey()).status).toBe(201);
   });
 
   it("gives an admin without an organization every feature", async () => {
     givenAdminOf(null);
 
-    expect((await listProcurementOrders()).status).toBe(200);
+    expect((await createProcurementRequest()).status).not.toBe(403);
     expect((await createKey()).status).toBe(201);
   });
 });

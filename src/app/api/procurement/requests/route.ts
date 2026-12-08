@@ -54,7 +54,6 @@ const createPurchaseRequestSchema = z.object({
 export async function GET(req: NextRequest) {
   try {
     const user = await requirePermission("procurement:view");
-    await requireFeature(user, "procurement");
 
     const orgContext = await getOrganizationContext();
     const orgId = orgContext?.organization?.id;

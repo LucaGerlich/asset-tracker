@@ -3,8 +3,10 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 
 const API_DIR = path.resolve(__dirname, "..");
-const HANDLER =
-  /export\s+(?:async\s+)?(?:function\s+|const\s+)(GET|POST|PUT|PATCH|DELETE)\b/g;
+// Reading and deleting stay open when the feature is revoked; only the
+// handlers that create or change procurement records are gated.
+const WRITE_HANDLER =
+  /export\s+(?:async\s+)?(?:function\s+|const\s+)(POST|PUT|PATCH)\b/g;
 const PROCUREMENT_GATE = /requireFeature\(\s*user,\s*"procurement"\s*\)/g;
 
 function routeFiles(dir: string): string[] {
@@ -30,12 +32,12 @@ describe("entitlement gates in routes", () => {
     expect(procurementRoutes.length).toBeGreaterThan(0);
   });
 
-  it('gates every exported procurement handler with requireFeature(user, "procurement")', () => {
+  it('gates every procurement write handler with requireFeature(user, "procurement")', () => {
     const offenders = procurementRoutes
       .filter(
         (f) =>
           (f.src.match(PROCUREMENT_GATE)?.length ?? 0) !==
-          [...f.src.matchAll(HANDLER)].length,
+          [...f.src.matchAll(WRITE_HANDLER)].length,
       )
       .map((f) => f.rel);
 
