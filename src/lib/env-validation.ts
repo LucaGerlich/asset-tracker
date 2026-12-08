@@ -4,7 +4,7 @@
  */
 
 import { logger } from "@/lib/logger";
-import { validateSplitConfig } from "@/lib/host-routing";
+import { validateMarketingUrl } from "@/lib/legal-links";
 
 interface EnvVarConfig {
   /** Name of the environment variable */
@@ -66,7 +66,7 @@ export const ENV_CONFIG: EnvVarConfig[] = [
     name: "NEXT_PUBLIC_MARKETING_URL",
     required: false,
     description:
-      "Marketing site origin; enables the marketing/app domain split (app stays at BETTER_AUTH_URL)",
+      "Origin of the separate marketing site; the sign-in and register pages link to its terms and privacy pages",
   },
   {
     name: "BETTER_AUTH_SECRET",
@@ -250,8 +250,8 @@ export function validateEnvironment(): ValidationResult {
     }
   }
 
-  const splitError = validateSplitConfig();
-  if (splitError) errors.push(splitError);
+  const marketingUrlError = validateMarketingUrl();
+  if (marketingUrlError) errors.push(marketingUrlError);
 
   return {
     valid: errors.length === 0,

@@ -50,7 +50,7 @@ describe("shouldCheckOrgLock", () => {
   });
 
   it("skips any public route", () => {
-    expect(shouldCheckOrgLock("/pricing", true)).toBe(false);
+    expect(shouldCheckOrgLock("/login", true)).toBe(false);
   });
 
   it("does not mistake page routes sharing an api prefix for the API", () => {

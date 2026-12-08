@@ -21,22 +21,21 @@ export const SUPER_ADMIN_ONLY_TABS: ReadonlySet<string> = new Set([
   "rateLimits",
 ]);
 
-/** Billing exists only in the hosted SaaS deployment. */
-export const SELF_HOSTED_HIDDEN_TABS: ReadonlySet<string> = new Set([
-  "billing",
-]);
+/** Tabs that exist only while the deployment offers billing. */
+export const BILLING_ONLY_TABS: ReadonlySet<string> = new Set(["billing"]);
 
 export interface TabVisibilityContext {
   isSuperAdmin: boolean;
-  isSelfHostedMode: boolean;
+  /** True in cloud mode with a billing path configured (isBillingEnabled). */
+  billingEnabled: boolean;
 }
 
 export function isTabVisible(
   tab: string,
-  { isSuperAdmin, isSelfHostedMode }: TabVisibilityContext,
+  { isSuperAdmin, billingEnabled }: TabVisibilityContext,
 ): boolean {
   if (SUPER_ADMIN_ONLY_TABS.has(tab) && !isSuperAdmin) return false;
-  if (SELF_HOSTED_HIDDEN_TABS.has(tab) && isSelfHostedMode) return false;
+  if (BILLING_ONLY_TABS.has(tab) && !billingEnabled) return false;
   return true;
 }
 

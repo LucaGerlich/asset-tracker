@@ -1,3 +1,4 @@
+import { getLegalLinks } from "@/lib/legal-links";
 import LoginForm from "./LoginForm";
 
 export default function LoginPage() {
@@ -14,6 +15,7 @@ export default function LoginPage() {
       isDemo={isDemo}
       microsoftEnabled={microsoftEnabled}
       googleEnabled={googleEnabled}
+      legalLinks={getLegalLinks()}
     />
   );
 }

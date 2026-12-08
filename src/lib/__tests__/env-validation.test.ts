@@ -167,12 +167,11 @@ describe("env-validation", () => {
   });
 });
 
-describe("domain split config", () => {
+describe("marketing site URL config", () => {
   afterEach(() => vi.unstubAllEnvs());
 
-  it("reports an invalid split as an error", () => {
-    vi.stubEnv("NEXT_PUBLIC_MARKETING_URL", "https://example.com");
-    vi.stubEnv("BETTER_AUTH_URL", "https://example.com");
+  it("reports a marketing URL with a path as an error", () => {
+    vi.stubEnv("NEXT_PUBLIC_MARKETING_URL", "https://example.com/site");
     const result = validateEnvironment();
     expect(
       result.errors.some((e) => e.includes("NEXT_PUBLIC_MARKETING_URL")),

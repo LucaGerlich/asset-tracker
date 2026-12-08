@@ -12,7 +12,7 @@ import { Toaster } from "sonner";
 import { UserPreferencesProvider } from "../contexts/UserPreferencesContext";
 import { cookies, headers } from "next/headers";
 import { getBaseUrl } from "@/lib/url";
-import { SITE_CONFIG } from "@/lib/seo";
+import { SITE_CONFIG } from "@/lib/site-config";
 import { getOrganizationContext } from "@/lib/organization-context";
 
 export const metadata: Metadata = {
