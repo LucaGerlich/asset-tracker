@@ -6,6 +6,30 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.19.3] - 2026-12-08
+
+### Added
+
+- Pages and the navigation follow the organization's features in cloud mode,
+  for administrators too. Feature pages (new procurement requests, the TCO
+  dashboard, the advanced and TCO report tabs) explain that the feature is not
+  available; pages that list stored records (procurement requests and orders,
+  workflows) stay reachable so records can be read, deactivated and deleted.
+- In cloud mode the billing settings show a "Manage billing" card that hands
+  over to the billing site.
+- The deployment guide describes cloud mode: configuration, the internal API
+  contract, the status vocabulary, events, the billing handoff and the order
+  for rotating the shared secret.
+
+### Changed
+
+- The admin workflows and settings pages check administrator rights against
+  the database instead of the session.
+
+### Removed
+
+- The legacy plan gate and the upgrade prompts in the app.
+
 ## [0.19.2] - 2026-12-08
 
 ### Added
