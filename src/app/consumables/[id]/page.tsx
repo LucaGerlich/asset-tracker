@@ -125,7 +125,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
             <h1 className="text-2xl font-semibold">
               {consumable.consumablename}
             </h1>
-            <p className="text-foreground-500 mt-1 text-sm">
+            <p className="text-muted-foreground mt-1 text-sm">
               {categoryName} &bull; {manufacturerName}
             </p>
           </div>
@@ -156,25 +156,25 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
         <Separator className="my-4" />
 
         <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-          <section className="border-default-200 col-span-1 rounded-lg border p-4">
-            <h2 className="text-foreground-600 mb-3 text-sm font-semibold">
+          <section className="border-border col-span-1 rounded-lg border p-4">
+            <h2 className="text-muted-foreground mb-3 text-sm font-semibold">
               Details
             </h2>
             <dl className="grid grid-cols-1 gap-2 text-sm">
               <div className="flex justify-between">
-                <dt className="text-foreground-500">Category</dt>
+                <dt className="text-muted-foreground">Category</dt>
                 <dd className="font-medium">{categoryName}</dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-foreground-500">Manufacturer</dt>
+                <dt className="text-muted-foreground">Manufacturer</dt>
                 <dd className="font-medium">{manufacturerName}</dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-foreground-500">Supplier</dt>
+                <dt className="text-muted-foreground">Supplier</dt>
                 <dd className="font-medium">{supplierName}</dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-foreground-500">Purchase Price</dt>
+                <dt className="text-muted-foreground">Purchase Price</dt>
                 <dd className="font-medium">
                   {consumable.purchaseprice != null
                     ? `$${consumable.purchaseprice.toFixed(2)}`
@@ -182,7 +182,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
                 </dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-foreground-500">Purchase Date</dt>
+                <dt className="text-muted-foreground">Purchase Date</dt>
                 <dd className="font-medium">
                   {consumable.purchasedate
                     ? new Date(consumable.purchasedate).toLocaleDateString()
@@ -190,7 +190,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
                 </dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-foreground-500">Created</dt>
+                <dt className="text-muted-foreground">Created</dt>
                 <dd className="font-medium">
                   {consumable.creation_date
                     ? new Date(consumable.creation_date).toLocaleString()
@@ -200,30 +200,32 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
             </dl>
           </section>
 
-          <section className="border-default-200 col-span-1 rounded-lg border p-4">
-            <h2 className="text-foreground-600 mb-3 text-sm font-semibold">
+          <section className="border-border col-span-1 rounded-lg border p-4">
+            <h2 className="text-muted-foreground mb-3 text-sm font-semibold">
               Stock
             </h2>
             <dl className="grid grid-cols-1 gap-2 text-sm">
               <div className="flex justify-between">
-                <dt className="text-foreground-500">Current Quantity</dt>
+                <dt className="text-muted-foreground">Current Quantity</dt>
                 <dd className="text-lg font-medium">
                   {consumable.quantity ?? 0}
                 </dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-foreground-500">Minimum Threshold</dt>
+                <dt className="text-muted-foreground">Minimum Threshold</dt>
                 <dd className="font-medium">{consumable.minQuantity ?? 0}</dd>
               </div>
               {stockAlert && (
                 <>
                   <Separator className="my-1" />
                   <div className="flex justify-between">
-                    <dt className="text-foreground-500">Alert Min Threshold</dt>
+                    <dt className="text-muted-foreground">
+                      Alert Min Threshold
+                    </dt>
                     <dd className="font-medium">{stockAlert.minThreshold}</dd>
                   </div>
                   <div className="flex justify-between">
-                    <dt className="text-foreground-500">
+                    <dt className="text-muted-foreground">
                       Alert Critical Threshold
                     </dt>
                     <dd className="font-medium">
@@ -231,7 +233,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
                     </dd>
                   </div>
                   <div className="flex justify-between">
-                    <dt className="text-foreground-500">Last Alert</dt>
+                    <dt className="text-muted-foreground">Last Alert</dt>
                     <dd className="font-medium">
                       {stockAlert.lastAlertSentAt
                         ? new Date(stockAlert.lastAlertSentAt).toLocaleString()
@@ -262,17 +264,17 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
 
         <Separator className="my-6" />
 
-        <section className="border-default-200 rounded-lg border p-4">
+        <section className="border-border rounded-lg border p-4">
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-foreground-600 text-sm font-semibold">
+            <h2 className="text-muted-foreground text-sm font-semibold">
               Checkout History
             </h2>
-            <span className="text-foreground-500 text-xs">
+            <span className="text-muted-foreground text-xs">
               {checkouts.length} records
             </span>
           </div>
           {checkouts.length === 0 ? (
-            <p className="text-foreground-500 text-sm">
+            <p className="text-muted-foreground text-sm">
               No checkouts recorded.
             </p>
           ) : (
@@ -301,7 +303,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
                       <TableCell>
                         {new Date(c.checkedOutAt).toLocaleString()}
                       </TableCell>
-                      <TableCell className="text-foreground-500">
+                      <TableCell className="text-muted-foreground">
                         {c.notes || "-"}
                       </TableCell>
                     </TableRow>

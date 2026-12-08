@@ -6,6 +6,112 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.20.5] - 2026-12-08
+
+### Changed
+
+- Bold text uses the semibold weight everywhere (the design language uses
+  three weights: regular, medium and semibold).
+
+### Fixed
+
+- Secondary labels and captions on detail pages, forms and lists are muted
+  again. About 200 class names came from an earlier UI library and no longer
+  existed, so that text showed in full contrast and some boxes lost their
+  intended background.
+- Error text that used a missing colour class shows in red again.
+
+## [0.20.4] - 2026-12-08
+
+### Changed
+
+- Confirmation dialogs behave as alert dialogs: focus starts on Cancel, and a
+  click outside cannot dismiss them by accident. Escape still cancels, except
+  while the action runs.
+- Toasts use a neutral surface with the status colour only on the icon,
+  instead of coloured fills, and follow the theme chosen in the app.
+
+### Removed
+
+- An unused duplicate of the responsive table component.
+
+## [0.20.3] - 2026-12-08
+
+### Changed
+
+- Badges are neutral pills. The success, warning, info and destructive
+  badges show their state as a small coloured dot instead of a coloured fill.
+- Tables use sentence-case column headers, hairline row dividers and a blue
+  edge on selected rows.
+- Tabs are underline tabs with a blue marker on the active tab.
+- Alerts keep a neutral surface; warning, info, success and error alerts show
+  their colour as a thin left edge and on the icon.
+- Progress bars are thinner, and loading skeletons stop pulsing when reduced
+  motion is requested.
+
+## [0.20.2] - 2026-12-08
+
+### Changed
+
+- Cards, dialogs, sheets, popovers, dropdown menus, select lists, the command
+  palette and tooltips follow the design language: 12px corners, shadow rings
+  and soft elevation instead of borders, a light backdrop behind dialogs and
+  sheets, and dark tooltips. Card titles are 16px and dialog titles 18px.
+- Close buttons in dialogs and sheets show the keyboard focus outline.
+
+### Fixed
+
+- Overlays and page transitions animate again. The animation plugin was
+  installed but never loaded, so menus, dialogs and tooltips appeared without
+  their fade. Reduced-motion settings drop the scale and slide.
+
+## [0.20.1] - 2026-12-08
+
+### Changed
+
+- Buttons, text fields, selects, checkboxes, radio buttons and switches follow
+  the design language: shadow-ring edges instead of borders, 6px corners,
+  near-black checked states, colour-only hover, and no shrink on press.
+  Button sizes are 32, 40 and 48px. Link buttons are blue.
+- Keyboard focus looks the same on every control: a 2px blue outline (the
+  `focus-ring` and `focus-ring-inset` utilities).
+- Placeholder text keeps 4.5:1 contrast.
+
+### Fixed
+
+- Fields with an error in the user forms and the password change are marked
+  with `aria-invalid`, so screen readers announce the error and the red edge
+  shows again.
+
+## [0.20.0] - 2026-12-08
+
+### Added
+
+- A design language for the app in `docs/DESIGN.md`: grayscale surfaces, one
+  blue accent for links, focus and the current selection, signal colours as
+  small dots, Geist at three weights, shadow-ring borders, 6px and 12px
+  corners. The following releases move the interface to it step by step.
+- Design tokens for it in the global stylesheet: surfaces, text, signal and
+  chart colours, shadow rings, radii, an easing curve and the `text-title`,
+  `text-heading` and `text-stat` type roles. All text colour pairs pass WCAG AA
+  in light and dark mode.
+
+### Changed
+
+- Icons draw with a 1.5px stroke.
+- Corners are slightly tighter (6px controls, 8px large boxes, 12px cards).
+- The asset status chart and the TCO chart tooltip use the new chart and
+  surface tokens.
+- shadcn/ui configuration matches the project (TypeScript, Lucide icons,
+  Tailwind 4 stylesheet path).
+
+### Fixed
+
+- The app uses the Geist font. The font variable had the Tailwind 3 name, so
+  pages fell back to the system font.
+- Dark-mode styles follow the theme chosen in the app instead of the operating
+  system setting.
+
 ## [0.19.3] - 2026-12-08
 
 ### Added

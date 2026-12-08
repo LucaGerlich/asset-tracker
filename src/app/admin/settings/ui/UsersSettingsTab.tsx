@@ -181,7 +181,7 @@ export default function UsersSettingsTab({
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{users.length}</div>
+            <div className="text-2xl font-semibold">{users.length}</div>
           </CardContent>
         </Card>
         <Card>
@@ -191,7 +191,7 @@ export default function UsersSettingsTab({
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{adminCount}</div>
+            <div className="text-2xl font-semibold">{adminCount}</div>
           </CardContent>
         </Card>
         <Card>
@@ -201,7 +201,7 @@ export default function UsersSettingsTab({
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{requestersCount}</div>
+            <div className="text-2xl font-semibold">{requestersCount}</div>
           </CardContent>
         </Card>
       </div>

@@ -4,7 +4,7 @@ export default function NotFound() {
   return (
     <div className="flex h-full flex-col items-center justify-center gap-4 py-20">
       <h1 className="text-2xl font-semibold">Accessory Not Found</h1>
-      <p className="text-foreground-500 text-sm">
+      <p className="text-muted-foreground text-sm">
         The accessory you are looking for does not exist or has been removed.
       </p>
       <Link

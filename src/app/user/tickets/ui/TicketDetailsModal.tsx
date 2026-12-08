@@ -79,7 +79,7 @@ export function TicketDetailsModal({
       <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
         <DialogHeader>
           <div className="flex items-start justify-between">
-            <DialogTitle className="pr-8 text-xl font-bold">
+            <DialogTitle className="pr-8 text-xl font-semibold">
               {ticket.title}
             </DialogTitle>
             <div className="flex gap-2">

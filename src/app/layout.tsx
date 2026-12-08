@@ -8,7 +8,7 @@ import OfflineBanner from "../components/OfflineBanner";
 import PWAInstallPrompt from "../components/PWAInstallPrompt";
 import ServiceWorkerRegistration from "../components/ServiceWorkerRegistration";
 import AppShell from "../components/AppShell";
-import { Toaster } from "sonner";
+import { Toaster } from "@/components/ui/sonner";
 import { UserPreferencesProvider } from "../contexts/UserPreferencesContext";
 import { cookies, headers } from "next/headers";
 import { getBaseUrl } from "@/lib/url";
@@ -96,7 +96,7 @@ export default async function RootLayout({ children }) {
               {children}
             </AppShell>
             <PWAInstallPrompt />
-            <Toaster richColors />
+            <Toaster />
           </Providers>
         </UserPreferencesProvider>
       </body>

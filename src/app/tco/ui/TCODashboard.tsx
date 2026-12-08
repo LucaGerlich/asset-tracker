@@ -68,7 +68,7 @@ function SummaryCard({ title, value, icon }: SummaryCardProps) {
         {icon}
       </CardHeader>
       <CardContent>
-        <div className="text-2xl font-bold">{value}</div>
+        <div className="text-2xl font-semibold">{value}</div>
       </CardContent>
     </Card>
   );
@@ -295,10 +295,11 @@ export default function TCODashboard() {
                 <Tooltip
                   formatter={(value: number) => formatCurrency(value)}
                   contentStyle={{
-                    borderRadius: "8px",
-                    border: "1px solid hsl(var(--border))",
-                    backgroundColor: "hsl(var(--card))",
-                    color: "hsl(var(--card-foreground))",
+                    borderRadius: "12px",
+                    border: "none",
+                    boxShadow: "0 0 0 1px var(--border)",
+                    backgroundColor: "var(--popover)",
+                    color: "var(--popover-foreground)",
                   }}
                 />
                 <Legend />

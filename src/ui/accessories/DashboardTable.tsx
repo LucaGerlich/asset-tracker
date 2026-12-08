@@ -370,7 +370,7 @@ export default function App({
             //   <Dropdown>
             //     <DropdownTrigger>
             //       <Button isIconOnly size="sm" variant="light">
-            //         <VerticalDotsIcon className="text-default-300" />
+            //         <VerticalDotsIcon className="text-muted-foreground" />
             //       </Button>
             //     </DropdownTrigger>
             //     <DropdownMenu>
@@ -386,20 +386,20 @@ export default function App({
             // </div>
             <div className="relative flex items-center gap-2">
               <Link href={`assets/${asset.assetid}/`}>
-                <span className="text-default-400 cursor-pointer text-lg active:opacity-50">
+                <span className="text-muted-foreground cursor-pointer text-lg active:opacity-50">
                   <EyeIcon />
                 </span>
               </Link>
               <Link href={`assets/${asset.assetid}/edit`}>
-                <span className="text-default-400 cursor-pointer text-lg active:opacity-50">
+                <span className="text-muted-foreground cursor-pointer text-lg active:opacity-50">
                   <EditIcon />
                 </span>
               </Link>
-              <span className="text-danger cursor-pointer text-lg active:opacity-50">
+              <span className="text-destructive cursor-pointer text-lg active:opacity-50">
                 <DeleteIcon />
               </span>
               <Link href={`assets/${asset.assetid}/edit`}>
-                <span className="text-default-400 cursor-pointer text-lg active:opacity-50">
+                <span className="text-muted-foreground cursor-pointer text-lg active:opacity-50">
                   <AssignIcon />
                 </span>
               </Link>

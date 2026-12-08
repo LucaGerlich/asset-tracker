@@ -229,7 +229,7 @@ export default function ChangePasswordSection() {
   };
 
   return (
-    <section className="border-default-200 rounded-lg border p-4">
+    <section className="border-border rounded-lg border p-4">
       <Collapsible open={open} onOpenChange={setOpen}>
         <CollapsibleTrigger asChild>
           <button
@@ -238,7 +238,7 @@ export default function ChangePasswordSection() {
           >
             <div className="flex items-center gap-2">
               <KeyRound className="h-4 w-4" />
-              <h2 className="text-foreground-600 text-sm font-semibold">
+              <h2 className="text-muted-foreground text-sm font-semibold">
                 Change Password
               </h2>
             </div>
@@ -307,7 +307,8 @@ export default function ChangePasswordSection() {
                 onChange={(e) => setNewPassword(e.target.value)}
                 autoComplete="new-password"
                 minLength={MIN_PASSWORD_LENGTH}
-                className={`pr-10 ${tooShort || sameAsCurrent ? "border-destructive" : ""}`}
+                className="pr-10"
+                aria-invalid={tooShort || sameAsCurrent}
                 placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`}
               />
               <Button
@@ -380,7 +381,8 @@ export default function ChangePasswordSection() {
                 autoComplete="new-password"
                 minLength={MIN_PASSWORD_LENGTH}
                 disabled={newPassword.length === 0}
-                className={`pr-10 ${mismatch ? "border-destructive" : ""}`}
+                className="pr-10"
+                aria-invalid={mismatch}
                 placeholder="Re-enter the new password"
               />
               <Button

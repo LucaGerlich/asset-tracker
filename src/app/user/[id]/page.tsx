@@ -136,7 +136,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
     if (n === "pending") return "bg-warning-100 text-warning-700";
     if (n.includes("lost") || n.includes("stolen"))
       return "bg-danger-100 text-danger-700";
-    return "bg-default-100 text-default-700";
+    return "bg-muted text-foreground";
   };
 
   const breadcrumbOptions = [
@@ -158,7 +158,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
             <h1 className="text-2xl font-semibold">
               {user.firstname} {user.lastname}
             </h1>
-            <p className="text-foreground-500 mt-1 text-sm">
+            <p className="text-muted-foreground mt-1 text-sm">
               {user.email || "No email"}
               {user.username ? ` • @${user.username}` : ""}
             </p>
@@ -168,7 +168,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
               <Badge variant="secondary">Inactive</Badge>
             ) : null}
             {user.isadmin ? (
-              <span className="bg-foreground-200/60 text-foreground inline-flex items-center rounded-full px-2 py-1 text-xs font-medium">
+              <span className="bg-muted text-foreground inline-flex items-center rounded-full px-2 py-1 text-xs font-medium">
                 Admin
               </span>
             ) : null}
@@ -214,7 +214,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
             )}
             <Link
               href={`/user/${user.userid}/settings`}
-              className="border-default-200 hover:bg-muted rounded-md border px-3 py-1.5 text-sm font-medium"
+              className="border-border hover:bg-muted rounded-md border px-3 py-1.5 text-sm font-medium"
             >
               Settings
             </Link>
@@ -229,33 +229,33 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
         <Separator className="my-4" />
 
         <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-          <section className="border-default-200 col-span-1 rounded-lg border p-4">
-            <h2 className="text-foreground-600 mb-3 text-sm font-semibold">
+          <section className="border-border col-span-1 rounded-lg border p-4">
+            <h2 className="text-muted-foreground mb-3 text-sm font-semibold">
               Profile
             </h2>
             <dl className="grid grid-cols-1 gap-2 text-sm">
               <div className="flex justify-between">
-                <dt className="text-foreground-500">User ID</dt>
+                <dt className="text-muted-foreground">User ID</dt>
                 <dd className="font-medium">{user.userid}</dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-foreground-500">First Name</dt>
+                <dt className="text-muted-foreground">First Name</dt>
                 <dd className="font-medium">{user.firstname}</dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-foreground-500">Last Name</dt>
+                <dt className="text-muted-foreground">Last Name</dt>
                 <dd className="font-medium">{user.lastname}</dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-foreground-500">Username</dt>
+                <dt className="text-muted-foreground">Username</dt>
                 <dd className="font-medium">{user.username || "-"}</dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-foreground-500">Department</dt>
+                <dt className="text-muted-foreground">Department</dt>
                 <dd className="font-medium">{userDepartment?.name || "-"}</dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-foreground-500">Roles</dt>
+                <dt className="text-muted-foreground">Roles</dt>
                 <dd className="font-medium">
                   {userRoles.length > 0
                     ? userRoles.map((ur) => ur.role.name).join(", ")
@@ -263,11 +263,11 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
                 </dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-foreground-500">Language</dt>
+                <dt className="text-muted-foreground">Language</dt>
                 <dd className="font-medium">{user.lan || "-"}</dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-foreground-500">Created</dt>
+                <dt className="text-muted-foreground">Created</dt>
                 <dd className="font-medium">
                   {user.creation_date
                     ? new Date(user.creation_date).toLocaleString()
@@ -275,7 +275,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
                 </dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-foreground-500">Updated</dt>
+                <dt className="text-muted-foreground">Updated</dt>
                 <dd className="font-medium">
                   {user.change_date
                     ? new Date(user.change_date).toLocaleString()
@@ -285,21 +285,23 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
             </dl>
           </section>
 
-          <section className="border-default-200 col-span-2 rounded-lg border p-4">
+          <section className="border-border col-span-2 rounded-lg border p-4">
             <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-foreground-600 text-sm font-semibold">
+              <h2 className="text-muted-foreground text-sm font-semibold">
                 Assigned Assets
               </h2>
-              <span className="text-foreground-500 text-xs">
+              <span className="text-muted-foreground text-xs">
                 {myAssets.length} total
               </span>
             </div>
             {myAssets.length === 0 ? (
-              <p className="text-foreground-500 text-sm">No assets assigned.</p>
+              <p className="text-muted-foreground text-sm">
+                No assets assigned.
+              </p>
             ) : (
               <Table>
                 <TableHeader>
-                  <TableRow className="text-foreground-500">
+                  <TableRow className="text-muted-foreground">
                     <TableHead className="font-normal">Name</TableHead>
                     <TableHead className="font-normal">Tag</TableHead>
                     <TableHead className="font-normal">Serial</TableHead>
@@ -334,7 +336,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
                       <TableCell>
                         <Link
                           href={`/assets/${a.assetid}`}
-                          className="text-foreground-600 hover:underline"
+                          className="text-muted-foreground hover:underline"
                         >
                           View
                         </Link>
@@ -347,21 +349,23 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
           </section>
         </div>
 
-        <section className="border-default-200 mt-6 rounded-lg border p-4">
+        <section className="border-border mt-6 rounded-lg border p-4">
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-foreground-600 text-sm font-semibold">
+            <h2 className="text-muted-foreground text-sm font-semibold">
               Checkout History
             </h2>
-            <span className="text-foreground-500 text-xs">
+            <span className="text-muted-foreground text-xs">
               {checkoutHistory.length} entries
             </span>
           </div>
           {checkoutHistory.length === 0 ? (
-            <p className="text-foreground-500 text-sm">No checkout history.</p>
+            <p className="text-muted-foreground text-sm">
+              No checkout history.
+            </p>
           ) : (
             <Table>
               <TableHeader>
-                <TableRow className="text-foreground-500">
+                <TableRow className="text-muted-foreground">
                   <TableHead className="font-normal">Asset</TableHead>
                   <TableHead className="font-normal">Status</TableHead>
                   <TableHead className="font-normal">Checkout Date</TableHead>
@@ -380,7 +384,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
                         {c.asset.assetname}
                       </Link>
                       {c.asset.assettag ? (
-                        <span className="text-foreground-500 ml-1 text-xs">
+                        <span className="text-muted-foreground ml-1 text-xs">
                           ({c.asset.assettag})
                         </span>
                       ) : null}
@@ -434,8 +438,8 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
 
         <Separator className="my-6" />
 
-        <section className="border-default-200 rounded-lg border p-4">
-          <h2 className="text-foreground-600 mb-4 text-sm font-semibold">
+        <section className="border-border rounded-lg border p-4">
+          <h2 className="text-muted-foreground mb-4 text-sm font-semibold">
             User History
           </h2>
           <HistoryTimeline entries={historyEntries} entityType="user" />

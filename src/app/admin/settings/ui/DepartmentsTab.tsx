@@ -172,7 +172,7 @@ export default function DepartmentsTab() {
 
   if (loading) {
     return (
-      <p className="text-foreground-500 text-sm">Loading departments...</p>
+      <p className="text-muted-foreground text-sm">Loading departments...</p>
     );
   }
 
@@ -181,7 +181,7 @@ export default function DepartmentsTab() {
       <div className="mb-4 flex items-center justify-between">
         <div>
           <h2 className="text-lg font-semibold">Departments</h2>
-          <p className="text-foreground-500 text-sm">
+          <p className="text-muted-foreground text-sm">
             Manage organizational departments
           </p>
         </div>
@@ -192,7 +192,7 @@ export default function DepartmentsTab() {
       </div>
 
       {departments.length === 0 ? (
-        <p className="text-foreground-500 text-sm">
+        <p className="text-muted-foreground text-sm">
           No departments configured.
         </p>
       ) : (
@@ -211,7 +211,7 @@ export default function DepartmentsTab() {
               <TableRow key={dept.id}>
                 <TableCell className="font-medium">
                   <div className="flex items-center gap-2">
-                    <FolderTree className="text-foreground-400 h-4 w-4" />
+                    <FolderTree className="text-muted-foreground h-4 w-4" />
                     {dept.name}
                   </div>
                 </TableCell>

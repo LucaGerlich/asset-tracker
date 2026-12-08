@@ -67,7 +67,7 @@ const METHOD_COLORS: Record<string, string> = {
 function MethodBadge({ method }: { method: string }) {
   return (
     <span
-      className={`inline-flex items-center rounded border px-2.5 py-0.5 text-xs font-bold uppercase ${METHOD_COLORS[method] || "bg-gray-100 text-gray-700"}`}
+      className={`inline-flex items-center rounded border px-2.5 py-0.5 text-xs font-semibold uppercase ${METHOD_COLORS[method] || "bg-gray-100 text-gray-700"}`}
     >
       {method}
     </span>

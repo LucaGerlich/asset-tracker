@@ -425,7 +425,7 @@ export default function EmailSettingsTab({
                 className={`rounded-lg border p-4 ${
                   provider === p.id
                     ? "border-primary bg-primary/5"
-                    : "border-default-200"
+                    : "border-border"
                 }`}
               >
                 <h4 className="font-medium">{p.name}</h4>

@@ -131,7 +131,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
               {licence.licencekey || "Untitled Licence"}
             </h1>
             {licence.licensedtoemail && (
-              <p className="text-foreground-500 mt-1 text-sm">
+              <p className="text-muted-foreground mt-1 text-sm">
                 Licensed to {licence.licensedtoemail}
               </p>
             )}
@@ -150,33 +150,33 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
 
         <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
           {/* Summary */}
-          <section className="border-default-200 col-span-1 rounded-lg border p-4">
-            <h2 className="text-foreground-600 mb-3 text-sm font-semibold">
+          <section className="border-border col-span-1 rounded-lg border p-4">
+            <h2 className="text-muted-foreground mb-3 text-sm font-semibold">
               Summary
             </h2>
             <dl className="grid grid-cols-1 gap-2 text-sm">
               <div className="flex justify-between">
-                <dt className="text-foreground-500">Category</dt>
+                <dt className="text-muted-foreground">Category</dt>
                 <dd className="font-medium">{categoryName}</dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-foreground-500">Licensed To</dt>
+                <dt className="text-muted-foreground">Licensed To</dt>
                 <dd className="font-medium">
                   {licence.licensedtoemail || "-"}
                 </dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-foreground-500">Seat Count</dt>
+                <dt className="text-muted-foreground">Seat Count</dt>
                 <dd className="font-medium">{licence.seatCount}</dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-foreground-500">Requestable</dt>
+                <dt className="text-muted-foreground">Requestable</dt>
                 <dd className="font-medium">
                   {licence.requestable ? "Yes" : "No"}
                 </dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-foreground-500">Purchase Price</dt>
+                <dt className="text-muted-foreground">Purchase Price</dt>
                 <dd className="font-medium">
                   {licence.purchaseprice != null
                     ? new Intl.NumberFormat(undefined, {
@@ -190,21 +190,21 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
           </section>
 
           {/* Details */}
-          <section className="border-default-200 col-span-1 rounded-lg border p-4">
-            <h2 className="text-foreground-600 mb-3 text-sm font-semibold">
+          <section className="border-border col-span-1 rounded-lg border p-4">
+            <h2 className="text-muted-foreground mb-3 text-sm font-semibold">
               Details
             </h2>
             <dl className="grid grid-cols-1 gap-2 text-sm">
               <div className="flex justify-between">
-                <dt className="text-foreground-500">Manufacturer</dt>
+                <dt className="text-muted-foreground">Manufacturer</dt>
                 <dd className="font-medium">{manufacturerName}</dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-foreground-500">Supplier</dt>
+                <dt className="text-muted-foreground">Supplier</dt>
                 <dd className="font-medium">{supplierName}</dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-foreground-500">Licence Key</dt>
+                <dt className="text-muted-foreground">Licence Key</dt>
                 <dd className="font-mono font-medium">
                   {licence.licencekey || "-"}
                 </dd>
@@ -213,13 +213,13 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
           </section>
 
           {/* Dates */}
-          <section className="border-default-200 col-span-1 rounded-lg border p-4">
-            <h2 className="text-foreground-600 mb-3 text-sm font-semibold">
+          <section className="border-border col-span-1 rounded-lg border p-4">
+            <h2 className="text-muted-foreground mb-3 text-sm font-semibold">
               Dates
             </h2>
             <dl className="grid grid-cols-1 gap-2 text-sm">
               <div className="flex justify-between">
-                <dt className="text-foreground-500">Purchase Date</dt>
+                <dt className="text-muted-foreground">Purchase Date</dt>
                 <dd className="font-medium">
                   {licence.purchasedate
                     ? new Date(licence.purchasedate).toLocaleDateString()
@@ -227,7 +227,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
                 </dd>
               </div>
               <div className="flex items-center justify-between">
-                <dt className="text-foreground-500">Expiration Date</dt>
+                <dt className="text-muted-foreground">Expiration Date</dt>
                 <dd className="flex items-center gap-2 font-medium">
                   {licence.expirationdate
                     ? new Date(licence.expirationdate).toLocaleDateString()
@@ -239,7 +239,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
               </div>
               <Separator className="my-1" />
               <div className="flex justify-between">
-                <dt className="text-foreground-500">Created</dt>
+                <dt className="text-muted-foreground">Created</dt>
                 <dd className="font-medium">
                   {licence.creation_date
                     ? new Date(licence.creation_date).toLocaleString()
@@ -247,7 +247,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
                 </dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-foreground-500">Updated</dt>
+                <dt className="text-muted-foreground">Updated</dt>
                 <dd className="font-medium">
                   {licence.change_date
                     ? new Date(licence.change_date).toLocaleString()
@@ -262,8 +262,8 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
         {licence.notes && (
           <>
             <Separator className="my-6" />
-            <section className="border-default-200 rounded-lg border p-4">
-              <h2 className="text-foreground-600 mb-3 text-sm font-semibold">
+            <section className="border-border rounded-lg border p-4">
+              <h2 className="text-muted-foreground mb-3 text-sm font-semibold">
                 Notes
               </h2>
               <p className="text-sm whitespace-pre-wrap">{licence.notes}</p>

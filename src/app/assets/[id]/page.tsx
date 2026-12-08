@@ -277,8 +277,8 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
         <Separator className="my-4" />
 
         {/* Hero: photo + meta + key metrics */}
-        <div className="border-default-200 flex flex-col gap-5 rounded-xl border p-5 lg:flex-row">
-          <div className="bg-default-100 relative h-44 w-full shrink-0 overflow-hidden rounded-lg lg:w-60">
+        <div className="border-border flex flex-col gap-5 rounded-xl border p-5 lg:flex-row">
+          <div className="bg-muted relative h-44 w-full shrink-0 overflow-hidden rounded-lg lg:w-60">
             {primaryPhoto ? (
               <LazyImage
                 src={`/api/asset/attachments/file/${primaryPhoto.filename}?thumb=gallery`}
@@ -286,7 +286,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
                 sizes="(min-width: 1024px) 240px, 100vw"
               />
             ) : (
-              <div className="text-foreground-300 flex h-full w-full items-center justify-center">
+              <div className="text-muted-foreground flex h-full w-full items-center justify-center">
                 <ImageOff className="h-8 w-8" />
               </div>
             )}
@@ -298,13 +298,13 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
                 <span className="text-foreground font-medium">
                   {categoryName || "Uncategorized"}
                 </span>
-                <span className="text-foreground-300">·</span>
-                <span className="text-foreground-500">
+                <span className="text-muted-foreground">·</span>
+                <span className="text-muted-foreground">
                   {location ? location.locationname : "No location"}
                 </span>
-                <span className="text-foreground-300">·</span>
+                <span className="text-muted-foreground">·</span>
                 {assignedUser ? (
-                  <span className="text-foreground-500">
+                  <span className="text-muted-foreground">
                     Assigned to{" "}
                     <Link
                       href={`/user/${assignedUser.userid}`}
@@ -314,18 +314,18 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
                     </Link>
                   </span>
                 ) : (
-                  <span className="text-foreground-400">Unassigned</span>
+                  <span className="text-muted-foreground">Unassigned</span>
                 )}
                 {asset.requestable ? (
                   <>
-                    <span className="text-foreground-300">·</span>
-                    <span className="text-foreground-500">Requestable</span>
+                    <span className="text-muted-foreground">·</span>
+                    <span className="text-muted-foreground">Requestable</span>
                   </>
                 ) : null}
                 {asset.mobile ? (
                   <>
-                    <span className="text-foreground-300">·</span>
-                    <span className="text-foreground-500">Mobile</span>
+                    <span className="text-muted-foreground">·</span>
+                    <span className="text-muted-foreground">Mobile</span>
                   </>
                 ) : null}
               </div>
@@ -359,7 +359,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
                     {warrantyStatus.label}
                   </span>
                 ) : (
-                  <span className="text-foreground-400">None</span>
+                  <span className="text-muted-foreground">None</span>
                 )}
               </StatTile>
               <StatTile label="Value">
@@ -458,7 +458,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
                     {warrantyStatus.label}
                   </span>
                 ) : (
-                  <span className="text-foreground-400">No warranty</span>
+                  <span className="text-muted-foreground">No warranty</span>
                 )}
               </KV>
               <KV label="Duration">
@@ -496,7 +496,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
                 </KV>
               </dl>
             ) : (
-              <p className="text-foreground-500 text-sm">
+              <p className="text-muted-foreground text-sm">
                 {asset.purchaseprice == null
                   ? "No purchase price set."
                   : "No depreciation settings for this category."}
@@ -519,7 +519,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
                     >
                       <div className="min-w-0 flex-1">
                         <p className="truncate font-medium">{schedule.title}</p>
-                        <p className="text-foreground-500 text-xs">
+                        <p className="text-muted-foreground text-xs">
                           {schedule.frequency} &middot;{" "}
                           {schedule.user
                             ? `${schedule.user.firstname} ${schedule.user.lastname}`
@@ -546,7 +546,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
         </div>
 
         <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-3">
-          <section className="border-default-200 col-span-1 rounded-lg border p-4 md:col-span-3">
+          <section className="border-border col-span-1 rounded-lg border p-4 md:col-span-3">
             <AssetLifecycle
               assetId={asset.assetid}
               currentStatus={statusName}
@@ -558,14 +558,14 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
         </div>
 
         <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2">
-          <section className="border-default-200 overflow-hidden rounded-lg border p-4">
+          <section className="border-border overflow-hidden rounded-lg border p-4">
             <AssetReservations
               assetId={asset.assetid}
               assetName={asset.assetname}
             />
           </section>
           {isAdmin && (
-            <section className="border-default-200 overflow-hidden rounded-lg border p-4">
+            <section className="border-border overflow-hidden rounded-lg border p-4">
               <AssetTransfers
                 assetId={asset.assetid}
                 currentUserId={userByAsset?.userid}
@@ -574,7 +574,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
             </section>
           )}
           {isAdmin && (
-            <section className="border-default-200 overflow-hidden rounded-lg border p-4 md:col-span-2">
+            <section className="border-border overflow-hidden rounded-lg border p-4 md:col-span-2">
               <AssetCheckoutHistory
                 assetId={asset.assetid}
                 assetName={asset.assetname}

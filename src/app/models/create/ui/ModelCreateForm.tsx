@@ -69,7 +69,7 @@ export default function ModelCreateForm({
             <h1 className="text-xl font-semibold sm:text-2xl md:text-3xl">
               {mode === "edit" ? "Edit Model" : "Create Model"}
             </h1>
-            <p className="text-foreground-500 mt-1 text-sm">
+            <p className="text-muted-foreground mt-1 text-sm">
               Manage product models.
             </p>
           </div>
@@ -87,9 +87,9 @@ export default function ModelCreateForm({
           </div>
         </div>
 
-        {error ? <p className="text-danger text-sm">{error}</p> : null}
+        {error ? <p className="text-destructive text-sm">{error}</p> : null}
 
-        <section className="border-default-200 space-y-4 rounded-lg border p-4">
+        <section className="border-border space-y-4 rounded-lg border p-4">
           <div className="space-y-2">
             <Label htmlFor="modelname">
               Model Name <span className="text-destructive">*</span>

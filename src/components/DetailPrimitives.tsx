@@ -9,8 +9,8 @@ export function StatTile({
   children: React.ReactNode;
 }) {
   return (
-    <div className="border-default-200 bg-default-50/40 flex flex-col gap-1 rounded-lg border px-3 py-2">
-      <span className="text-foreground-500 text-[11px] font-medium tracking-wide uppercase">
+    <div className="border-border bg-muted/40 flex flex-col gap-1 rounded-lg border px-3 py-2">
+      <span className="text-muted-foreground text-[11px] font-medium tracking-wide uppercase">
         {label}
       </span>
       <span className="text-sm font-semibold">{children}</span>
@@ -29,10 +29,8 @@ export function DetailCard({
   className?: string;
 }) {
   return (
-    <section
-      className={`border-default-200 rounded-lg border p-4 ${className}`}
-    >
-      <h2 className="text-foreground-600 mb-3 text-sm font-semibold">
+    <section className={`border-border rounded-lg border p-4 ${className}`}>
+      <h2 className="text-muted-foreground mb-3 text-sm font-semibold">
         {title}
       </h2>
       {children}
@@ -50,7 +48,7 @@ export function KV({
 }) {
   return (
     <div className="flex justify-between gap-3">
-      <dt className="text-foreground-500 shrink-0">{label}</dt>
+      <dt className="text-muted-foreground shrink-0">{label}</dt>
       <dd className="truncate text-right font-medium">{children}</dd>
     </div>
   );
@@ -67,8 +65,8 @@ export function EmptyRow({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="border-default-200 text-foreground-500 flex items-center gap-2.5 rounded-lg border border-dashed px-4 py-2.5 text-sm">
-      <Icon className="text-foreground-400 h-4 w-4 shrink-0" />
+    <div className="border-border text-muted-foreground flex items-center gap-2.5 rounded-lg border border-dashed px-4 py-2.5 text-sm">
+      <Icon className="text-muted-foreground h-4 w-4 shrink-0" />
       <span className="flex-1">{children}</span>
       {action}
     </div>

@@ -6,7 +6,13 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { CheckCircle2 } from "lucide-react";
 
 export default function ResetPasswordForm() {
@@ -65,11 +71,13 @@ export default function ResetPasswordForm() {
 
   if (!token || !email) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background p-4">
+      <div className="bg-background flex min-h-screen items-center justify-center p-4">
         <Card className="w-full max-w-md">
           <CardContent className="pt-6">
-            <div className="text-center space-y-4">
-              <p className="text-destructive">Invalid reset link. Please request a new password reset.</p>
+            <div className="space-y-4 text-center">
+              <p className="text-destructive">
+                Invalid reset link. Please request a new password reset.
+              </p>
               <Link href="/forgot-password">
                 <Button>Request New Reset Link</Button>
               </Link>
@@ -81,18 +89,20 @@ export default function ResetPasswordForm() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background p-4">
+    <div className="bg-background flex min-h-screen items-center justify-center p-4">
       <Card className="w-full max-w-md">
         <CardHeader className="space-y-1">
-          <CardTitle className="text-2xl font-bold">Reset Password</CardTitle>
+          <CardTitle className="text-2xl font-semibold">
+            Reset Password
+          </CardTitle>
           <CardDescription>Enter your new password</CardDescription>
         </CardHeader>
         <CardContent>
           {success ? (
             <div className="space-y-4">
               <div className="rounded-md bg-green-500/10 p-4 text-center">
-                <CheckCircle2 className="h-8 w-8 mx-auto mb-2 text-green-600" />
-                <p className="text-sm text-foreground">
+                <CheckCircle2 className="mx-auto mb-2 h-8 w-8 text-green-600" />
+                <p className="text-foreground text-sm">
                   Your password has been reset successfully.
                 </p>
               </div>
@@ -114,7 +124,7 @@ export default function ResetPasswordForm() {
                   required
                   minLength={8}
                 />
-                <p className="text-xs text-muted-foreground">
+                <p className="text-muted-foreground text-xs">
                   Must be at least 8 characters
                 </p>
               </div>
@@ -131,7 +141,7 @@ export default function ResetPasswordForm() {
                 />
               </div>
               {error && (
-                <div className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">
+                <div className="bg-destructive/10 text-destructive rounded-md p-3 text-sm">
                   {error}
                 </div>
               )}

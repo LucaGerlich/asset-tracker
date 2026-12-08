@@ -5,7 +5,13 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { ArrowLeft, Mail } from "lucide-react";
 
 export default function ForgotPasswordForm() {
@@ -32,10 +38,12 @@ export default function ForgotPasswordForm() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background p-4">
+    <div className="bg-background flex min-h-screen items-center justify-center p-4">
       <Card className="w-full max-w-md">
         <CardHeader className="space-y-1">
-          <CardTitle className="text-2xl font-bold">Forgot Password</CardTitle>
+          <CardTitle className="text-2xl font-semibold">
+            Forgot Password
+          </CardTitle>
           <CardDescription>
             Enter your email address and we&apos;ll send you a reset link
           </CardDescription>
@@ -43,18 +51,19 @@ export default function ForgotPasswordForm() {
         <CardContent>
           {submitted ? (
             <div className="space-y-4">
-              <div className="rounded-md bg-primary/10 p-4 text-center">
-                <Mail className="h-8 w-8 mx-auto mb-2 text-primary" />
-                <p className="text-sm text-foreground">
-                  If an account with that email exists, we&apos;ve sent a password reset link.
+              <div className="bg-primary/10 rounded-md p-4 text-center">
+                <Mail className="text-primary mx-auto mb-2 h-8 w-8" />
+                <p className="text-foreground text-sm">
+                  If an account with that email exists, we&apos;ve sent a
+                  password reset link.
                 </p>
-                <p className="text-xs text-muted-foreground mt-2">
+                <p className="text-muted-foreground mt-2 text-xs">
                   Check your email and follow the link to reset your password.
                 </p>
               </div>
               <Link href="/login">
                 <Button variant="outline" className="w-full">
-                  <ArrowLeft className="h-4 w-4 mr-2" />
+                  <ArrowLeft className="mr-2 h-4 w-4" />
                   Back to Login
                 </Button>
               </Link>
@@ -79,7 +88,7 @@ export default function ForgotPasswordForm() {
               <div className="text-center">
                 <Link
                   href="/login"
-                  className="text-sm text-primary hover:underline"
+                  className="text-primary text-sm hover:underline"
                 >
                   Back to Login
                 </Link>
