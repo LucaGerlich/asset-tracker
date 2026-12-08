@@ -10,7 +10,7 @@
 import prisma from "@/lib/prisma";
 import { logger } from "@/lib/logger";
 import { resolveOrgStatus } from "@/lib/org-suspension";
-import { effectiveLimit } from "@/lib/effective-limit";
+import { getEffectiveEntitlements } from "@/lib/entitlements";
 
 /** Microsoft multi-tenant authorities that accept accounts from any directory. */
 const OPEN_MICROSOFT_TENANTS = new Set([
@@ -53,16 +53,18 @@ export async function resolveSsoUserData<T extends Record<string, unknown>>(
       isActive: true,
       suspendedAt: true,
       lockedAt: true,
-      maxUsers: true,
     },
   });
   if (!org || resolveOrgStatus(org) !== "active") {
     return reject("default organization missing, inactive or suspended");
   }
 
-  const maxUsers = effectiveLimit("users", org.maxUsers);
+  const { maxUsers } = await getEffectiveEntitlements(organizationId);
   if (maxUsers !== null) {
-    const count = await prisma.user.count({ where: { organizationId } });
+    // Deactivated users do not use a seat.
+    const count = await prisma.user.count({
+      where: { organizationId, isActive: true },
+    });
     if (count >= maxUsers) return reject("organization user limit reached");
   }
 

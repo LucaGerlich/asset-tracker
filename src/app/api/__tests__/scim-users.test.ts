@@ -103,6 +103,8 @@ beforeEach(() => {
   // The file exercises the hosted behaviour; the tests that need the
   // self-hosted answer unstub the environment themselves.
   stubCloudMode();
+  mockPrisma.user.count.mockResolvedValue(0);
+  mockPrisma.organization.findUnique.mockResolvedValue(null);
   mockAuth.mockResolvedValue({ organizationId: "org-uuid-001" } as any);
 });
 
@@ -175,6 +177,64 @@ describe("POST /api/scim/v2/Users", () => {
     expect(status).toBe(201);
     expect(body.userName).toBe("jdoe");
     expect(mockPrisma.user.create).toHaveBeenCalledTimes(1);
+  });
+
+  describe("seat limit", () => {
+    const create = (active: boolean) =>
+      createUser(
+        createMockRequest("http://localhost:3000/api/scim/v2/Users", {
+          method: "POST",
+          body: {
+            userName: "jdoe",
+            name: { givenName: "John", familyName: "Doe" },
+            active,
+          },
+        }),
+      );
+
+    beforeEach(() => {
+      mockPrisma.user.findFirst.mockResolvedValue(null);
+      mockPrisma.user.create.mockResolvedValue(mockUser as any);
+      mockPrisma.organization.findUnique.mockResolvedValue({
+        entitlements: { features: [], maxAssets: null, maxUsers: 3 },
+      } as any);
+    });
+
+    it("refuses an active user when the organization is full", async () => {
+      mockPrisma.user.count.mockResolvedValue(3);
+
+      const { status, body } = await parseResponse<any>(await create(true));
+
+      expect(status).toBe(403);
+      expect(body.schemas).toContain(
+        "urn:ietf:params:scim:api:messages:2.0:Error",
+      );
+      expect(body.detail).not.toMatch(/plan|upgrade/i);
+      expect(mockPrisma.user.create).not.toHaveBeenCalled();
+    });
+
+    it("creates an active user below the limit", async () => {
+      mockPrisma.user.count.mockResolvedValue(2);
+
+      expect((await create(true)).status).toBe(201);
+      expect(mockPrisma.user.count).toHaveBeenCalledWith({
+        where: { organizationId: "org-uuid-001", isActive: true },
+      });
+    });
+
+    it("creates an inactive user without counting a seat", async () => {
+      mockPrisma.user.count.mockResolvedValue(3);
+
+      expect((await create(false)).status).toBe(201);
+      expect(mockPrisma.user.count).not.toHaveBeenCalled();
+    });
+
+    it("refuses a token without an organization in cloud mode", async () => {
+      mockAuth.mockResolvedValue({ organizationId: null } as any);
+
+      expect((await create(false)).status).toBe(403);
+      expect(mockPrisma.user.create).not.toHaveBeenCalled();
+    });
   });
 
   it("returns 409 when user already exists", async () => {
@@ -998,7 +1058,7 @@ describe("SCIM reactivation and the seat limit", () => {
       isActive: true,
     } as any);
     mockPrisma.organization.findUnique.mockResolvedValue({
-      maxUsers: 3,
+      entitlements: { features: [], maxAssets: null, maxUsers: 3 },
     } as any);
   });
 

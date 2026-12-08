@@ -159,7 +159,8 @@ export async function lockOrganization(
 /**
  * Inside a transaction: locks the organization, counts, and throws
  * `LimitError` when `adding` more records do not fit. The caller writes in the
- * same transaction. Unlimited resources take no lock and run no count.
+ * same transaction. Unlimited resources take no lock and run no count, and
+ * `adding = 0` only checks that an organization exists.
  */
 export async function assertCapacity(
   tx: Prisma.TransactionClient,
@@ -172,6 +173,8 @@ export async function assertCapacity(
     if (isCloudMode()) throw organizationRequired();
     return;
   }
+  // Nothing is added (for example an inactive user): no seat is used.
+  if (adding === 0) return;
 
   const max = limitFor(await getEffectiveEntitlements(orgId), resource);
   if (max === null) return;
