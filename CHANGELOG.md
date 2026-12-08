@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.20.3] - 2026-12-08
+
+### Changed
+
+- Badges are neutral pills. The success, warning, info and destructive
+  badges show their state as a small coloured dot instead of a coloured fill.
+- Tables use sentence-case column headers, hairline row dividers and a blue
+  edge on selected rows.
+- Tabs are underline tabs with a blue marker on the active tab.
+- Alerts keep a neutral surface; warning, info, success and error alerts show
+  their colour as a thin left edge and on the icon.
+- Progress bars are thinner, and loading skeletons stop pulsing when reduced
+  motion is requested.
+
 ## [0.20.2] - 2026-12-08
 
 ### Changed
