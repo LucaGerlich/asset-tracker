@@ -46,6 +46,8 @@ import CostBreakdownChart from "@/components/charts/CostBreakdownChart";
 import LocationDistributionChart from "@/components/charts/LocationDistributionChart";
 import MaintenanceTrendChart from "@/components/charts/MaintenanceTrendChart";
 import DepreciationForecastChart from "@/components/charts/DepreciationForecastChart";
+import { FeatureGate } from "@/components/FeatureGate";
+import type { GatedFeature } from "@/lib/entitlements-shared";
 
 interface ReportData {
   summary: {
@@ -114,6 +116,10 @@ interface ReportsPageProps {
   data: ReportData;
   warrantyAssets: WarrantyAsset[];
   depreciationAssets: DepreciationAsset[];
+  /** Features of the viewer's organization; the Advanced and TCO tabs need theirs. */
+  features: readonly GatedFeature[];
+  /** Whether the "not available" panel may link to billing. */
+  billingEnabled: boolean;
 }
 
 const COLORS = [
@@ -426,6 +432,8 @@ export default function ReportsPage({
   data,
   warrantyAssets,
   depreciationAssets,
+  features,
+  billingEnabled,
 }: ReportsPageProps) {
   const [activeTab, setActiveTab] = useState("overview");
 
@@ -966,11 +974,23 @@ export default function ReportsPage({
         </TabsContent>
 
         <TabsContent value="advanced" className="mt-6">
-          <AdvancedCharts />
+          <FeatureGate
+            feature="advanced_reports"
+            features={features}
+            billingEnabled={billingEnabled}
+          >
+            <AdvancedCharts />
+          </FeatureGate>
         </TabsContent>
 
         <TabsContent value="tco" className="mt-6">
-          <TCOReport />
+          <FeatureGate
+            feature="tco_dashboard"
+            features={features}
+            billingEnabled={billingEnabled}
+          >
+            <TCOReport />
+          </FeatureGate>
         </TabsContent>
       </Tabs>
     </div>

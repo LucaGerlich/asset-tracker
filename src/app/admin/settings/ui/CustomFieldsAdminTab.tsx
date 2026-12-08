@@ -38,6 +38,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { Plus, Pencil, Trash2, Loader2 } from "lucide-react";
+import { featureUnavailableMessage } from "@/components/FeatureUnavailable";
 
 interface CustomFieldDefinition {
   id: string;
@@ -87,7 +88,14 @@ const DEFAULT_FORM: FormData = {
   displayOrder: 0,
 };
 
-export default function CustomFieldsAdminTab() {
+interface CustomFieldsAdminTabProps {
+  /** False when the organization lacks custom_fields: definitions stay listed and deletable. */
+  canEdit: boolean;
+}
+
+export default function CustomFieldsAdminTab({
+  canEdit,
+}: CustomFieldsAdminTabProps) {
   const [fields, setFields] = useState<CustomFieldDefinition[]>([]);
   const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -255,11 +263,20 @@ export default function CustomFieldsAdminTab() {
               Manage custom field definitions for assets, consumables, licences,
               and accessories
             </CardDescription>
+            {!canEdit && (
+              <CardDescription>
+                {featureUnavailableMessage("custom_fields")} Existing
+                definitions stay listed and can be deleted; values already
+                entered stay readable.
+              </CardDescription>
+            )}
           </div>
-          <Button onClick={openCreateDialog}>
-            <Plus className="mr-2 h-4 w-4" />
-            Create Field
-          </Button>
+          {canEdit && (
+            <Button onClick={openCreateDialog}>
+              <Plus className="mr-2 h-4 w-4" />
+              Create Field
+            </Button>
+          )}
         </CardHeader>
         <CardContent>
           {loading ? (
@@ -272,7 +289,9 @@ export default function CustomFieldsAdminTab() {
           ) : fields.length === 0 ? (
             <div className="py-12 text-center">
               <p className="text-muted-foreground text-sm">
-                No custom fields defined. Create one to get started.
+                {canEdit
+                  ? "No custom fields defined. Create one to get started."
+                  : "No custom fields defined."}
               </p>
             </div>
           ) : (
@@ -315,13 +334,15 @@ export default function CustomFieldsAdminTab() {
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-1">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => openEditDialog(field)}
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </Button>
+                        {canEdit && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => openEditDialog(field)}
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                        )}
                         <Button
                           variant="ghost"
                           size="sm"

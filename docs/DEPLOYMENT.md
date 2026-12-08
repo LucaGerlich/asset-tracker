@@ -347,3 +347,27 @@ The app serves no marketing pages: `/` sends signed-in users to the dashboard an
 1. Set `BETTER_AUTH_URL=https://app.<domain>` for the app.
 2. Optionally set `NEXT_PUBLIC_MARKETING_URL=https://<domain>` (a bare origin, `https` in production). The sign-in and register pages then link to `/terms` and `/privacy` on that origin; without it they show no legal links.
 3. Re-point everything machine-to-machine at the app host: OAuth/SSO redirect URIs at the identity providers, the SCIM base URL configured at IdPs, the Stripe webhook URL, outbound webhook/API-key integrations, and Intune/MDM callbacks.
+
+## Cloud mode (hosted service operator)
+
+Self-hosted installs skip this section: without `CONTROL_PLANE_SECRET` organization status, features and limits come from the self-hosted policy and stored plan values are ignored.
+
+With `CONTROL_PLANE_SECRET` set, the app runs in cloud mode and works with a separate control plane:
+
+- **Configuration:** `CONTROL_PLANE_SECRET` (32+ characters), `NEW_ORG_ENTITLEMENTS` (what a new organization gets), `SUPER_ADMIN_EMAILS` (at least one address), optional `CONTROL_PLANE_WEBHOOK_URL` and `BILLING_URL`. The production build and the server refuse to start with an incomplete configuration. Run `scripts/set-deployment-mode.ts` once against the hosted database so that a server without the secret refuses to start on it.
+- **Internal API** (`/api/internal/orgs/...`): list organizations, push entitlements, suspend, lock and reactivate, authenticated with the shared secret (and `CONTROL_PLANE_SECRET_PREVIOUS` during a rotation). It answers 404 outside cloud mode. The app's rate limiter sits in front of it, so the control plane must retry on 429. There is no create endpoint: organizations are created in the app (Admin > Settings > Organizations) or by registration.
+- **Status vocabulary:** the control plane's "suspended" is the app's read-only state (`suspend`); after 14 days the app locks the organization itself. "Locked" (`lock`) is operator-only and takes effect at once. `reactivate` clears both.
+- **Events:** `org.created` is sent, signed, once the organization's first administrator exists. The administrator is the billing contact, so every organization created since 0.19.2 has one.
+- **Billing handoff:** the billing settings post a signed, single-use token to `BILLING_URL`.
+
+### Rotating the shared secret
+
+The app signs with a new secret as soon as it has it, so the control plane must learn it first:
+
+1. Control plane: add the new value as its additional verification secret (it now accepts both).
+2. App: set the new value as `CONTROL_PLANE_SECRET` and the old one as `CONTROL_PLANE_SECRET_PREVIOUS`; deploy.
+3. Control plane: make the new value its current secret and keep the old one for verification.
+4. App: remove `CONTROL_PLANE_SECRET_PREVIOUS`; deploy.
+5. Control plane: remove the old value.
+
+Rotate on any suspicion of exposure, when a person or device with access changes, and once a year.

@@ -1,11 +1,10 @@
-import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
+import { requirePageAccess } from "@/lib/page-guards";
 import AdminSettingsPage from "./ui/AdminSettingsPage";
 import Breadcrumb from "@/components/Breadcrumb";
 import prisma from "@/lib/prisma";
 import { isSuperAdmin } from "@/lib/super-admin";
 import { isBillingEnabled, isCloudMode } from "@/lib/deployment-mode";
+import { isLegacyBillingActive } from "@/lib/legacy-billing";
 import { HIDDEN_SETTING_KEY_PREFIXES, MASKED_VALUE } from "@/lib/settings-keys";
 import { getEnvEmailConfig } from "@/lib/env-email-config";
 import {
@@ -88,32 +87,19 @@ async function getLabelTemplates(organizationId: string | null) {
 }
 
 export default async function Page() {
-  const session = await auth.api.getSession({ headers: await headers() });
-
-  if (!session?.user?.isadmin) {
-    redirect("/dashboard");
-  }
+  const ctx = await requirePageAccess({});
 
   const adminUser = await prisma.user.findUnique({
-    where: { userid: session.user.id },
+    where: { userid: ctx.userId },
     select: { organizationId: true, email: true },
   });
 
   // Determine if current admin is a platform super-admin. The email comes from
   // the database row, never from the session.
   const isSuperAdminUser = await isSuperAdmin({
-    id: session.user.id,
+    id: ctx.userId,
     email: adminUser?.email,
   });
-
-  const orgPlan = adminUser?.organizationId
-    ? ((
-        await prisma.organization.findUnique({
-          where: { id: adminUser.organizationId },
-          select: { plan: true },
-        })
-      )?.plan ?? "starter")
-    : "starter";
 
   const [
     settings,
@@ -159,9 +145,10 @@ export default async function Page() {
         envEmailConfig={envEmailConfig}
         statuses={statuses}
         isSuperAdmin={isSuperAdminUser}
-        orgPlan={orgPlan as "starter" | "professional" | "enterprise"}
+        features={ctx.entitlements.features}
         cloudMode={isCloudMode()}
         billingEnabled={isBillingEnabled()}
+        legacyBilling={isLegacyBillingActive()}
       />
     </>
   );

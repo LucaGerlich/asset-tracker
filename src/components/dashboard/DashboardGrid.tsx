@@ -28,6 +28,8 @@ import {
 } from "@/components/ui/dialog";
 import { GripVertical, X, Plus } from "lucide-react";
 import { WIDGET_DEFINITIONS } from "./WidgetRegistry";
+import { featureUnavailableMessage } from "@/components/FeatureUnavailable";
+import { GATED_FEATURES, type GatedFeature } from "@/lib/entitlements-shared";
 
 const AssetMap = lazy(() => import("@/components/maps/AssetMap"));
 
@@ -1051,10 +1053,12 @@ function SortableWidget({
   widget,
   onRemove,
   serverStats,
+  features,
 }: {
   widget: DashboardWidgetData;
   onRemove: (id: string) => void;
   serverStats?: { assets: number; accessories: number; users: number };
+  features: readonly GatedFeature[];
 }) {
   const {
     attributes,
@@ -1075,6 +1079,10 @@ function SortableWidget({
     (d) => d.type === widget.widgetType,
   );
   const title = definition?.title ?? widget.widgetType;
+  const missingFeature =
+    definition?.feature && !features.includes(definition.feature)
+      ? definition.feature
+      : null;
 
   return (
     <div ref={setNodeRef} style={style}>
@@ -1102,10 +1110,16 @@ function SortableWidget({
           </div>
         </CardHeader>
         <CardContent>
-          <WidgetContent
-            widgetType={widget.widgetType}
-            serverStats={serverStats}
-          />
+          {missingFeature ? (
+            <p className="text-muted-foreground text-sm">
+              {featureUnavailableMessage(missingFeature)}
+            </p>
+          ) : (
+            <WidgetContent
+              widgetType={widget.widgetType}
+              serverStats={serverStats}
+            />
+          )}
         </CardContent>
       </Card>
     </div>
@@ -1115,9 +1129,12 @@ function SortableWidget({
 export default function DashboardGrid({
   serverStats,
   isAdmin = true,
+  features = GATED_FEATURES,
 }: {
   serverStats?: { assets: number; accessories: number; users: number };
   isAdmin?: boolean;
+  /** Features of the viewer's organization; defaults to all. */
+  features?: readonly GatedFeature[];
 } = {}) {
   const [widgets, setWidgets] = useState<DashboardWidgetData[]>([]);
   const [loading, setLoading] = useState(true);
@@ -1226,7 +1243,10 @@ export default function DashboardGrid({
   // Determine which widget types are already active so we can filter the add dialog
   const activeTypes = new Set(widgets.map((w) => w.widgetType));
   const availableWidgets = WIDGET_DEFINITIONS.filter(
-    (d) => !activeTypes.has(d.type) && (isAdmin || !d.adminOnly),
+    (d) =>
+      !activeTypes.has(d.type) &&
+      (isAdmin || !d.adminOnly) &&
+      (!d.feature || features.includes(d.feature)),
   );
 
   return (
@@ -1285,6 +1305,7 @@ export default function DashboardGrid({
                 widget={widget}
                 onRemove={handleRemove}
                 serverStats={serverStats}
+                features={features}
               />
             ))}
           </div>
