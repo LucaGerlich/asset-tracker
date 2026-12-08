@@ -6,6 +6,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.20.1] - 2026-12-08
+
+### Changed
+
+- Buttons, text fields, selects, checkboxes, radio buttons and switches follow
+  the design language: shadow-ring edges instead of borders, 6px corners,
+  near-black checked states, colour-only hover, and no shrink on press.
+  Button sizes are 32, 40 and 48px. Link buttons are blue.
+- Keyboard focus looks the same on every control: a 2px blue outline (the
+  `focus-ring` and `focus-ring-inset` utilities).
+- Placeholder text keeps 4.5:1 contrast.
+
+### Fixed
+
+- Fields with an error in the user forms and the password change are marked
+  with `aria-invalid`, so screen readers announce the error and the red edge
+  shows again.
+
 ## [0.20.0] - 2026-12-08
 
 ### Added
