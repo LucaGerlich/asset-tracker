@@ -15,6 +15,22 @@ export const organizationSchema = z.object({
 });
 
 /**
+ * Operator creation of an organization: the organization plus its first admin,
+ * who gets a set-password link by mail.
+ */
+export const createOrganizationWithAdminSchema = organizationSchema.extend({
+  admin: z.object({
+    firstname: z
+      .string()
+      .trim()
+      .min(1, "Admin first name is required")
+      .max(100),
+    lastname: z.string().trim().min(1, "Admin last name is required").max(100),
+    email: z.string().trim().email("Invalid admin email address").max(255),
+  }),
+});
+
+/**
  * Update payload for an org admin. It deliberately has no `isActive`: the
  * active flag drives tenant suspension and must only change through
  * `organizationAdminUpdateSchema`. Unknown keys are stripped by `z.object`.
@@ -26,6 +42,9 @@ export const organizationAdminUpdateSchema = updateOrganizationSchema.extend({
   isActive: z.boolean().optional(),
 });
 
+export type CreateOrganizationWithAdminInput = z.infer<
+  typeof createOrganizationWithAdminSchema
+>;
 export type OrganizationInput = z.infer<typeof organizationSchema>;
 export type OrganizationAdminUpdateInput = z.infer<
   typeof organizationAdminUpdateSchema

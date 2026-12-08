@@ -10,7 +10,8 @@ import {
   createRateLimitResponse,
 } from "@/lib/rate-limit";
 import { requireNotDemoMode } from "@/lib/api-auth";
-import { seedOrgDefaults } from "@/lib/org-defaults";
+import { createOrganizationWithFirstAdmin } from "@/lib/organization-creation";
+import type { CreateOrganizationInput } from "@/lib/organizations";
 import { isCloudMode } from "@/lib/deployment-mode";
 import { getSelfHostedPolicy } from "@/lib/self-hosted-policy";
 import {
@@ -61,13 +62,17 @@ export async function POST(req: Request) {
     const demoBlock = requireNotDemoMode();
     if (demoBlock) return demoBlock;
 
-    // Super-admin switch (system settings). A missing value keeps sign-up
-    // open; only an explicit "false" closes it.
+    // Super-admin switch (system settings). Outside cloud mode a missing value
+    // keeps sign-up open and only an explicit "false" closes it. In cloud mode
+    // (invite-only pilot) sign-up stays closed until the switch is "true".
     const selfRegistration = await prisma.system_settings.findUnique({
       where: { settingKey: "allow_self_registration" },
       select: { settingValue: true },
     });
-    if (selfRegistration?.settingValue === "false") {
+    const selfRegistrationOpen = isCloudMode()
+      ? selfRegistration?.settingValue === "true"
+      : selfRegistration?.settingValue !== "false";
+    if (!selfRegistrationOpen) {
       return NextResponse.json(
         {
           message:
@@ -145,57 +150,43 @@ export async function POST(req: Request) {
 
     // Cloud mode with legacy billing: 14-day Professional trial, recorded in
     // the legacy columns and in entitlements. Cloud mode without legacy
-    // billing: no trial, the control plane decides. Otherwise the stored
-    // limits follow the self-hosted policy (-1 means unlimited).
-    const trialData = !isCloudMode()
-      ? {
-          maxAssets: getSelfHostedPolicy().entitlements.maxAssets ?? -1,
-          maxUsers: getSelfHostedPolicy().entitlements.maxUsers ?? -1,
-        }
-      : isLegacyBillingActive()
+    // billing: no trial, the helper stores NEW_ORG_ENTITLEMENTS and the control
+    // plane decides. Otherwise the stored limits follow the self-hosted policy
+    // (-1 means unlimited).
+    const planData: Pick<CreateOrganizationInput, "legacy" | "entitlements"> =
+      !isCloudMode()
         ? {
-            plan: "professional",
-            trialEndsAt: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000),
-            maxAssets: 5000,
-            maxUsers: 25,
-            entitlements: legacyPlanToEntitlements("professional", 5000, 25),
+            legacy: {
+              maxAssets: getSelfHostedPolicy().entitlements.maxAssets ?? -1,
+              maxUsers: getSelfHostedPolicy().entitlements.maxUsers ?? -1,
+            },
           }
-        : {};
+        : isLegacyBillingActive()
+          ? {
+              legacy: {
+                plan: "professional",
+                trialEndsAt: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000),
+                maxAssets: 5000,
+                maxUsers: 25,
+              },
+              entitlements: legacyPlanToEntitlements("professional", 5000, 25),
+            }
+          : {};
 
-    const org = await prisma.organization.create({
-      data: {
+    await createOrganizationWithFirstAdmin({
+      organization: {
         name: organization,
         slug: generateSlug(organization),
-        ...trialData,
+        ...planData,
       },
-    });
-
-    const user = await prisma.user.create({
-      data: {
+      admin: {
         firstname,
         lastname,
         email: normalizedEmail,
         username,
-        password: hashedPassword,
-        isadmin: true,
-        canrequest: true,
-        organizationId: org.id,
-        creation_date: new Date(),
+        passwordHash: hashedPassword,
       },
     });
-
-    // Create BetterAuth credential account for email/password login
-    await prisma.accounts.create({
-      data: {
-        userId: user.userid,
-        providerId: "credential",
-        accountId: user.userid,
-        password: hashedPassword,
-      },
-    });
-
-    // Seed default status types and categories for the new organization
-    await seedOrgDefaults(org.id);
 
     return NextResponse.json(
       { message: "Registration successful" },
@@ -211,3 +202,5 @@ export async function POST(req: Request) {
 }
 
 export const dynamic = "force-dynamic";
+// The org.created delivery runs after the response: 3 attempts of 5 s plus pauses.
+export const maxDuration = 30;

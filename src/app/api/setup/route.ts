@@ -6,6 +6,9 @@ import prisma from "@/lib/prisma";
 import { hashPassword } from "@/lib/auth-utils";
 import { randomBytes } from "crypto";
 import { logger } from "@/lib/logger";
+import { createOrganization } from "@/lib/organizations";
+import { assertCapacity } from "@/lib/tenant-limits";
+import { notifyOrgCreated } from "@/lib/control-plane/events";
 
 // Internal sentinel thrown inside the setup transaction when another request
 // has already created the first admin — caught below and mapped to a 403.
@@ -63,19 +66,19 @@ export async function POST(req: Request) {
     // The "no users exist yet" guard and the org+admin creation run inside a
     // single Serializable transaction so two concurrent setup requests can't
     // both pass the check-then-act guard and create two "initial" admins.
-    const user = await prisma.$transaction(
+    const { user, org } = await prisma.$transaction(
       async (tx) => {
         const userCount = await tx.user.count();
         if (userCount > 0) {
           throw new Error(SETUP_ALREADY_COMPLETED);
         }
 
-        const org = await tx.organization.create({
-          data: {
-            name: organization,
-            slug: generateSlug(organization),
-          },
+        const org = await createOrganization(tx, {
+          name: organization,
+          slug: generateSlug(organization),
         });
+
+        await assertCapacity(tx, org.id, "users");
 
         const createdUser = await tx.user.create({
           data: {
@@ -101,10 +104,12 @@ export async function POST(req: Request) {
           },
         });
 
-        return createdUser;
+        return { user: createdUser, org };
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
     );
+
+    notifyOrgCreated(org);
 
     logger.info("Initial admin account created via setup wizard", {
       userId: user.userid,
@@ -140,3 +145,5 @@ export async function POST(req: Request) {
 }
 
 export const dynamic = "force-dynamic";
+// The org.created delivery runs after the response: 3 attempts of 5 s plus pauses.
+export const maxDuration = 30;
