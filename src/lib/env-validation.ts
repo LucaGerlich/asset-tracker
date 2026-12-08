@@ -4,6 +4,7 @@
  */
 
 import { logger } from "@/lib/logger";
+import { validateControlPlaneConfig } from "@/lib/control-plane/config";
 import { validateMarketingUrl } from "@/lib/legal-links";
 
 interface EnvVarConfig {
@@ -185,6 +186,48 @@ export const ENV_CONFIG: EnvVarConfig[] = [
     description: "Stripe webhook signing secret (optional; legacy billing)",
     sensitive: true,
   },
+
+  // Control plane (SaaS operator only). Self-hosters set none of these. The
+  // cross-field rules live in validateControlPlaneConfig(); a per-variable
+  // validate() on an optional variable would only produce a warning.
+  {
+    name: "CONTROL_PLANE_SECRET",
+    required: false,
+    description:
+      "SaaS only: shared secret (32+ characters) of the control plane. Setting it switches the deployment to cloud mode",
+    sensitive: true,
+  },
+  {
+    name: "CONTROL_PLANE_SECRET_PREVIOUS",
+    required: false,
+    description:
+      "SaaS only: previous control plane secret, still accepted during a rotation",
+    sensitive: true,
+  },
+  {
+    name: "NEW_ORG_ENTITLEMENTS",
+    required: false,
+    description:
+      'SaaS only, required in cloud mode: JSON entitlements of new organizations. Set it to the Starter plan, e.g. {"features":[],"maxAssets":100,"maxUsers":3}',
+  },
+  {
+    name: "SUPER_ADMIN_EMAILS",
+    required: false,
+    description:
+      "Comma-separated platform super-admin emails (required in cloud mode)",
+  },
+  {
+    name: "CONTROL_PLANE_WEBHOOK_URL",
+    required: false,
+    description:
+      "SaaS only: receiver of org.created events (https, no credentials or query)",
+  },
+  {
+    name: "BILLING_URL",
+    required: false,
+    description:
+      "SaaS only: origin of the billing service behind Manage billing (https, bare origin)",
+  },
 ];
 
 interface ValidationResult {
@@ -252,6 +295,8 @@ export function validateEnvironment(): ValidationResult {
 
   const marketingUrlError = validateMarketingUrl();
   if (marketingUrlError) errors.push(marketingUrlError);
+
+  errors.push(...validateControlPlaneConfig());
 
   return {
     valid: errors.length === 0,

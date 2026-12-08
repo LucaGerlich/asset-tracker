@@ -10,12 +10,17 @@ vi.mock("@/lib/logger", () => ({
 }));
 
 import {
+  ENV_CONFIG,
   validateEnvironment,
   getEnvVar,
   getOptionalEnvVar,
   getBoolEnvVar,
   getIntEnvVar,
 } from "@/lib/env-validation";
+import {
+  TEST_CONTROL_PLANE_SECRET,
+  stubCloudMode,
+} from "../../../tests/setup/cloud-mode";
 
 describe("env-validation", () => {
   beforeEach(() => {
@@ -176,5 +181,101 @@ describe("marketing site URL config", () => {
     expect(
       result.errors.some((e) => e.includes("NEXT_PUBLIC_MARKETING_URL")),
     ).toBe(true);
+  });
+});
+
+describe("control plane config", () => {
+  const CONTROL_PLANE_VARIABLES = [
+    "CONTROL_PLANE_SECRET",
+    "CONTROL_PLANE_SECRET_PREVIOUS",
+    "NEW_ORG_ENTITLEMENTS",
+    "SUPER_ADMIN_EMAILS",
+    "CONTROL_PLANE_WEBHOOK_URL",
+    "BILLING_URL",
+  ];
+
+  /** Errors about any control-plane variable (the base variables stay out of it). */
+  function controlPlaneErrors(errors: string[]): string[] {
+    return errors.filter((error) =>
+      CONTROL_PLANE_VARIABLES.some((name) => error.includes(name)),
+    );
+  }
+
+  beforeEach(() => {
+    for (const name of CONTROL_PLANE_VARIABLES) {
+      vi.stubEnv(name, undefined);
+    }
+  });
+
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("raises no control-plane error for a deployment that sets none", () => {
+    expect(controlPlaneErrors(validateEnvironment().errors)).toEqual([]);
+  });
+
+  it("raises no control-plane error for a complete cloud configuration", () => {
+    stubCloudMode();
+
+    expect(controlPlaneErrors(validateEnvironment().errors)).toEqual([]);
+  });
+
+  it("reports a too-short control plane secret as an error", () => {
+    vi.stubEnv("CONTROL_PLANE_SECRET", "too-short");
+
+    const result = validateEnvironment();
+
+    expect(result.valid).toBe(false);
+    expect(result.errors).toContain(
+      "CONTROL_PLANE_SECRET must be at least 32 characters long",
+    );
+  });
+
+  it("reports missing cloud variables as errors", () => {
+    vi.stubEnv("CONTROL_PLANE_SECRET", TEST_CONTROL_PLANE_SECRET);
+
+    const result = validateEnvironment();
+
+    expect(result.valid).toBe(false);
+    expect(result.errors).toContain("NEW_ORG_ENTITLEMENTS is not set");
+    expect(
+      result.errors.some((error) => error.startsWith("SUPER_ADMIN_EMAILS")),
+    ).toBe(true);
+  });
+
+  it("reports an invalid billing URL as an error", () => {
+    vi.stubEnv("BILLING_URL", "https://billing.example.com/portal");
+
+    expect(validateEnvironment().errors).toContain(
+      "BILLING_URL must be a bare origin (no path)",
+    );
+  });
+
+  it("masks the control plane secrets in the result", () => {
+    stubCloudMode();
+    vi.stubEnv("CONTROL_PLANE_SECRET_PREVIOUS", "p".repeat(48));
+
+    const { variables } = validateEnvironment();
+
+    for (const name of [
+      "CONTROL_PLANE_SECRET",
+      "CONTROL_PLANE_SECRET_PREVIOUS",
+    ]) {
+      expect(variables[name].masked).toBe(true);
+      expect(variables[name].value).toContain("****");
+    }
+    expect(variables["CONTROL_PLANE_SECRET"].value).not.toBe(
+      TEST_CONTROL_PLANE_SECRET,
+    );
+  });
+
+  it("documents every control plane variable and never requires one", () => {
+    const entries = ENV_CONFIG.filter((config) =>
+      CONTROL_PLANE_VARIABLES.includes(config.name),
+    );
+
+    expect(entries.map((config) => config.name).sort()).toEqual(
+      [...CONTROL_PLANE_VARIABLES].sort(),
+    );
+    expect(entries.every((config) => !config.required)).toBe(true);
   });
 });

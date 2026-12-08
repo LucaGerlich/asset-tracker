@@ -92,8 +92,9 @@ ENCRYPTION_KEY=<output from openssl rand -hex 32>
 # Cron security
 CRON_SECRET=<output from openssl rand -hex 16>
 
-# Self-hosted mode (skip SaaS landing page, go straight to login)
-SELF_HOSTED=true
+# Nothing to set for a self-hosted install: without CONTROL_PLANE_SECRET the
+# deployment follows the self-hosted policy for limits and features.
+# CONTROL_PLANE_SECRET switches on cloud mode (hosted service only).
 
 # Public sign-up (/register) is closed by default. Do NOT set this for a
 # single-organization install; it is only for multi-tenant SaaS deployments.
@@ -150,7 +151,7 @@ Caddy automatically provisions Let's Encrypt certificates. Make sure your DNS A 
 
 ### Step 6: Verify
 
-1. Open `https://assets.yourclient.com` — should show login page (SELF_HOSTED=true skips landing)
+1. Open `https://assets.yourclient.com` — should show the login page (the app has no landing page)
 2. Log in with the admin credentials you created
 3. Go to Admin Settings > Email to configure email if needed
 4. Go to Admin Settings > General to set company name, etc.
@@ -211,7 +212,6 @@ In Vercel Project Settings > Environment Variables, add:
 | `BETTER_AUTH_SECRET` | `<openssl rand -base64 32>`             | Production  |
 | `ENCRYPTION_KEY`     | `<openssl rand -hex 32>`                | Production  |
 | `CRON_SECRET`        | `<openssl rand -hex 16>`                | Production  |
-| `SELF_HOSTED`        | `true`                                  | Production  |
 
 Public sign-up is closed by default. Leave `ALLOW_PUBLIC_SIGNUP` unset unless you intend to let anyone create an organization at `/register` (SaaS).
 

@@ -5,6 +5,7 @@ vi.mock("@/lib/prisma");
 
 import prisma from "@/lib/prisma";
 import { getSuperAdminEmails, isSuperAdmin } from "@/lib/super-admin";
+import { TEST_CONTROL_PLANE_SECRET } from "../../../tests/setup/cloud-mode";
 
 const mockPrisma = vi.mocked(prisma, true);
 
@@ -164,5 +165,81 @@ describe("isSuperAdmin", () => {
         false,
       );
     });
+  });
+});
+
+describe("isSuperAdmin in cloud mode", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockPrisma.$queryRaw.mockResolvedValue([]);
+    vi.stubEnv("CONTROL_PLANE_SECRET", TEST_CONTROL_PLANE_SECRET);
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("denies when SUPER_ADMIN_EMAILS is unset, even for a single organization", async () => {
+    vi.stubEnv("SUPER_ADMIN_EMAILS", undefined);
+    mockPrisma.organization.count.mockResolvedValue(1);
+
+    await expect(isSuperAdmin({ id: "u1", email: "a@x.io" })).resolves.toBe(
+      false,
+    );
+    expect(mockPrisma.organization.count).not.toHaveBeenCalled();
+  });
+
+  it("denies when the platform has no organization yet", async () => {
+    vi.stubEnv("SUPER_ADMIN_EMAILS", undefined);
+    mockPrisma.organization.count.mockResolvedValue(0);
+
+    await expect(isSuperAdmin({ id: "u1", email: null })).resolves.toBe(false);
+  });
+
+  it("treats a blank list like an unset one", async () => {
+    vi.stubEnv("SUPER_ADMIN_EMAILS", " , ");
+    mockPrisma.organization.count.mockResolvedValue(1);
+
+    await expect(isSuperAdmin({ id: "u1", email: "a@x.io" })).resolves.toBe(
+      false,
+    );
+  });
+
+  it("still allows a listed address held by exactly one user", async () => {
+    vi.stubEnv("SUPER_ADMIN_EMAILS", "Operator@Example.com");
+    holders(1);
+
+    await expect(
+      isSuperAdmin({ id: "u1", email: "operator@example.com" }),
+    ).resolves.toBe(true);
+  });
+
+  it("still denies an address that is not listed", async () => {
+    vi.stubEnv("SUPER_ADMIN_EMAILS", "operator@example.com");
+    holders(1);
+
+    await expect(isSuperAdmin({ id: "u1", email: "other@x.io" })).resolves.toBe(
+      false,
+    );
+  });
+});
+
+describe("isSuperAdmin outside cloud mode", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.stubEnv("CONTROL_PLANE_SECRET", undefined);
+    vi.stubEnv("SUPER_ADMIN_EMAILS", undefined);
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("keeps the single-organization fallback", async () => {
+    mockPrisma.organization.count.mockResolvedValue(1);
+
+    await expect(isSuperAdmin({ id: "u1", email: "a@x.io" })).resolves.toBe(
+      true,
+    );
   });
 });

@@ -8,7 +8,7 @@
   - `SUPER_ADMIN_EMAILS=your-email@example.com`
   - `STRIPE_SECRET_KEY` + `STRIPE_WEBHOOK_SECRET` (test mode)
   - `CRON_SECRET=some-random-secret`
-  - `SELF_HOSTED` should NOT be set (or set to `false`)
+  - `CONTROL_PLANE_SECRET` set (cloud mode) together with `NEW_ORG_ENTITLEMENTS` and `SUPER_ADMIN_EMAILS`
 
 ---
 
@@ -33,10 +33,10 @@
 
 ### 1.3 Verify Self-Hosted Mode
 
-- [ ] Set `SELF_HOSTED=true` in env vars temporarily
-- [ ] All features should be unlocked regardless of plan
+- [ ] Unset `CONTROL_PLANE_SECRET` temporarily (no cloud mode)
+- [ ] Features and limits follow the self-hosted policy regardless of plan
 - [ ] Billing tab should be hidden from admin settings sidebar
-- [ ] Remove `SELF_HOSTED` env var after testing
+- [ ] Set `CONTROL_PLANE_SECRET` again after testing
 
 ---
 
@@ -238,11 +238,11 @@
 
 ## 8. Self-Hosted Mode
 
-### 8.1 Set SELF_HOSTED=true
+### 8.1 Unset CONTROL_PLANE_SECRET
 
 - [ ] All plan-gated features (SSO, LDAP, API Keys, Procurement, TCO) should be accessible
 - [ ] Billing tab should be hidden
-- [ ] No quota limits enforced (can create unlimited assets/users)
+- [ ] Quota limits follow the self-hosted policy
 - [ ] No trial banner shown
 
 ---
