@@ -11,26 +11,7 @@ import {
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { getLockedRedirect, shouldCheckOrgLock } from "@/lib/org-lock-redirect";
 import { isServiceWorkerPath } from "@/lib/service-worker-paths";
-
-function buildCspHeader(nonce: string): string {
-  const directives = [
-    "default-src 'self'",
-    `script-src 'nonce-${nonce}' 'strict-dynamic' 'unsafe-inline' 'unsafe-eval'`,
-    "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob: https:",
-    "font-src 'self' data:",
-    `connect-src 'self' https://*.sentry.io https://*.stripe.com https://*.basemaps.cartocdn.com https://*.cartocdn.com https://nominatim.openstreetmap.org https://challenges.cloudflare.com${process.env.NODE_ENV !== "production" ? " https://127.0.0.1:41951" : ""}`,
-    "worker-src 'self' blob:",
-    "frame-src 'self' https://*.stripe.com https://challenges.cloudflare.com",
-    "object-src 'none'",
-    "base-uri 'self'",
-    // Stripe: the /suspended "Manage subscription" form POST is answered with a
-    // 303 to the billing portal, and Chrome applies form-action to that redirect.
-    "form-action 'self' https://billing.stripe.com",
-    "frame-ancestors 'none'",
-  ];
-  return directives.join("; ");
-}
+import { buildCspHeader } from "@/lib/csp";
 
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;

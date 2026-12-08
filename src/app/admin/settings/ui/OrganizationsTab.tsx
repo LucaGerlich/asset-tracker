@@ -68,6 +68,9 @@ export default function OrganizationsTab() {
     name: "",
     slug: "",
     description: "",
+    adminFirstname: "",
+    adminLastname: "",
+    adminEmail: "",
   });
 
   const [settingsDialogOpen, setSettingsDialogOpen] = useState(false);
@@ -135,7 +138,14 @@ export default function OrganizationsTab() {
   }, []);
 
   const resetForm = () => {
-    setFormData({ name: "", slug: "", description: "" });
+    setFormData({
+      name: "",
+      slug: "",
+      description: "",
+      adminFirstname: "",
+      adminLastname: "",
+      adminEmail: "",
+    });
   };
 
   const openCreateDialog = () => {
@@ -150,6 +160,9 @@ export default function OrganizationsTab() {
       name: org.name,
       slug: org.slug,
       description: org.description || "",
+      adminFirstname: "",
+      adminLastname: "",
+      adminEmail: "",
     });
     setIsDialogOpen(true);
   };
@@ -167,6 +180,14 @@ export default function OrganizationsTab() {
       toast.error("Organization name is required");
       return;
     }
+    if (
+      !formData.adminFirstname.trim() ||
+      !formData.adminLastname.trim() ||
+      !formData.adminEmail.trim()
+    ) {
+      toast.error("First admin name and email are required");
+      return;
+    }
 
     try {
       const response = await fetch("/api/organizations", {
@@ -176,15 +197,29 @@ export default function OrganizationsTab() {
           name: formData.name,
           slug: formData.slug,
           description: formData.description || undefined,
+          admin: {
+            firstname: formData.adminFirstname.trim(),
+            lastname: formData.adminLastname.trim(),
+            email: formData.adminEmail.trim(),
+          },
         }),
       });
 
       if (response.ok) {
-        const newOrg = await response.json();
+        const { firstAdmin, setPasswordLinkSent, ...newOrg } =
+          await response.json();
         setOrganizations([...organizations, newOrg]);
         setIsDialogOpen(false);
         resetForm();
-        toast.success("Organization created");
+        if (setPasswordLinkSent) {
+          toast.success(
+            `Organization created. Invitation sent to ${firstAdmin.email}.`,
+          );
+        } else {
+          toast.warning(
+            `Organization created, but the invitation to ${firstAdmin.email} could not be sent. The admin can use "Forgot password" with this address to get a link.`,
+          );
+        }
       } else {
         const error = await response.json();
         toast.error(error.error || "Failed to create organization");
@@ -419,6 +454,57 @@ export default function OrganizationsTab() {
                 placeholder="Optional description"
               />
             </div>
+
+            {!editingId && (
+              <fieldset className="space-y-4 rounded-lg border p-4">
+                <legend className="px-1 text-sm font-medium">
+                  First administrator
+                </legend>
+                <p className="text-muted-foreground text-sm">
+                  Receives an email with a link to set a password.
+                </p>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="org-admin-firstname">First name</Label>
+                    <Input
+                      id="org-admin-firstname"
+                      value={formData.adminFirstname}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          adminFirstname: e.target.value,
+                        })
+                      }
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="org-admin-lastname">Last name</Label>
+                    <Input
+                      id="org-admin-lastname"
+                      value={formData.adminLastname}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          adminLastname: e.target.value,
+                        })
+                      }
+                    />
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="org-admin-email">Email</Label>
+                  <Input
+                    id="org-admin-email"
+                    type="email"
+                    value={formData.adminEmail}
+                    onChange={(e) =>
+                      setFormData({ ...formData, adminEmail: e.target.value })
+                    }
+                    placeholder="admin@example.com"
+                  />
+                </div>
+              </fieldset>
+            )}
           </div>
 
           <DialogFooter>

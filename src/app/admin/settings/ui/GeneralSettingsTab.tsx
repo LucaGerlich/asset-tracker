@@ -1,5 +1,6 @@
 "use client";
 
+import { isSelfRegistrationOpen } from "@/lib/self-registration";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -23,15 +24,19 @@ interface GeneralSettingsTabProps {
     description: string | null;
     isEncrypted: boolean;
   }>;
+  cloudMode: boolean;
 }
 
 export default function GeneralSettingsTab({
   settings,
+  cloudMode,
 }: GeneralSettingsTabProps) {
-  // A missing value means registration is open (same rule as the register route).
+  // Same rule as the register route, so saving never changes the state silently.
   const [allowSelfRegistration, setAllowSelfRegistration] = useState(
-    settings.find((s) => s.key === "allow_self_registration")?.value !==
-      "false",
+    isSelfRegistrationOpen(
+      settings.find((s) => s.key === "allow_self_registration")?.value,
+      cloudMode,
+    ),
   );
   const [isSaving, setIsSaving] = useState(false);
 

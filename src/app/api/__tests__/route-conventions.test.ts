@@ -26,6 +26,7 @@ const WRITE_GUARD_EXEMPT = new Set([
   "billing/webhook/route.ts",
   "billing/portal/route.ts",
   "billing/checkout/route.ts",
+  "billing/handoff/route.ts",
   "user/preferences/route.ts",
   "user/notification-preferences/route.ts",
   "asset/qrcode/bulk/route.ts",
@@ -41,6 +42,16 @@ const WRITE_GUARD_EXEMPT = new Set([
   "scim/v2/Users/[id]/route.ts",
   "team/invite/[token]/route.ts",
 ]);
+
+/**
+ * The internal API authenticates with the control-plane secret, not a user,
+ * and must stay usable for locked and read-only organizations.
+ */
+const INTERNAL_API_PREFIX = "internal/";
+
+function isWriteGuardExempt(rel: string): boolean {
+  return WRITE_GUARD_EXEMPT.has(rel) || rel.startsWith(INTERNAL_API_PREFIX);
+}
 
 function routeFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -67,7 +78,7 @@ describe("API route conventions", () => {
 
   it("calls requireWritableOrg in every mutating handler", () => {
     const offenders = files
-      .filter((f) => !WRITE_GUARD_EXEMPT.has(f.rel))
+      .filter((f) => !isWriteGuardExempt(f.rel))
       .filter((f) => [...f.src.matchAll(MUTATING_EXPORT)].length > 0)
       .filter(
         (f) =>

@@ -319,7 +319,10 @@ export default function AdminSettingsPage({
         {/* Content area — independently scrollable */}
         <div className="min-w-0 flex-1 overflow-y-auto">
           {activeTab === "general" && (
-            <GeneralSettingsTab settings={settings.general || []} />
+            <GeneralSettingsTab
+              settings={settings.general || []}
+              cloudMode={cloudMode}
+            />
           )}
           {activeTab === "billing" && <BillingTab />}
           {activeTab === "email" && (

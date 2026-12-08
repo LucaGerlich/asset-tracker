@@ -1,6 +1,6 @@
 # Technical Debt
 
-Last updated: 2026-12-08 (v0.19.1, entitlements and limits)
+Last updated: 2026-12-08 (v0.19.2, control-plane interface)
 
 This document tracks issues found by whole-application audits. Items marked
 **FIXED** were resolved in the version noted; **DEFERRED** items are documented
@@ -980,6 +980,17 @@ planned upgrade (`better-auth` 1.7 is item 91, `maplibre-gl` 6 is item 92):
 126. **Organization-less admins can create locations without an organization (low,
      pre-existing):** the location creator does not use the capacity helpers and accepts a
      NULL organization. Fix: refuse org-less creation like the other creators.
+
+127. **Internal API requests can be replayed (low):** `/api/internal/*` authenticates with
+     the control-plane secret but has no timestamp window or nonce, so a captured request
+     (TLS makes this unlikely) could be sent again. The state-changing calls are idempotent
+     (set entitlements, suspend, lock, reactivate). Fix: sign a timestamp and refuse
+     requests older than a few minutes.
+
+128. **A first admin without mail delivery cannot set a password (low):** when the
+     set-password mail fails or no mail is configured, the link is lost and "forgot
+     password" also needs mail. The creation response says the mail did not go out. Fix if
+     self-hosters without SMTP need it: show the link once to the super-admin.
 
 ## Repository loose ends (2026-09-07)
 

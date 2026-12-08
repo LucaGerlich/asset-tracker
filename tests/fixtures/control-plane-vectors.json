@@ -1,0 +1,29 @@
+{
+  "description": "Test vectors for the control plane. The secret is a fixed test value, never a credential.",
+  "secret": "0123456789abcdef0123456789abcdef0123456789abcdef",
+  "keys": {
+    "derivation": "HKDF-SHA256, empty salt, info asset-tracker/<purpose>, 32 bytes, hex",
+    "events-v1": "6978ee15720fa8268872794d31ab7943a577216fd1073fc06af7ebf6ab16a93c",
+    "handoff-v1": "49954b70ca3f5ffbf1006955ff1930eeb95882d407302281d0167b519b5dead7"
+  },
+  "event": {
+    "description": "signature = sha256= + hex HMAC-SHA256(events key, timestamp + '.' + rawBody)",
+    "timestamp": "1760256000",
+    "rawBody": "{\"id\":\"11111111-1111-4111-8111-111111111111\",\"name\":\"Acme\",\"slug\":\"acme\",\"createdAt\":\"2026-10-12T08:00:00.000Z\",\"billingContact\":{\"userId\":\"user-1\",\"email\":\"admin@acme.test\",\"emailVerified\":false}}",
+    "signature": "sha256=7540573c1d25fc2a99581a8875394ef41ad1eaa22bd43298738736c16e72f977"
+  },
+  "handoff": {
+    "description": "HS256 JWT signed with the handoff-v1 key. The core posts it as the form field `token` to BILLING_URL/handoff; verify issuer, audience, expiry and reject a reused jti.",
+    "issuer": "https://app.example.com",
+    "audience": "billing-handoff",
+    "issuedAt": 1760256000,
+    "ttlSeconds": 60,
+    "jti": "33333333-3333-4333-8333-333333333333",
+    "claims": {
+      "userId": "11111111-1111-4111-8111-111111111111",
+      "orgId": "22222222-2222-4222-8222-222222222222",
+      "email": "admin@example.com"
+    },
+    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJvcmdJZCI6IjIyMjIyMjIyLTIyMjItNDIyMi04MjIyLTIyMjIyMjIyMjIyMiIsImVtYWlsIjoiYWRtaW5AZXhhbXBsZS5jb20iLCJpc3MiOiJodHRwczovL2FwcC5leGFtcGxlLmNvbSIsImF1ZCI6ImJpbGxpbmctaGFuZG9mZiIsInN1YiI6IjExMTExMTExLTExMTEtNDExMS04MTExLTExMTExMTExMTExMSIsImp0aSI6IjMzMzMzMzMzLTMzMzMtNDMzMy04MzMzLTMzMzMzMzMzMzMzMyIsImlhdCI6MTc2MDI1NjAwMCwiZXhwIjoxNzYwMjU2MDYwfQ.hcAj1ju0BDZk0VrbXJhZnHl3rXWnWHYDJkxRwKITSEE"
+  }
+}
