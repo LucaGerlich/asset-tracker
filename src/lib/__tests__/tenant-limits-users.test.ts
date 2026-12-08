@@ -4,7 +4,7 @@ vi.mock("@/lib/prisma");
 vi.mock("@/lib/organization-context", () => ({
   getOrganizationContext: vi.fn().mockResolvedValue(null),
 }));
-vi.mock("@/lib/deployment-mode", () => ({ isSelfHosted: () => false }));
+vi.mock("@/lib/deployment-mode", () => ({ isCloudMode: () => true }));
 
 import { LimitError } from "@/lib/errors";
 import { assertSeatForReactivation, checkUserLimit } from "@/lib/tenant-limits";

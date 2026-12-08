@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 vi.mock("@/lib/prisma");
 vi.mock("@/lib/logger");
@@ -20,6 +20,7 @@ vi.mock("dns/promises", () => ({ default: { lookup } }));
 import prisma from "@/lib/prisma";
 import { logger } from "@/lib/logger";
 import { getOrgStorage } from "@/lib/storage";
+import { stubCloudMode } from "../../../tests/setup/cloud-mode";
 
 const mockPrisma = vi.mocked(prisma, true);
 
@@ -36,7 +37,13 @@ const storedConfig = (endpoint: string) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // The endpoint rules for the shared service apply in cloud mode.
+  stubCloudMode();
   lookup.mockResolvedValue([{ address: "93.184.216.34", family: 4 }]);
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 describe("getOrgStorage endpoint validation", () => {
@@ -82,7 +89,7 @@ describe("getOrgStorage endpoint validation", () => {
   );
 
   it("accepts an internal http endpoint on a self-hosted install", async () => {
-    vi.stubEnv("SELF_HOSTED", "true");
+    vi.stubEnv("CONTROL_PLANE_SECRET", "");
     mockPrisma.organizationStorageConfig.findUnique.mockResolvedValue(
       storedConfig("http://minio:9000"),
     );
@@ -90,7 +97,6 @@ describe("getOrgStorage endpoint validation", () => {
     const storage = await getOrgStorage(ORG_ID);
 
     expect(storage).toEqual({ kind: "org-s3" });
-    vi.unstubAllEnvs();
   });
 
   it("rejects a stored hostname that now resolves to a private address", async () => {

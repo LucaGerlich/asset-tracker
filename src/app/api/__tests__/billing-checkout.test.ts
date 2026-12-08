@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { NextRequest } from "next/server";
 
 // Real api-auth guards, so the test proves a locked org's admin can still pay.
@@ -19,6 +19,7 @@ import { POST } from "@/app/api/billing/checkout/route";
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import { getStripe } from "@/lib/stripe";
+import { stubCloudMode } from "../../../../tests/setup/cloud-mode";
 
 const mockAuth = vi.mocked(auth, true);
 const mockPrisma = vi.mocked(prisma, true);
@@ -57,7 +58,8 @@ function checkoutRequest(): NextRequest {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  delete process.env.SELF_HOSTED;
+  // Cloud mode, so the org status is derived and the lock is really in play.
+  stubCloudMode();
   delete process.env.DEMO_MODE;
   mockAuth.api.getSession.mockResolvedValue({
     user: { id: "user-1" },
@@ -72,6 +74,10 @@ beforeEach(() => {
   mockGetStripe.mockReturnValue({
     checkout: { sessions: { create: createCheckoutSession } },
   } as never);
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 describe("POST /api/billing/checkout", () => {

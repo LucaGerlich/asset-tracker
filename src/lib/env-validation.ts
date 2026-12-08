@@ -4,7 +4,6 @@
  */
 
 import { logger } from "@/lib/logger";
-import { isSelfHosted } from "@/lib/deployment-mode";
 import { validateSplitConfig } from "@/lib/host-routing";
 
 interface EnvVarConfig {
@@ -172,20 +171,18 @@ export const ENV_CONFIG: EnvVarConfig[] = [
     validateMessage: "Must be 'true' or 'false'",
   },
 
-  // Billing (Stripe) — required for SaaS deployments, irrelevant when
-  // SELF_HOSTED=true disables quota/billing enforcement entirely.
+  // Billing (Stripe) — optional: legacy billing until the control plane owns
+  // billing. Setting STRIPE_SECRET_KEY switches the legacy billing path on.
   {
     name: "STRIPE_SECRET_KEY",
-    required: !isSelfHosted(),
-    description:
-      "Stripe secret key for billing (not required when SELF_HOSTED=true)",
+    required: false,
+    description: "Stripe secret key (optional; legacy billing)",
     sensitive: true,
   },
   {
     name: "STRIPE_WEBHOOK_SECRET",
-    required: !isSelfHosted(),
-    description:
-      "Stripe webhook signing secret (not required when SELF_HOSTED=true)",
+    required: false,
+    description: "Stripe webhook signing secret (optional; legacy billing)",
     sensitive: true,
   },
 ];

@@ -12,7 +12,7 @@ vi.mock("@/lib/webhooks", () => ({
 vi.mock("@/lib/cache", () => ({
   invalidateCacheByPrefix: vi.fn().mockResolvedValue(undefined),
 }));
-vi.mock("@/lib/deployment-mode", () => ({ isSelfHosted: () => false }));
+vi.mock("@/lib/deployment-mode", () => ({ isCloudMode: () => true }));
 vi.mock("@/lib/audit-log", () => ({
   createAuditLog: vi.fn().mockResolvedValue(undefined),
   AUDIT_ACTIONS: { UPDATE: "UPDATE" },

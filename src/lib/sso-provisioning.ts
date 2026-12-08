@@ -8,9 +8,9 @@
  */
 
 import prisma from "@/lib/prisma";
-import { isSelfHosted } from "@/lib/deployment-mode";
 import { logger } from "@/lib/logger";
-import { getOrgStatus } from "@/lib/org-suspension";
+import { resolveOrgStatus } from "@/lib/org-suspension";
+import { effectiveLimit } from "@/lib/effective-limit";
 
 /** Microsoft multi-tenant authorities that accept accounts from any directory. */
 const OPEN_MICROSOFT_TENANTS = new Set([
@@ -51,13 +51,14 @@ export async function resolveSsoUserData<T extends Record<string, unknown>>(
     where: { id: organizationId },
     select: { isActive: true, suspendedAt: true, maxUsers: true },
   });
-  if (!org || getOrgStatus(org) !== "active") {
+  if (!org || resolveOrgStatus(org) !== "active") {
     return reject("default organization missing, inactive or suspended");
   }
 
-  if (!isSelfHosted() && org.maxUsers !== -1) {
+  const maxUsers = effectiveLimit("users", org.maxUsers);
+  if (maxUsers !== null) {
     const count = await prisma.user.count({ where: { organizationId } });
-    if (count >= org.maxUsers) return reject("organization user limit reached");
+    if (count >= maxUsers) return reject("organization user limit reached");
   }
 
   return { ...user, organizationId, authProvider: providerId };

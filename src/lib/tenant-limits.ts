@@ -1,7 +1,8 @@
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { getOrganizationContext } from "@/lib/organization-context";
-import { isSelfHosted } from "@/lib/deployment-mode";
+import { isCloudMode } from "@/lib/deployment-mode";
+import { effectiveLimit } from "@/lib/effective-limit";
 import { LimitError } from "@/lib/errors";
 
 /**
@@ -22,20 +23,24 @@ export async function checkAssetLimit(organizationId?: string): Promise<{
   current: number;
   max: number;
 }> {
-  if (isSelfHosted()) return { allowed: true, current: 0, max: -1 };
+  const unlimited = { allowed: true, current: 0, max: -1 };
+  // Outside cloud mode the policy decides; no organization lookup is needed.
+  if (!isCloudMode() && effectiveLimit("assets", null) === null) {
+    return unlimited;
+  }
 
   const orgId = await resolveOrgId(organizationId);
-  if (!orgId) return { allowed: true, current: 0, max: -1 };
+  if (!orgId) return unlimited;
 
   const org = await prisma.organization.findUnique({
     where: { id: orgId },
     select: { maxAssets: true },
   });
-  if (!org || org.maxAssets === -1)
-    return { allowed: true, current: 0, max: -1 };
+  const max = org ? effectiveLimit("assets", org.maxAssets) : null;
+  if (max === null) return unlimited;
 
   const count = await prisma.asset.count({ where: { organizationId: orgId } });
-  return { allowed: count < org.maxAssets, current: count, max: org.maxAssets };
+  return { allowed: count < max, current: count, max };
 }
 
 export async function checkUserLimit(organizationId?: string): Promise<{
@@ -43,23 +48,26 @@ export async function checkUserLimit(organizationId?: string): Promise<{
   current: number;
   max: number;
 }> {
-  if (isSelfHosted()) return { allowed: true, current: 0, max: -1 };
+  const unlimited = { allowed: true, current: 0, max: -1 };
+  if (!isCloudMode() && effectiveLimit("users", null) === null) {
+    return unlimited;
+  }
 
   const orgId = await resolveOrgId(organizationId);
-  if (!orgId) return { allowed: true, current: 0, max: -1 };
+  if (!orgId) return unlimited;
 
   const org = await prisma.organization.findUnique({
     where: { id: orgId },
     select: { maxUsers: true },
   });
-  if (!org || org.maxUsers === -1)
-    return { allowed: true, current: 0, max: -1 };
+  const max = org ? effectiveLimit("users", org.maxUsers) : null;
+  if (max === null) return unlimited;
 
   // Deactivated users do not use a seat.
   const count = await prisma.user.count({
     where: { organizationId: orgId, isActive: true },
   });
-  return { allowed: count < org.maxUsers, current: count, max: org.maxUsers };
+  return { allowed: count < max, current: count, max };
 }
 
 export class SeatConflictError extends Error {
@@ -79,13 +87,15 @@ export async function assertSeatForReactivation(
   organizationId: string | null | undefined,
   userId: string,
 ): Promise<void> {
-  if (isSelfHosted() || !organizationId) return;
+  if (!organizationId) return;
+  if (!isCloudMode() && effectiveLimit("users", null) === null) return;
 
   const org = await tx.organization.findUnique({
     where: { id: organizationId },
     select: { maxUsers: true },
   });
-  if (!org || org.maxUsers === -1) return;
+  const max = org ? effectiveLimit("users", org.maxUsers) : null;
+  if (max === null) return;
 
   const current = await tx.user.count({
     where: {
@@ -94,7 +104,7 @@ export async function assertSeatForReactivation(
       userid: { not: userId },
     },
   });
-  if (current >= org.maxUsers) throw new LimitError("users", org.maxUsers);
+  if (current >= max) throw new LimitError("users", max);
 }
 
 /**

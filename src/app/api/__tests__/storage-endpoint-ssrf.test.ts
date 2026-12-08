@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
   createMockRequest,
   parseResponse,
@@ -30,6 +30,7 @@ vi.mock("dns/promises", () => ({ default: { lookup } }));
 import { PUT as saveStorage } from "@/app/api/admin/settings/storage/route";
 import { POST as testStorage } from "@/app/api/admin/settings/storage/test/route";
 import prisma from "@/lib/prisma";
+import { stubCloudMode } from "../../../../tests/setup/cloud-mode";
 
 const mockPrisma = vi.mocked(prisma, true);
 
@@ -65,9 +66,14 @@ const BAD_ENDPOINTS = [
 ];
 
 beforeEach(() => {
+  stubCloudMode();
   vi.clearAllMocks();
   lookup.mockResolvedValue([{ address: "93.184.216.34", family: 4 }]);
   mockPrisma.organizationStorageConfig.findUnique.mockResolvedValue(null);
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 describe("PUT /api/admin/settings/storage endpoint validation", () => {

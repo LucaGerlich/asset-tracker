@@ -23,10 +23,6 @@ describe("env-validation", () => {
     vi.stubEnv("BETTER_AUTH_URL", "http://localhost:3000");
     vi.stubEnv("BETTER_AUTH_SECRET", "a]3Kf9$mPqR7vLxW2nBtYcZeAsDgHjMk");
     vi.stubEnv("CRON_SECRET", "test-cron-secret-value");
-    // STRIPE_* are required unless SELF_HOSTED=true (see deployment-mode.ts);
-    // the test environment runs as a non-self-hosted deployment by default.
-    vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_dummy_key_for_unit_tests");
-    vi.stubEnv("STRIPE_WEBHOOK_SECRET", "whsec_dummy_secret_for_unit_tests");
   });
 
   afterEach(() => {
@@ -39,6 +35,25 @@ describe("env-validation", () => {
 
       expect(result.valid).toBe(true);
       expect(result.errors).toHaveLength(0);
+    });
+
+    it("does not require the legacy Stripe variables", () => {
+      vi.stubEnv("STRIPE_SECRET_KEY", undefined);
+      vi.stubEnv("STRIPE_WEBHOOK_SECRET", undefined);
+
+      const result = validateEnvironment();
+
+      expect(result.valid).toBe(true);
+      expect(result.errors.some((e) => e.includes("STRIPE"))).toBe(false);
+    });
+
+    it("masks the Stripe secrets when they are set", () => {
+      vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_dummy_key_for_unit_tests");
+
+      const { variables } = validateEnvironment();
+
+      expect(variables["STRIPE_SECRET_KEY"].masked).toBe(true);
+      expect(variables["STRIPE_SECRET_KEY"].value).toContain("****");
     });
 
     it("returns errors for missing required variables", () => {

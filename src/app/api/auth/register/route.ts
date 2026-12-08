@@ -11,7 +11,8 @@ import {
 } from "@/lib/rate-limit";
 import { requireNotDemoMode } from "@/lib/api-auth";
 import { seedOrgDefaults } from "@/lib/org-defaults";
-import { isSelfHosted } from "@/lib/deployment-mode";
+import { isCloudMode } from "@/lib/deployment-mode";
+import { getSelfHostedPolicy } from "@/lib/self-hosted-policy";
 import {
   isLegacyBillingActive,
   legacyPlanToEntitlements,
@@ -142,26 +143,24 @@ export async function POST(req: Request) {
 
     const hashedPassword = await hashPassword(password);
 
-    // SaaS mode: start with 14-day Professional trial
-    // Self-hosted: unlimited, no trial
-    const trialData = isSelfHosted()
-      ? { maxAssets: -1, maxUsers: -1 }
-      : {
-          plan: "professional",
-          trialEndsAt: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000),
-          maxAssets: 5000,
-          maxUsers: 25,
-          // Phase 1a dual-write: nothing reads it yet (SaaS boundary spec, section 7).
-          ...(isLegacyBillingActive()
-            ? {
-                entitlements: legacyPlanToEntitlements(
-                  "professional",
-                  5000,
-                  25,
-                ),
-              }
-            : {}),
-        };
+    // Cloud mode with legacy billing: 14-day Professional trial, recorded in
+    // the legacy columns and in entitlements. Cloud mode without legacy
+    // billing: no trial, the control plane decides. Otherwise the stored
+    // limits follow the self-hosted policy (-1 means unlimited).
+    const trialData = !isCloudMode()
+      ? {
+          maxAssets: getSelfHostedPolicy().entitlements.maxAssets ?? -1,
+          maxUsers: getSelfHostedPolicy().entitlements.maxUsers ?? -1,
+        }
+      : isLegacyBillingActive()
+        ? {
+            plan: "professional",
+            trialEndsAt: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000),
+            maxAssets: 5000,
+            maxUsers: 25,
+            entitlements: legacyPlanToEntitlements("professional", 5000, 25),
+          }
+        : {};
 
     const org = await prisma.organization.create({
       data: {

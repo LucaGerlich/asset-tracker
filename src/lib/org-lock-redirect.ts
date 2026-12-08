@@ -2,7 +2,6 @@ import type { NextRequest } from "next/server";
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import { logger } from "@/lib/logger";
-import { isSelfHosted } from "@/lib/deployment-mode";
 import { resolveOrgStatus } from "@/lib/org-suspension";
 import { isServiceWorkerPath } from "@/lib/service-worker-paths";
 
@@ -53,8 +52,6 @@ export function shouldCheckOrgLock(
  * keep blocking locked orgs.
  */
 export async function getLockedRedirect(req: NextRequest): Promise<URL | null> {
-  if (isSelfHosted()) return null;
-
   try {
     const session = await auth.api.getSession({ headers: req.headers });
     const userId = session?.user?.id;

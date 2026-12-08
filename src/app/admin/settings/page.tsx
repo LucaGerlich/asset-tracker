@@ -5,6 +5,7 @@ import AdminSettingsPage from "./ui/AdminSettingsPage";
 import Breadcrumb from "@/components/Breadcrumb";
 import prisma from "@/lib/prisma";
 import { isSuperAdmin } from "@/lib/super-admin";
+import { isCloudMode } from "@/lib/deployment-mode";
 import { MASKED_VALUE } from "@/lib/settings-keys";
 import { getEnvEmailConfig } from "@/lib/env-email-config";
 import {
@@ -153,7 +154,7 @@ export default async function Page() {
         statuses={statuses}
         isSuperAdmin={isSuperAdminUser}
         orgPlan={orgPlan as "starter" | "professional" | "enterprise"}
-        isSelfHostedMode={process.env.SELF_HOSTED === "true"}
+        isSelfHostedMode={!isCloudMode()}
       />
     </>
   );

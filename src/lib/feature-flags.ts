@@ -5,6 +5,7 @@
 
 import { logger } from "@/lib/logger";
 import { getBoolEnvVar } from "@/lib/env-validation";
+import { isCloudMode } from "@/lib/deployment-mode";
 
 /**
  * Feature flag definitions
@@ -80,7 +81,7 @@ function loadFromEnvironment(): Partial<FeatureFlags> {
       "MAINTENANCE_MODE",
       DEFAULT_FLAGS.maintenanceMode,
     ),
-    selfHosted: getBoolEnvVar("SELF_HOSTED", DEFAULT_FLAGS.selfHosted),
+    selfHosted: !isCloudMode(),
   };
 }
 
