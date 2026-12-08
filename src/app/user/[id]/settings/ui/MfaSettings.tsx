@@ -197,8 +197,8 @@ export default function MfaSettings({
   ) : null;
 
   return (
-    <section className="border-default-200 rounded-lg border p-4">
-      <h2 className="text-foreground-600 mb-3 flex items-center gap-2 text-sm font-semibold">
+    <section className="border-border rounded-lg border p-4">
+      <h2 className="text-muted-foreground mb-3 flex items-center gap-2 text-sm font-semibold">
         <Shield className="h-4 w-4" />
         Two-Factor Authentication
       </h2>

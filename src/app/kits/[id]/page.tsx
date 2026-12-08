@@ -56,7 +56,7 @@ export default async function KitDetailPage({ params }: PageProps) {
       <div className="space-y-6 p-6">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-bold">{kit.name}</h1>
+            <h1 className="text-2xl font-semibold">{kit.name}</h1>
             {kit.description && (
               <p className="text-muted-foreground mt-1">{kit.description}</p>
             )}

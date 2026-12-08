@@ -24,7 +24,7 @@ export default async function KitsPage() {
         ]}
       />
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Predefined Kits</h1>
+        <h1 className="text-2xl font-semibold">Predefined Kits</h1>
         <Button asChild>
           <Link href="/kits/create">Create Kit</Link>
         </Button>

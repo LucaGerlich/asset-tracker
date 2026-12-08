@@ -71,7 +71,7 @@ export default function ManufacturerCreateForm({
             <h1 className="text-xl font-semibold sm:text-2xl md:text-3xl">
               {mode === "edit" ? "Edit Manufacturer" : "Create Manufacturer"}
             </h1>
-            <p className="text-foreground-500 mt-1 text-sm">
+            <p className="text-muted-foreground mt-1 text-sm">
               Add a new hardware or software vendor.
             </p>
           </div>
@@ -89,9 +89,9 @@ export default function ManufacturerCreateForm({
           </div>
         </div>
 
-        {error ? <p className="text-danger text-sm">{error}</p> : null}
+        {error ? <p className="text-destructive text-sm">{error}</p> : null}
 
-        <section className="border-default-200 space-y-2 rounded-lg border p-4">
+        <section className="border-border space-y-2 rounded-lg border p-4">
           <Label htmlFor="manufacturername">
             Manufacturer Name <span className="text-destructive">*</span>
           </Label>

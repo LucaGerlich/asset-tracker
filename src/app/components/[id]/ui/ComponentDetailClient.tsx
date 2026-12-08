@@ -98,8 +98,8 @@ export default function ComponentDetailClient({
   };
 
   return (
-    <div className="border-default-200 rounded-lg border p-4">
-      <h2 className="text-foreground-600 mb-3 text-sm font-semibold">
+    <div className="border-border rounded-lg border p-4">
+      <h2 className="text-muted-foreground mb-3 text-sm font-semibold">
         Actions & Active Checkouts
       </h2>
 
@@ -155,7 +155,7 @@ export default function ComponentDetailClient({
       )}
 
       {checkouts.length === 0 ? (
-        <p className="text-foreground-500 text-sm">No active checkouts.</p>
+        <p className="text-muted-foreground text-sm">No active checkouts.</p>
       ) : (
         <div className="space-y-2">
           {checkouts.map((c) => (

@@ -300,7 +300,7 @@ function TCOReport() {
             <CardDescription>Purchase Costs</CardDescription>
           </CardHeader>
           <CardContent>
-            <p className="text-2xl font-bold">
+            <p className="text-2xl font-semibold">
               {formatCurrency(data.totalPurchaseCost)}
             </p>
           </CardContent>
@@ -310,7 +310,7 @@ function TCOReport() {
             <CardDescription>Maintenance Costs</CardDescription>
           </CardHeader>
           <CardContent>
-            <p className="text-2xl font-bold">
+            <p className="text-2xl font-semibold">
               {formatCurrency(data.totalMaintenanceCost)}
             </p>
           </CardContent>
@@ -320,7 +320,7 @@ function TCOReport() {
             <CardDescription>Licence Costs</CardDescription>
           </CardHeader>
           <CardContent>
-            <p className="text-2xl font-bold">
+            <p className="text-2xl font-semibold">
               {formatCurrency(data.totalLicenceCost)}
             </p>
           </CardContent>
@@ -330,7 +330,7 @@ function TCOReport() {
             <CardDescription>Grand Total TCO</CardDescription>
           </CardHeader>
           <CardContent>
-            <p className="text-2xl font-bold">
+            <p className="text-2xl font-semibold">
               {formatCurrency(data.grandTotal)}
             </p>
           </CardContent>
@@ -644,7 +644,9 @@ export default function ReportsPage({
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{data.summary.totalAssets}</div>
+            <div className="text-2xl font-semibold">
+              {data.summary.totalAssets}
+            </div>
           </CardContent>
         </Card>
 
@@ -656,7 +658,7 @@ export default function ReportsPage({
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">
+            <div className="text-2xl font-semibold">
               {formatCurrency(data.summary.totalAssetValue)}
             </div>
           </CardContent>
@@ -670,7 +672,7 @@ export default function ReportsPage({
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">
+            <div className="text-2xl font-semibold">
               {data.summary.totalAssets > 0
                 ? Math.round(
                     (data.summary.assignedAssets / data.summary.totalAssets) *
@@ -690,7 +692,7 @@ export default function ReportsPage({
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">
+            <div className="text-2xl font-semibold">
               {data.summary.expiringLicenses}
             </div>
             <p className="text-muted-foreground text-xs">Next 90 days</p>
@@ -705,7 +707,7 @@ export default function ReportsPage({
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">
+            <div className="text-2xl font-semibold">
               {data.summary.lowStockConsumables}
             </div>
             <p className="text-muted-foreground text-xs">Consumables</p>
@@ -933,31 +935,33 @@ export default function ReportsPage({
                 <div className="space-y-4">
                   <div className="bg-muted flex items-center justify-between rounded-lg p-4">
                     <span>Total Assets</span>
-                    <span className="font-bold">
+                    <span className="font-semibold">
                       {data.summary.totalAssets}
                     </span>
                   </div>
                   <div className="bg-muted flex items-center justify-between rounded-lg p-4">
                     <span>Total Accessories</span>
-                    <span className="font-bold">
+                    <span className="font-semibold">
                       {data.summary.totalAccessories}
                     </span>
                   </div>
                   <div className="bg-muted flex items-center justify-between rounded-lg p-4">
                     <span>Total Licenses</span>
-                    <span className="font-bold">
+                    <span className="font-semibold">
                       {data.summary.totalLicenses}
                     </span>
                   </div>
                   <div className="bg-muted flex items-center justify-between rounded-lg p-4">
                     <span>Total Consumables</span>
-                    <span className="font-bold">
+                    <span className="font-semibold">
                       {data.summary.totalConsumables}
                     </span>
                   </div>
                   <div className="bg-muted flex items-center justify-between rounded-lg p-4">
                     <span>Total Users</span>
-                    <span className="font-bold">{data.summary.totalUsers}</span>
+                    <span className="font-semibold">
+                      {data.summary.totalUsers}
+                    </span>
                   </div>
                 </div>
               </CardContent>

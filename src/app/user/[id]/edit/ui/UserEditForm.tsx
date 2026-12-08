@@ -313,7 +313,7 @@ export default function UserEditForm({
             <h1 className="text-xl font-semibold sm:text-2xl md:text-3xl">
               Edit: {initial.firstname} {initial.lastname}
             </h1>
-            <p className="text-foreground-500 mt-1 text-sm">
+            <p className="text-muted-foreground mt-1 text-sm">
               {initial.email || "No email"}
               {initial.username ? ` • @${initial.username}` : ""}
             </p>
@@ -339,8 +339,8 @@ export default function UserEditForm({
         <Separator />
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3">
-          <section className="border-default-200 col-span-1 rounded-lg border p-4">
-            <h2 className="text-foreground-600 mb-3 text-sm font-semibold">
+          <section className="border-border col-span-1 rounded-lg border p-4">
+            <h2 className="text-muted-foreground mb-3 text-sm font-semibold">
               Profile
             </h2>
             <div className="grid grid-cols-1 gap-3">
@@ -407,8 +407,8 @@ export default function UserEditForm({
             </div>
           </section>
 
-          <section className="border-default-200 col-span-1 rounded-lg border p-4">
-            <h2 className="text-foreground-600 mb-3 text-sm font-semibold">
+          <section className="border-border col-span-1 rounded-lg border p-4">
+            <h2 className="text-muted-foreground mb-3 text-sm font-semibold">
               Contact
             </h2>
             <div className="grid grid-cols-1 gap-3">
@@ -446,8 +446,8 @@ export default function UserEditForm({
           </section>
 
           {isAdmin && (
-            <section className="border-default-200 col-span-1 rounded-lg border p-4">
-              <h2 className="text-foreground-600 mb-3 text-sm font-semibold">
+            <section className="border-border col-span-1 rounded-lg border p-4">
+              <h2 className="text-muted-foreground mb-3 text-sm font-semibold">
                 Permissions
               </h2>
               <div className="flex flex-col gap-3">
@@ -670,8 +670,8 @@ export default function UserEditForm({
 
         {!isSelf && (
           <div className="grid grid-cols-1 gap-4 sm:gap-6">
-            <section className="border-default-200 rounded-lg border p-4">
-              <h2 className="text-foreground-600 mb-3 text-sm font-semibold">
+            <section className="border-border rounded-lg border p-4">
+              <h2 className="text-muted-foreground mb-3 text-sm font-semibold">
                 Security
               </h2>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -801,7 +801,7 @@ export default function UserEditForm({
 
         {isAdmin && !isSelf && !initial.isadmin && (
           <section className="border-destructive/40 rounded-lg border p-4">
-            <h2 className="text-foreground-600 mb-1 text-sm font-semibold">
+            <h2 className="text-muted-foreground mb-1 text-sm font-semibold">
               Remove personal data
             </h2>
             <p className="text-muted-foreground mb-3 text-xs">

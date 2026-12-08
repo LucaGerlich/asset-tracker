@@ -185,7 +185,9 @@ export default function AssetLifecycle({
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h3 className="text-foreground-600 text-sm font-semibold">Lifecycle</h3>
+        <h3 className="text-muted-foreground text-sm font-semibold">
+          Lifecycle
+        </h3>
         {isAdmin && (
           <Button
             variant="outline"

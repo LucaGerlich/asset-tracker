@@ -178,7 +178,7 @@ function DashboardTable({ data, columns: propColumns }) {
             <div className="relative flex items-center gap-2">
               <Link
                 href={`/user/${user.userid}/`}
-                className="text-default-400 hover:text-default-500"
+                className="text-muted-foreground hover:text-muted-foreground"
               >
                 <span className="cursor-pointer text-lg active:opacity-50">
                   <EyeIcon />
@@ -186,7 +186,7 @@ function DashboardTable({ data, columns: propColumns }) {
               </Link>
               <Link
                 href={`/user/${user.userid}/edit/`}
-                className="text-default-400 hover:text-default-500"
+                className="text-muted-foreground hover:text-muted-foreground"
               >
                 <span className="cursor-pointer text-lg active:opacity-50">
                   <EditIcon />

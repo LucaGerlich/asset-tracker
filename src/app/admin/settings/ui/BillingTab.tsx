@@ -285,7 +285,7 @@ export default function BillingTab() {
                       </Badge>
                     )}
                   </div>
-                  <p className="text-muted-foreground mb-1 text-lg font-bold">
+                  <p className="text-muted-foreground mb-1 text-lg font-semibold">
                     {planPrices[planKey]}
                   </p>
                   <p className="text-muted-foreground mb-4 text-xs">

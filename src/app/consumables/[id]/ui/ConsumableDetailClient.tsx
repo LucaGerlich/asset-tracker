@@ -195,8 +195,8 @@ export default function ConsumableDetailClient({
   };
 
   return (
-    <div className="border-default-200 rounded-lg border p-4">
-      <h2 className="text-foreground-600 mb-3 text-sm font-semibold">
+    <div className="border-border rounded-lg border p-4">
+      <h2 className="text-muted-foreground mb-3 text-sm font-semibold">
         Actions
       </h2>
       <div className="flex flex-col gap-2">
@@ -231,10 +231,10 @@ export default function ConsumableDetailClient({
         )}
 
         <div className="bg-muted/50 mt-3 rounded-md p-3">
-          <div className="text-foreground-500 mb-1 text-xs">
+          <div className="text-muted-foreground mb-1 text-xs">
             Available Stock
           </div>
-          <div className="text-2xl font-bold">{qty}</div>
+          <div className="text-2xl font-semibold">{qty}</div>
         </div>
       </div>
 
@@ -273,7 +273,7 @@ export default function ConsumableDetailClient({
                 value={checkoutQty}
                 onChange={(e) => setCheckoutQty(e.target.value)}
               />
-              <p className="text-foreground-500 mt-1 text-xs">
+              <p className="text-muted-foreground mt-1 text-xs">
                 {qty} available
               </p>
             </div>
@@ -349,7 +349,7 @@ export default function ConsumableDetailClient({
                 value={alertMin}
                 onChange={(e) => setAlertMin(e.target.value)}
               />
-              <p className="text-foreground-500 mt-1 text-xs">
+              <p className="text-muted-foreground mt-1 text-xs">
                 Alert when stock drops to this level
               </p>
             </div>
@@ -362,7 +362,7 @@ export default function ConsumableDetailClient({
                 value={alertCritical}
                 onChange={(e) => setAlertCritical(e.target.value)}
               />
-              <p className="text-foreground-500 mt-1 text-xs">
+              <p className="text-muted-foreground mt-1 text-xs">
                 Urgent alert when stock drops to this level
               </p>
             </div>

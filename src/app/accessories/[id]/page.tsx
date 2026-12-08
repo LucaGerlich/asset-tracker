@@ -130,7 +130,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
               {accessory.accessoriename}
             </h1>
             {accessory.accessorietag && (
-              <p className="text-foreground-500 mt-1 text-sm">
+              <p className="text-muted-foreground mt-1 text-sm">
                 Tag: {accessory.accessorietag}
               </p>
             )}
@@ -145,8 +145,8 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
         <Separator className="my-4" />
 
         {/* Hero: photo + meta + key metrics */}
-        <div className="border-default-200 flex flex-col gap-5 rounded-xl border p-5 lg:flex-row">
-          <div className="bg-default-100 relative h-44 w-full shrink-0 overflow-hidden rounded-lg lg:w-60">
+        <div className="border-border flex flex-col gap-5 rounded-xl border p-5 lg:flex-row">
+          <div className="bg-muted relative h-44 w-full shrink-0 overflow-hidden rounded-lg lg:w-60">
             {primaryPhoto ? (
               <LazyImage
                 src={`/api/attachments/file/${primaryPhoto.filename}?thumb=gallery`}
@@ -154,7 +154,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
                 sizes="(min-width: 1024px) 240px, 100vw"
               />
             ) : (
-              <div className="text-foreground-300 flex h-full w-full items-center justify-center">
+              <div className="text-muted-foreground flex h-full w-full items-center justify-center">
                 <ImageOff className="h-8 w-8" />
               </div>
             )}
@@ -165,12 +165,12 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
               <span className="text-foreground font-medium">
                 {categoryName}
               </span>
-              <span className="text-foreground-300">·</span>
-              <span className="text-foreground-500">{locationName}</span>
+              <span className="text-muted-foreground">·</span>
+              <span className="text-muted-foreground">{locationName}</span>
               {accessory.accessorietag ? (
                 <>
-                  <span className="text-foreground-300">·</span>
-                  <span className="text-foreground-500">
+                  <span className="text-muted-foreground">·</span>
+                  <span className="text-muted-foreground">
                     Tag {accessory.accessorietag}
                   </span>
                 </>

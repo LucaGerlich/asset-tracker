@@ -17,7 +17,7 @@ export default function AdvancedSearchPage() {
       />
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold">Advanced Search</h1>
+          <h1 className="text-2xl font-semibold">Advanced Search</h1>
           <p className="text-muted-foreground mt-1 text-sm">
             Build filters to search across assets, accessories, consumables,
             licences, and components.

@@ -286,7 +286,7 @@ export default function AssetCreateForm({
             <h1 className="text-xl font-semibold sm:text-2xl md:text-3xl">
               Create New Asset
             </h1>
-            <p className="text-foreground-500 mt-1 text-sm">
+            <p className="text-muted-foreground mt-1 text-sm">
               Fill out details below
             </p>
           </div>
@@ -320,7 +320,7 @@ export default function AssetCreateForm({
         </div>
 
         {templates.length > 0 && (
-          <div className="border-default-200 bg-muted/30 flex items-center gap-3 rounded-lg border p-3">
+          <div className="border-border bg-muted/30 flex items-center gap-3 rounded-lg border p-3">
             <FileText className="text-muted-foreground h-4 w-4 shrink-0" />
             <Label htmlFor="template" className="shrink-0 text-sm font-medium">
               From Template
@@ -342,8 +342,8 @@ export default function AssetCreateForm({
         )}
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 md:grid-cols-2 lg:grid-cols-3">
-          <section className="border-default-200 col-span-1 rounded-lg border p-4">
-            <h2 className="text-foreground-600 mb-3 text-sm font-semibold">
+          <section className="border-border col-span-1 rounded-lg border p-4">
+            <h2 className="text-muted-foreground mb-3 text-sm font-semibold">
               Summary
             </h2>
             <div className="grid grid-cols-1 gap-3">
@@ -433,8 +433,8 @@ export default function AssetCreateForm({
             </div>
           </section>
 
-          <section className="border-default-200 col-span-1 rounded-lg border p-4">
-            <h2 className="text-foreground-600 mb-3 text-sm font-semibold">
+          <section className="border-border col-span-1 rounded-lg border p-4">
+            <h2 className="text-muted-foreground mb-3 text-sm font-semibold">
               Specifications
             </h2>
             <div className="grid grid-cols-1 gap-3">
@@ -495,8 +495,8 @@ export default function AssetCreateForm({
             </div>
           </section>
 
-          <section className="border-default-200 col-span-1 rounded-lg border p-4">
-            <h2 className="text-foreground-600 mb-3 text-sm font-semibold">
+          <section className="border-border col-span-1 rounded-lg border p-4">
+            <h2 className="text-muted-foreground mb-3 text-sm font-semibold">
               Procurement
             </h2>
             <div className="grid grid-cols-1 gap-3">
@@ -572,8 +572,8 @@ export default function AssetCreateForm({
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 md:grid-cols-2 lg:grid-cols-3">
-          <section className="border-default-200 col-span-1 rounded-lg border p-4">
-            <h2 className="text-foreground-600 mb-3 text-sm font-semibold">
+          <section className="border-border col-span-1 rounded-lg border p-4">
+            <h2 className="text-muted-foreground mb-3 text-sm font-semibold">
               Identifiers
             </h2>
             <div className="grid grid-cols-1 gap-3">

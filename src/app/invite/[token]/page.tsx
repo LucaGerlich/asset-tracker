@@ -27,7 +27,7 @@ export default async function InvitePage({ params }: InvitePageProps) {
     return (
       <div className="bg-background flex min-h-screen items-center justify-center">
         <div className="bg-card w-full max-w-md rounded-lg border p-8 text-center shadow-sm">
-          <h1 className="text-destructive text-2xl font-bold">
+          <h1 className="text-destructive text-2xl font-semibold">
             Invitation Not Found
           </h1>
           <p className="text-muted-foreground mt-4">
@@ -62,7 +62,7 @@ export default async function InvitePage({ params }: InvitePageProps) {
     return (
       <div className="bg-background flex min-h-screen items-center justify-center">
         <div className="bg-card w-full max-w-md rounded-lg border p-8 text-center shadow-sm">
-          <h1 className="text-destructive text-2xl font-bold">
+          <h1 className="text-destructive text-2xl font-semibold">
             Invitation Unavailable
           </h1>
           <p className="text-muted-foreground mt-4">{message}</p>
@@ -83,7 +83,7 @@ export default async function InvitePage({ params }: InvitePageProps) {
   return (
     <div className="bg-background flex min-h-screen items-center justify-center">
       <div className="bg-card w-full max-w-md rounded-lg border p-8 shadow-sm">
-        <h1 className="text-2xl font-bold">Team Invitation</h1>
+        <h1 className="text-2xl font-semibold">Team Invitation</h1>
         <p className="text-muted-foreground mt-2">
           <strong>{inviterName}</strong> has invited you to join{" "}
           <strong>{invitation.organization.name}</strong> on Asset Tracker.

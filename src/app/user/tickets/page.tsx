@@ -79,7 +79,7 @@ export default async function TicketsPage() {
         options={[{ label: "Home", href: "/" }, { label: "My Tickets" }]}
       />
       <div className="mt-6">
-        <h1 className="mb-6 text-3xl font-bold">My Tickets</h1>
+        <h1 className="mb-6 text-3xl font-semibold">My Tickets</h1>
         <UserTicketsPage tickets={tickets} />
       </div>
     </div>

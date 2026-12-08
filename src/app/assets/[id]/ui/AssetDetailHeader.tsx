@@ -15,7 +15,7 @@ function StatusChip({ name }) {
     if (n === "pending") return "bg-warning-100 text-warning-700";
     if (n.includes("lost") || n.includes("stolen"))
       return "bg-danger-100 text-danger-700";
-    return "bg-default-100 text-default-700";
+    return "bg-muted text-foreground";
   }, [name]);
   if (!name) return null;
   return (
@@ -51,7 +51,7 @@ export default function AssetDetailHeader({
     <div className="flex items-start justify-between gap-4">
       <div>
         <h1 className="text-2xl font-semibold">{asset.assetname}</h1>
-        <p className="text-foreground-500 mt-1 text-sm">
+        <p className="text-muted-foreground mt-1 text-sm">
           Asset Tag {asset.assettag} • Serial {asset.serialnumber}
         </p>
       </div>

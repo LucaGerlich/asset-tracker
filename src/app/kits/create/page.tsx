@@ -18,7 +18,7 @@ export default async function CreateKitPage() {
           { label: "Create Kit" },
         ]}
       />
-      <h1 className="text-2xl font-bold">Create Kit</h1>
+      <h1 className="text-2xl font-semibold">Create Kit</h1>
       <KitCreateForm />
     </div>
   );

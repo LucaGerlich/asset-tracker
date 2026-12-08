@@ -91,8 +91,8 @@ export default function CustomFieldsSection({
   }
 
   return (
-    <section className="border-default-200 rounded-lg border p-4">
-      <h2 className="text-foreground-600 mb-3 text-sm font-semibold">
+    <section className="border-border rounded-lg border p-4">
+      <h2 className="text-muted-foreground mb-3 text-sm font-semibold">
         Custom Fields
       </h2>
       <div className="grid grid-cols-1 gap-3">
@@ -102,7 +102,7 @@ export default function CustomFieldsSection({
           if (readOnly || !editable) {
             return (
               <div key={field.id} className="flex justify-between text-sm">
-                <span className="text-foreground-500">{field.name}</span>
+                <span className="text-muted-foreground">{field.name}</span>
                 <span className="font-medium">
                   {field.fieldType === "checkbox"
                     ? fieldValue === "true"
