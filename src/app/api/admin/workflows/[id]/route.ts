@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import {
   requireApiAdmin,
+  requireFeature,
   requireNotDemoMode,
   requireWritableOrg,
 } from "@/lib/api-auth";
@@ -19,6 +20,17 @@ function ruleNotFound() {
     { error: "Automation rule not found" },
     { status: 404 },
   );
+}
+
+/**
+ * A body that only switches a rule off is not configuration, so it stays
+ * possible after the feature was revoked. Anything else counts as an edit.
+ */
+function isDeactivationOnly(update: Record<string, unknown>): boolean {
+  const changed = Object.keys(update).filter(
+    (key) => update[key] !== undefined,
+  );
+  return changed.length === 1 && update.isActive === false;
 }
 
 // GET /api/admin/workflows/[id] - Get single automation rule
@@ -81,6 +93,11 @@ export async function PUT(req: Request, { params }: RouteParams) {
     const body = await req.json();
     const validated = validateBody(updateAutomationRuleSchema, body);
     if (validated instanceof NextResponse) return validated;
+
+    if (!isDeactivationOnly(validated)) {
+      await requireFeature(user, "workflow_automation");
+    }
+
     const { name, description, trigger, conditions, actions, isActive } =
       validated;
 

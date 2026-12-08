@@ -17,7 +17,12 @@ import {
   DELETE,
 } from "@/app/api/admin/workflows/[id]/route";
 import prisma from "@/lib/prisma";
-import { requireApiAdmin, requireWritableOrg } from "@/lib/api-auth";
+import {
+  requireApiAdmin,
+  requireFeature,
+  requireWritableOrg,
+} from "@/lib/api-auth";
+import { EntitlementError } from "@/lib/errors";
 
 const mockPrisma = vi.mocked(prisma, true);
 
@@ -76,6 +81,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(requireApiAdmin).mockResolvedValue(admin as never);
   vi.mocked(requireWritableOrg).mockResolvedValue(undefined);
+  vi.mocked(requireFeature).mockReset();
+  vi.mocked(requireFeature).mockResolvedValue(undefined);
 
   mockPrisma.automationRule.findMany.mockImplementation((async ({
     where,
@@ -338,5 +345,121 @@ describe("DELETE /api/admin/workflows/[id]", () => {
     expect(res.status).toBe(404);
     expect(mockPrisma.automationRule.findFirst).not.toHaveBeenCalled();
     expect(mockPrisma.automationRule.delete).not.toHaveBeenCalled();
+  });
+});
+
+describe("workflow_automation entitlement", () => {
+  const denyOnce = () =>
+    vi
+      .mocked(requireFeature)
+      .mockRejectedValueOnce(new EntitlementError("workflow_automation"));
+
+  const post = () =>
+    POST(
+      createMockRequest("/api/admin/workflows", {
+        method: "POST",
+        body: {
+          name: "Warranty alert",
+          trigger: "warranty_expiring",
+          conditions: {},
+          actions: [],
+          isActive: true,
+        },
+      }),
+    );
+
+  const put = (body: Record<string, unknown>) =>
+    PUT(
+      createMockRequest("/api/admin/workflows/rule-own", {
+        method: "PUT",
+        body,
+      }),
+      params("rule-own"),
+    );
+
+  it("POST requires the feature and creates nothing without it", async () => {
+    denyOnce();
+
+    const res = await post();
+
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({
+      code: "feature_not_entitled",
+      feature: "workflow_automation",
+    });
+    expect(requireFeature).toHaveBeenCalledWith(admin, "workflow_automation");
+    expect(mockPrisma.automationRule.create).not.toHaveBeenCalled();
+  });
+
+  it("POST creates the rule when the feature is granted", async () => {
+    const res = await post();
+
+    expect(res.status).toBe(201);
+    expect(requireFeature).toHaveBeenCalledWith(admin, "workflow_automation");
+  });
+
+  it("PUT requires the feature for an edit", async () => {
+    denyOnce();
+
+    const res = await put({ name: "Renamed" });
+
+    expect(res.status).toBe(403);
+    expect(requireFeature).toHaveBeenCalledWith(admin, "workflow_automation");
+    expect(mockPrisma.automationRule.update).not.toHaveBeenCalled();
+  });
+
+  it("PUT requires the feature to switch a rule on", async () => {
+    denyOnce();
+
+    const res = await put({ isActive: true });
+
+    expect(res.status).toBe(403);
+    expect(mockPrisma.automationRule.update).not.toHaveBeenCalled();
+  });
+
+  it("PUT gates a body that switches a rule off and edits it", async () => {
+    denyOnce();
+
+    const res = await put({ isActive: false, name: "Renamed" });
+
+    expect(res.status).toBe(403);
+    expect(mockPrisma.automationRule.update).not.toHaveBeenCalled();
+  });
+
+  it("PUT lets a rule be switched off without the feature", async () => {
+    const res = await put({ isActive: false });
+
+    expect(res.status).toBe(200);
+    expect(requireFeature).not.toHaveBeenCalled();
+    expect(mockPrisma.automationRule.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: "rule-own" },
+        data: expect.objectContaining({ isActive: false }),
+      }),
+    );
+  });
+
+  it("keeps listing, reading and deleting open", async () => {
+    expect((await GET()).status).toBe(200);
+    expect(
+      (
+        await GET_BY_ID(
+          createMockRequest("/api/admin/workflows/rule-own"),
+          params("rule-own"),
+        )
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await DELETE(
+          createMockRequest("/api/admin/workflows/rule-own", {
+            method: "DELETE",
+          }),
+          params("rule-own"),
+        )
+      ).status,
+    ).toBe(200);
+
+    expect(requireFeature).not.toHaveBeenCalled();
   });
 });
