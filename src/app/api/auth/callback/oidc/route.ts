@@ -3,6 +3,8 @@ import { exchangeOidcCode } from "@/lib/sso";
 import prisma from "@/lib/prisma";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
+import { ForbiddenError } from "@/lib/errors";
+import { withCapacity } from "@/lib/tenant-limits";
 import { logger } from "@/lib/logger";
 import { getBaseUrl } from "@/lib/url";
 import { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITIES } from "@/lib/audit-log";
@@ -85,21 +87,25 @@ export async function GET(req: Request) {
         );
       }
 
-      user = await prisma.user.create({
-        data: {
-          username: profile.username || profile.email || profile.sub,
-          email: profile.emailVerified ? profile.email || null : null,
-          firstname: profile.firstName || "SSO",
-          lastname: profile.lastName || "User",
-          password: randomPassword,
-          isadmin: false,
-          canrequest: true,
-          authProvider: "oidc",
-          externalId: profile.sub,
-          isActive: true,
-          creation_date: new Date(),
-        },
-      });
+      // A sign-up here has no organization: a multi-tenant deployment refuses
+      // it, any other follows the self-hosted policy.
+      user = await withCapacity(null, "users", (tx) =>
+        tx.user.create({
+          data: {
+            username: profile.username || profile.email || profile.sub,
+            email: profile.emailVerified ? profile.email || null : null,
+            firstname: profile.firstName || "SSO",
+            lastname: profile.lastName || "User",
+            password: randomPassword,
+            isadmin: false,
+            canrequest: true,
+            authProvider: "oidc",
+            externalId: profile.sub,
+            isActive: true,
+            creation_date: new Date(),
+          },
+        }),
+      );
     } else {
       await prisma.user.update({
         where: { userid: user.userid },
@@ -154,6 +160,15 @@ export async function GET(req: Request) {
     redirectResponse.cookies.delete("oidc_state");
     return redirectResponse;
   } catch (error: any) {
+    if (
+      error instanceof ForbiddenError &&
+      error.code === "organization_required"
+    ) {
+      logger.warn("SSO sign-in refused: no organization to create the user in");
+      return NextResponse.redirect(
+        new URL("/login?error=organization_required", req.url),
+      );
+    }
     logger.error("OIDC callback error", { error: error.message });
     return NextResponse.redirect(new URL("/login?error=oidc_failed", req.url));
   }

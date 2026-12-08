@@ -6,6 +6,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.19.1] - 2026-12-08
+
+### Added
+
+- In cloud mode, features and limits come from each organization's
+  entitlements: API keys, procurement, SCIM, advanced reports, the TCO
+  dashboard and its schedules, custom fields and workflow automation. A
+  missing feature blocks creating and changing; listing, reading stored values,
+  deactivating and deleting stay open.
+- API keys are checked against the organization's features on every use.
+- Asset and user limits are counted and written in one transaction under an
+  organization lock for every creator (forms, import, invitations, procurement
+  receipts, SCIM, SSO, LDAP, Intune) and for reactivations, so concurrent
+  requests cannot exceed a limit.
+
+### Changed
+
+- Organization-less users cannot create organization records in cloud mode.
+- Without the SCIM feature, the organization's SCIM tokens are refused for
+  every request, including deprovisioning; administrators deactivate users in
+  the app.
+- The legacy global SCIM token is refused in cloud mode.
+
 ## [0.19.0] - 2026-12-08
 
 ### Upgrade notes

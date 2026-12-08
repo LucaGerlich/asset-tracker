@@ -45,12 +45,6 @@ vi.mock("@/lib/integrations/slack-teams", () => ({
   notifyIntegrations: vi.fn().mockResolvedValue(undefined),
 }));
 
-vi.mock("@/lib/tenant-limits", () => ({
-  checkAssetLimit: vi
-    .fn()
-    .mockResolvedValue({ allowed: true, current: 0, max: -1 }),
-}));
-
 vi.mock("@/lib/geocode", () => ({
   geocodeAddress: vi.fn().mockResolvedValue(null),
 }));

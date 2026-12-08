@@ -3,7 +3,23 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 vi.mock("@/lib/prisma");
 vi.mock("@/lib/logger");
 vi.mock("@/lib/email", () => ({ queueEmail: vi.fn() }));
-vi.mock("@/lib/org-suspension", () => ({ getOrgSuspensionStatus: vi.fn() }));
+vi.mock("@/lib/org-access", () => {
+  const getOrgAccess = vi.fn();
+  return {
+    getOrgAccess,
+    // Same contract as the real helper: one read per organization and cache.
+    getCachedOrgAccess: (
+      organizationId: string,
+      cache: Map<string, Promise<unknown>>,
+    ) => {
+      const existing = cache.get(organizationId);
+      if (existing) return existing;
+      const pending = getOrgAccess(organizationId);
+      cache.set(organizationId, pending);
+      return pending;
+    },
+  };
+});
 vi.mock("@/lib/webhooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/webhooks")>()),
   triggerWebhook: vi.fn(),
@@ -11,7 +27,13 @@ vi.mock("@/lib/webhooks", async (importOriginal) => ({
 
 import prisma from "@/lib/prisma";
 import { queueEmail } from "@/lib/email";
-import { getOrgSuspensionStatus, type OrgStatus } from "@/lib/org-suspension";
+import {
+  getOrgAccess,
+  type OrgAccess,
+  type OrgAccessCache,
+} from "@/lib/org-access";
+import type { OrgStatus } from "@/lib/org-suspension";
+import { GATED_FEATURES, type GatedFeature } from "@/lib/entitlements-shared";
 import { triggerWebhook } from "@/lib/webhooks";
 import {
   processWorkflowTrigger,
@@ -19,7 +41,7 @@ import {
 } from "@/lib/workflow-engine";
 
 const mockPrisma = vi.mocked(prisma, true);
-const mockStatus = vi.mocked(getOrgSuspensionStatus);
+const mockAccess = vi.mocked(getOrgAccess);
 const mockQueueEmail = vi.mocked(queueEmail);
 const mockTriggerWebhook = vi.mocked(triggerWebhook);
 
@@ -52,9 +74,19 @@ function givenRules(...rules: ReturnType<typeof rule>[]) {
   mockPrisma.automationRule.findMany.mockResolvedValue(rules as never);
 }
 
+function access(
+  status: OrgStatus = "active",
+  features: readonly GatedFeature[] = GATED_FEATURES,
+): OrgAccess {
+  return {
+    status,
+    entitlements: { features: [...features], maxAssets: null, maxUsers: null },
+  };
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
-  mockStatus.mockResolvedValue("active");
+  mockAccess.mockResolvedValue(access());
   mockPrisma.automationRule.findMany.mockResolvedValue([]);
   mockPrisma.asset.findMany.mockResolvedValue([]);
   mockPrisma.maintenance_schedules.findMany.mockResolvedValue([]);
@@ -91,19 +123,19 @@ describe("processWorkflowTrigger rule selection", () => {
   });
 
   it("runs no rules for a locked-out organization", async () => {
-    mockStatus.mockResolvedValue("locked_out");
+    mockAccess.mockResolvedValue(access("locked_out"));
     givenRules(rule([{ type: "send_email", config: {} }]));
 
     const result = await processWorkflowTrigger("warranty_expiring", {}, ORG_A);
 
-    expect(mockStatus).toHaveBeenCalledWith(ORG_A);
+    expect(mockAccess).toHaveBeenCalledWith(ORG_A);
     expect(mockPrisma.automationRule.findMany).not.toHaveBeenCalled();
     expect(mockQueueEmail).not.toHaveBeenCalled();
     expect(result).toEqual({ executed: 0, errors: [] });
   });
 
   it("still runs the rules of a read-only organization", async () => {
-    mockStatus.mockResolvedValue("read_only");
+    mockAccess.mockResolvedValue(access("read_only"));
     givenRules(rule([]));
 
     const result = await processWorkflowTrigger("warranty_expiring", {}, ORG_A);
@@ -111,16 +143,36 @@ describe("processWorkflowTrigger rule selection", () => {
     expect(result.executed).toBe(1);
   });
 
-  it("looks the status up once per organization when a cache is shared", async () => {
-    const cache = new Map<string, OrgStatus>();
+  it("runs no rules for an organization without workflow automation", async () => {
+    mockAccess.mockResolvedValue(access("active", ["api_keys"]));
+    givenRules(rule([{ type: "send_email", config: {} }]));
+
+    const result = await processWorkflowTrigger("warranty_expiring", {}, ORG_A);
+
+    expect(mockPrisma.automationRule.findMany).not.toHaveBeenCalled();
+    expect(mockQueueEmail).not.toHaveBeenCalled();
+    expect(result).toEqual({ executed: 0, errors: [] });
+  });
+
+  it("runs the rules of an organization that has workflow automation", async () => {
+    mockAccess.mockResolvedValue(access("active", ["workflow_automation"]));
+    givenRules(rule([]));
+
+    const result = await processWorkflowTrigger("warranty_expiring", {}, ORG_A);
+
+    expect(result.executed).toBe(1);
+  });
+
+  it("reads the access once per organization when a cache is shared", async () => {
+    const cache: OrgAccessCache = new Map();
 
     await processWorkflowTrigger("stock_low", {}, ORG_A, cache);
     await processWorkflowTrigger("stock_low", {}, ORG_A, cache);
     await processWorkflowTrigger("stock_low", {}, ORG_B, cache);
 
-    expect(mockStatus).toHaveBeenCalledTimes(2);
-    expect(mockStatus).toHaveBeenNthCalledWith(1, ORG_A);
-    expect(mockStatus).toHaveBeenNthCalledWith(2, ORG_B);
+    expect(mockAccess).toHaveBeenCalledTimes(2);
+    expect(mockAccess).toHaveBeenNthCalledWith(1, ORG_A);
+    expect(mockAccess).toHaveBeenNthCalledWith(2, ORG_B);
   });
 
   it("increments the run count atomically", async () => {
@@ -661,12 +713,12 @@ describe("runScheduledWorkflows", () => {
 
     await runScheduledWorkflows();
 
-    expect(mockStatus).toHaveBeenCalledTimes(1);
-    expect(mockStatus).toHaveBeenCalledWith(ORG_A);
+    expect(mockAccess).toHaveBeenCalledTimes(1);
+    expect(mockAccess).toHaveBeenCalledWith(ORG_A);
   });
 
   it("runs nothing for a locked-out organization", async () => {
-    mockStatus.mockResolvedValue("locked_out");
+    mockAccess.mockResolvedValue(access("locked_out"));
     mockPrisma.asset.findMany.mockResolvedValue([
       {
         assetid: "a1",
@@ -680,5 +732,77 @@ describe("runScheduledWorkflows", () => {
     await runScheduledWorkflows();
 
     expect(mockPrisma.automationRule.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("runScheduledWorkflows entitlement", () => {
+  it("runs nothing for an organization without workflow automation and reads its access once", async () => {
+    mockAccess.mockResolvedValue(access("active", []));
+    mockPrisma.asset.findMany.mockResolvedValue([
+      {
+        assetid: "a1",
+        assetname: "A1",
+        assettag: "T1",
+        warrantyExpires: null,
+        organizationId: ORG_A,
+      },
+      {
+        assetid: "a2",
+        assetname: "A2",
+        assettag: "T2",
+        warrantyExpires: null,
+        organizationId: ORG_A,
+      },
+    ] as never);
+    mockPrisma.consumable.findMany.mockResolvedValue([
+      {
+        consumableid: "c1",
+        consumablename: "Toner",
+        quantity: 1,
+        minQuantity: 5,
+        organizationId: ORG_A,
+      },
+    ] as never);
+
+    const results = await runScheduledWorkflows();
+
+    expect(mockPrisma.automationRule.findMany).not.toHaveBeenCalled();
+    expect(mockAccess).toHaveBeenCalledTimes(1);
+    expect(results.every((r) => r.executed === 0)).toBe(true);
+  });
+
+  it("only runs the organizations that have the feature", async () => {
+    mockAccess.mockImplementation(async (organizationId) =>
+      organizationId === ORG_A
+        ? access("active", ["workflow_automation"])
+        : access("active", []),
+    );
+    mockPrisma.asset.findMany.mockResolvedValue([
+      {
+        assetid: "a1",
+        assetname: "A1",
+        assettag: "T1",
+        warrantyExpires: null,
+        organizationId: ORG_A,
+      },
+      {
+        assetid: "a2",
+        assetname: "A2",
+        assettag: "T2",
+        warrantyExpires: null,
+        organizationId: ORG_B,
+      },
+    ] as never);
+
+    await runScheduledWorkflows();
+
+    expect(mockPrisma.automationRule.findMany).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.automationRule.findMany).toHaveBeenCalledWith({
+      where: {
+        trigger: "warranty_expiring",
+        isActive: true,
+        organizationId: ORG_A,
+      },
+    });
   });
 });

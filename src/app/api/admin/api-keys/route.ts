@@ -3,7 +3,7 @@ import prisma from "@/lib/prisma";
 import {
   requireApiAdmin,
   requireNotDemoMode,
-  requirePlanFeature,
+  requireFeature,
   requireWritableOrg,
 } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
@@ -23,7 +23,7 @@ export async function POST(req: Request) {
 
     const user = await requireApiAdmin();
     await requireWritableOrg(user);
-    await requirePlanFeature(user, "api_keys");
+    await requireFeature(user, "api_keys");
 
     const body = await req.json();
     const { name, scopes, expiresAt } = body;

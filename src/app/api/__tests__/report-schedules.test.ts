@@ -16,8 +16,8 @@ vi.mock("@/lib/organization-context", () => ({
 
 import { POST, PUT } from "@/app/api/report-schedules/route";
 import prisma from "@/lib/prisma";
-import { requirePermission } from "@/lib/api-auth";
-import { ForbiddenError } from "@/lib/errors";
+import { requireFeature, requirePermission } from "@/lib/api-auth";
+import { EntitlementError, ForbiddenError } from "@/lib/errors";
 
 const mockPrisma = vi.mocked(prisma, true);
 
@@ -113,5 +113,92 @@ describe("PUT /api/report-schedules validation", () => {
     const data = mockPrisma.reportSchedule.update.mock.calls[0][0].data;
     expect(data).toMatchObject({ frequency: "weekly" });
     expect(data).not.toHaveProperty("format");
+  });
+});
+
+describe("report-schedules feature gate", () => {
+  const post = (reportType: string) =>
+    POST(
+      createMockRequest(url, {
+        method: "POST",
+        body: { reportType, frequency: "daily", format: "csv" },
+      }),
+    );
+  const put = (body: Record<string, unknown>) =>
+    PUT(createMockRequest(url, { method: "PUT", body }));
+  const existing = (reportType: string, isActive: boolean) =>
+    mockPrisma.reportSchedule.findFirst.mockResolvedValue({
+      id: SCHEDULE_ID,
+      reportType,
+      isActive,
+    } as never);
+
+  it("requires tco_dashboard to subscribe to the TCO report", async () => {
+    mockPrisma.reportSchedule.findFirst.mockResolvedValue(null);
+
+    const res = await post("tco");
+
+    expect(res.status).toBe(201);
+    expect(requireFeature).toHaveBeenCalledWith(
+      expect.objectContaining({ organizationId: "org-uuid-001" }),
+      "tco_dashboard",
+    );
+  });
+
+  it("denies the TCO subscription without the feature and creates nothing", async () => {
+    vi.mocked(requireFeature).mockRejectedValueOnce(
+      new EntitlementError("tco_dashboard"),
+    );
+
+    const { status, body } = await parseResponse<{
+      code: string;
+      feature: string;
+    }>(await post("tco"));
+
+    expect(status).toBe(403);
+    expect(body).toMatchObject({
+      code: "feature_not_entitled",
+      feature: "tco_dashboard",
+    });
+    expect(mockPrisma.reportSchedule.create).not.toHaveBeenCalled();
+  });
+
+  it("does not gate the summary report", async () => {
+    mockPrisma.reportSchedule.findFirst.mockResolvedValue(null);
+
+    const res = await post("summary");
+
+    expect(res.status).toBe(201);
+    expect(requireFeature).not.toHaveBeenCalled();
+  });
+
+  it("requires tco_dashboard to re-activate a TCO schedule", async () => {
+    existing("tco", false);
+    vi.mocked(requireFeature).mockRejectedValueOnce(
+      new EntitlementError("tco_dashboard"),
+    );
+
+    const res = await put({ id: SCHEDULE_ID, isActive: true });
+
+    expect(res.status).toBe(403);
+    expect(mockPrisma.reportSchedule.update).not.toHaveBeenCalled();
+  });
+
+  it("lets a TCO schedule be deactivated without the feature", async () => {
+    existing("tco", true);
+
+    const res = await put({ id: SCHEDULE_ID, isActive: false });
+
+    expect(res.status).toBe(200);
+    expect(requireFeature).not.toHaveBeenCalled();
+  });
+
+  it("does not gate re-activating another report type", async () => {
+    existing("summary", false);
+
+    const res = await put({ id: SCHEDULE_ID, isActive: true });
+
+    expect(res.status).toBe(200);
+    expect(requireFeature).not.toHaveBeenCalled();
   });
 });

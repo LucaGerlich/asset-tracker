@@ -3,6 +3,7 @@ import {
   createMockRequest,
   parseResponse,
 } from "../../../../tests/setup/test-helpers";
+import { stubCloudMode } from "../../../../tests/setup/cloud-mode";
 
 vi.mock("@/lib/prisma");
 
@@ -47,10 +48,9 @@ vi.mock("@/lib/scim", async (importOriginal) => ({
 }));
 
 vi.mock("@/lib/logger");
-vi.mock("@/lib/deployment-mode", () => ({ isCloudMode: () => true }));
-vi.mock("@/lib/org-suspension", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/org-suspension")>()),
-  getOrgSuspensionStatus: vi.fn(),
+vi.mock("@/lib/org-access", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/org-access")>()),
+  getOrgAccess: vi.fn(),
 }));
 vi.mock("@/lib/audit-log", () => ({
   createAuditLog: vi.fn().mockResolvedValue(undefined),
@@ -73,7 +73,9 @@ import {
 } from "@/app/api/scim/v2/Users/[id]/route";
 import prisma from "@/lib/prisma";
 import { authenticateScim } from "@/lib/scim";
-import { getOrgSuspensionStatus } from "@/lib/org-suspension";
+import { getOrgAccess, type OrgAccess } from "@/lib/org-access";
+import { GATED_FEATURES, type GatedFeature } from "@/lib/entitlements-shared";
+import type { OrgStatus } from "@/lib/org-suspension";
 
 // The route tests above mock authenticateScim; the suspension tests at the end
 // route through the real implementation.
@@ -82,7 +84,7 @@ const { authenticateScim: realAuthenticateScim } =
 
 const mockPrisma = vi.mocked(prisma, true);
 const mockAuth = vi.mocked(authenticateScim);
-const mockOrgStatus = vi.mocked(getOrgSuspensionStatus);
+const mockOrgAccess = vi.mocked(getOrgAccess);
 
 const mockUser = {
   userid: "user-001",
@@ -98,7 +100,16 @@ const mockUser = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // The file exercises the hosted behaviour; the tests that need the
+  // self-hosted answer unstub the environment themselves.
+  stubCloudMode();
+  mockPrisma.user.count.mockResolvedValue(0);
+  mockPrisma.organization.findUnique.mockResolvedValue(null);
   mockAuth.mockResolvedValue({ organizationId: "org-uuid-001" } as any);
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 // ---------------------------------------------------------------------------
@@ -166,6 +177,64 @@ describe("POST /api/scim/v2/Users", () => {
     expect(status).toBe(201);
     expect(body.userName).toBe("jdoe");
     expect(mockPrisma.user.create).toHaveBeenCalledTimes(1);
+  });
+
+  describe("seat limit", () => {
+    const create = (active: boolean) =>
+      createUser(
+        createMockRequest("http://localhost:3000/api/scim/v2/Users", {
+          method: "POST",
+          body: {
+            userName: "jdoe",
+            name: { givenName: "John", familyName: "Doe" },
+            active,
+          },
+        }),
+      );
+
+    beforeEach(() => {
+      mockPrisma.user.findFirst.mockResolvedValue(null);
+      mockPrisma.user.create.mockResolvedValue(mockUser as any);
+      mockPrisma.organization.findUnique.mockResolvedValue({
+        entitlements: { features: [], maxAssets: null, maxUsers: 3 },
+      } as any);
+    });
+
+    it("refuses an active user when the organization is full", async () => {
+      mockPrisma.user.count.mockResolvedValue(3);
+
+      const { status, body } = await parseResponse<any>(await create(true));
+
+      expect(status).toBe(403);
+      expect(body.schemas).toContain(
+        "urn:ietf:params:scim:api:messages:2.0:Error",
+      );
+      expect(body.detail).not.toMatch(/plan|upgrade/i);
+      expect(mockPrisma.user.create).not.toHaveBeenCalled();
+    });
+
+    it("creates an active user below the limit", async () => {
+      mockPrisma.user.count.mockResolvedValue(2);
+
+      expect((await create(true)).status).toBe(201);
+      expect(mockPrisma.user.count).toHaveBeenCalledWith({
+        where: { organizationId: "org-uuid-001", isActive: true },
+      });
+    });
+
+    it("creates an inactive user without counting a seat", async () => {
+      mockPrisma.user.count.mockResolvedValue(3);
+
+      expect((await create(false)).status).toBe(201);
+      expect(mockPrisma.user.count).not.toHaveBeenCalled();
+    });
+
+    it("refuses a token without an organization in cloud mode", async () => {
+      mockAuth.mockResolvedValue({ organizationId: null } as any);
+
+      expect((await create(false)).status).toBe(403);
+      expect(mockPrisma.user.create).not.toHaveBeenCalled();
+    });
   });
 
   it("returns 409 when user already exists", async () => {
@@ -753,24 +822,32 @@ describe("SCIM auth failure", () => {
 });
 
 // ---------------------------------------------------------------------------
-// Organization suspension (real authenticateScim)
+// Organization status and entitlement (real authenticateScim)
 // ---------------------------------------------------------------------------
-describe("SCIM org suspension", () => {
+describe("SCIM org access", () => {
   const authHeaders = { Authorization: "Bearer org-scim-token" };
   const usersUrl = "http://localhost:3000/api/scim/v2/Users";
   const userUrl = `${usersUrl}/user-001`;
+
+  const access = (
+    status: OrgStatus = "active",
+    features: readonly GatedFeature[] = GATED_FEATURES,
+  ): OrgAccess => ({
+    status,
+    entitlements: { features: [...features], maxAssets: null, maxUsers: null },
+  });
 
   beforeEach(() => {
     mockAuth.mockImplementation(realAuthenticateScim);
     mockPrisma.scimToken.findMany.mockResolvedValue([
       { token: "org-scim-token", organizationId: "org-uuid-001" },
     ] as never);
-    mockOrgStatus.mockResolvedValue("active");
+    mockOrgAccess.mockResolvedValue(access());
     // Earlier tests leave resolved values behind; start from "no such user".
     mockPrisma.user.findFirst.mockResolvedValue(null);
   });
 
-  it("checks the status of the organization the token belongs to", async () => {
+  it("reads the access of the organization the token belongs to, once", async () => {
     mockPrisma.user.findMany.mockResolvedValue([mockUser] as never);
     mockPrisma.user.count.mockResolvedValue(1);
 
@@ -779,11 +856,12 @@ describe("SCIM org suspension", () => {
     );
 
     expect(res.status).toBe(200);
-    expect(mockOrgStatus).toHaveBeenCalledWith("org-uuid-001");
+    expect(mockOrgAccess).toHaveBeenCalledTimes(1);
+    expect(mockOrgAccess).toHaveBeenCalledWith("org-uuid-001");
   });
 
   it("rejects POST with 403 and a SCIM error body when the org is read-only", async () => {
-    mockOrgStatus.mockResolvedValue("read_only");
+    mockOrgAccess.mockResolvedValue(access("read_only"));
 
     const res = await createUser(
       createMockRequest(usersUrl, {
@@ -805,7 +883,7 @@ describe("SCIM org suspension", () => {
   });
 
   it("rejects DELETE with 403 when the org is read-only", async () => {
-    mockOrgStatus.mockResolvedValue("read_only");
+    mockOrgAccess.mockResolvedValue(access("read_only"));
 
     const res = await deleteUser(
       createMockRequest(userUrl, { method: "DELETE", headers: authHeaders }),
@@ -817,7 +895,7 @@ describe("SCIM org suspension", () => {
   });
 
   it("allows GET with 200 when the org is read-only", async () => {
-    mockOrgStatus.mockResolvedValue("read_only");
+    mockOrgAccess.mockResolvedValue(access("read_only"));
     mockPrisma.user.findMany.mockResolvedValue([mockUser] as never);
     mockPrisma.user.count.mockResolvedValue(1);
 
@@ -829,7 +907,7 @@ describe("SCIM org suspension", () => {
   });
 
   it("rejects GET with 403 when the org is locked out", async () => {
-    mockOrgStatus.mockResolvedValue("locked_out");
+    mockOrgAccess.mockResolvedValue(access("locked_out"));
 
     const res = await listUsers(
       createMockRequest(usersUrl, { headers: authHeaders }),
@@ -842,7 +920,7 @@ describe("SCIM org suspension", () => {
   });
 
   it("rejects POST with 403 when the org is locked out", async () => {
-    mockOrgStatus.mockResolvedValue("locked_out");
+    mockOrgAccess.mockResolvedValue(access("locked_out"));
 
     const res = await createUser(
       createMockRequest(usersUrl, {
@@ -856,7 +934,41 @@ describe("SCIM org suspension", () => {
     expect(mockPrisma.user.create).not.toHaveBeenCalled();
   });
 
-  it("applies the same check to the legacy global token", async () => {
+  it("rejects GET with 403 when the org has no SCIM entitlement", async () => {
+    mockOrgAccess.mockResolvedValue(access("active", ["api_keys"]));
+
+    const res = await listUsers(
+      createMockRequest(usersUrl, { headers: authHeaders }),
+    );
+    const { status, body } = await parseResponse<any>(res);
+
+    expect(status).toBe(403);
+    expect(res.headers.get("content-type")).toBe("application/scim+json");
+    expect(body).toEqual({
+      schemas: ["urn:ietf:params:scim:api:messages:2.0:Error"],
+      detail: "SCIM is not available for your organization",
+      status: 403,
+    });
+    expect(mockPrisma.user.findMany).not.toHaveBeenCalled();
+  });
+
+  it("rejects POST and creates nothing when the org has no SCIM entitlement", async () => {
+    mockOrgAccess.mockResolvedValue(access("active", []));
+
+    const res = await createUser(
+      createMockRequest(usersUrl, {
+        method: "POST",
+        headers: authHeaders,
+        body: { userName: "jdoe" },
+      }),
+    );
+
+    expect(res.status).toBe(403);
+    expect(mockPrisma.user.create).not.toHaveBeenCalled();
+  });
+
+  it("applies the same checks to the legacy global token outside cloud mode", async () => {
+    vi.unstubAllEnvs();
     mockPrisma.scimToken.findMany.mockResolvedValue([]);
     mockPrisma.system_settings.findUnique.mockResolvedValue({
       settingValue: "org-scim-token",
@@ -865,17 +977,48 @@ describe("SCIM org suspension", () => {
     mockPrisma.organization.findFirst.mockResolvedValue({
       id: "org-legacy",
     } as never);
-    mockOrgStatus.mockResolvedValue("locked_out");
+    mockOrgAccess.mockResolvedValue(access("locked_out"));
 
     const res = await listUsers(
       createMockRequest(usersUrl, { headers: authHeaders }),
     );
 
     expect(res.status).toBe(403);
-    expect(mockOrgStatus).toHaveBeenCalledWith("org-legacy");
+    expect(mockOrgAccess).toHaveBeenCalledWith("org-legacy");
   });
 
-  it("does not look up suspension status for an invalid token", async () => {
+  it("refuses the legacy global token in cloud mode without reading the setting", async () => {
+    mockPrisma.scimToken.findMany.mockResolvedValue([]);
+    mockPrisma.system_settings.findUnique.mockResolvedValue({
+      settingValue: "org-scim-token",
+      isEncrypted: false,
+    } as never);
+
+    const res = await listUsers(
+      createMockRequest(usersUrl, { headers: authHeaders }),
+    );
+    const { status, body } = await parseResponse<any>(res);
+
+    expect(status).toBe(401);
+    expect(body.detail).toBe("Invalid bearer token");
+    expect(mockPrisma.system_settings.findUnique).not.toHaveBeenCalled();
+    expect(mockPrisma.organization.findFirst).not.toHaveBeenCalled();
+    expect(mockOrgAccess).not.toHaveBeenCalled();
+  });
+
+  it("still serves a per-organization token in cloud mode", async () => {
+    mockPrisma.user.findMany.mockResolvedValue([mockUser] as never);
+    mockPrisma.user.count.mockResolvedValue(1);
+
+    const res = await listUsers(
+      createMockRequest(usersUrl, { headers: authHeaders }),
+    );
+
+    expect(res.status).toBe(200);
+    expect(mockOrgAccess).toHaveBeenCalledWith("org-uuid-001");
+  });
+
+  it("does not read the organization's access for an invalid token", async () => {
     const res = await listUsers(
       createMockRequest(usersUrl, {
         headers: { Authorization: "Bearer wrong-token" },
@@ -883,7 +1026,7 @@ describe("SCIM org suspension", () => {
     );
 
     expect(res.status).toBe(401);
-    expect(mockOrgStatus).not.toHaveBeenCalled();
+    expect(mockOrgAccess).not.toHaveBeenCalled();
   });
 });
 
@@ -915,7 +1058,7 @@ describe("SCIM reactivation and the seat limit", () => {
       isActive: true,
     } as any);
     mockPrisma.organization.findUnique.mockResolvedValue({
-      maxUsers: 3,
+      entitlements: { features: [], maxAssets: null, maxUsers: 3 },
     } as any);
   });
 

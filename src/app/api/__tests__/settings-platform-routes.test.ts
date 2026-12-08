@@ -13,7 +13,7 @@ import { PUT as putIntune } from "@/app/api/admin/settings/intune/route";
 import { PUT as putIntegrations } from "@/app/api/admin/settings/integrations/route";
 import prisma from "@/lib/prisma";
 import {
-  requirePlanFeature,
+  requireFeature,
   requireSuperAdmin,
   requireWritableOrg,
 } from "@/lib/api-auth";
@@ -139,10 +139,10 @@ describe.each(ROUTES)("PUT $url", (route) => {
     );
   });
 
-  it("does not gate the route on the caller's plan", async () => {
+  it("does not gate the route on the caller's entitlements", async () => {
     await send({ settings: [{ key: route.allowedKey, value: "value" }] });
 
-    expect(requirePlanFeature).not.toHaveBeenCalled();
+    expect(requireFeature).not.toHaveBeenCalled();
   });
 
   it("answers 403 and upserts nothing for a caller who is not a super-admin", async () => {

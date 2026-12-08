@@ -11,7 +11,7 @@ vi.mock("@/lib/encryption", () => ({
 import { GET, PUT } from "@/app/api/admin/settings/sso/route";
 import prisma from "@/lib/prisma";
 import {
-  requirePlanFeature,
+  requireFeature,
   requireSuperAdmin,
   requireWritableOrg,
 } from "@/lib/api-auth";
@@ -133,13 +133,13 @@ describe("PUT /api/admin/settings/sso", () => {
     );
   });
 
-  it("does not gate SSO on the caller's plan (operator-level setting)", async () => {
+  it("does not gate SSO on the caller's entitlements (operator-level setting)", async () => {
     const res = await put({
       settings: [{ key: "sso.enabled", value: "true" }],
     });
 
     expect(res.status).toBe(200);
-    expect(requirePlanFeature).not.toHaveBeenCalled();
+    expect(requireFeature).not.toHaveBeenCalled();
   });
 
   it.each([

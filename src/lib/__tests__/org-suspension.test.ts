@@ -144,3 +144,83 @@ describe("getOrgSuspensionStatus", () => {
     expect(status).toBe("locked_out");
   });
 });
+
+describe("lockedAt (control-plane lock)", () => {
+  async function setCloudMode(enabled: boolean): Promise<void> {
+    mockIsCloudMode.mockReturnValue(enabled);
+  }
+
+  beforeEach(async () => {
+    await setCloudMode(true);
+  });
+
+  it("locks out an otherwise active org", () => {
+    expect(
+      getOrgStatus({ isActive: true, suspendedAt: null, lockedAt: NOW }),
+    ).toBe("locked_out");
+  });
+
+  it("beats a fresh suspension that would only be read-only", () => {
+    expect(
+      getOrgStatus({
+        isActive: true,
+        suspendedAt: new Date(NOW.getTime() - 2 * DAY_MS),
+        lockedAt: NOW,
+      }),
+    ).toBe("locked_out");
+  });
+
+  it("falls through to the existing rules when lockedAt is null or missing", () => {
+    expect(
+      getOrgStatus({ isActive: true, suspendedAt: null, lockedAt: null }),
+    ).toBe("active");
+    expect(getOrgStatus({ isActive: true, suspendedAt: null })).toBe("active");
+    expect(
+      getOrgStatus({
+        isActive: true,
+        suspendedAt: new Date(NOW.getTime() - 2 * DAY_MS),
+        lockedAt: null,
+      }),
+    ).toBe("read_only");
+  });
+
+  it("applies through resolveOrgStatus in cloud mode", () => {
+    expect(
+      resolveOrgStatus({ isActive: true, suspendedAt: null, lockedAt: NOW }),
+    ).toBe("locked_out");
+  });
+
+  it("is ignored by resolveOrgStatus outside cloud mode", async () => {
+    await setCloudMode(false);
+
+    expect(
+      resolveOrgStatus({ isActive: true, suspendedAt: null, lockedAt: NOW }),
+    ).toBe("active");
+  });
+
+  it("is selected and applied by getOrgSuspensionStatus", async () => {
+    mockPrisma.organization.findUnique.mockResolvedValue({
+      isActive: true,
+      suspendedAt: null,
+      lockedAt: NOW,
+    } as never);
+
+    expect(await getOrgSuspensionStatus("org-1")).toBe("locked_out");
+    expect(mockPrisma.organization.findUnique).toHaveBeenCalledWith({
+      where: { id: "org-1" },
+      select: { isActive: true, suspendedAt: true, lockedAt: true },
+    });
+  });
+
+  it("is ignored by getOrgSuspensionStatus outside cloud mode, without a query", async () => {
+    await setCloudMode(false);
+    mockPrisma.organization.findUnique.mockResolvedValue({
+      isActive: true,
+      suspendedAt: null,
+      lockedAt: NOW,
+    } as never);
+
+    expect(await getOrgSuspensionStatus("org-1")).toBe("active");
+    expect(mockPrisma.organization.findUnique).not.toHaveBeenCalled();
+  });
+});

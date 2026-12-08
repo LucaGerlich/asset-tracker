@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import { requireApiAuth } from "@/lib/api-auth";
+import { requireApiAuth, requireFeature } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import {
   getOrganizationContext,
@@ -18,7 +18,11 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    await requireApiAuth();
+    const user = await requireApiAuth();
+    // Before the cache: the entry is keyed per organization and would
+    // otherwise keep serving cached totals to an organization that lost the
+    // feature.
+    await requireFeature(user, "tco_dashboard");
     const orgCtx = await getOrganizationContext();
     const orgId = orgCtx?.organization?.id;
 

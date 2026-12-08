@@ -1,5 +1,6 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { createMockRequest } from "../../../../tests/setup/test-helpers";
+import { stubCloudMode } from "../../../../tests/setup/cloud-mode";
 
 vi.mock("@/lib/prisma");
 vi.mock("@/lib/api-auth");
@@ -24,6 +25,7 @@ import prisma from "@/lib/prisma";
 import {
   requireApiAdmin,
   requireApiAuth,
+  requireFeature,
   requireWritableOrg,
 } from "@/lib/api-auth";
 import {
@@ -31,6 +33,8 @@ import {
   verifyEntityOrgOwnership,
 } from "@/lib/organization-context";
 import { createCustomFieldDefinitionSchema } from "@/lib/validation";
+import { EntitlementError } from "@/lib/errors";
+import type { Entitlements } from "@/lib/entitlements-shared";
 
 const mockPrisma = vi.mocked(prisma, true);
 
@@ -144,6 +148,8 @@ beforeEach(() => {
   vi.mocked(requireApiAdmin).mockResolvedValue(caller as never);
   vi.mocked(requireApiAuth).mockResolvedValue(caller as never);
   vi.mocked(requireWritableOrg).mockResolvedValue(undefined);
+  vi.mocked(requireFeature).mockReset();
+  vi.mocked(requireFeature).mockResolvedValue(undefined);
   vi.mocked(getOrganizationContext).mockResolvedValue({
     organization: { id: OWN_ORG },
   } as never);
@@ -697,5 +703,219 @@ describe("createCustomFieldDefinitionSchema", () => {
           .success,
       ).toBe(false);
     }
+  });
+});
+
+describe("custom_fields entitlement", () => {
+  const GRANTED: Entitlements = {
+    features: ["custom_fields"],
+    maxAssets: 100,
+    maxUsers: 3,
+  };
+  const REVOKED: Entitlements = {
+    features: ["api_keys"],
+    maxAssets: 100,
+    maxUsers: 3,
+  };
+
+  const denyOnce = () =>
+    vi
+      .mocked(requireFeature)
+      .mockRejectedValueOnce(new EntitlementError("custom_fields"));
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  describe("definitions", () => {
+    const definitionBody = {
+      name: "Cost centre",
+      fieldType: "text",
+      entityType: "asset",
+      isRequired: false,
+      displayOrder: 0,
+    };
+
+    const send = (
+      handler: typeof PUT | typeof PATCH,
+      method: "PUT" | "PATCH",
+      body: Record<string, unknown>,
+    ) =>
+      handler(
+        createMockRequest(`/api/admin/custom-fields/${OWN_FIELD}`, {
+          method,
+          body,
+        }),
+        params(OWN_FIELD),
+      );
+
+    it("POST requires the feature and creates nothing without it", async () => {
+      denyOnce();
+
+      const res = await POST(
+        createMockRequest("/api/admin/custom-fields", {
+          method: "POST",
+          body: definitionBody,
+        }),
+      );
+
+      expect(res.status).toBe(403);
+      expect(await res.json()).toMatchObject({
+        code: "feature_not_entitled",
+        feature: "custom_fields",
+      });
+      expect(requireFeature).toHaveBeenCalledWith(caller, "custom_fields");
+      expect(mockPrisma.custom_field_definitions.create).not.toHaveBeenCalled();
+    });
+
+    it("POST creates the definition when the feature is granted", async () => {
+      const res = await POST(
+        createMockRequest("/api/admin/custom-fields", {
+          method: "POST",
+          body: definitionBody,
+        }),
+      );
+
+      expect(res.status).toBe(201);
+      expect(requireFeature).toHaveBeenCalledWith(caller, "custom_fields");
+    });
+
+    it("PUT requires the feature and updates nothing without it", async () => {
+      denyOnce();
+
+      const res = await send(PUT, "PUT", { name: "Renamed" });
+
+      expect(res.status).toBe(403);
+      expect(mockPrisma.custom_field_definitions.update).not.toHaveBeenCalled();
+    });
+
+    it("PATCH requires the feature to switch a definition on", async () => {
+      denyOnce();
+
+      const res = await send(PATCH, "PATCH", { isActive: true });
+
+      expect(res.status).toBe(403);
+      expect(requireFeature).toHaveBeenCalledWith(caller, "custom_fields");
+      expect(mockPrisma.custom_field_definitions.update).not.toHaveBeenCalled();
+    });
+
+    it("PATCH lets a definition be switched off without the feature", async () => {
+      const res = await send(PATCH, "PATCH", { isActive: false });
+
+      expect(res.status).toBe(200);
+      expect(requireFeature).not.toHaveBeenCalled();
+      expect(mockPrisma.custom_field_definitions.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: OWN_FIELD },
+          data: expect.objectContaining({ isActive: false }),
+        }),
+      );
+    });
+
+    it("DELETE stays open", async () => {
+      const res = await DELETE(
+        createMockRequest(`/api/admin/custom-fields/${OWN_FIELD}`, {
+          method: "DELETE",
+        }),
+        params(OWN_FIELD),
+      );
+
+      expect(res.status).toBe(200);
+      expect(requireFeature).not.toHaveBeenCalled();
+      expect(mockPrisma.custom_field_definitions.delete).toHaveBeenCalled();
+    });
+
+    it("GET (the list) stays open", async () => {
+      const res = await GET();
+
+      expect(res.status).toBe(200);
+      expect(requireFeature).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("values", () => {
+    const get = () =>
+      GET_VALUES(
+        createMockRequest(
+          `/api/custom-fields/values?entityType=asset&entityId=${ENTITY_ID}`,
+        ),
+      );
+
+    it("POST requires the feature and writes nothing without it", async () => {
+      denyOnce();
+
+      const res = await POST_VALUES(
+        createMockRequest("/api/custom-fields/values", {
+          method: "POST",
+          body: {
+            entityId: ENTITY_ID,
+            entityType: "asset",
+            values: { [OWN_FIELD]: "CC-1" },
+          },
+        }),
+      );
+
+      expect(res.status).toBe(403);
+      expect(await res.json()).toMatchObject({
+        code: "feature_not_entitled",
+        feature: "custom_fields",
+      });
+      expect(requireFeature).toHaveBeenCalledWith(caller, "custom_fields");
+      expect(mockPrisma.custom_field_values.upsert).not.toHaveBeenCalled();
+    });
+
+    it("GET marks the answer editable while the organization has custom fields", async () => {
+      stubCloudMode();
+      vi.mocked(requireApiAuth).mockResolvedValue({
+        ...caller,
+        entitlements: GRANTED,
+      } as never);
+
+      const res = await get();
+
+      expect(res.status).toBe(200);
+      expect(res.headers.get("X-Custom-Fields-Editable")).toBe("1");
+      expect(Array.isArray(await res.json())).toBe(true);
+    });
+
+    it("GET keeps answering after a revocation and marks the answer read-only", async () => {
+      stubCloudMode();
+      vi.mocked(requireApiAuth).mockResolvedValue({
+        ...caller,
+        entitlements: REVOKED,
+      } as never);
+      mockPrisma.custom_field_values.findMany.mockResolvedValue([
+        { fieldId: OWN_FIELD, value: "CC-1" },
+      ] as never);
+
+      const res = await get();
+
+      expect(res.status).toBe(200);
+      expect(res.headers.get("X-Custom-Fields-Editable")).toBe("0");
+      expect(requireFeature).not.toHaveBeenCalled();
+      const body = (await res.json()) as Array<{
+        id: string;
+        value: string | null;
+      }>;
+      expect(body.map((d) => d.id)).toEqual([OWN_FIELD, OWN_FIELD_2]);
+      expect(body[0]?.value).toBe("CC-1");
+    });
+
+    it("GET is editable without a control plane, whatever the user carries", async () => {
+      const res = await get();
+
+      expect(res.headers.get("X-Custom-Fields-Editable")).toBe("1");
+    });
+
+    it("GET marks a user without an organization read-only in cloud mode", async () => {
+      stubCloudMode();
+      orgless();
+
+      const res = await get();
+
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual([]);
+      expect(res.headers.get("X-Custom-Fields-Editable")).toBe("0");
+    });
   });
 });

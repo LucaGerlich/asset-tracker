@@ -4,8 +4,11 @@ import { requireApiAdmin } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import prisma from "@/lib/prisma";
 import { PLANS } from "@/lib/stripe";
-import { getPlanFeatures, getPlanDisplayInfo } from "@/lib/plan-features";
-import type { PlanKey } from "@/lib/plan-features-shared";
+import {
+  getPlanFeatures,
+  getPlanDisplayInfo,
+  type PlanKey,
+} from "@/lib/plan-features-shared";
 import { logger } from "@/lib/logger";
 
 export async function GET() {

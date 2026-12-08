@@ -10,7 +10,8 @@ import {
   scimListResponse,
   scimEmailRejection,
 } from "@/lib/scim";
-import { checkUserLimit } from "@/lib/tenant-limits";
+import { withCapacity } from "@/lib/tenant-limits";
+import { LimitError, ForbiddenError } from "@/lib/errors";
 import { assertEmailAssignable } from "@/lib/email-ownership";
 import { logger, logCatchError } from "@/lib/logger";
 import { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITIES } from "@/lib/audit-log";
@@ -151,43 +152,39 @@ export async function POST(req: Request) {
       ? await assertEmailAssignable(rawEmail, { callerIsSuperAdmin: false })
       : null;
 
-    // SCIM has no session: pass the token's organization explicitly.
-    const limitCheck = await checkUserLimit(organizationId ?? undefined);
-    if (!limitCheck.allowed) {
-      return NextResponse.json(
-        scimError(
-          `User limit reached (${limitCheck.current}/${limitCheck.max}). Upgrade plan to provision more users.`,
-          403,
-        ),
-        { status: 403, headers: scimHeaders() },
-      );
-    }
-
     // Create user with random password (SCIM users auth via IdP)
     const randomPassword = await bcrypt.hash(
       crypto.randomBytes(32).toString("hex"),
       10,
     );
 
-    const user = await prisma.user.create({
-      data: {
-        username: userName,
-        email,
-        firstname: givenName,
-        lastname: familyName,
-        password: randomPassword,
-        isadmin: false,
-        canrequest: true,
-        authProvider: "scim",
-        externalId,
-        isActive: active,
-        scimProviderId: externalId,
-        scimLastSync: new Date(),
-        creation_date: new Date(),
-        organizationId,
-      },
-      select: USER_SELECT,
-    });
+    // SCIM has no session: the token's organization is passed explicitly. Only
+    // an active user takes a seat; an inactive one is created without a count.
+    const user = await withCapacity(
+      organizationId ?? null,
+      "users",
+      (tx) =>
+        tx.user.create({
+          data: {
+            username: userName,
+            email,
+            firstname: givenName,
+            lastname: familyName,
+            password: randomPassword,
+            isadmin: false,
+            canrequest: true,
+            authProvider: "scim",
+            externalId,
+            isActive: active,
+            scimProviderId: externalId,
+            scimLastSync: new Date(),
+            creation_date: new Date(),
+            organizationId,
+          },
+          select: USER_SELECT,
+        }),
+      active ? 1 : 0,
+    );
 
     await prisma.accounts
       .create({
@@ -213,6 +210,12 @@ export async function POST(req: Request) {
       headers: scimHeaders(),
     });
   } catch (error) {
+    if (error instanceof LimitError || error instanceof ForbiddenError) {
+      return NextResponse.json(scimError(error.message, 403), {
+        status: 403,
+        headers: scimHeaders(),
+      });
+    }
     const rejection = scimEmailRejection(error);
     if (rejection) return rejection;
     logger.error("SCIM POST /Users error", { error });

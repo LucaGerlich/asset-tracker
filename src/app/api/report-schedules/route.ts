@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import {
   requireApiAuth,
+  requireFeature,
   requirePermission,
   requireWritableOrg,
 } from "@/lib/api-auth";
@@ -66,6 +67,11 @@ export async function POST(req: NextRequest) {
     }
 
     const { reportType, frequency, format } = validation.data;
+
+    // The TCO report carries TCO data, so subscribing needs the feature.
+    if (reportType === "tco") {
+      await requireFeature(user, "tco_dashboard");
+    }
 
     // Prevent duplicate subscriptions
     const existing = await prisma.reportSchedule.findFirst({
@@ -132,6 +138,12 @@ export async function PUT(req: NextRequest) {
     });
     if (!existing) {
       return NextResponse.json({ error: "Not found" }, { status: 404 });
+    }
+
+    // Switching a TCO schedule back on is configuration; switching it off
+    // stays possible without the feature.
+    if (isActive === true && existing.reportType === "tco") {
+      await requireFeature(user, "tco_dashboard");
     }
 
     const updateData: Record<string, unknown> = {};

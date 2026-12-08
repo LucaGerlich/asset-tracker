@@ -9,7 +9,7 @@ import {
   EmailConflictError,
 } from "@/lib/email-ownership";
 import { auth } from "@/lib/auth";
-import { checkUserLimit } from "@/lib/tenant-limits";
+import { assertCapacity, withCapacity } from "@/lib/tenant-limits";
 import { resolveOrgStatus } from "@/lib/org-suspension";
 import { headers } from "next/headers";
 import { findUserByEmailInsensitive } from "@/lib/user-email-query";
@@ -19,9 +19,6 @@ export const dynamic = "force-dynamic";
 
 const OTHER_ORGANIZATION_MESSAGE =
   "This account already belongs to another organisation. Ask your current administrator to remove you first.";
-
-const USER_LIMIT_MESSAGE =
-  "This organization has reached its user limit. Ask an administrator to upgrade the plan.";
 
 /** Why a non-pending invitation cannot be used (anything else: generic). */
 const UNAVAILABLE_MESSAGES: Record<string, string> = {
@@ -54,7 +51,13 @@ async function findAndValidateInvitation(token: string) {
     where: { token },
     include: {
       organization: {
-        select: { id: true, name: true, isActive: true, suspendedAt: true },
+        select: {
+          id: true,
+          name: true,
+          isActive: true,
+          suspendedAt: true,
+          lockedAt: true,
+        },
       },
       role: { select: { id: true, name: true, organizationId: true } },
       inviter: { select: { firstname: true, lastname: true } },
@@ -200,20 +203,11 @@ export async function POST(
       acceptedUserId = existingUser.userid;
       const joinsOrganization = existingUser.organizationId === null;
 
-      if (joinsOrganization) {
-        const limitCheck = await checkUserLimit(invitation.organization.id);
-        if (!limitCheck.allowed) {
-          return NextResponse.json(
-            { error: USER_LIMIT_MESSAGE },
-            { status: 403 },
-          );
-        }
-      }
-
       const claimed = await prisma.$transaction(async (tx) => {
         if (!(await claimInvitation(tx, invitation.id))) return false;
 
         if (joinsOrganization) {
+          await assertCapacity(tx, invitation.organization.id, "users");
           // A user without an organisation starts clean: permissions are the
           // union of all of a user's roles, so leftover roles must not carry
           // over. Drop every role, then grant the invited one.
@@ -276,14 +270,6 @@ export async function POST(
         callerIsSuperAdmin: false,
       });
 
-      const limitCheck = await checkUserLimit(invitation.organization.id);
-      if (!limitCheck.allowed) {
-        return NextResponse.json(
-          { error: USER_LIMIT_MESSAGE },
-          { status: 403 },
-        );
-      }
-
       if (!(await claimInvitation(prisma, invitation.id))) {
         return NextResponse.json(ALREADY_USED_RESPONSE, { status: 410 });
       }
@@ -291,18 +277,23 @@ export async function POST(
       try {
         // Create new user without a password column write — setUserPassword handles
         // both user.password and accounts.password atomically right after creation.
-        const newUser = await prisma.user.create({
-          data: {
-            firstname,
-            lastname,
-            email,
-            username: email,
-            isadmin: false,
-            canrequest: true,
-            organizationId: invitation.organization.id,
-            creation_date: new Date(),
-          },
-        });
+        const newUser = await withCapacity(
+          invitation.organization.id,
+          "users",
+          (tx) =>
+            tx.user.create({
+              data: {
+                firstname,
+                lastname,
+                email,
+                username: email,
+                isadmin: false,
+                canrequest: true,
+                organizationId: invitation.organization.id,
+                creation_date: new Date(),
+              },
+            }),
+        );
 
         acceptedUserId = newUser.userid;
 

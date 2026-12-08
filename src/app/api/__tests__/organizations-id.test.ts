@@ -331,3 +331,38 @@ describe("organization responses never carry billing or control-plane columns", 
     expectAllowListSelect(mockPrisma.organization.update.mock.calls[0][0]);
   });
 });
+
+describe("PUT /api/organizations/[id] and the control-plane columns", () => {
+  const forged = {
+    name: "Acme",
+    lockedAt: null,
+    suspendedAt: null,
+    entitlements: { features: ["scim"], maxAssets: null, maxUsers: null },
+  };
+
+  it.each([
+    ["an org admin", false],
+    ["a super-admin", true],
+  ])(
+    "never lets %s write lockedAt, suspendedAt or entitlements",
+    async (_label, asSuperAdmin) => {
+      if (asSuperAdmin) {
+        vi.mocked(requireSuperAdmin).mockResolvedValue(superAdmin as never);
+        vi.mocked(requireApiAdmin).mockResolvedValue(superAdmin as never);
+      }
+
+      await PUT(
+        createMockRequest("/api/organizations/org-uuid-001", {
+          method: "PUT",
+          body: forged,
+        }),
+        params,
+      );
+
+      const data = mockPrisma.organization.update.mock.calls[0][0].data;
+      expect(data).not.toHaveProperty("lockedAt");
+      expect(data).not.toHaveProperty("suspendedAt");
+      expect(data).not.toHaveProperty("entitlements");
+    },
+  );
+});

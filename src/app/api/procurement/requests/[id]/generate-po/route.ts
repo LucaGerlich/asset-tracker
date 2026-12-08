@@ -4,7 +4,7 @@ import prisma from "@/lib/prisma";
 import {
   requirePermission,
   requireNotDemoMode,
-  requirePlanFeature,
+  requireFeature,
   requireWritableOrg,
 } from "@/lib/api-auth";
 import { AppError, apiErrorResponse } from "@/lib/errors";
@@ -30,7 +30,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
     const { id } = await params;
     const user = await requirePermission("procurement:manage_orders");
     await requireWritableOrg(user);
-    await requirePlanFeature(user, "procurement");
+    await requireFeature(user, "procurement");
 
     const orgContext = await getOrganizationContext();
     const orgId = orgContext?.organization?.id;

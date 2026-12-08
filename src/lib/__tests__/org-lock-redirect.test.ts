@@ -140,7 +140,9 @@ describe("getLockedRedirect", () => {
     expect(mockPrisma.user.findUnique).toHaveBeenCalledWith({
       where: { userid: "user-1" },
       select: {
-        organization: { select: { isActive: true, suspendedAt: true } },
+        organization: {
+          select: { isActive: true, suspendedAt: true, lockedAt: true },
+        },
       },
     });
   });
@@ -190,5 +192,46 @@ describe("getLockedRedirect", () => {
 
     expect(await getLockedRedirect(pageRequest())).toBeNull();
     expect(logger.error).toHaveBeenCalled();
+  });
+});
+
+describe("getLockedRedirect with the control-plane lock", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockAuth.api.getSession.mockResolvedValue({
+      user: { id: "user-1" },
+    } as never);
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("redirects an org locked by the control plane to /suspended", async () => {
+    vi.stubEnv("CONTROL_PLANE_SECRET", "x".repeat(48));
+    mockPrisma.user.findUnique.mockResolvedValue({
+      organization: {
+        isActive: true,
+        suspendedAt: null,
+        lockedAt: new Date(),
+      },
+    } as never);
+
+    const url = await getLockedRedirect(pageRequest("/assets"));
+
+    expect(url?.pathname).toBe("/suspended");
+  });
+
+  it("ignores a stale lockedAt when no control plane is configured", async () => {
+    vi.stubEnv("CONTROL_PLANE_SECRET", "");
+    mockPrisma.user.findUnique.mockResolvedValue({
+      organization: {
+        isActive: true,
+        suspendedAt: null,
+        lockedAt: new Date(),
+      },
+    } as never);
+
+    expect(await getLockedRedirect(pageRequest())).toBeNull();
   });
 });

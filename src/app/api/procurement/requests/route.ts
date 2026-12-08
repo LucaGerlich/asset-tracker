@@ -3,7 +3,7 @@ import prisma from "@/lib/prisma";
 import {
   requirePermission,
   requireNotDemoMode,
-  requirePlanFeature,
+  requireFeature,
   requireWritableOrg,
 } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
@@ -54,7 +54,6 @@ const createPurchaseRequestSchema = z.object({
 export async function GET(req: NextRequest) {
   try {
     const user = await requirePermission("procurement:view");
-    await requirePlanFeature(user, "procurement");
 
     const orgContext = await getOrganizationContext();
     const orgId = orgContext?.organization?.id;
@@ -125,7 +124,7 @@ export async function POST(req: NextRequest) {
 
     const user = await requirePermission("procurement:create");
     await requireWritableOrg(user);
-    await requirePlanFeature(user, "procurement");
+    await requireFeature(user, "procurement");
 
     const orgContext = await getOrganizationContext();
     const orgId = orgContext?.organization?.id;

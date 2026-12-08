@@ -14,7 +14,8 @@ import { presentLicenceKey } from "./licence-key";
 import { queueEmail } from "./email";
 import { triggerWebhook, WEBHOOK_EVENTS, WebhookEvent } from "./webhooks";
 import { logger } from "@/lib/logger";
-import { getOrgSuspensionStatus, type OrgStatus } from "@/lib/org-suspension";
+import { allowsFeature } from "@/lib/entitlements-shared";
+import { getCachedOrgAccess, type OrgAccessCache } from "@/lib/org-access";
 
 // Trigger types that correspond to AutomationRule.trigger values
 type WorkflowTrigger =
@@ -123,9 +124,6 @@ function resolveTemplate(
 const ACTION_NOT_ALLOWED_MESSAGE = "Action not allowed for this organization";
 
 const recipientSchema = z.string().email();
-
-/** Org status lookups memoised for the duration of one run. */
-type OrgStatusCache = Map<string, OrgStatus>;
 
 /**
  * Build the error for an action that would reach outside the rule's
@@ -289,30 +287,21 @@ async function executeAction(
   }
 }
 
-async function getCachedOrgStatus(
-  organizationId: string,
-  cache: OrgStatusCache,
-): Promise<OrgStatus> {
-  const cached = cache.get(organizationId);
-  if (cached) return cached;
-  const status = await getOrgSuspensionStatus(organizationId);
-  cache.set(organizationId, status);
-  return status;
-}
-
 /**
  * Process a single workflow trigger with context data.
  * Finds the organization's active automation rules matching the trigger,
  * evaluates conditions, and executes actions for matching rules.
  *
- * Locked-out organizations run no rules. Pass a shared `orgStatusCache` when
- * calling repeatedly within one run to look each organization up only once.
+ * Locked-out organizations and organizations without the workflow_automation
+ * entitlement run no rules; both skips are silent because the engine runs once
+ * per matching record. Pass a shared `accessCache` when calling repeatedly
+ * within one run to read each organization's access only once.
  */
 export async function processWorkflowTrigger(
   trigger: WorkflowTrigger,
   data: Record<string, unknown>,
   organizationId: string,
-  orgStatusCache: OrgStatusCache = new Map(),
+  accessCache: OrgAccessCache = new Map(),
 ): Promise<{ executed: number; errors: string[] }> {
   // Prisma drops an undefined filter, which would load every organization's rules.
   if (!organizationId) {
@@ -321,8 +310,10 @@ export async function processWorkflowTrigger(
     return { executed: 0, errors: [msg] };
   }
 
+  const access = await getCachedOrgAccess(organizationId, accessCache);
   if (
-    (await getCachedOrgStatus(organizationId, orgStatusCache)) === "locked_out"
+    access.status === "locked_out" ||
+    !allowsFeature(access.entitlements, "workflow_automation")
   ) {
     return { executed: 0, errors: [] };
   }
@@ -374,7 +365,7 @@ export async function runScheduledWorkflows(): Promise<
   { trigger: string; executed: number; errors: string[] }[]
 > {
   const results: { trigger: string; executed: number; errors: string[] }[] = [];
-  const orgStatusCache: OrgStatusCache = new Map();
+  const accessCache: OrgAccessCache = new Map();
   let skippedWithoutOrganization = 0;
 
   const runForOrganization = async (
@@ -390,7 +381,7 @@ export async function runScheduledWorkflows(): Promise<
       trigger,
       data,
       organizationId,
-      orgStatusCache,
+      accessCache,
     );
     results.push({ trigger, ...r });
   };

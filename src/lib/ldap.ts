@@ -9,7 +9,7 @@
 
 import ldap from "ldapjs";
 import prisma from "@/lib/prisma";
-import { withReactivationSeat } from "@/lib/tenant-limits";
+import { withCapacity, withReactivationSeat } from "@/lib/tenant-limits";
 import { isAnonymizedEmail, passedExpiryReset } from "@/lib/user-status";
 import { decrypt } from "@/lib/encryption";
 import bcrypt from "bcryptjs";
@@ -341,24 +341,28 @@ export async function syncUsers(
             10,
           );
 
-          await prisma.user.create({
-            data: {
-              username,
-              email: assignableEmail,
-              firstname: firstName,
-              lastname: lastName,
-              password: randomPassword,
-              isadmin: false,
-              canrequest: true,
-              authProvider: "ldap",
-              externalId,
-              ldapDN: dn,
-              lastSyncedAt: new Date(),
-              isActive: true,
-              organizationId: organizationId || null,
-              creation_date: new Date(),
-            },
-          });
+          // Counted and written under the organization lock; a refusal is
+          // reported for this entry like any other failure.
+          await withCapacity(organizationId || null, "users", (tx) =>
+            tx.user.create({
+              data: {
+                username,
+                email: assignableEmail,
+                firstname: firstName,
+                lastname: lastName,
+                password: randomPassword,
+                isadmin: false,
+                canrequest: true,
+                authProvider: "ldap",
+                externalId,
+                ldapDN: dn,
+                lastSyncedAt: new Date(),
+                isActive: true,
+                organizationId: organizationId || null,
+                creation_date: new Date(),
+              },
+            }),
+          );
           created++;
         }
       } catch (err: any) {

@@ -4,7 +4,7 @@ import {
   requirePermission,
   isAdminActor,
   requireNotDemoMode,
-  requirePlanFeature,
+  requireFeature,
   requireWritableOrg,
 } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
@@ -51,7 +51,6 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
   try {
     const { id } = await params;
     const user = await requirePermission("procurement:view");
-    await requirePlanFeature(user, "procurement");
 
     const orgContext = await getOrganizationContext();
     const orgId = orgContext?.organization?.id;
@@ -116,7 +115,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
     const { id } = await params;
     const user = await requirePermission("procurement:create");
     await requireWritableOrg(user);
-    await requirePlanFeature(user, "procurement");
+    await requireFeature(user, "procurement");
 
     const orgContext = await getOrganizationContext();
     const orgId = orgContext?.organization?.id;
@@ -264,7 +263,6 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
     const { id } = await params;
     const user = await requirePermission("procurement:create");
     await requireWritableOrg(user);
-    await requirePlanFeature(user, "procurement");
 
     const orgContext = await getOrganizationContext();
     const orgId = orgContext?.organization?.id;

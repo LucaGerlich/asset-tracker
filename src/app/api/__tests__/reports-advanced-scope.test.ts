@@ -14,6 +14,8 @@ vi.mock("@/lib/organization-context", () => ({
 
 import { GET } from "@/app/api/reports/advanced/route";
 import prisma from "@/lib/prisma";
+import { requireFeature } from "@/lib/api-auth";
+import { EntitlementError } from "@/lib/errors";
 import { getOrganizationContext } from "@/lib/organization-context";
 
 const mockPrisma = vi.mocked(prisma, true);
@@ -142,5 +144,38 @@ describe("GET /api/reports/advanced depreciation forecast", () => {
 
     // Organization-less rows only: neither tenant's assets are summed.
     expect(body.depreciationForecast.currentTotal).toBe(0);
+  });
+});
+
+describe("GET /api/reports/advanced feature gate", () => {
+  it("requires advanced_reports for the authenticated user", async () => {
+    await GET();
+
+    expect(requireFeature).toHaveBeenCalledWith(
+      expect.objectContaining({ organizationId: "org-uuid-001" }),
+      "advanced_reports",
+    );
+  });
+
+  it("answers 403 with a machine-readable code and reads nothing", async () => {
+    vi.mocked(requireFeature).mockRejectedValueOnce(
+      new EntitlementError("advanced_reports"),
+    );
+
+    const { status, body } = await parseResponse<{
+      error: string;
+      code: string;
+      feature: string;
+    }>(await GET());
+
+    expect(status).toBe(403);
+    expect(body).toMatchObject({
+      code: "feature_not_entitled",
+      feature: "advanced_reports",
+    });
+    expect(body.error).toContain("not available for your organization");
+    expect(getOrganizationContext).not.toHaveBeenCalled();
+    expect(mockPrisma.asset.groupBy).not.toHaveBeenCalled();
+    expect(mockPrisma.depreciation_settings.findMany).not.toHaveBeenCalled();
   });
 });

@@ -13,6 +13,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { parseCustomFieldOptions } from "@/lib/custom-field-options";
+import {
+  CUSTOM_FIELDS_EDITABLE_HEADER,
+  isEditableFromHeader,
+} from "@/lib/custom-fields-editable";
 
 interface CustomField {
   id: string;
@@ -40,6 +44,9 @@ export default function CustomFieldsSection({
   const [fields, setFields] = useState<CustomField[]>([]);
   const [values, setValues] = useState<Record<string, string | null>>({});
   const [loading, setLoading] = useState(true);
+  // False once the organization lost the custom_fields feature: existing
+  // values are shown as text and no input is offered.
+  const [editable, setEditable] = useState(true);
 
   const fetchFields = useCallback(async () => {
     try {
@@ -47,6 +54,9 @@ export default function CustomFieldsSection({
       if (entityId) params.set("entityId", entityId);
       const res = await fetch(`/api/custom-fields/values?${params}`);
       if (res.ok) {
+        setEditable(
+          isEditableFromHeader(res.headers.get(CUSTOM_FIELDS_EDITABLE_HEADER)),
+        );
         const data: CustomField[] = await res.json();
         setFields(data);
         const initialValues: Record<string, string | null> = {};
@@ -89,7 +99,7 @@ export default function CustomFieldsSection({
         {fields.map((field) => {
           const fieldValue = values[field.id] ?? "";
 
-          if (readOnly) {
+          if (readOnly || !editable) {
             return (
               <div key={field.id} className="flex justify-between text-sm">
                 <span className="text-foreground-500">{field.name}</span>
