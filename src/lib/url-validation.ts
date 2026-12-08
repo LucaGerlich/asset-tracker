@@ -206,14 +206,18 @@ export async function validateHttpsOutboundUrl(
 }
 
 /**
- * Validates a per-organization S3 endpoint. In cloud mode it must
- * be a public https URL. A self-hosted operator owns the network, so any http(s)
- * URL is accepted there (e.g. an internal MinIO at http://minio:9000).
+ * Validates a per-organization S3 endpoint. By default it must be a public
+ * https URL, because organization admins enter it and the server connects to
+ * it. An operator who owns the network can allow any http(s) URL (e.g. an
+ * internal MinIO at http://minio:9000) with ALLOW_PRIVATE_STORAGE_ENDPOINTS=true;
+ * cloud mode ignores that setting.
  */
 export async function validateStorageEndpoint(
   url: string,
 ): Promise<UrlValidationResult> {
-  if (isCloudMode()) return validateHttpsOutboundUrl(url);
+  const allowPrivate =
+    !isCloudMode() && process.env.ALLOW_PRIVATE_STORAGE_ENDPOINTS === "true";
+  if (!allowPrivate) return validateHttpsOutboundUrl(url);
   let parsed: URL;
   try {
     parsed = new URL(url);

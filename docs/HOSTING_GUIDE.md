@@ -530,6 +530,8 @@ S3_SECRET_KEY=...
 
 Works with AWS S3, Cloudflare R2, MinIO, or any S3-compatible service.
 
+Per-organization storage endpoints set in Admin > Settings > Storage must be public https URLs. To use an internal endpoint such as `http://minio:9000`, set `ALLOW_PRIVATE_STORAGE_ENDPOINTS=true` (ignored in cloud mode).
+
 ---
 
 ## Email Configuration

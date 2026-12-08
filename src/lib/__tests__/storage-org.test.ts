@@ -88,8 +88,9 @@ describe("getOrgStorage endpoint validation", () => {
     },
   );
 
-  it("accepts an internal http endpoint on a self-hosted install", async () => {
+  it("accepts an internal http endpoint when the operator allows private endpoints", async () => {
     vi.stubEnv("CONTROL_PLANE_SECRET", "");
+    vi.stubEnv("ALLOW_PRIVATE_STORAGE_ENDPOINTS", "true");
     mockPrisma.organizationStorageConfig.findUnique.mockResolvedValue(
       storedConfig("http://minio:9000"),
     );

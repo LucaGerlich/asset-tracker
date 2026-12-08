@@ -122,3 +122,36 @@ describe("POST /api/admin/settings/storage/test endpoint validation", () => {
     expect(body).toEqual({ success: true });
   });
 });
+
+describe("private storage endpoints outside cloud mode", () => {
+  beforeEach(() => {
+    vi.unstubAllEnvs();
+    vi.stubEnv("CONTROL_PLANE_SECRET", "");
+  });
+
+  it.each(BAD_ENDPOINTS)(
+    "still rejects %s without the opt-in",
+    async (endpoint) => {
+      const { status } = await parseResponse(await put(endpoint));
+
+      expect(status).toBe(400);
+    },
+  );
+
+  it("accepts an internal endpoint with ALLOW_PRIVATE_STORAGE_ENDPOINTS=true", async () => {
+    vi.stubEnv("ALLOW_PRIVATE_STORAGE_ENDPOINTS", "true");
+
+    const { status } = await parseResponse(await put("http://minio:9000"));
+
+    expect(status).toBe(200);
+  });
+
+  it("ignores the opt-in in cloud mode", async () => {
+    stubCloudMode();
+    vi.stubEnv("ALLOW_PRIVATE_STORAGE_ENDPOINTS", "true");
+
+    const { status } = await parseResponse(await put("http://minio:9000"));
+
+    expect(status).toBe(400);
+  });
+});
