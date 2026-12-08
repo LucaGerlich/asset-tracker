@@ -1,0 +1,15 @@
+{
+  "description": "Test vectors for the control plane. The secret is a fixed test value, never a credential.",
+  "secret": "0123456789abcdef0123456789abcdef0123456789abcdef",
+  "keys": {
+    "derivation": "HKDF-SHA256, empty salt, info asset-tracker/<purpose>, 32 bytes, hex",
+    "events-v1": "6978ee15720fa8268872794d31ab7943a577216fd1073fc06af7ebf6ab16a93c",
+    "handoff-v1": "49954b70ca3f5ffbf1006955ff1930eeb95882d407302281d0167b519b5dead7"
+  },
+  "event": {
+    "description": "signature = sha256= + hex HMAC-SHA256(events key, timestamp + '.' + rawBody)",
+    "timestamp": "1760256000",
+    "rawBody": "{\"id\":\"11111111-1111-4111-8111-111111111111\",\"name\":\"Acme\",\"slug\":\"acme\",\"createdAt\":\"2026-10-12T08:00:00.000Z\",\"billingContact\":{\"userId\":\"user-1\",\"email\":\"admin@acme.test\",\"emailVerified\":false}}",
+    "signature": "sha256=7540573c1d25fc2a99581a8875394ef41ad1eaa22bd43298738736c16e72f977"
+  }
+}
