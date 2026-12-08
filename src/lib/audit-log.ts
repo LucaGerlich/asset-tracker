@@ -227,6 +227,8 @@ export const AUDIT_ENTITIES = {
   AUDIT_CAMPAIGN: "audit_campaign",
   REPORT_SCHEDULE: "report_schedule",
   INTUNE_SYNC: "intune_sync",
+  // Capitalised on purpose: it is the spelling existing audit rows already use.
+  ORGANIZATION: "Organization",
   DEPRECIATION_SETTINGS: "depreciation_settings",
   TEAM_INVITATION: "team_invitation",
   SETTINGS: "settings",
