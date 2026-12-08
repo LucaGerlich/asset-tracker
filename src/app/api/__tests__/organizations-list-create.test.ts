@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { createMockRequest } from "../../../../tests/setup/test-helpers";
 import { expectAllowListSelect } from "./org-select-assertions";
@@ -198,6 +199,20 @@ describe("POST /api/organizations", () => {
 
     expect(res.status).toBe(409);
     expect(mockPrisma.organization.create).not.toHaveBeenCalled();
+    expect(notifyOrgCreated).not.toHaveBeenCalled();
+  });
+
+  it("answers 409 when a concurrent creation takes the slug or the address", async () => {
+    mockPrisma.$transaction.mockRejectedValueOnce(
+      new Prisma.PrismaClientKnownRequestError("unique", {
+        code: "P2002",
+        clientVersion: "test",
+      }),
+    );
+
+    const res = await post();
+
+    expect(res.status).toBe(409);
     expect(notifyOrgCreated).not.toHaveBeenCalled();
   });
 

@@ -189,6 +189,20 @@ export async function POST(req: NextRequest) {
     if (error instanceof z.ZodError) {
       return NextResponse.json({ error: error.issues }, { status: 400 });
     }
+    // A concurrent creation took the slug or the admin e-mail between the
+    // pre-checks and the insert; the transaction rolled back.
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002"
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "An organization with this slug or an account with this e-mail already exists",
+        },
+        { status: 409 },
+      );
+    }
     logger.error("Error creating organization", { error });
     return NextResponse.json(
       { error: "Failed to create organization" },

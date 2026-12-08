@@ -13,6 +13,7 @@ import { requireNotDemoMode } from "@/lib/api-auth";
 import { createOrganizationWithFirstAdmin } from "@/lib/organization-creation";
 import type { CreateOrganizationInput } from "@/lib/organizations";
 import { isCloudMode } from "@/lib/deployment-mode";
+import { isSelfRegistrationOpen } from "@/lib/self-registration";
 import { getSelfHostedPolicy } from "@/lib/self-hosted-policy";
 import {
   isLegacyBillingActive,
@@ -69,9 +70,10 @@ export async function POST(req: Request) {
       where: { settingKey: "allow_self_registration" },
       select: { settingValue: true },
     });
-    const selfRegistrationOpen = isCloudMode()
-      ? selfRegistration?.settingValue === "true"
-      : selfRegistration?.settingValue !== "false";
+    const selfRegistrationOpen = isSelfRegistrationOpen(
+      selfRegistration?.settingValue,
+      isCloudMode(),
+    );
     if (!selfRegistrationOpen) {
       return NextResponse.json(
         {
