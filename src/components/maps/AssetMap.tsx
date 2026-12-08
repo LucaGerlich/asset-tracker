@@ -150,7 +150,7 @@ export default function AssetMap({
             <p className="text-muted-foreground text-[10px] font-medium tracking-wider uppercase">
               Total Assets
             </p>
-            <p className="text-2xl font-bold tabular-nums">{totalAssets}</p>
+            <p className="text-2xl font-semibold tabular-nums">{totalAssets}</p>
             <p className="mt-0.5 text-[11px] font-medium text-emerald-600">
               {totalLocations ?? locations.length} location
               {(totalLocations ?? locations.length) !== 1 ? "s" : ""}

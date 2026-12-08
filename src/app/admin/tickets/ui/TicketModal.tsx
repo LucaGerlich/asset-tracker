@@ -92,7 +92,7 @@ export function TicketModal({
     <Dialog open={true} onOpenChange={onClose}>
       <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="text-xl font-bold">
+          <DialogTitle className="text-xl font-semibold">
             {ticket.title}
           </DialogTitle>
         </DialogHeader>

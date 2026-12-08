@@ -74,7 +74,7 @@ export default function ConsumableCategoriesCreateForm({
                 ? "Edit Consumable Category"
                 : "Create Consumable Category"}
             </h1>
-            <p className="text-foreground-500 mt-1 text-sm">
+            <p className="text-muted-foreground mt-1 text-sm">
               Manage consumable classification types.
             </p>
           </div>
@@ -92,9 +92,9 @@ export default function ConsumableCategoriesCreateForm({
           </div>
         </div>
 
-        {error ? <p className="text-danger text-sm">{error}</p> : null}
+        {error ? <p className="text-destructive text-sm">{error}</p> : null}
 
-        <section className="border-default-200 space-y-2 rounded-lg border p-4">
+        <section className="border-border space-y-2 rounded-lg border p-4">
           <Label htmlFor="consumablecategorytypename">
             Category Name <span className="text-destructive">*</span>
           </Label>

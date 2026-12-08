@@ -146,9 +146,9 @@ export default function AssetAttachments({
   }, [attachments]);
 
   return (
-    <section className="border-default-200 rounded-lg border p-4">
+    <section className="border-border rounded-lg border p-4">
       <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-foreground-600 text-sm font-semibold">
+        <h2 className="text-muted-foreground text-sm font-semibold">
           Attachments {attachments.length > 0 && `(${attachments.length})`}
         </h2>
         <div className="flex items-center gap-2">
@@ -190,7 +190,7 @@ export default function AssetAttachments({
       )}
 
       {attachments.length === 0 ? (
-        <p className="text-foreground-500 mt-3 text-sm">No attachments.</p>
+        <p className="text-muted-foreground mt-3 text-sm">No attachments.</p>
       ) : (
         <>
           {images.length > 0 && (
@@ -211,7 +211,7 @@ export default function AssetAttachments({
                   className="hover:bg-muted/50 flex items-center justify-between gap-2 rounded p-2 text-sm"
                 >
                   <div className="flex min-w-0 flex-1 items-center gap-2">
-                    <Paperclip className="text-foreground-400 h-4 w-4 flex-shrink-0" />
+                    <Paperclip className="text-muted-foreground h-4 w-4 flex-shrink-0" />
                     <div className="min-w-0">
                       <a
                         href={att.path}
@@ -221,7 +221,7 @@ export default function AssetAttachments({
                       >
                         {att.originalName}
                       </a>
-                      <span className="text-foreground-500 text-xs">
+                      <span className="text-muted-foreground text-xs">
                         {formatFileSize(att.size)}
                         {att.user &&
                           ` • ${att.user.firstname} ${att.user.lastname}`}
@@ -256,7 +256,7 @@ export default function AssetAttachments({
                 >
                   <div className="flex min-w-0 flex-1 items-center gap-2">
                     <ImageIcon className="h-3.5 w-3.5 flex-shrink-0 text-blue-500" />
-                    <span className="text-foreground-500 truncate text-xs">
+                    <span className="text-muted-foreground truncate text-xs">
                       {att.originalName}
                     </span>
                     {att.isPrimary && (

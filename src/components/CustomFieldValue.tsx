@@ -13,7 +13,7 @@ export function CustomFieldValue({
 }: CustomFieldValueProps) {
   return (
     <div className="flex justify-between">
-      <dt className="text-foreground-500">{name}</dt>
+      <dt className="text-muted-foreground">{name}</dt>
       <dd className="font-medium">{renderValue(fieldType, value)}</dd>
     </div>
   );

@@ -68,7 +68,7 @@ function SummaryCard({ title, value, icon }: SummaryCardProps) {
         {icon}
       </CardHeader>
       <CardContent>
-        <div className="text-2xl font-bold">{value}</div>
+        <div className="text-2xl font-semibold">{value}</div>
       </CardContent>
     </Card>
   );

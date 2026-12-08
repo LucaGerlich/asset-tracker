@@ -104,14 +104,14 @@ export default function UserSettingsClient({
     <div className="max-w-2xl">
       <div className="mb-6">
         <h1 className="text-2xl font-semibold">Settings</h1>
-        <p className="text-foreground-500 mt-1 text-sm">
+        <p className="text-muted-foreground mt-1 text-sm">
           Preferences for {user.firstname} {user.lastname}
         </p>
       </div>
 
       <form onSubmit={onSubmit} className="flex flex-col gap-6">
-        <section className="border-default-200 rounded-lg border p-4">
-          <h2 className="text-foreground-600 mb-3 text-sm font-semibold">
+        <section className="border-border rounded-lg border p-4">
+          <h2 className="text-muted-foreground mb-3 text-sm font-semibold">
             Appearance
           </h2>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -154,8 +154,8 @@ export default function UserSettingsClient({
           </div>
         </section>
 
-        <section className="border-default-200 rounded-lg border p-4">
-          <h2 className="text-foreground-600 mb-3 text-sm font-semibold">
+        <section className="border-border rounded-lg border p-4">
+          <h2 className="text-muted-foreground mb-3 text-sm font-semibold">
             Regional
           </h2>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -238,8 +238,8 @@ export default function UserSettingsClient({
         </div>
       </form>
 
-      <section className="border-default-200 mt-6 rounded-lg border p-4">
-        <h2 className="text-foreground-600 mb-1 text-sm font-semibold">
+      <section className="border-border mt-6 rounded-lg border p-4">
+        <h2 className="text-muted-foreground mb-1 text-sm font-semibold">
           Onboarding
         </h2>
         <p className="text-muted-foreground mb-3 text-sm">

@@ -167,7 +167,7 @@ export default function ReportSubscriptions() {
       </div>
 
       {showForm && (
-        <div className="border-default-200 space-y-3 rounded-lg border p-3">
+        <div className="border-border space-y-3 rounded-lg border p-3">
           <div className="grid grid-cols-2 gap-3">
             <div>
               <Label className="mb-1 text-xs">Report Type</Label>
@@ -233,7 +233,7 @@ export default function ReportSubscriptions() {
             return (
               <div
                 key={schedule.id}
-                className="border-default-200 flex items-center justify-between rounded-lg border px-3 py-2"
+                className="border-border flex items-center justify-between rounded-lg border px-3 py-2"
               >
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium">{typeLabel}</p>

@@ -1,7 +1,13 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { FileQuestion, Home, ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -13,18 +19,16 @@ export default function NotFound() {
     <div className="flex min-h-[60vh] items-center justify-center p-4">
       <Card className="w-full max-w-md text-center">
         <CardHeader className="space-y-4">
-          <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-muted">
-            <FileQuestion className="h-10 w-10 text-muted-foreground" />
+          <div className="bg-muted mx-auto flex h-20 w-20 items-center justify-center rounded-full">
+            <FileQuestion className="text-muted-foreground h-10 w-10" />
           </div>
-          <CardTitle className="text-4xl font-bold">404</CardTitle>
-          <CardDescription className="text-lg">
-            Page Not Found
-          </CardDescription>
+          <CardTitle className="text-4xl font-semibold">404</CardTitle>
+          <CardDescription className="text-lg">Page Not Found</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <p className="text-muted-foreground">
-            Sorry, we couldn&apos;t find the page you&apos;re looking for. It may have been
-            moved, deleted, or the URL might be incorrect.
+            Sorry, we couldn&apos;t find the page you&apos;re looking for. It
+            may have been moved, deleted, or the URL might be incorrect.
           </p>
           <div className="flex flex-col gap-2 sm:flex-row sm:justify-center">
             <Button

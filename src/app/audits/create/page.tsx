@@ -18,7 +18,7 @@ export default async function CreateAuditPage() {
           { label: "Create Audit" },
         ]}
       />
-      <h1 className="text-2xl font-bold">Create Audit Campaign</h1>
+      <h1 className="text-2xl font-semibold">Create Audit Campaign</h1>
       <AuditCampaignForm />
     </div>
   );

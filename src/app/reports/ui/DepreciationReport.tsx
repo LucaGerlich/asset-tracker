@@ -155,7 +155,7 @@ export default function DepreciationReport({
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">
+            <div className="text-2xl font-semibold">
               {depreciationAssets.length}
             </div>
           </CardContent>
@@ -169,7 +169,7 @@ export default function DepreciationReport({
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">
+            <div className="text-2xl font-semibold">
               {formatCurrency(totalOriginalValue)}
             </div>
           </CardContent>
@@ -183,7 +183,7 @@ export default function DepreciationReport({
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-blue-600">
+            <div className="text-2xl font-semibold text-blue-600">
               {formatCurrency(totalCurrentValue)}
             </div>
           </CardContent>
@@ -197,7 +197,7 @@ export default function DepreciationReport({
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-orange-600">
+            <div className="text-2xl font-semibold text-orange-600">
               {formatCurrency(totalDepreciation)}
             </div>
           </CardContent>
@@ -211,7 +211,7 @@ export default function DepreciationReport({
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-red-600">
+            <div className="text-2xl font-semibold text-red-600">
               {fullyDepreciatedCount}
             </div>
           </CardContent>

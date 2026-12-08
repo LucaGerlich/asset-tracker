@@ -223,7 +223,7 @@ export default function ComplianceDashboard() {
     return (
       <div className="space-y-6">
         <div>
-          <h1 className="mb-2 text-2xl font-bold">Compliance Reporting</h1>
+          <h1 className="mb-2 text-2xl font-semibold">Compliance Reporting</h1>
           <p className="text-muted-foreground">Loading compliance data...</p>
         </div>
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
@@ -243,7 +243,7 @@ export default function ComplianceDashboard() {
   if (!data) {
     return (
       <div>
-        <h1 className="mb-2 text-2xl font-bold">Compliance Reporting</h1>
+        <h1 className="mb-2 text-2xl font-semibold">Compliance Reporting</h1>
         <Card>
           <CardContent className="py-8">
             <p className="text-muted-foreground text-center">
@@ -260,7 +260,7 @@ export default function ComplianceDashboard() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="mb-2 text-2xl font-bold">Compliance Reporting</h1>
+          <h1 className="mb-2 text-2xl font-semibold">Compliance Reporting</h1>
           <p className="text-muted-foreground">
             SOX and HIPAA compliance overview with audit trail and access
             control metrics.
@@ -281,7 +281,7 @@ export default function ComplianceDashboard() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">
+            <div className="text-2xl font-semibold">
               {data.accessControl.totalUsers}
             </div>
             <p className="text-muted-foreground mt-1 text-xs">
@@ -300,7 +300,7 @@ export default function ComplianceDashboard() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">
+            <div className="text-2xl font-semibold">
               {data.auditCoverage.coveragePercent}%
             </div>
             <p className="text-muted-foreground mt-1 text-xs">
@@ -318,7 +318,7 @@ export default function ComplianceDashboard() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">
+            <div className="text-2xl font-semibold">
               {data.dataRetention.gdprConfigured ? (
                 <Badge variant="default">Configured</Badge>
               ) : (
@@ -341,7 +341,7 @@ export default function ComplianceDashboard() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">
+            <div className="text-2xl font-semibold">
               {data.assetInventory.totalAssets}
             </div>
             <p className="text-muted-foreground mt-1 text-xs">

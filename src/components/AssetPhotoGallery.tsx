@@ -74,7 +74,7 @@ export default function AssetPhotoGallery({
             key={img.id}
             type="button"
             variant="ghost"
-            className="border-default-200 hover:border-primary group bg-muted relative aspect-square h-auto cursor-pointer overflow-hidden rounded-lg border p-0 transition-colors"
+            className="border-border hover:border-primary group bg-muted relative aspect-square h-auto cursor-pointer overflow-hidden rounded-lg border p-0 transition-colors"
             onClick={() => openLightbox(index)}
           >
             <LazyImage

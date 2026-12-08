@@ -221,7 +221,7 @@ export default function AssetEditForm({
             <h1 className="text-2xl font-semibold">
               Edit: {initial.assetname}
             </h1>
-            <p className="text-foreground-500 mt-1 text-sm">
+            <p className="text-muted-foreground mt-1 text-sm">
               Asset Tag {initial.assettag} • Serial {initial.serialnumber}
             </p>
           </div>
@@ -248,8 +248,8 @@ export default function AssetEditForm({
         <Separator />
 
         <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-          <section className="border-default-200 col-span-1 rounded-lg border p-4">
-            <h2 className="text-foreground-600 mb-3 text-sm font-semibold">
+          <section className="border-border col-span-1 rounded-lg border p-4">
+            <h2 className="text-muted-foreground mb-3 text-sm font-semibold">
               Summary
             </h2>
             <div className="grid grid-cols-1 gap-3">
@@ -339,8 +339,8 @@ export default function AssetEditForm({
             </div>
           </section>
 
-          <section className="border-default-200 col-span-1 rounded-lg border p-4">
-            <h2 className="text-foreground-600 mb-3 text-sm font-semibold">
+          <section className="border-border col-span-1 rounded-lg border p-4">
+            <h2 className="text-muted-foreground mb-3 text-sm font-semibold">
               Specifications
             </h2>
             <div className="grid grid-cols-1 gap-3">
@@ -401,8 +401,8 @@ export default function AssetEditForm({
             </div>
           </section>
 
-          <section className="border-default-200 col-span-1 rounded-lg border p-4">
-            <h2 className="text-foreground-600 mb-3 text-sm font-semibold">
+          <section className="border-border col-span-1 rounded-lg border p-4">
+            <h2 className="text-muted-foreground mb-3 text-sm font-semibold">
               Procurement
             </h2>
             <div className="grid grid-cols-1 gap-3">
@@ -470,8 +470,8 @@ export default function AssetEditForm({
         </div>
 
         <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-          <section className="border-default-200 col-span-1 rounded-lg border p-4">
-            <h2 className="text-foreground-600 mb-3 text-sm font-semibold">
+          <section className="border-border col-span-1 rounded-lg border p-4">
+            <h2 className="text-muted-foreground mb-3 text-sm font-semibold">
               Identifiers
             </h2>
             <div className="grid grid-cols-1 gap-3">

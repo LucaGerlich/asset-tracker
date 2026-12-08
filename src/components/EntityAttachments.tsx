@@ -134,9 +134,9 @@ export default function EntityAttachments({
   };
 
   return (
-    <section className="border-default-200 rounded-lg border p-4">
+    <section className="border-border rounded-lg border p-4">
       <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-foreground-600 text-sm font-semibold">
+        <h2 className="text-muted-foreground text-sm font-semibold">
           Photos {attachments.length > 0 && `(${attachments.length})`}
         </h2>
         {uploading && (
@@ -173,7 +173,7 @@ export default function EntityAttachments({
       )}
 
       {attachments.length === 0 ? (
-        <p className="text-foreground-500 mt-3 text-sm">No photos yet.</p>
+        <p className="text-muted-foreground mt-3 text-sm">No photos yet.</p>
       ) : (
         <>
           <div className="mt-3">
@@ -192,7 +192,7 @@ export default function EntityAttachments({
                   className="hover:bg-muted/50 flex items-center justify-between gap-2 rounded p-1 px-2 text-sm"
                 >
                   <div className="flex min-w-0 flex-1 items-center gap-2">
-                    <span className="text-foreground-500 truncate text-xs">
+                    <span className="text-muted-foreground truncate text-xs">
                       {att.originalName}
                     </span>
                     {att.isPrimary && (

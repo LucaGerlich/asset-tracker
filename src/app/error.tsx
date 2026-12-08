@@ -32,7 +32,7 @@ export default function Error({ error, reset }: ErrorPageProps) {
           <div className="bg-destructive/10 mx-auto flex h-20 w-20 items-center justify-center rounded-full">
             <AlertTriangle className="text-destructive h-10 w-10" />
           </div>
-          <CardTitle className="text-4xl font-bold">500</CardTitle>
+          <CardTitle className="text-4xl font-semibold">500</CardTitle>
           <CardDescription className="text-lg">
             Something went wrong
           </CardDescription>

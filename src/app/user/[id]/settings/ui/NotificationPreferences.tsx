@@ -102,8 +102,8 @@ export default function NotificationPreferences() {
 
   if (!loaded) {
     return (
-      <section className="border-default-200 rounded-lg border p-4">
-        <h2 className="text-foreground-600 mb-3 flex items-center gap-2 text-sm font-semibold">
+      <section className="border-border rounded-lg border p-4">
+        <h2 className="text-muted-foreground mb-3 flex items-center gap-2 text-sm font-semibold">
           <Bell className="h-4 w-4" />
           Notifications
         </h2>
@@ -113,8 +113,8 @@ export default function NotificationPreferences() {
   }
 
   return (
-    <section className="border-default-200 rounded-lg border p-4">
-      <h2 className="text-foreground-600 mb-3 flex items-center gap-2 text-sm font-semibold">
+    <section className="border-border rounded-lg border p-4">
+      <h2 className="text-muted-foreground mb-3 flex items-center gap-2 text-sm font-semibold">
         <Bell className="h-4 w-4" />
         Notifications
       </h2>

@@ -151,7 +151,9 @@ export default function WarrantyReport({
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{warrantyAssets.length}</div>
+            <div className="text-2xl font-semibold">
+              {warrantyAssets.length}
+            </div>
           </CardContent>
         </Card>
 
@@ -163,7 +165,7 @@ export default function WarrantyReport({
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-red-600">
+            <div className="text-2xl font-semibold text-red-600">
               {counts.expired}
             </div>
           </CardContent>
@@ -177,7 +179,7 @@ export default function WarrantyReport({
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-yellow-600">
+            <div className="text-2xl font-semibold text-yellow-600">
               {counts.expiring30}
             </div>
           </CardContent>
@@ -191,7 +193,7 @@ export default function WarrantyReport({
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-orange-600">
+            <div className="text-2xl font-semibold text-orange-600">
               {counts.expiring90}
             </div>
           </CardContent>
@@ -205,7 +207,7 @@ export default function WarrantyReport({
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-green-600">
+            <div className="text-2xl font-semibold text-green-600">
               {counts.active}
             </div>
           </CardContent>

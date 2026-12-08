@@ -33,7 +33,7 @@ export function LazyImage({
     <>
       {!loaded && !errored && (
         <div
-          className="bg-default-200 absolute inset-0 animate-pulse"
+          className="bg-muted absolute inset-0 animate-pulse"
           aria-hidden="true"
         />
       )}
