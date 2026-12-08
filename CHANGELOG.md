@@ -6,6 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.20.5] - 2026-12-08
+
+### Changed
+
+- Bold text uses the semibold weight everywhere (the design language uses
+  three weights: regular, medium and semibold).
+
+### Fixed
+
+- Secondary labels and captions on detail pages, forms and lists are muted
+  again. About 200 class names came from an earlier UI library and no longer
+  existed, so that text showed in full contrast and some boxes lost their
+  intended background.
+- Error text that used a missing colour class shows in red again.
+
 ## [0.20.4] - 2026-12-08
 
 ### Changed
