@@ -8,11 +8,8 @@ import {
   scimEmailRejection,
 } from "@/lib/scim";
 import { logger } from "@/lib/logger";
-import {
-  SeatConflictError,
-  SeatLimitError,
-  withReactivationSeat,
-} from "@/lib/tenant-limits";
+import { LimitError } from "@/lib/errors";
+import { SeatConflictError, withReactivationSeat } from "@/lib/tenant-limits";
 import { assertEmailAssignable } from "@/lib/email-ownership";
 import {
   ANONYMIZED_REACTIVATION_MESSAGE,
@@ -23,7 +20,7 @@ import { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITIES } from "@/lib/audit-log";
 
 /** SCIM answer for a refused or conflicting reactivation, or null. */
 function seatRejection(error: unknown): NextResponse | null {
-  if (error instanceof SeatLimitError) {
+  if (error instanceof LimitError) {
     return NextResponse.json(scimError(error.message, 403), {
       status: 403,
       headers: scimHeaders(),

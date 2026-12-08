@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { getOrganizationContext } from "@/lib/organization-context";
 import { isSelfHosted } from "@/lib/deployment-mode";
+import { LimitError } from "@/lib/errors";
 
 /**
  * The org to check: an explicit `organizationId` wins (callers acting for an
@@ -61,18 +62,6 @@ export async function checkUserLimit(organizationId?: string): Promise<{
   return { allowed: count < org.maxUsers, current: count, max: org.maxUsers };
 }
 
-export class SeatLimitError extends Error {
-  constructor(
-    readonly current: number,
-    readonly max: number,
-  ) {
-    super(
-      `User limit reached (${current}/${max}). Upgrade your plan to add more users.`,
-    );
-    this.name = "SeatLimitError";
-  }
-}
-
 export class SeatConflictError extends Error {
   constructor() {
     super("Another user change happened at the same time. Please try again.");
@@ -81,7 +70,7 @@ export class SeatConflictError extends Error {
 }
 
 /**
- * Throws SeatLimitError when activating one more user would exceed the plan.
+ * Throws LimitError when activating one more user would exceed the limit.
  * Call it inside the transaction that writes the reactivation, so the count and
  * the write are one unit (see withReactivationSeat).
  */
@@ -105,7 +94,7 @@ export async function assertSeatForReactivation(
       userid: { not: userId },
     },
   });
-  if (current >= org.maxUsers) throw new SeatLimitError(current, org.maxUsers);
+  if (current >= org.maxUsers) throw new LimitError("users", org.maxUsers);
 }
 
 /**

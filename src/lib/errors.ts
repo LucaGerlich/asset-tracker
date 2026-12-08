@@ -13,6 +13,7 @@
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { logger } from "@/lib/logger";
+import type { GatedFeature } from "@/lib/entitlements-shared";
 
 export type ForbiddenCode =
   | "org_locked"
@@ -22,7 +23,11 @@ export type ForbiddenCode =
   | "insufficient_permission"
   | "api_key_scope"
   | "request_permission"
-  | "feature_not_entitled";
+  | "feature_not_entitled"
+  | "limit_reached"
+  | "organization_required"
+  | "session_required"
+  | "bad_origin";
 
 export class AppError extends Error {
   readonly statusCode: number;
@@ -54,6 +59,53 @@ export class ForbiddenError extends AppError {
   constructor(code: ForbiddenCode, message: string) {
     super(`Forbidden: ${message}`, 403);
     this.code = code;
+  }
+
+  /** Machine-readable fields added to the 403 body next to `error` and `code`. */
+  responseFields(): Record<string, string | number | null> {
+    return {};
+  }
+}
+
+/**
+ * 403: the organization's entitlements do not include this feature. The
+ * message is neutral on purpose: it never names a plan or a price.
+ */
+export class EntitlementError extends ForbiddenError {
+  readonly feature: GatedFeature;
+
+  constructor(feature: GatedFeature) {
+    super(
+      "feature_not_entitled",
+      "This feature is not available for your organization",
+    );
+    this.feature = feature;
+  }
+
+  override responseFields(): Record<string, string | number | null> {
+    return { feature: this.feature };
+  }
+}
+
+export type LimitResource = "assets" | "users";
+
+/** 403: creating one more record would exceed the organization's limit. */
+export class LimitError extends ForbiddenError {
+  readonly resource: LimitResource;
+  /** The limit that was hit; null means unlimited (never hit in practice). */
+  readonly max: number | null;
+
+  constructor(resource: LimitResource, max: number | null) {
+    super(
+      "limit_reached",
+      `Your organization has reached its ${resource === "assets" ? "asset" : "user"} limit`,
+    );
+    this.resource = resource;
+    this.max = max;
+  }
+
+  override responseFields(): Record<string, string | number | null> {
+    return { resource: this.resource, max: this.max };
   }
 }
 
@@ -156,7 +208,14 @@ function invalidInputCode(error: unknown): string | null {
  *     ...
  */
 export function apiErrorResponse(error: unknown): NextResponse | null {
-  if (error instanceof UnauthorizedError || error instanceof ForbiddenError) {
+  if (error instanceof ForbiddenError) {
+    // Extra fields go first so they can never shadow `error` or `code`.
+    return NextResponse.json(
+      { ...error.responseFields(), error: error.message, code: error.code },
+      { status: error.statusCode },
+    );
+  }
+  if (error instanceof UnauthorizedError) {
     return NextResponse.json(
       { error: error.message, code: error.code },
       { status: error.statusCode },

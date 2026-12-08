@@ -139,9 +139,12 @@ describe("PUT /api/user with isActive", () => {
     const res = await put({ userid: TARGET_ID, isActive: true });
 
     expect(res.status).toBe(403);
-    expect(((await res.json()) as { error: string }).error).toBe(
-      "User limit reached (3/3). Upgrade your plan to add more users.",
-    );
+    expect(await res.json()).toEqual({
+      error: "Forbidden: Your organization has reached its user limit",
+      code: "limit_reached",
+      resource: "users",
+      max: 3,
+    });
     expect(mockPrisma.user.update).not.toHaveBeenCalled();
   });
 
