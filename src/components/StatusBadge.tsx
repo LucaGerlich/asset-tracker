@@ -8,50 +8,46 @@ interface StatusBadgeProps {
   size?: "sm" | "default";
 }
 
-const statusColorMap: Record<string, string> = {
-  // Green statuses
-  active: "bg-success-bg text-success-foreground border-success-bg",
-  approved: "bg-success-bg text-success-foreground border-success-bg",
-  completed: "bg-success-bg text-success-foreground border-success-bg",
-  compliant: "bg-success-bg text-success-foreground border-success-bg",
+type Tone = "green" | "amber" | "gray" | "red" | "blue";
 
-  // Yellow statuses
-  pending: "bg-warning-bg text-warning-foreground border-warning-bg",
-  processing: "bg-warning-bg text-warning-foreground border-warning-bg",
-  in_progress: "bg-warning-bg text-warning-foreground border-warning-bg",
+// Neutral pill plus a signal dot (docs/DESIGN.md §2.3).
+const statusTone: Record<string, Tone> = {
+  active: "green",
+  approved: "green",
+  completed: "green",
+  compliant: "green",
+  pending: "amber",
+  processing: "amber",
+  in_progress: "amber",
+  inactive: "gray",
+  retired: "gray",
+  expired: "gray",
+  rejected: "red",
+  failed: "red",
+  overdue: "red",
+  available: "blue",
+  ready: "blue",
+};
 
-  // Gray statuses
-  inactive: "bg-muted text-muted-foreground border-muted",
-  retired: "bg-muted text-muted-foreground border-muted",
-  expired: "bg-muted text-muted-foreground border-muted",
-
-  // Red statuses
-  rejected: "bg-destructive/10 text-destructive border-destructive/20",
-  failed: "bg-destructive/10 text-destructive border-destructive/20",
-  overdue: "bg-destructive/10 text-destructive border-destructive/20",
-
-  // Blue statuses
-  available: "bg-info-bg text-info-foreground border-info-bg",
-  ready: "bg-info-bg text-info-foreground border-info-bg",
+const toneClass: Record<Tone, string> = {
+  green: "dot-green",
+  amber: "dot-amber",
+  gray: "dot-gray",
+  red: "dot-red",
+  blue: "dot-blue",
 };
 
 function capitalize(str: string): string {
-  return str
-    .replace(/_/g, " ")
-    .replace(/\b\w/g, (char) => char.toUpperCase());
+  return str.replace(/_/g, " ").replace(/\b\w/g, (char) => char.toUpperCase());
 }
 
 export function StatusBadge({ status, size = "default" }: StatusBadgeProps) {
   const normalizedStatus = status.toLowerCase().trim();
-  const colorClasses = statusColorMap[normalizedStatus];
+  const tone = statusTone[normalizedStatus];
 
   return (
     <Badge
-      variant="outline"
-      className={cn(
-        colorClasses,
-        size === "sm" && "px-1.5 py-0 text-[10px]",
-      )}
+      className={cn(tone && toneClass[tone], size === "sm" && "h-4 px-1.5")}
     >
       {capitalize(normalizedStatus)}
     </Badge>

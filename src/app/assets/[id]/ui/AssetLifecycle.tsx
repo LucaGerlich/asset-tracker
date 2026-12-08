@@ -36,37 +36,37 @@ const LIFECYCLE_STAGES = [
     key: "procured",
     label: "Procured",
     icon: ShoppingCart,
-    color: "text-blue-600 bg-blue-100 border-blue-300",
+    color: "bg-secondary text-secondary-foreground dot-blue",
   },
   {
     key: "deployed",
     label: "Deployed",
     icon: Rocket,
-    color: "text-indigo-600 bg-indigo-100 border-indigo-300",
+    color: "bg-secondary text-secondary-foreground dot-blue",
   },
   {
     key: "active",
     label: "Active",
     icon: Activity,
-    color: "text-green-600 bg-green-100 border-green-300",
+    color: "bg-secondary text-secondary-foreground dot-green",
   },
   {
     key: "maintenance",
     label: "Maintenance",
     icon: Wrench,
-    color: "text-yellow-600 bg-yellow-100 border-yellow-300",
+    color: "bg-secondary text-secondary-foreground dot-amber",
   },
   {
     key: "retired",
     label: "Retired",
     icon: Archive,
-    color: "text-orange-600 bg-orange-100 border-orange-300",
+    color: "bg-secondary text-secondary-foreground dot-amber",
   },
   {
     key: "disposed",
     label: "Disposed",
     icon: Trash2,
-    color: "text-red-600 bg-red-100 border-red-300",
+    color: "bg-secondary text-secondary-foreground dot-red",
   },
 ];
 
@@ -219,7 +219,7 @@ export default function AssetLifecycle({
                   isCurrent
                     ? stage.color
                     : isPast
-                      ? "border-green-200 bg-green-50 text-green-600"
+                      ? "bg-secondary text-secondary-foreground dot-green"
                       : "bg-muted/30 text-muted-foreground border-muted"
                 } ${isFuture ? "opacity-40" : ""}`}
               >

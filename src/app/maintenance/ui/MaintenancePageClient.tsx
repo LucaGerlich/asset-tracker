@@ -82,18 +82,18 @@ function getStatusInfo(nextDueDate: string): {
   if (diffDays < 0) {
     return {
       label: "Overdue",
-      className: "bg-red-100 text-red-800 border-red-200",
+      className: "bg-secondary text-secondary-foreground dot-red",
     };
   }
   if (diffDays <= 7) {
     return {
       label: "Due Soon",
-      className: "bg-yellow-100 text-yellow-800 border-yellow-200",
+      className: "bg-secondary text-secondary-foreground dot-amber",
     };
   }
   return {
     label: "Scheduled",
-    className: "bg-green-100 text-green-800 border-green-200",
+    className: "bg-secondary text-secondary-foreground dot-green",
   };
 }
 

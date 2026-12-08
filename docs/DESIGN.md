@@ -61,6 +61,8 @@ Signal colours mark the state of a record. They appear as an **8px dot** (`size-
 | `--signal-teal`   | `#067a6e` | `#45dec5` | Requests, in transit                               |
 | `--signal-gray`   | `#8f8f8f` | `#707070` | Unknown, draft, not set                            |
 
+In code, a status is a neutral pill with one of the `dot-green`, `dot-blue`, `dot-amber`, `dot-red`, `dot-purple`, `dot-teal` or `dot-gray` utilities (from `globals.css`), which add the leading dot. Colour maps return `"bg-secondary text-secondary-foreground dot-green"`, never palette fills. Badge's `success`/`warning`/`info`/`destructive` variants use the same utilities, and `StatusBadge` maps status names to them. A standalone dot (a legend, a table cell without a label) is `size-2 rounded-full bg-signal-green`.
+
 User-defined status colours (status types in settings) are drawn as the dot colour only. The label next to them stays in `--foreground`.
 
 **Charts** use the signal colours as their categorical palette, in this order: blue, green, amber, purple, teal, red, gray. `--chart-1` to `--chart-5` map to the first five. A chart is data, so full-colour bars and lines are allowed there and nowhere else.

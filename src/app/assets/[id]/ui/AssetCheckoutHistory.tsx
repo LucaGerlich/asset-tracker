@@ -70,7 +70,7 @@ interface AssetCheckoutHistoryProps {
 function getStatusBadge(status: string, expectedReturn: string | null) {
   if (status === "returned") {
     return (
-      <Badge className="bg-green-100 text-green-700 hover:bg-green-100">
+      <Badge className="bg-secondary text-secondary-foreground dot-green">
         Returned
       </Badge>
     );
@@ -81,14 +81,14 @@ function getStatusBadge(status: string, expectedReturn: string | null) {
     new Date(expectedReturn) < new Date()
   ) {
     return (
-      <Badge className="bg-red-100 text-red-700 hover:bg-red-100">
+      <Badge className="bg-secondary text-secondary-foreground dot-red">
         Overdue
       </Badge>
     );
   }
   if (status === "checked_out") {
     return (
-      <Badge className="bg-yellow-100 text-yellow-700 hover:bg-yellow-100">
+      <Badge className="bg-secondary text-secondary-foreground dot-amber">
         Checked Out
       </Badge>
     );

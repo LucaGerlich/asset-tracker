@@ -184,7 +184,7 @@ export default function EmailSettingsTab({
             {connectionStatus === "connected" && (
               <Badge
                 variant="outline"
-                className="border-green-200 bg-green-50 text-green-700"
+                className="bg-secondary text-secondary-foreground dot-green"
               >
                 <CheckCircle className="mr-1 h-3 w-3" />
                 Connected
@@ -193,7 +193,7 @@ export default function EmailSettingsTab({
             {connectionStatus === "failed" && (
               <Badge
                 variant="outline"
-                className="border-red-200 bg-red-50 text-red-700"
+                className="bg-secondary text-secondary-foreground dot-red"
               >
                 <XCircle className="mr-1 h-3 w-3" />
                 Connection Failed

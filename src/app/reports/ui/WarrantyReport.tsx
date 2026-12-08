@@ -302,12 +302,12 @@ export default function WarrantyReport({
                           <Badge variant="destructive">Expired</Badge>
                         )}
                         {warrantyStatus === "expiring-soon" && (
-                          <Badge className="border-yellow-300 bg-yellow-100 text-yellow-800 hover:bg-yellow-100">
+                          <Badge className="bg-secondary text-secondary-foreground dot-amber">
                             Expiring Soon
                           </Badge>
                         )}
                         {warrantyStatus === "active" && (
-                          <Badge className="border-green-300 bg-green-100 text-green-800 hover:bg-green-100">
+                          <Badge className="bg-secondary text-secondary-foreground dot-green">
                             Active
                           </Badge>
                         )}

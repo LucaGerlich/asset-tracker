@@ -827,14 +827,14 @@ export default function WebhooksTab() {
                         {delivery.success ? (
                           <Badge
                             variant="outline"
-                            className="border-green-200 bg-green-50 text-xs text-green-700"
+                            className="bg-secondary text-secondary-foreground dot-green text-xs"
                           >
                             {delivery.statusCode ?? "OK"}
                           </Badge>
                         ) : (
                           <Badge
                             variant="outline"
-                            className="border-red-200 bg-red-50 text-xs text-red-700"
+                            className="bg-secondary text-secondary-foreground dot-red text-xs"
                           >
                             {delivery.statusCode ?? "Error"}
                           </Badge>

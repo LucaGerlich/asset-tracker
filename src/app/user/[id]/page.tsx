@@ -131,12 +131,15 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
   );
   const statusColor = (name: string | undefined) => {
     const n = (name || "").toLowerCase();
-    if (n === "active") return "bg-primary/10 text-primary";
-    if (n === "available") return "bg-success-100 text-success-700";
-    if (n === "pending") return "bg-warning-100 text-warning-700";
+    if (n === "active")
+      return "bg-secondary text-secondary-foreground dot-blue";
+    if (n === "available")
+      return "bg-secondary text-secondary-foreground dot-green";
+    if (n === "pending")
+      return "bg-secondary text-secondary-foreground dot-amber";
     if (n.includes("lost") || n.includes("stolen"))
-      return "bg-danger-100 text-danger-700";
-    return "bg-muted text-foreground";
+      return "bg-secondary text-secondary-foreground dot-red";
+    return "bg-secondary text-secondary-foreground dot-gray";
   };
 
   const breadcrumbOptions = [
@@ -186,12 +189,12 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
                 );
                 const color =
                   daysLeft <= 0
-                    ? "bg-gray-100 text-gray-700"
+                    ? "bg-secondary text-secondary-foreground dot-gray"
                     : daysLeft <= 7
-                      ? "bg-red-100 text-red-700"
+                      ? "bg-secondary text-secondary-foreground dot-red"
                       : daysLeft <= 30
-                        ? "bg-yellow-100 text-yellow-700"
-                        : "bg-green-100 text-green-700";
+                        ? "bg-secondary text-secondary-foreground dot-amber"
+                        : "bg-secondary text-secondary-foreground dot-green";
                 const label =
                   daysLeft <= 0
                     ? "Access Expired"
@@ -391,18 +394,18 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
                     </TableCell>
                     <TableCell>
                       {c.status === "returned" ? (
-                        <Badge className="bg-green-100 text-green-700 hover:bg-green-100">
+                        <Badge className="bg-secondary text-secondary-foreground dot-green">
                           Returned
                         </Badge>
                       ) : c.status === "overdue" ||
                         (c.status === "checked_out" &&
                           c.expectedReturn &&
                           new Date(c.expectedReturn) < new Date()) ? (
-                        <Badge className="bg-red-100 text-red-700 hover:bg-red-100">
+                        <Badge className="bg-secondary text-secondary-foreground dot-red">
                           Overdue
                         </Badge>
                       ) : c.status === "checked_out" ? (
-                        <Badge className="bg-blue-100 text-blue-700 hover:bg-blue-100">
+                        <Badge className="bg-secondary text-secondary-foreground dot-blue">
                           Checked Out
                         </Badge>
                       ) : (

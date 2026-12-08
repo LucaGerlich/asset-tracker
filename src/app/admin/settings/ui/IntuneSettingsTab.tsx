@@ -287,8 +287,8 @@ export default function IntuneSettingsTab() {
             <div
               className={`rounded-md p-3 text-sm ${
                 testResult.success
-                  ? "bg-green-50 text-green-800"
-                  : "bg-red-50 text-red-800"
+                  ? "bg-secondary text-secondary-foreground dot-green"
+                  : "bg-secondary text-secondary-foreground dot-red"
               }`}
             >
               {testResult.success ? (
@@ -425,10 +425,10 @@ export default function IntuneSettingsTab() {
                         <span
                           className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
                             log.status === "success"
-                              ? "bg-green-100 text-green-800"
+                              ? "bg-secondary text-secondary-foreground dot-green"
                               : log.status === "partial"
-                                ? "bg-yellow-100 text-yellow-800"
-                                : "bg-red-100 text-red-800"
+                                ? "bg-secondary text-secondary-foreground dot-amber"
+                                : "bg-secondary text-secondary-foreground dot-red"
                           }`}
                         >
                           {log.status}

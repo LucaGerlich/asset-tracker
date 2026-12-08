@@ -116,24 +116,19 @@ const ENTITY_OPTIONS = [
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 
 const ACTION_COLORS: Record<string, string> = {
-  CREATE: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200",
-  UPDATE: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200",
-  DELETE: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200",
-  LOGIN:
-    "bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200",
-  LOGOUT: "bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-200",
-  LOGIN_FAILED:
-    "bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200",
-  PASSWORD_CHANGE:
-    "bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200",
-  ASSIGN: "bg-cyan-100 text-cyan-800 dark:bg-cyan-900 dark:text-cyan-200",
-  UNASSIGN: "bg-pink-100 text-pink-800 dark:bg-pink-900 dark:text-pink-200",
-  REQUEST:
-    "bg-indigo-100 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-200",
-  APPROVE:
-    "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200",
-  REJECT: "bg-rose-100 text-rose-800 dark:bg-rose-900 dark:text-rose-200",
-  REVERT: "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200",
+  CREATE: "bg-secondary text-secondary-foreground dot-green",
+  UPDATE: "bg-secondary text-secondary-foreground dot-blue",
+  DELETE: "bg-secondary text-secondary-foreground dot-red",
+  LOGIN: "bg-secondary text-secondary-foreground dot-purple",
+  LOGOUT: "bg-secondary text-secondary-foreground dot-gray",
+  LOGIN_FAILED: "bg-secondary text-secondary-foreground dot-amber",
+  PASSWORD_CHANGE: "bg-secondary text-secondary-foreground dot-amber",
+  ASSIGN: "bg-secondary text-secondary-foreground dot-blue",
+  UNASSIGN: "bg-secondary text-secondary-foreground dot-red",
+  REQUEST: "bg-secondary text-secondary-foreground dot-blue",
+  APPROVE: "bg-secondary text-secondary-foreground dot-green",
+  REJECT: "bg-secondary text-secondary-foreground dot-red",
+  REVERT: "bg-secondary text-secondary-foreground dot-amber",
 };
 
 function formatDate(dateString: string): string {

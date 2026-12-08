@@ -446,15 +446,15 @@ export default function ApprovalsPageClient({
   const entityTypeBadgeClass = (entityType: string): string => {
     switch (entityType) {
       case "asset":
-        return "bg-blue-100 text-blue-800 hover:bg-blue-100";
+        return "bg-secondary text-secondary-foreground dot-blue";
       case "accessory":
-        return "bg-purple-100 text-purple-800 hover:bg-purple-100";
+        return "bg-secondary text-secondary-foreground dot-purple";
       case "consumable":
-        return "bg-orange-100 text-orange-800 hover:bg-orange-100";
+        return "bg-secondary text-secondary-foreground dot-amber";
       case "licence":
-        return "bg-teal-100 text-teal-800 hover:bg-teal-100";
+        return "bg-secondary text-secondary-foreground dot-teal";
       default:
-        return "bg-gray-100 text-gray-800 hover:bg-gray-100";
+        return "bg-secondary text-secondary-foreground dot-gray";
     }
   };
 
@@ -462,43 +462,43 @@ export default function ApprovalsPageClient({
     switch (status) {
       case "pending":
         return (
-          <Badge className="bg-yellow-100 text-yellow-800 hover:bg-yellow-100">
+          <Badge className="bg-secondary text-secondary-foreground dot-amber">
             Pending
           </Badge>
         );
       case "approved":
         return (
-          <Badge className="bg-green-100 text-green-800 hover:bg-green-100">
+          <Badge className="bg-secondary text-secondary-foreground dot-green">
             Approved
           </Badge>
         );
       case "rejected":
         return (
-          <Badge className="bg-red-100 text-red-800 hover:bg-red-100">
+          <Badge className="bg-secondary text-secondary-foreground dot-red">
             Rejected
           </Badge>
         );
       case "cancelled":
         return (
-          <Badge className="bg-gray-100 text-gray-800 hover:bg-gray-100">
+          <Badge className="bg-secondary text-secondary-foreground dot-gray">
             Cancelled
           </Badge>
         );
       case "return_pending":
         return (
-          <Badge className="bg-orange-100 text-orange-800 hover:bg-orange-100">
+          <Badge className="bg-secondary text-secondary-foreground dot-amber">
             Return Pending
           </Badge>
         );
       case "returned":
         return (
-          <Badge className="bg-blue-100 text-blue-800 hover:bg-blue-100">
+          <Badge className="bg-secondary text-secondary-foreground dot-blue">
             Returned
           </Badge>
         );
       case "overdue":
         return (
-          <Badge className="bg-red-100 text-red-800 hover:bg-red-100">
+          <Badge className="bg-secondary text-secondary-foreground dot-red">
             Overdue
           </Badge>
         );
