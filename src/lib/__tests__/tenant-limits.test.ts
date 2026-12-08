@@ -1,217 +1,303 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-
-vi.mock("@/lib/prisma", () => ({
-  default: {
-    organization: { findUnique: vi.fn() },
-    asset: { count: vi.fn() },
-    user: { count: vi.fn() },
-  },
-}));
-
-vi.mock("@/lib/organization-context", () => ({
-  getOrganizationContext: vi.fn(),
-}));
-
-import { checkAssetLimit, checkUserLimit } from "../tenant-limits";
-import prisma from "@/lib/prisma";
-import { getOrganizationContext } from "@/lib/organization-context";
 import { stubCloudMode } from "../../../tests/setup/cloud-mode";
 
+vi.mock("@/lib/prisma");
+vi.mock("@/lib/entitlements", () => ({
+  getEffectiveEntitlements: vi.fn(),
+}));
+
+import {
+  assertCapacity,
+  assertSeatForReactivation,
+  checkAssetLimit,
+  checkUserLimit,
+  remainingCapacity,
+  requireAssetCapacity,
+  requireUserCapacity,
+  withCapacity,
+} from "../tenant-limits";
+import prisma from "@/lib/prisma";
+import { getEffectiveEntitlements } from "@/lib/entitlements";
+import { ForbiddenError, LimitError } from "@/lib/errors";
+
 const mockPrisma = vi.mocked(prisma, true);
-const mockGetOrgContext = vi.mocked(getOrganizationContext);
+const mockEntitlements = vi.mocked(getEffectiveEntitlements);
+
+function limits(maxAssets: number | null, maxUsers: number | null) {
+  mockEntitlements.mockResolvedValue({ features: [], maxAssets, maxUsers });
+}
 
 beforeEach(() => {
   vi.clearAllMocks();
-  // Limits come from the stored columns only in cloud mode; the self-hosted
-  // policy is covered below.
-  stubCloudMode();
+  limits(null, null);
+  mockPrisma.asset.count.mockResolvedValue(0);
+  mockPrisma.user.count.mockResolvedValue(0);
 });
 
 afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-describe("outside cloud mode", () => {
-  beforeEach(() => {
-    vi.stubEnv("CONTROL_PLANE_SECRET", "");
+describe("without limits (self-hosted policy)", () => {
+  it("never limits and runs no count", async () => {
+    expect(await checkAssetLimit("org-1", 5000)).toEqual({
+      allowed: true,
+      current: 0,
+      max: null,
+    });
+    expect(await checkUserLimit("org-1", 5000)).toMatchObject({
+      allowed: true,
+    });
+    expect(mockPrisma.asset.count).not.toHaveBeenCalled();
+    expect(mockPrisma.user.count).not.toHaveBeenCalled();
   });
 
-  it("never limits assets and does not query", async () => {
-    mockGetOrgContext.mockResolvedValue({
-      organization: { id: "org-1" },
-    } as any);
+  it("lets an organization-less creation through", async () => {
+    await expect(requireAssetCapacity(null)).resolves.toBeUndefined();
+    await expect(requireUserCapacity(null)).resolves.toBeUndefined();
+  });
 
-    const result = await checkAssetLimit("org-1");
+  it("takes no lock and counts nothing for an unlimited resource", async () => {
+    await withCapacity("org-1", "assets", async () => "ok");
 
-    expect(result).toEqual({ allowed: true, current: 0, max: -1 });
-    expect(mockPrisma.organization.findUnique).not.toHaveBeenCalled();
+    expect(mockPrisma.$queryRaw).not.toHaveBeenCalled();
     expect(mockPrisma.asset.count).not.toHaveBeenCalled();
   });
 
-  it("never limits users and does not query", async () => {
-    const result = await checkUserLimit("org-1");
-
-    expect(result).toEqual({ allowed: true, current: 0, max: -1 });
-    expect(mockPrisma.organization.findUnique).not.toHaveBeenCalled();
-    expect(mockPrisma.user.count).not.toHaveBeenCalled();
+  it("reports unlimited headroom", async () => {
+    expect(await remainingCapacity("org-1", "assets")).toBeNull();
   });
 });
 
-describe("checkAssetLimit", () => {
-  it("allows when no organization context (no orgId)", async () => {
-    mockGetOrgContext.mockResolvedValue(null as any);
-    const result = await checkAssetLimit();
-    expect(result.allowed).toBe(true);
-    expect(result.max).toBe(-1);
+describe("with limits", () => {
+  beforeEach(() => {
+    stubCloudMode();
+    limits(100, 3);
   });
 
-  it("allows when org not found in database", async () => {
-    mockGetOrgContext.mockResolvedValue({
-      organization: { id: "org-1" },
-    } as any);
-    mockPrisma.organization.findUnique.mockResolvedValue(null);
-    const result = await checkAssetLimit();
-    expect(result.allowed).toBe(true);
-    expect(result.max).toBe(-1);
-  });
+  describe("checks", () => {
+    it("allows while there is room and reports the usage", async () => {
+      mockPrisma.asset.count.mockResolvedValue(50);
 
-  it("allows when org has unlimited assets (maxAssets = -1)", async () => {
-    mockGetOrgContext.mockResolvedValue({
-      organization: { id: "org-1" },
-    } as any);
-    mockPrisma.organization.findUnique.mockResolvedValue({
-      maxAssets: -1,
-    } as any);
-    const result = await checkAssetLimit();
-    expect(result.allowed).toBe(true);
-  });
+      expect(await checkAssetLimit("org-1")).toEqual({
+        allowed: true,
+        current: 50,
+        max: 100,
+      });
+      expect(mockPrisma.asset.count).toHaveBeenCalledWith({
+        where: { organizationId: "org-1" },
+      });
+    });
 
-  it("allows when asset count is under limit", async () => {
-    mockGetOrgContext.mockResolvedValue({
-      organization: { id: "org-1" },
-    } as any);
-    mockPrisma.organization.findUnique.mockResolvedValue({
-      maxAssets: 100,
-    } as any);
-    mockPrisma.asset.count.mockResolvedValue(50);
-    const result = await checkAssetLimit();
-    expect(result.allowed).toBe(true);
-    expect(result.current).toBe(50);
-    expect(result.max).toBe(100);
-  });
+    it("allows adding exactly up to the limit and blocks one more", async () => {
+      mockPrisma.asset.count.mockResolvedValue(95);
 
-  it("blocks when asset count is at limit", async () => {
-    mockGetOrgContext.mockResolvedValue({
-      organization: { id: "org-1" },
-    } as any);
-    mockPrisma.organization.findUnique.mockResolvedValue({
-      maxAssets: 100,
-    } as any);
-    mockPrisma.asset.count.mockResolvedValue(100);
-    const result = await checkAssetLimit();
-    expect(result.allowed).toBe(false);
-    expect(result.current).toBe(100);
-    expect(result.max).toBe(100);
-  });
+      expect((await checkAssetLimit("org-1", 5)).allowed).toBe(true);
+      expect((await checkAssetLimit("org-1", 6)).allowed).toBe(false);
+    });
 
-  it("blocks when asset count exceeds limit", async () => {
-    mockGetOrgContext.mockResolvedValue({
-      organization: { id: "org-1" },
-    } as any);
-    mockPrisma.organization.findUnique.mockResolvedValue({
-      maxAssets: 50,
-    } as any);
-    mockPrisma.asset.count.mockResolvedValue(55);
-    const result = await checkAssetLimit();
-    expect(result.allowed).toBe(false);
-  });
-});
+    it("blocks creation for an organization already over its limit", async () => {
+      mockPrisma.asset.count.mockResolvedValue(120);
 
-describe("checkUserLimit", () => {
-  it("allows when no organization context", async () => {
-    mockGetOrgContext.mockResolvedValue(null as any);
-    const result = await checkUserLimit();
-    expect(result.allowed).toBe(true);
-    expect(result.max).toBe(-1);
-  });
+      expect((await checkAssetLimit("org-1")).allowed).toBe(false);
+    });
 
-  it("allows when org has unlimited users", async () => {
-    mockGetOrgContext.mockResolvedValue({
-      organization: { id: "org-1" },
-    } as any);
-    mockPrisma.organization.findUnique.mockResolvedValue({
-      maxUsers: -1,
-    } as any);
-    const result = await checkUserLimit();
-    expect(result.allowed).toBe(true);
-  });
+    it("treats a zero limit as a real limit", async () => {
+      limits(0, 0);
 
-  it("allows when user count is under limit", async () => {
-    mockGetOrgContext.mockResolvedValue({
-      organization: { id: "org-1" },
-    } as any);
-    mockPrisma.organization.findUnique.mockResolvedValue({
-      maxUsers: 50,
-    } as any);
-    mockPrisma.user.count.mockResolvedValue(25);
-    const result = await checkUserLimit();
-    expect(result.allowed).toBe(true);
-    expect(result.current).toBe(25);
-    expect(result.max).toBe(50);
-  });
+      expect((await checkAssetLimit("org-1")).allowed).toBe(false);
+    });
 
-  it("blocks when user count is at limit", async () => {
-    mockGetOrgContext.mockResolvedValue({
-      organization: { id: "org-1" },
-    } as any);
-    mockPrisma.organization.findUnique.mockResolvedValue({
-      maxUsers: 10,
-    } as any);
-    mockPrisma.user.count.mockResolvedValue(10);
-    const result = await checkUserLimit();
-    expect(result.allowed).toBe(false);
-    expect(result.current).toBe(10);
-    expect(result.max).toBe(10);
-  });
-});
+    it("counts active users only", async () => {
+      mockPrisma.user.count.mockResolvedValue(3);
 
-describe("explicit organizationId", () => {
-  it("checkUserLimit uses the given org instead of the session's", async () => {
-    mockGetOrgContext.mockResolvedValue({
-      organization: { id: "session-org" },
-    } as any);
-    mockPrisma.organization.findUnique.mockResolvedValue({
-      maxUsers: 10,
-    } as any);
-    mockPrisma.user.count.mockResolvedValue(10);
+      expect((await checkUserLimit("org-1")).allowed).toBe(false);
+      expect(mockPrisma.user.count).toHaveBeenCalledWith({
+        where: { organizationId: "org-1", isActive: true },
+      });
+    });
 
-    const result = await checkUserLimit("invite-org");
-
-    expect(result.allowed).toBe(false);
-    expect(mockGetOrgContext).not.toHaveBeenCalled();
-    expect(mockPrisma.organization.findUnique).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: "invite-org" } }),
-    );
-    expect(mockPrisma.user.count).toHaveBeenCalledWith({
-      where: { organizationId: "invite-org", isActive: true },
+    it("denies an organization-less creation without querying", async () => {
+      expect(await checkAssetLimit(null)).toEqual({
+        allowed: false,
+        current: 0,
+        max: 0,
+      });
+      expect(mockEntitlements).not.toHaveBeenCalled();
     });
   });
 
-  it("checkAssetLimit uses the given org instead of the session's", async () => {
-    mockGetOrgContext.mockResolvedValue({
-      organization: { id: "session-org" },
-    } as any);
-    mockPrisma.organization.findUnique.mockResolvedValue({
-      maxAssets: 100,
-    } as any);
-    mockPrisma.asset.count.mockResolvedValue(3);
+  describe("require functions", () => {
+    it("throw a LimitError carrying the resource and the limit", async () => {
+      mockPrisma.asset.count.mockResolvedValue(100);
 
-    const result = await checkAssetLimit("other-org");
+      const denial = await requireAssetCapacity("org-1").catch(
+        (error: unknown) => error,
+      );
 
-    expect(result.allowed).toBe(true);
-    expect(mockGetOrgContext).not.toHaveBeenCalled();
-    expect(mockPrisma.asset.count).toHaveBeenCalledWith({
-      where: { organizationId: "other-org" },
+      expect(denial).toBeInstanceOf(LimitError);
+      expect(denial).toMatchObject({
+        code: "limit_reached",
+        resource: "assets",
+        max: 100,
+        statusCode: 403,
+      });
+      expect((denial as Error).message).not.toMatch(/plan|upgrade|price/i);
+    });
+
+    it("refuse an organization-less creation with organization_required", async () => {
+      const denial = await requireUserCapacity(null).catch(
+        (error: unknown) => error,
+      );
+
+      expect(denial).toBeInstanceOf(ForbiddenError);
+      expect(denial).not.toBeInstanceOf(LimitError);
+      expect(denial).toMatchObject({ code: "organization_required" });
+    });
+  });
+
+  describe("remainingCapacity", () => {
+    it("returns the free room and never goes below zero", async () => {
+      mockPrisma.asset.count.mockResolvedValue(40);
+      expect(await remainingCapacity("org-1", "assets")).toBe(60);
+
+      mockPrisma.asset.count.mockResolvedValue(150);
+      expect(await remainingCapacity("org-1", "assets")).toBe(0);
+    });
+  });
+
+  describe("withCapacity", () => {
+    it("locks the organization row, counts and writes inside one transaction", async () => {
+      mockPrisma.asset.count.mockResolvedValue(10);
+      const order: string[] = [];
+      mockPrisma.$queryRaw.mockImplementationOnce((async () => {
+        order.push("lock");
+        return [{}];
+      }) as never);
+      mockPrisma.asset.count.mockImplementationOnce((async () => {
+        order.push("count");
+        return 10;
+      }) as never);
+
+      const result = await withCapacity("org-1", "assets", async () => {
+        order.push("write");
+        return "created";
+      });
+
+      expect(result).toBe("created");
+      expect(order).toEqual(["lock", "count", "write"]);
+      expect(mockPrisma.$transaction).toHaveBeenCalledTimes(1);
+    });
+
+    it("writes nothing when the organization is at its limit", async () => {
+      mockPrisma.asset.count.mockResolvedValue(100);
+      const write = vi.fn();
+
+      await expect(
+        withCapacity("org-1", "assets", write),
+      ).rejects.toBeInstanceOf(LimitError);
+      expect(write).not.toHaveBeenCalled();
+    });
+
+    it("refuses an organization-less creation in cloud mode", async () => {
+      const write = vi.fn();
+
+      await expect(withCapacity(null, "users", write)).rejects.toMatchObject({
+        code: "organization_required",
+      });
+      expect(write).not.toHaveBeenCalled();
+    });
+
+    it("cannot exceed the limit under concurrent creations", async () => {
+      // Model the row lock: transactions on the organization run one after
+      // another, and every created row is visible to the next count.
+      let created = 98;
+      let queue: Promise<unknown> = Promise.resolve();
+      mockPrisma.$transaction.mockImplementation(((
+        fn: (tx: unknown) => Promise<unknown>,
+      ) => {
+        const run = queue.then(() => fn(prisma));
+        queue = run.catch(() => undefined);
+        return run;
+      }) as never);
+      mockPrisma.asset.count.mockImplementation((async () => {
+        await Promise.resolve();
+        return created;
+      }) as never);
+
+      const results = await Promise.allSettled(
+        Array.from({ length: 10 }, () =>
+          withCapacity("org-1", "assets", async () => {
+            await Promise.resolve();
+            created += 1;
+          }),
+        ),
+      );
+
+      expect(created).toBe(100);
+      expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(2);
+      for (const r of results.filter((r) => r.status === "rejected")) {
+        expect((r as PromiseRejectedResult).reason).toBeInstanceOf(LimitError);
+      }
+    });
+  });
+
+  describe("assertCapacity", () => {
+    it("takes the count on the transaction client", async () => {
+      mockPrisma.user.count.mockResolvedValue(2);
+
+      await expect(
+        assertCapacity(mockPrisma as never, "org-1", "users"),
+      ).resolves.toBeUndefined();
+      expect(mockPrisma.$queryRaw).toHaveBeenCalledTimes(1);
+    });
+
+    it("passes the number of records to add", async () => {
+      mockPrisma.user.count.mockResolvedValue(1);
+
+      await expect(
+        assertCapacity(mockPrisma as never, "org-1", "users", 2),
+      ).resolves.toBeUndefined();
+      await expect(
+        assertCapacity(mockPrisma as never, "org-1", "users", 3),
+      ).rejects.toBeInstanceOf(LimitError);
+    });
+  });
+
+  describe("assertSeatForReactivation", () => {
+    it("throws a LimitError for users at the limit, not counting the user itself", async () => {
+      mockPrisma.user.count.mockResolvedValue(3);
+
+      const error = await assertSeatForReactivation(
+        mockPrisma as never,
+        "org-1",
+        "user-1",
+      ).catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(LimitError);
+      expect(error).toMatchObject({ resource: "users", max: 3 });
+      expect(mockPrisma.user.count).toHaveBeenCalledWith({
+        where: {
+          organizationId: "org-1",
+          isActive: true,
+          userid: { not: "user-1" },
+        },
+      });
+    });
+
+    it("passes below the limit", async () => {
+      mockPrisma.user.count.mockResolvedValue(2);
+
+      await expect(
+        assertSeatForReactivation(mockPrisma as never, "org-1", "user-1"),
+      ).resolves.toBeUndefined();
+    });
+
+    it("does nothing for a user without an organization", async () => {
+      await expect(
+        assertSeatForReactivation(mockPrisma as never, null, "user-1"),
+      ).resolves.toBeUndefined();
+      expect(mockPrisma.user.count).not.toHaveBeenCalled();
     });
   });
 });

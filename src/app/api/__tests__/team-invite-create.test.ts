@@ -16,12 +16,14 @@ vi.mock("@/lib/email/service", () => ({
   sendEmail: vi.fn().mockResolvedValue({ success: true }),
 }));
 vi.mock("@/lib/tenant-limits", () => ({
-  checkUserLimit: vi.fn().mockResolvedValue({ allowed: true, max: -1 }),
+  requireUserCapacity: vi.fn().mockResolvedValue(undefined),
 }));
 
 import { GET, POST, PUT } from "@/app/api/team/invite/route";
 import prisma from "@/lib/prisma";
 import { createAuditLog } from "@/lib/audit-log";
+import { LimitError } from "@/lib/errors";
+import { requireUserCapacity } from "@/lib/tenant-limits";
 
 const mockPrisma = vi.mocked(prisma, true);
 
@@ -60,6 +62,7 @@ function invite(body: Record<string, unknown>) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(requireUserCapacity).mockResolvedValue(undefined);
   mockPrisma.teamInvitation.findFirst.mockResolvedValue(null);
   stubRoleTable();
   mockPrisma.teamInvitation.create.mockResolvedValue({
@@ -240,5 +243,32 @@ describe("token exposure", () => {
     );
 
     expect(body).not.toHaveProperty("token");
+  });
+});
+
+describe("POST /api/team/invite user limit", () => {
+  it("checks the seats of the inviter's organization", async () => {
+    await invite({ email: "new@example.com" });
+
+    expect(requireUserCapacity).toHaveBeenCalledWith(ADMIN_ORG);
+  });
+
+  it("answers 403 limit_reached and creates no invitation when the organization is full", async () => {
+    vi.mocked(requireUserCapacity).mockRejectedValue(
+      new LimitError("users", 3),
+    );
+
+    const { status, body } = await parseResponse<Record<string, unknown>>(
+      await invite({ email: "new@example.com" }),
+    );
+
+    expect(status).toBe(403);
+    expect(body).toMatchObject({
+      code: "limit_reached",
+      resource: "users",
+      max: 3,
+    });
+    expect(String(body.error)).not.toMatch(/plan|upgrade/i);
+    expect(mockPrisma.teamInvitation.create).not.toHaveBeenCalled();
   });
 });

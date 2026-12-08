@@ -12,6 +12,7 @@ import {
   getOrganizationContext,
   scopeToOrganization,
 } from "@/lib/organization-context";
+import { assertCapacity } from "@/lib/tenant-limits";
 import { logger } from "@/lib/logger";
 import { isTransactionConflict } from "@/lib/db-errors";
 import { z } from "zod";
@@ -170,6 +171,20 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
 
       // Auto-create assets for items with entityType === 'asset'
       const createdAssets = [];
+
+      // One asset is created per received unit of an asset line; the whole
+      // receipt must fit under the organization lock before any is written.
+      const assetUnits = validated.items.reduce((sum, receiveItem) => {
+        const requestItem = requestItems.find(
+          (ri) => ri.id === receiveItem.itemId,
+        );
+        return requestItem?.entityType === "asset"
+          ? sum + receiveItem.receivedQty
+          : sum;
+      }, 0);
+      if (assetUnits > 0) {
+        await assertCapacity(tx, orgId, "assets", assetUnits);
+      }
 
       for (const receiveItem of validated.items) {
         const requestItem = requestItems.find(

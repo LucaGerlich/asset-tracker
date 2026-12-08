@@ -1,73 +1,200 @@
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
-import { getOrganizationContext } from "@/lib/organization-context";
 import { isCloudMode } from "@/lib/deployment-mode";
-import { effectiveLimit } from "@/lib/effective-limit";
-import { LimitError } from "@/lib/errors";
+import { getEffectiveEntitlements } from "@/lib/entitlements";
+import type { Entitlements } from "@/lib/entitlements-shared";
+import { ForbiddenError, LimitError, type LimitResource } from "@/lib/errors";
 
 /**
- * The org to check: an explicit `organizationId` wins (callers acting for an
- * org other than the session's, e.g. accepting an invitation), otherwise the
- * org of the current session.
+ * Per-organization resource limits, read from the organization's effective
+ * entitlements (the self-hosted policy outside cloud mode).
+ *
+ * - `max: null` means unlimited; an unlimited resource runs no count query.
+ * - Every function takes the organization explicitly; there is no session
+ *   fallback.
+ * - Assets count in full; users count only while `isActive`.
+ * - Records fit while `current + adding <= max`. An organization over its
+ *   limit only loses creation; nothing is removed.
+ * - In cloud mode a creation without an organization is refused.
+ *
+ * Creators use `withCapacity` / `assertCapacity`: they lock the organization
+ * row, count and write inside one transaction, so concurrent creations queue
+ * up and cannot exceed the limit. The `check*` / `require*` functions are
+ * plain reads for fast refusals and for callers that answer in their own
+ * format.
  */
-async function resolveOrgId(
-  organizationId?: string,
-): Promise<string | undefined> {
-  if (organizationId) return organizationId;
-  const ctx = await getOrganizationContext();
-  return ctx?.organization?.id;
+
+export interface LimitResult {
+  allowed: boolean;
+  /** Current usage. 0 when the limit is unlimited: no count is run then. */
+  current: number;
+  max: number | null;
 }
 
-export async function checkAssetLimit(organizationId?: string): Promise<{
-  allowed: boolean;
-  current: number;
-  max: number;
-}> {
-  const unlimited = { allowed: true, current: 0, max: -1 };
-  // Outside cloud mode the policy decides; no organization lookup is needed.
-  if (!isCloudMode() && effectiveLimit("assets", null) === null) {
-    return unlimited;
-  }
-
-  const orgId = await resolveOrgId(organizationId);
-  if (!orgId) return unlimited;
-
-  const org = await prisma.organization.findUnique({
-    where: { id: orgId },
-    select: { maxAssets: true },
-  });
-  const max = org ? effectiveLimit("assets", org.maxAssets) : null;
-  if (max === null) return unlimited;
-
-  const count = await prisma.asset.count({ where: { organizationId: orgId } });
-  return { allowed: count < max, current: count, max };
+function limitFor(
+  entitlements: Entitlements,
+  resource: LimitResource,
+): number | null {
+  return resource === "assets" ? entitlements.maxAssets : entitlements.maxUsers;
 }
 
-export async function checkUserLimit(organizationId?: string): Promise<{
-  allowed: boolean;
-  current: number;
-  max: number;
-}> {
-  const unlimited = { allowed: true, current: 0, max: -1 };
-  if (!isCloudMode() && effectiveLimit("users", null) === null) {
-    return unlimited;
+type Counter = Pick<Prisma.TransactionClient, "asset" | "user">;
+
+function countUsage(
+  client: Counter,
+  orgId: string,
+  resource: LimitResource,
+  excludeUserId?: string,
+): Promise<number> {
+  return resource === "assets"
+    ? client.asset.count({ where: { organizationId: orgId } })
+    : client.user.count({
+        where: {
+          organizationId: orgId,
+          isActive: true,
+          ...(excludeUserId ? { userid: { not: excludeUserId } } : {}),
+        },
+      });
+}
+
+function organizationRequired(): ForbiddenError {
+  return new ForbiddenError(
+    "organization_required",
+    "An organization is required",
+  );
+}
+
+async function checkLimit(
+  orgId: string | null,
+  resource: LimitResource,
+  adding: number,
+): Promise<LimitResult> {
+  if (!orgId) {
+    // Cloud mode refuses an organization-less creation; elsewhere the
+    // self-hosted policy applies.
+    return isCloudMode()
+      ? { allowed: false, current: 0, max: 0 }
+      : { allowed: true, current: 0, max: null };
   }
 
-  const orgId = await resolveOrgId(organizationId);
-  if (!orgId) return unlimited;
+  const max = limitFor(await getEffectiveEntitlements(orgId), resource);
+  if (max === null) return { allowed: true, current: 0, max: null };
 
-  const org = await prisma.organization.findUnique({
-    where: { id: orgId },
-    select: { maxUsers: true },
-  });
-  const max = org ? effectiveLimit("users", org.maxUsers) : null;
-  if (max === null) return unlimited;
+  const current = await countUsage(prisma, orgId, resource);
+  return { allowed: current + adding <= max, current, max };
+}
 
-  // Deactivated users do not use a seat.
-  const count = await prisma.user.count({
-    where: { organizationId: orgId, isActive: true },
+/** Whether `adding` more assets fit into the organization's asset limit. */
+export function checkAssetLimit(
+  orgId: string | null,
+  adding = 1,
+): Promise<LimitResult> {
+  return checkLimit(orgId, "assets", adding);
+}
+
+/** Whether `adding` more active users fit into the organization's user limit. */
+export function checkUserLimit(
+  orgId: string | null,
+  adding = 1,
+): Promise<LimitResult> {
+  return checkLimit(orgId, "users", adding);
+}
+
+async function requireCapacity(
+  orgId: string | null,
+  resource: LimitResource,
+  adding: number,
+): Promise<void> {
+  if (!orgId && isCloudMode()) throw organizationRequired();
+  const result = await checkLimit(orgId, resource, adding);
+  if (!result.allowed) throw new LimitError(resource, result.max);
+}
+
+/**
+ * Unlocked read: throws `LimitError` when `adding` more assets do not fit. For
+ * fast refusals only; the write itself goes through `withCapacity`.
+ */
+export function requireAssetCapacity(
+  orgId: string | null,
+  adding = 1,
+): Promise<void> {
+  return requireCapacity(orgId, "assets", adding);
+}
+
+/** Like `requireAssetCapacity`, for active users. */
+export function requireUserCapacity(
+  orgId: string | null,
+  adding = 1,
+): Promise<void> {
+  return requireCapacity(orgId, "users", adding);
+}
+
+/**
+ * How many more records of this kind the organization can take: `null` when
+ * unlimited, `0` when full or over the limit.
+ */
+export async function remainingCapacity(
+  orgId: string,
+  resource: LimitResource,
+): Promise<number | null> {
+  const max = limitFor(await getEffectiveEntitlements(orgId), resource);
+  if (max === null) return null;
+
+  return Math.max(0, max - (await countUsage(prisma, orgId, resource)));
+}
+
+/**
+ * Takes a row lock (SELECT ... FOR UPDATE) on the organization for the rest of
+ * the transaction, so concurrent creators of the same organization queue up.
+ */
+export async function lockOrganization(
+  tx: Prisma.TransactionClient,
+  orgId: string,
+): Promise<void> {
+  await tx.$queryRaw(
+    Prisma.sql`SELECT 1 FROM "public"."organizations" WHERE "id" = ${orgId}::uuid FOR UPDATE`,
+  );
+}
+
+/**
+ * Inside a transaction: locks the organization, counts, and throws
+ * `LimitError` when `adding` more records do not fit. The caller writes in the
+ * same transaction. Unlimited resources take no lock and run no count.
+ */
+export async function assertCapacity(
+  tx: Prisma.TransactionClient,
+  orgId: string | null,
+  resource: LimitResource,
+  adding = 1,
+  excludeUserId?: string,
+): Promise<void> {
+  if (!orgId) {
+    if (isCloudMode()) throw organizationRequired();
+    return;
+  }
+
+  const max = limitFor(await getEffectiveEntitlements(orgId), resource);
+  if (max === null) return;
+
+  await lockOrganization(tx, orgId);
+  const current = await countUsage(tx, orgId, resource, excludeUserId);
+  if (current + adding > max) throw new LimitError(resource, max);
+}
+
+/**
+ * Runs `write` in a transaction after `assertCapacity`, so the count and the
+ * write are one unit under the organization lock.
+ */
+export function withCapacity<T>(
+  orgId: string | null,
+  resource: LimitResource,
+  write: (tx: Prisma.TransactionClient) => Promise<T>,
+  adding = 1,
+): Promise<T> {
+  return prisma.$transaction(async (tx) => {
+    await assertCapacity(tx, orgId, resource, adding);
+    return write(tx);
   });
-  return { allowed: count < max, current: count, max };
 }
 
 export class SeatConflictError extends Error {
@@ -88,23 +215,7 @@ export async function assertSeatForReactivation(
   userId: string,
 ): Promise<void> {
   if (!organizationId) return;
-  if (!isCloudMode() && effectiveLimit("users", null) === null) return;
-
-  const org = await tx.organization.findUnique({
-    where: { id: organizationId },
-    select: { maxUsers: true },
-  });
-  const max = org ? effectiveLimit("users", org.maxUsers) : null;
-  if (max === null) return;
-
-  const current = await tx.user.count({
-    where: {
-      organizationId,
-      isActive: true,
-      userid: { not: userId },
-    },
-  });
-  if (current >= max) throw new LimitError("users", max);
+  await assertCapacity(tx, organizationId, "users", 1, userId);
 }
 
 /**

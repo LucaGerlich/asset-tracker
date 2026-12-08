@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
   createMockRequest,
   parseResponse,
@@ -30,10 +30,8 @@ vi.mock("@/lib/organization-context", () => ({
   })),
 }));
 
-vi.mock("@/lib/tenant-limits", () => ({
-  checkAssetLimit: vi
-    .fn()
-    .mockResolvedValue({ allowed: true, current: 5, max: 100 }),
+vi.mock("@/lib/entitlements", () => ({
+  getEffectiveEntitlements: vi.fn(),
 }));
 
 vi.mock("@/lib/webhooks", () => ({
@@ -46,7 +44,8 @@ import { GET, POST, PUT } from "@/app/api/asset/route";
 import prisma from "@/lib/prisma";
 import { requirePermission } from "@/lib/api-auth";
 import { ForbiddenError, UnauthorizedError } from "@/lib/errors";
-import { checkAssetLimit } from "@/lib/tenant-limits";
+import { getEffectiveEntitlements } from "@/lib/entitlements";
+import { stubCloudMode } from "../../../../tests/setup/cloud-mode";
 
 const mockPrisma = vi.mocked(prisma, true);
 const mockRequirePermission = vi.mocked(requirePermission);
@@ -59,11 +58,15 @@ beforeEach(() => {
     isAdmin: true,
     organizationId: "org-uuid-001",
   } as any);
-  vi.mocked(checkAssetLimit).mockResolvedValue({
-    allowed: true,
-    current: 5,
-    max: 100,
+  vi.mocked(getEffectiveEntitlements).mockResolvedValue({
+    features: [],
+    maxAssets: 100,
+    maxUsers: null,
   });
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 describe("GET /api/asset", () => {
@@ -155,23 +158,53 @@ describe("POST /api/asset", () => {
     expect(mockPrisma.asset.create).toHaveBeenCalled();
   });
 
-  it("returns 403 when asset limit reached", async () => {
-    vi.mocked(checkAssetLimit).mockResolvedValue({
-      allowed: false,
-      current: 100,
+  it("answers 403 limit_reached and creates nothing at the asset limit", async () => {
+    stubCloudMode();
+    mockPrisma.asset.count.mockResolvedValue(100);
+
+    const res = await POST(
+      createMockRequest("/api/asset", {
+        method: "POST",
+        body: {
+          assetname: "Over Limit",
+          assettag: "OL-001",
+          serialnumber: "SN-OL-001",
+        },
+      }),
+    );
+    const { status, body } = await parseResponse<any>(res);
+
+    expect(status).toBe(403);
+    expect(body).toMatchObject({
+      code: "limit_reached",
+      resource: "assets",
       max: 100,
     });
+    expect(body.error).not.toMatch(/plan|upgrade/i);
+    expect(mockPrisma.asset.create).not.toHaveBeenCalled();
+  });
 
-    const req = createMockRequest("/api/asset", {
-      method: "POST",
-      body: {
-        assetname: "Over Limit",
-        assettag: "OL-001",
-        serialnumber: "SN-OL-001",
-      },
-    });
-    const res = await POST(req);
-    expect(res.status).toBe(403);
+  it("creates the asset while the organization has room", async () => {
+    stubCloudMode();
+    mockPrisma.asset.count.mockResolvedValue(99);
+    mockPrisma.asset.create.mockResolvedValue({
+      ...mockAsset,
+      assetid: "new-asset-uuid",
+    } as any);
+
+    const res = await POST(
+      createMockRequest("/api/asset", {
+        method: "POST",
+        body: {
+          assetname: "Last One",
+          assettag: "LO-001",
+          serialnumber: "SN-LO-001",
+        },
+      }),
+    );
+
+    expect(res.status).toBe(201);
+    expect(mockPrisma.$queryRaw).toHaveBeenCalled();
   });
 
   it("returns 401 when not authenticated", async () => {

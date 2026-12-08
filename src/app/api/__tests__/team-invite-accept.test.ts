@@ -24,20 +24,33 @@ vi.mock("@/lib/user-email-query", async (importOriginal) => ({
   findUserByEmailInsensitive: vi.fn(),
 }));
 vi.mock("@/lib/tenant-limits", () => ({
-  checkUserLimit: vi.fn().mockResolvedValue({ allowed: true, max: -1 }),
+  assertCapacity: vi.fn().mockResolvedValue(undefined),
+  withCapacity: vi.fn(
+    async (
+      orgId: string | null,
+      resource: string,
+      write: (tx: unknown) => Promise<unknown>,
+    ) => {
+      const { assertCapacity } = await import("@/lib/tenant-limits");
+      const { default: db } = await import("@/lib/prisma");
+      await assertCapacity(db as never, orgId, resource as never);
+      return write(db);
+    },
+  ),
 }));
 
 import { GET, POST } from "@/app/api/team/invite/[token]/route";
 import prisma from "@/lib/prisma";
 import { stubCloudMode } from "../../../../tests/setup/cloud-mode";
 import { auth } from "@/lib/auth";
-import { checkUserLimit } from "@/lib/tenant-limits";
+import { assertCapacity } from "@/lib/tenant-limits";
+import { LimitError } from "@/lib/errors";
 import { createAuditLog } from "@/lib/audit-log";
 import { findUserByEmailInsensitive } from "@/lib/user-email-query";
 
 const mockPrisma = vi.mocked(prisma, true);
 const mockGetSession = vi.mocked(auth.api.getSession);
-const mockCheckUserLimit = vi.mocked(checkUserLimit);
+const mockAssertCapacity = vi.mocked(assertCapacity);
 const mockFindUser = vi.mocked(findUserByEmailInsensitive);
 const mockAudit = vi.mocked(createAuditLog);
 
@@ -98,11 +111,7 @@ function existingUserIn(organizationId: string | null) {
 beforeEach(() => {
   stubCloudMode();
   vi.clearAllMocks();
-  mockCheckUserLimit.mockResolvedValue({
-    allowed: true,
-    current: 0,
-    max: -1,
-  });
+  mockAssertCapacity.mockResolvedValue(undefined);
   mockPrisma.teamInvitation.findUnique.mockResolvedValue(
     invitation({}) as never,
   );
@@ -359,25 +368,30 @@ describe("accepting as an existing user", () => {
     expect(mockPrisma.user.update).not.toHaveBeenCalled();
     expect(mockPrisma.userRole.deleteMany).not.toHaveBeenCalled();
     expect(mockPrisma.userRole.upsert).toHaveBeenCalledTimes(1);
-    expect(mockCheckUserLimit).not.toHaveBeenCalled();
+    expect(mockAssertCapacity).not.toHaveBeenCalled();
   });
 
   it("returns 403 and changes nothing when the invite's org is at its user limit", async () => {
     existingUserIn(null);
     signedInAs(INVITEE_EMAIL);
-    mockCheckUserLimit.mockResolvedValue({
-      allowed: false,
-      current: 5,
-      max: 5,
-    });
+    mockAssertCapacity.mockRejectedValue(new LimitError("users", 5));
 
-    const { status } = await parseResponse(await accept());
+    const { status, body } = await parseResponse<Record<string, unknown>>(
+      await accept(),
+    );
 
     expect(status).toBe(403);
-    expect(mockCheckUserLimit).toHaveBeenCalledWith(INVITE_ORG);
+    expect(body).toMatchObject({ code: "limit_reached", resource: "users" });
+    expect(String(body.error)).not.toMatch(/plan|upgrade/i);
+    expect(mockAssertCapacity).toHaveBeenCalledWith(
+      expect.anything(),
+      INVITE_ORG,
+      "users",
+    );
+    // The seat check runs inside the transaction, so the claim is rolled back
+    // with it and nothing else is written.
     expect(mockPrisma.user.update).not.toHaveBeenCalled();
     expect(mockPrisma.userRole.deleteMany).not.toHaveBeenCalled();
-    expect(mockPrisma.teamInvitation.updateMany).not.toHaveBeenCalled();
   });
 });
 
@@ -477,7 +491,11 @@ describe("accepting as a new user", () => {
     const { status } = await parseResponse(await accept(newUserBody));
 
     expect(status).toBe(200);
-    expect(mockCheckUserLimit).toHaveBeenCalledWith(INVITE_ORG);
+    expect(mockAssertCapacity).toHaveBeenCalledWith(
+      expect.anything(),
+      INVITE_ORG,
+      "users",
+    );
     expect(mockPrisma.user.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
         organizationId: INVITE_ORG,
@@ -488,17 +506,19 @@ describe("accepting as a new user", () => {
   });
 
   it("returns 403 and creates nothing when the invite's org is at its user limit", async () => {
-    mockCheckUserLimit.mockResolvedValue({
-      allowed: false,
-      current: 5,
-      max: 5,
-    });
+    mockAssertCapacity.mockRejectedValue(new LimitError("users", 5));
 
-    const { status } = await parseResponse(await accept(newUserBody));
+    const { status, body } = await parseResponse<Record<string, unknown>>(
+      await accept(newUserBody),
+    );
 
     expect(status).toBe(403);
-    expect(mockCheckUserLimit).toHaveBeenCalledWith(INVITE_ORG);
+    expect(body).toMatchObject({ code: "limit_reached", resource: "users" });
     expect(mockPrisma.user.create).not.toHaveBeenCalled();
-    expect(mockPrisma.teamInvitation.updateMany).not.toHaveBeenCalled();
+    // The claimed invitation is given back so it can be used again.
+    expect(mockPrisma.teamInvitation.updateMany).toHaveBeenLastCalledWith({
+      where: { id: expect.any(String), status: "accepted" },
+      data: { status: "pending", acceptedAt: null },
+    });
   });
 });

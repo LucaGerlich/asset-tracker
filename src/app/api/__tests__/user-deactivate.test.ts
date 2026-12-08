@@ -13,6 +13,9 @@ vi.mock("@/lib/cache", () => ({
   invalidateCacheByPrefix: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("@/lib/deployment-mode", () => ({ isCloudMode: () => true }));
+vi.mock("@/lib/entitlements", () => ({
+  getEffectiveEntitlements: vi.fn(),
+}));
 vi.mock("@/lib/audit-log", () => ({
   createAuditLog: vi.fn().mockResolvedValue(undefined),
   AUDIT_ACTIONS: { UPDATE: "UPDATE" },
@@ -33,6 +36,7 @@ import prisma from "@/lib/prisma";
 import { requireApiAuth, requireWritableOrg } from "@/lib/api-auth";
 import { Prisma } from "@prisma/client";
 import { createAuditLog } from "@/lib/audit-log";
+import { getEffectiveEntitlements } from "@/lib/entitlements";
 
 const mockPrisma = vi.mocked(prisma, true);
 
@@ -70,9 +74,11 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(requireApiAuth).mockResolvedValue(admin as never);
   vi.mocked(requireWritableOrg).mockResolvedValue(undefined);
-  mockPrisma.organization.findUnique.mockResolvedValue({
+  vi.mocked(getEffectiveEntitlements).mockResolvedValue({
+    features: [],
+    maxAssets: null,
     maxUsers: 3,
-  } as never);
+  });
   setTarget({});
   // Another active admin remains unless a test says otherwise.
   mockPrisma.user.count.mockResolvedValue(1);
@@ -206,7 +212,7 @@ describe("PUT /api/user with isActive", () => {
     const res = await put({ userid: TARGET_ID, isActive: true });
 
     expect(res.status).toBe(200);
-    expect(mockPrisma.organization.findUnique).not.toHaveBeenCalled();
+    expect(getEffectiveEntitlements).not.toHaveBeenCalled();
   });
 
   it("rejects isActive from a non-admin with 400", async () => {

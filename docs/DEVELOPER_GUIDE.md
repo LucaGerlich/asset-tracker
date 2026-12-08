@@ -534,7 +534,7 @@ routes return `organizationApiSelect` (`src/lib/organizations.ts`) only, never t
 | File                              | Purpose                                   |
 | --------------------------------- | ----------------------------------------- |
 | `src/lib/organization-context.ts` | Resolves org from session, scopes queries |
-| `src/lib/tenant-limits.ts`        | Enforces `maxAssets` / `maxUsers` per org |
+| `src/lib/tenant-limits.ts`        | Enforces entitlement limits per org       |
 
 ### Scoping Queries
 
@@ -576,16 +576,23 @@ Rules:
 
 ### Tenant Limits
 
-```typescript
-import { checkAssetLimit, checkUserLimit } from "@/lib/tenant-limits";
+Limits come from the organization's effective entitlements (the self-hosted
+policy when there is no control plane). `max: null` means unlimited.
 
-const limitCheck = await checkAssetLimit();
-if (!limitCheck.allowed) {
-  // Limit reached: limitCheck.current / limitCheck.max
-}
+```typescript
+import { withCapacity } from "@/lib/tenant-limits";
+
+// Locks the organization row, counts and writes in one transaction.
+const created = await withCapacity(orgId, "assets", (tx) =>
+  tx.asset.create({ data }),
+);
 ```
 
-A `max` value of `-1` means unlimited.
+Inside a transaction you already have, call `assertCapacity(tx, orgId,
+"users")` before the write. `requireAssetCapacity` / `requireUserCapacity` are
+unlocked reads for fast refusals. All of them throw `LimitError` (403,
+`limit_reached`), or `ForbiddenError("organization_required")` for an
+organization-less creation in cloud mode.
 
 ### Cascade Behavior
 
