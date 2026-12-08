@@ -1,47 +1,65 @@
-import * as React from "react"
-import { cva, type VariantProps } from "class-variance-authority"
+import * as React from "react";
+import { cva, type VariantProps } from "class-variance-authority";
 
-import { cn } from "@/lib/utils"
+import { cn } from "@/lib/utils";
 
+// Badges are neutral pills (docs/DESIGN.md §7). Status variants keep their
+// names but show state as a small signal dot, never as a coloured fill.
 const badgeVariants = cva(
-  "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2",
+  "inline-flex h-5 items-center gap-1.5 rounded-full px-2 text-xs font-medium whitespace-nowrap",
   {
     variants: {
       variant: {
-        default:
-          "border-transparent bg-primary text-primary-foreground hover:bg-primary/80",
-        secondary:
-          "border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/80",
-        destructive:
-          "border-transparent bg-destructive text-destructive-foreground hover:bg-destructive/80",
-        outline: "text-foreground",
-        success: "bg-success-bg text-success-foreground border-success-bg",
-        warning: "bg-warning-bg text-warning-foreground border-warning-bg",
-        info: "bg-info-bg text-info-foreground border-info-bg",
-        muted: "bg-muted text-muted-foreground border-transparent",
+        default: "bg-secondary text-secondary-foreground",
+        secondary: "bg-secondary text-secondary-foreground",
+        destructive: "bg-secondary text-secondary-foreground",
+        outline: "shadow-border text-foreground",
+        success: "bg-secondary text-secondary-foreground",
+        warning: "bg-secondary text-secondary-foreground",
+        info: "bg-secondary text-secondary-foreground",
+        muted: "bg-muted text-muted-foreground",
       },
     },
     defaultVariants: {
       variant: "default",
     },
-  }
-)
+  },
+);
+
+const dotColor: Partial<
+  Record<NonNullable<VariantProps<typeof badgeVariants>["variant"]>, string>
+> = {
+  success: "bg-signal-green",
+  warning: "bg-signal-amber",
+  info: "bg-signal-blue",
+  destructive: "bg-signal-red",
+};
 
 export interface BadgeProps
-  extends React.HTMLAttributes<HTMLDivElement>,
+  extends
+    React.HTMLAttributes<HTMLDivElement>,
     VariantProps<typeof badgeVariants> {}
 
 const Badge = React.forwardRef<HTMLDivElement, BadgeProps>(
-  ({ className, variant, ...props }, ref) => {
+  ({ className, variant, children, ...props }, ref) => {
+    const dot = variant ? dotColor[variant] : undefined;
     return (
       <div
         ref={ref}
         className={cn(badgeVariants({ variant }), className)}
         {...props}
-      />
-    )
-  }
-)
-Badge.displayName = "Badge"
+      >
+        {dot && (
+          <span
+            aria-hidden="true"
+            className={cn("size-1.5 shrink-0 rounded-full", dot)}
+          />
+        )}
+        {children}
+      </div>
+    );
+  },
+);
+Badge.displayName = "Badge";
 
-export { Badge, badgeVariants }
+export { Badge, badgeVariants };
