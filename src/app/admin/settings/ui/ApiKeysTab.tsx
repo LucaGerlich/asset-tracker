@@ -37,6 +37,7 @@ import {
   Copy,
   AlertTriangle,
 } from "lucide-react";
+import { featureUnavailableMessage } from "@/components/FeatureUnavailable";
 
 interface ApiKeyItem {
   id: string;
@@ -202,7 +203,12 @@ function ScopesSummary({ scopes }: { scopes: string[] }) {
   );
 }
 
-export default function ApiKeysTab() {
+interface ApiKeysTabProps {
+  /** False when the organization lacks api_keys: keys stay listed and revocable. */
+  canCreate: boolean;
+}
+
+export default function ApiKeysTab({ canCreate }: ApiKeysTabProps) {
   const [keys, setKeys] = useState<ApiKeyItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -366,18 +372,29 @@ export default function ApiKeysTab() {
             Create and manage API keys for programmatic access
           </p>
         </div>
-        <Button onClick={openCreateDialog}>
-          <Plus className="mr-2 h-4 w-4" />
-          Create API Key
-        </Button>
+        {canCreate && (
+          <Button onClick={openCreateDialog}>
+            <Plus className="mr-2 h-4 w-4" />
+            Create API Key
+          </Button>
+        )}
       </div>
+
+      {!canCreate && (
+        <p className="text-muted-foreground text-sm">
+          {featureUnavailableMessage("api_keys")} Existing keys stay listed and
+          can be revoked.
+        </p>
+      )}
 
       <Separator />
 
       {/* Keys table */}
       {keys.length === 0 ? (
         <div className="text-muted-foreground py-12 text-center text-sm">
-          No API keys found. Create your first API key to get started.
+          {canCreate
+            ? "No API keys found. Create your first API key to get started."
+            : "No API keys found."}
         </div>
       ) : (
         <div className="overflow-hidden rounded-lg border">

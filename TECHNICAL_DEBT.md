@@ -1,6 +1,6 @@
 # Technical Debt
 
-Last updated: 2026-12-08 (v0.19.2, control-plane interface)
+Last updated: 2026-12-08 (v0.19.3, gating and navigation)
 
 This document tracks issues found by whole-application audits. Items marked
 **FIXED** were resolved in the version noted; **DEFERRED** items are documented

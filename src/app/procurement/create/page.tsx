@@ -1,5 +1,6 @@
-import { requirePageAccess } from "@/lib/page-guards";
+import { pageFeatureState, requirePageAccess } from "@/lib/page-guards";
 import Breadcrumb from "@/components/Breadcrumb";
+import { FeatureUnavailable } from "@/components/FeatureUnavailable";
 import CreatePurchaseRequest from "./ui/CreatePurchaseRequest";
 
 export const metadata = {
@@ -8,7 +9,9 @@ export const metadata = {
 };
 
 export default async function CreatePurchaseRequestPage() {
-  await requirePageAccess({ permission: "procurement:create" });
+  const ctx = await requirePageAccess({ permission: "procurement:create" });
+  // Creating is what the feature grants; the lists and order views stay open.
+  const feature = pageFeatureState(ctx, "procurement");
 
   const breadcrumbOptions = [
     { label: "Home", href: "/" },
@@ -19,7 +22,14 @@ export default async function CreatePurchaseRequestPage() {
   return (
     <>
       <Breadcrumb options={breadcrumbOptions} />
-      <CreatePurchaseRequest />
+      {feature.available ? (
+        <CreatePurchaseRequest />
+      ) : (
+        <FeatureUnavailable
+          feature="procurement"
+          billingEnabled={feature.billingEnabled}
+        />
+      )}
     </>
   );
 }

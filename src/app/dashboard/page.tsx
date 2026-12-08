@@ -32,6 +32,7 @@ export default async function DashboardPage() {
     redirect("/login");
   }
   const isAdmin = ctx.isAdmin ?? false;
+  const features = ctx.entitlements.features;
 
   if (!isAdmin && ctx?.userId) {
     return (
@@ -46,7 +47,7 @@ export default async function DashboardPage() {
           Your assets, requests, and tickets at a glance
         </p>
         <div className="mt-6">
-          <DashboardGrid isAdmin={false} />
+          <DashboardGrid isAdmin={false} features={features} />
         </div>
       </main>
     );
@@ -217,6 +218,7 @@ export default async function DashboardPage() {
             accessories: accessoryCount,
             users: userCount,
           }}
+          features={features}
         />
       </div>
     </main>

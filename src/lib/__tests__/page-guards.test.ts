@@ -12,7 +12,9 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { getOrganizationContext } from "@/lib/organization-context";
-import { requirePageAccess } from "@/lib/page-guards";
+import { pageFeatureState, requirePageAccess } from "@/lib/page-guards";
+import { afterEach } from "vitest";
+import { stubCloudMode } from "../../../tests/setup/cloud-mode";
 
 const mockGetContext = vi.mocked(getOrganizationContext);
 
@@ -105,5 +107,47 @@ describe("requirePageAccess with an API key context", () => {
     await expect(
       requirePageAccess({ permission: "user:view" }),
     ).rejects.toThrow("NEXT_REDIRECT:/dashboard");
+  });
+});
+
+describe("pageFeatureState", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  const ctxWith = (features: string[], isAdmin = true) =>
+    ({
+      isAdmin,
+      entitlements: { features, maxAssets: null, maxUsers: null },
+    }) as unknown as Context;
+
+  it("is available when the organization has the feature", () => {
+    expect(
+      pageFeatureState(ctxWith(["tco_dashboard"]), "tco_dashboard").available,
+    ).toBe(true);
+  });
+
+  it("is unavailable when the feature is missing", () => {
+    expect(
+      pageFeatureState(ctxWith(["procurement"]), "tco_dashboard").available,
+    ).toBe(false);
+  });
+
+  it("offers the billing link only to admins of a deployment with billing", () => {
+    stubCloudMode();
+    vi.stubEnv("BILLING_URL", "https://billing.example.com");
+
+    expect(pageFeatureState(ctxWith([]), "procurement").billingEnabled).toBe(
+      true,
+    );
+    expect(
+      pageFeatureState(ctxWith([], false), "procurement").billingEnabled,
+    ).toBe(false);
+  });
+
+  it("offers no billing link without billing", () => {
+    expect(pageFeatureState(ctxWith([]), "procurement").billingEnabled).toBe(
+      false,
+    );
   });
 });

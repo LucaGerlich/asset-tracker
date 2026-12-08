@@ -60,6 +60,8 @@ export default async function RootLayout({ children }) {
   const permissions: string[] = orgContext
     ? Array.from(orgContext.permissions)
     : [];
+  // Navigation entries for gated features follow the organization's features.
+  const features = orgContext ? [...orgContext.entitlements.features] : [];
   // 0 when idle logout is off or nobody is signed in.
   const autoLogoutMinutes = orgContext?.organization?.autoLogoutMinutes ?? 0;
   const sessionStartedAt = orgContext?.sessionStartedAt ?? null;
@@ -86,6 +88,7 @@ export default async function RootLayout({ children }) {
               initialSidebarCollapsed={initialSidebarCollapsed}
               isDemo={isDemo}
               permissions={permissions}
+              features={features}
               autoLogoutMinutes={autoLogoutMinutes}
               sessionStartedAt={sessionStartedAt}
               initialPathname={pathname}

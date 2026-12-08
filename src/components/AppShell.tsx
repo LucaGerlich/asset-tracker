@@ -11,6 +11,7 @@ import OfflineSyncIndicator from "./OfflineSyncIndicator";
 import PageTransition from "./PageTransition";
 import { IdleLogout } from "./IdleLogout";
 import { isActivePath } from "@/lib/nav-config";
+import type { GatedFeature } from "@/lib/entitlements-shared";
 
 const PUBLIC_ROUTES = [
   "/login",
@@ -29,6 +30,8 @@ interface AppShellProps {
   initialSidebarCollapsed: boolean;
   isDemo: boolean;
   permissions: string[];
+  /** Features of the signed-in user's organization. */
+  features: GatedFeature[];
   /** Idle logout in minutes for the signed-in user's organization; 0 is off. */
   autoLogoutMinutes?: number;
   /** Start of the current session in ms; the idle timer never looks further back. */
@@ -41,6 +44,7 @@ export default function AppShell({
   initialSidebarCollapsed,
   isDemo,
   permissions,
+  features,
   autoLogoutMinutes = 0,
   sessionStartedAt = null,
   initialPathname,
@@ -70,6 +74,7 @@ export default function AppShell({
         <Sidebar
           initialCollapsed={initialSidebarCollapsed}
           permissions={permissions}
+          features={features}
         />
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
           <Navigation />
@@ -80,7 +85,7 @@ export default function AppShell({
           >
             <PageTransition>{children}</PageTransition>
           </main>
-          <MobileNav permissions={permissions} />
+          <MobileNav permissions={permissions} features={features} />
         </div>
       </div>
       <OnboardingWizard />

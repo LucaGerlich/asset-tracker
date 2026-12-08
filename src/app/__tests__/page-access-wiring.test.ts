@@ -87,6 +87,8 @@ const pages: Row[] = [
   permission("admin/audit-logs", "audit:view"),
   adminOnly("duplicates"),
   adminOnly("tco"),
+  adminOnly("admin/workflows"),
+  adminOnly("admin/settings"),
   loginOnly("scanner"),
   loginOnly("api-docs"),
 ];
@@ -121,5 +123,37 @@ describe("page permission wiring", () => {
       "utf8",
     );
     expect(source).not.toContain("generateMetadata");
+  });
+});
+
+// Pages that depend on an entitlement: the feature panel renders after the
+// guard, the pages that only read stored records stay without a feature check.
+const featurePages: Array<{ file: string; feature: string }> = [
+  { file: "src/app/tco/page.tsx", feature: "tco_dashboard" },
+  { file: "src/app/procurement/create/page.tsx", feature: "procurement" },
+];
+
+describe("page feature wiring", () => {
+  for (const { file, feature } of featurePages) {
+    it(`${file} renders the panel for a missing ${feature}`, () => {
+      const body = readPageBody(file);
+      expect(body).toContain(`pageFeatureState(ctx, "${feature}")`);
+      expect(body).toContain(`<FeatureUnavailable`);
+      expect(body.indexOf("requirePageAccess(")).toBeLessThan(
+        body.indexOf("pageFeatureState("),
+      );
+    });
+  }
+
+  it("keeps the procurement lists and order views readable without the feature", () => {
+    for (const file of [
+      "procurement",
+      "procurement/[id]",
+      "procurement/orders",
+      "procurement/orders/[id]",
+    ]) {
+      const body = readPageBody(`src/app/${file}/page.tsx`);
+      expect(body).not.toContain("FeatureUnavailable");
+    }
   });
 });

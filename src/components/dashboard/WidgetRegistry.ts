@@ -1,9 +1,13 @@
+import type { GatedFeature } from "@/lib/entitlements-shared";
+
 export interface WidgetDefinition {
   type: string;
   title: string;
   description: string;
   icon?: string;
   adminOnly?: boolean;
+  /** Entitlement the widget's data route requires. */
+  feature?: GatedFeature;
   defaultConfig?: Record<string, unknown>;
 }
 
@@ -82,6 +86,7 @@ export const WIDGET_DEFINITIONS: WidgetDefinition[] = [
     title: "Total Cost of Ownership",
     description: "Aggregate costs: purchase + maintenance + licences",
     adminOnly: true,
+    feature: "tco_dashboard",
   },
   {
     type: "duplicateDetection",
