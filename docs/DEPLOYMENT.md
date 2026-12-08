@@ -92,8 +92,9 @@ ENCRYPTION_KEY=<output from openssl rand -hex 32>
 # Cron security
 CRON_SECRET=<output from openssl rand -hex 16>
 
-# Self-hosted mode (skip SaaS landing page, go straight to login)
-SELF_HOSTED=true
+# Nothing to set for a self-hosted install: without CONTROL_PLANE_SECRET the
+# deployment follows the self-hosted policy for limits and features.
+# CONTROL_PLANE_SECRET switches on cloud mode (hosted service only).
 
 # Public sign-up (/register) is closed by default. Do NOT set this for a
 # single-organization install; it is only for multi-tenant SaaS deployments.
@@ -150,7 +151,7 @@ Caddy automatically provisions Let's Encrypt certificates. Make sure your DNS A 
 
 ### Step 6: Verify
 
-1. Open `https://assets.yourclient.com` — should show login page (SELF_HOSTED=true skips landing)
+1. Open `https://assets.yourclient.com` — should show the login page (the app has no landing page)
 2. Log in with the admin credentials you created
 3. Go to Admin Settings > Email to configure email if needed
 4. Go to Admin Settings > General to set company name, etc.
@@ -211,7 +212,6 @@ In Vercel Project Settings > Environment Variables, add:
 | `BETTER_AUTH_SECRET` | `<openssl rand -base64 32>`             | Production  |
 | `ENCRYPTION_KEY`     | `<openssl rand -hex 32>`                | Production  |
 | `CRON_SECRET`        | `<openssl rand -hex 16>`                | Production  |
-| `SELF_HOSTED`        | `true`                                  | Production  |
 
 Public sign-up is closed by default. Leave `ALLOW_PUBLIC_SIGNUP` unset unless you intend to let anyone create an organization at `/register` (SaaS).
 
@@ -340,15 +340,10 @@ Check Admin Settings > Email for env config status. Send a test email. Check log
 docker compose logs app | grep "email"
 ```
 
-## Domain split rollout
+## Marketing site and the app
 
-Optional: serve marketing at `https://<domain>` and the app at `https://app.<domain>`
-from the same deployment.
+The app serves no marketing pages: `/` sends signed-in users to the dashboard and everyone else to the sign-in page, and `robots.txt` disallows all crawling. Public pages (landing, pricing, terms, privacy) belong on a separate marketing site, for example at `https://<domain>` with the app at `https://app.<domain>`.
 
-1. Buy the domain; add the apex and `app.` to the Vercel project (same project).
-2. Set `BETTER_AUTH_URL=https://app.<domain>` and `NEXT_PUBLIC_MARKETING_URL=https://<domain>` in Vercel production. An invalid combination (same origin, `http`, a path, malformed URL) fails at startup. Setting it only at runtime (e.g. Docker) works: the proxy, robots and sitemap read it per request.
-3. Re-point everything machine-to-machine at the app host (clients may not follow redirects): OAuth/SSO redirect URIs at the identity providers (Microsoft, Google, OIDC/SAML customers), the SCIM base URL configured at IdPs, the Stripe webhook URL, outbound webhook/API-key integrations, and Intune/MDM callbacks.
-4. Redirect any old domain to the new one (Vercel domain redirect).
-5. Search Console: add the new property and submit `https://<domain>/sitemap.xml`.
-
-Session cookies stay on the app host; the marketing host never receives them.
+1. Set `BETTER_AUTH_URL=https://app.<domain>` for the app.
+2. Optionally set `NEXT_PUBLIC_MARKETING_URL=https://<domain>` (a bare origin, `https` in production). The sign-in and register pages then link to `/terms` and `/privacy` on that origin; without it they show no legal links.
+3. Re-point everything machine-to-machine at the app host: OAuth/SSO redirect URIs at the identity providers, the SCIM base URL configured at IdPs, the Stripe webhook URL, outbound webhook/API-key integrations, and Intune/MDM callbacks.

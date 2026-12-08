@@ -47,7 +47,7 @@ vi.mock("@/lib/scim", async (importOriginal) => ({
 }));
 
 vi.mock("@/lib/logger");
-vi.mock("@/lib/deployment-mode", () => ({ isSelfHosted: () => false }));
+vi.mock("@/lib/deployment-mode", () => ({ isCloudMode: () => true }));
 vi.mock("@/lib/org-suspension", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/org-suspension")>()),
   getOrgSuspensionStatus: vi.fn(),

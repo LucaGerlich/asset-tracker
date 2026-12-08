@@ -200,7 +200,10 @@ interface AdminSettingsPageProps {
   }>;
   isSuperAdmin?: boolean;
   orgPlan?: "starter" | "professional" | "enterprise";
-  isSelfHostedMode?: boolean;
+  /** Cloud mode: the hosted deployment (entitlements and billing exist). */
+  cloudMode: boolean;
+  /** Cloud mode with a billing path configured (isBillingEnabled). */
+  billingEnabled: boolean;
 }
 
 export default function AdminSettingsPage({
@@ -214,7 +217,8 @@ export default function AdminSettingsPage({
   statuses = [],
   isSuperAdmin = false,
   orgPlan = "starter",
-  isSelfHostedMode = false,
+  cloudMode,
+  billingEnabled,
 }: AdminSettingsPageProps) {
   const searchParams = useSearchParams();
   const [requestedTab, setRequestedTab] = useState<string | null>(
@@ -227,11 +231,11 @@ export default function AdminSettingsPage({
         .map((group) => ({
           ...group,
           items: group.items.filter((item) =>
-            isTabVisible(item.value, { isSuperAdmin, isSelfHostedMode }),
+            isTabVisible(item.value, { isSuperAdmin, billingEnabled }),
           ),
         }))
         .filter((group) => group.items.length > 0),
-    [isSuperAdmin, isSelfHostedMode],
+    [isSuperAdmin, billingEnabled],
   );
 
   // A tab the viewer may not see (hidden from the nav) never renders, even
@@ -352,7 +356,7 @@ export default function AdminSettingsPage({
             <PlanGate
               feature="api_keys"
               plan={orgPlan}
-              isSelfHosted={isSelfHostedMode}
+              isSelfHosted={!cloudMode}
             >
               <ApiKeysTab />
             </PlanGate>

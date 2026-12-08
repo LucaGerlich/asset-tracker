@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
   createMockRequest,
   parseResponse,
@@ -29,6 +29,7 @@ vi.mock("@/lib/tenant-limits", () => ({
 
 import { GET, POST } from "@/app/api/team/invite/[token]/route";
 import prisma from "@/lib/prisma";
+import { stubCloudMode } from "../../../../tests/setup/cloud-mode";
 import { auth } from "@/lib/auth";
 import { checkUserLimit } from "@/lib/tenant-limits";
 import { createAuditLog } from "@/lib/audit-log";
@@ -95,6 +96,7 @@ function existingUserIn(organizationId: string | null) {
 }
 
 beforeEach(() => {
+  stubCloudMode();
   vi.clearAllMocks();
   mockCheckUserLimit.mockResolvedValue({
     allowed: true,
@@ -107,6 +109,10 @@ beforeEach(() => {
   mockFindUser.mockResolvedValue(null);
   mockPrisma.teamInvitation.updateMany.mockResolvedValue({ count: 1 } as never);
   mockGetSession.mockResolvedValue(null);
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 describe("invitation status validation", () => {

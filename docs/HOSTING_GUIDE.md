@@ -53,12 +53,12 @@ Licence keys and their lookup hashes depend on `ENCRYPTION_KEY`. If the key is c
 
 ### Recommended
 
-| Variable              | Description                                                                                      | Example        |
-| --------------------- | ------------------------------------------------------------------------------------------------ | -------------- |
-| `CRON_SECRET`         | Protects cron endpoints. Generate: `openssl rand -hex 16`                                        | `b4e2...`      |
-| `SELF_HOSTED`         | Skip SaaS landing page, go straight to login                                                     | `true`         |
-| `ALLOW_PUBLIC_SIGNUP` | Open `/register` so anyone can create an organization (SaaS). Leave unset to keep sign-up closed | unset (closed) |
-| `NODE_ENV`            | Runtime environment                                                                              | `production`   |
+| Variable               | Description                                                                                                          | Example        |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------- | -------------- |
+| `CRON_SECRET`          | Protects cron endpoints. Generate: `openssl rand -hex 16`                                                            | `b4e2...`      |
+| `CONTROL_PLANE_SECRET` | Switches on cloud mode (hosted service only). Leave unset: limits and features then come from the self-hosted policy | unset          |
+| `ALLOW_PUBLIC_SIGNUP`  | Open `/register` so anyone can create an organization (SaaS). Leave unset to keep sign-up closed                     | unset (closed) |
+| `NODE_ENV`             | Runtime environment                                                                                                  | `production`   |
 
 ### Database (Docker Compose only)
 
@@ -188,8 +188,8 @@ BETTER_AUTH_SECRET=<openssl rand -base64 32>
 ENCRYPTION_KEY=<openssl rand -hex 32>
 CRON_SECRET=<openssl rand -hex 16>
 
-# Self-hosted mode
-SELF_HOSTED=true
+# No cloud mode: leave CONTROL_PLANE_SECRET unset. Limits and features
+# come from the self-hosted policy.
 ```
 
 ### Step 3 — Build and start
@@ -278,7 +278,6 @@ In Vercel Project Settings > Environment Variables, add for **Production**:
 | `BETTER_AUTH_SECRET` | `openssl rand -base64 32`      |
 | `ENCRYPTION_KEY`     | `openssl rand -hex 32`         |
 | `CRON_SECRET`        | `openssl rand -hex 16`         |
-| `SELF_HOSTED`        | `true`                         |
 
 ### Step 4 — Deploy
 
@@ -531,6 +530,8 @@ S3_SECRET_KEY=...
 
 Works with AWS S3, Cloudflare R2, MinIO, or any S3-compatible service.
 
+Per-organization storage endpoints set in Admin > Settings > Storage must be public https URLs. To use an internal endpoint such as `http://minio:9000`, set `ALLOW_PRIVATE_STORAGE_ENDPOINTS=true` (ignored in cloud mode).
+
 ---
 
 ## Email Configuration
@@ -649,7 +650,7 @@ pm2 restart assettracker
 
 - [ ] `NODE_ENV=production` is set
 - [ ] All secrets are unique, generated with `openssl rand`
-- [ ] `SELF_HOSTED=true` (skips public landing page)
+- [ ] `CONTROL_PLANE_SECRET` is unset (no cloud mode; the self-hosted policy applies)
 - [ ] `ALLOW_PUBLIC_SIGNUP` is unset (public sign-up at `/register` stays closed)
 - [ ] HTTPS is enforced via reverse proxy
 - [ ] Database is not exposed publicly (port 5432 bound to localhost or Docker internal network)

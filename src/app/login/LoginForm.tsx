@@ -22,6 +22,8 @@ import {
 } from "@/components/ui/card";
 import { Info, Shield, Eye, EyeOff } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
+import { LegalLinks } from "@/components/LegalLinks";
+import type { LegalLinks as LegalLinkTargets } from "@/lib/legal-links";
 
 interface TurnstileWidget {
   render: (container: HTMLElement, options: Record<string, unknown>) => string;
@@ -101,6 +103,7 @@ interface LoginPageProps {
   isDemo?: boolean;
   microsoftEnabled?: boolean;
   googleEnabled?: boolean;
+  legalLinks?: LegalLinkTargets | null;
 }
 
 interface SsoStatus {
@@ -113,6 +116,7 @@ export default function LoginPage({
   isDemo = false,
   microsoftEnabled = false,
   googleEnabled = false,
+  legalLinks = null,
 }: LoginPageProps) {
   const router = useRouter();
   const [formData, setFormData] = useState({
@@ -416,6 +420,9 @@ export default function LoginPage({
               </div>
             </>
           )}
+          <div className="mt-4">
+            <LegalLinks links={legalLinks} />
+          </div>
         </CardContent>
       </Card>
     </div>

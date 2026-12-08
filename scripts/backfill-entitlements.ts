@@ -8,8 +8,8 @@
  *   bun scripts/backfill-entitlements.ts --schema public --deployment-self-hosted false \
  *     --apply --confirm "host:5432/postgres/public"
  *
- * --deployment-self-hosted is the SELF_HOSTED value of the deployment that uses
- * this database (not of your shell); it decides the "currentAccess" column.
+ * --deployment-self-hosted is true when the deployment that uses this database
+ * runs without CONTROL_PLANE_SECRET (not your shell's environment); it decides the "currentAccess" column.
  * overLimit counts active users, as phase 1b will; 0.15.0 enforcement still
  * counts all users, and "usage" reports both.
  * The summary line counts "unset" rows (what --apply fills) and "invalid" rows

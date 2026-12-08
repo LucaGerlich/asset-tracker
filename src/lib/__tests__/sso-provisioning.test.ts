@@ -8,12 +8,12 @@ vi.mock("@/lib/prisma", () => ({
 }));
 
 vi.mock("@/lib/deployment-mode", () => ({
-  isSelfHosted: vi.fn(() => false),
+  isCloudMode: vi.fn(() => true),
 }));
 
 import { resolveSsoUserData } from "../sso-provisioning";
 import prisma from "@/lib/prisma";
-import { isSelfHosted } from "@/lib/deployment-mode";
+import { isCloudMode } from "@/lib/deployment-mode";
 
 const mockPrisma = vi.mocked(prisma, true);
 const ORG_ID = "11111111-1111-1111-1111-111111111111";
@@ -22,6 +22,7 @@ const ssoUser = { email: "jane@fitseveneleven.de", name: "Jane" };
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(isCloudMode).mockReturnValue(true);
   vi.stubEnv("SSO_DEFAULT_ORGANIZATION_ID", ORG_ID);
   vi.stubEnv("MICROSOFT_TENANT_ID", TENANT_ID);
   mockPrisma.organization.findUnique.mockResolvedValue({
@@ -81,15 +82,25 @@ describe("resolveSsoUserData", () => {
     expect(await resolveSsoUserData(ssoUser, "microsoft")).toBeNull();
   });
 
+  it("does not let a stored suspension lock out sign-up outside cloud mode", async () => {
+    vi.mocked(isCloudMode).mockReturnValue(false);
+    mockPrisma.organization.findUnique.mockResolvedValue({
+      isActive: false,
+      maxUsers: 10,
+    } as never);
+    expect(await resolveSsoUserData(ssoUser, "microsoft")).not.toBeNull();
+  });
+
   it("rejects when the org user quota is full", async () => {
     mockPrisma.user.count.mockResolvedValue(10 as never);
     expect(await resolveSsoUserData(ssoUser, "microsoft")).toBeNull();
   });
 
-  it("ignores the quota when self-hosted or unlimited", async () => {
+  it("ignores the quota outside cloud mode or when unlimited", async () => {
     mockPrisma.user.count.mockResolvedValue(10 as never);
-    vi.mocked(isSelfHosted).mockReturnValueOnce(true);
+    vi.mocked(isCloudMode).mockReturnValue(false);
     expect(await resolveSsoUserData(ssoUser, "microsoft")).not.toBeNull();
+    vi.mocked(isCloudMode).mockReturnValue(true);
     mockPrisma.organization.findUnique.mockResolvedValue({
       isActive: true,
       maxUsers: -1,

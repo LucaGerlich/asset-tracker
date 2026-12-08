@@ -1,6 +1,6 @@
 # Technical Debt
 
-Last updated: 2026-12-08 (v0.18.3, table search)
+Last updated: 2026-12-08 (v0.19.0, cloud mode, app without marketing pages)
 
 This document tracks issues found by whole-application audits. Items marked
 **FIXED** were resolved in the version noted; **DEFERRED** items are documented

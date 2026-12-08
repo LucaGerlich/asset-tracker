@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  SELF_HOSTED_HIDDEN_TABS,
+  BILLING_ONLY_TABS,
   SUPER_ADMIN_ONLY_TABS,
   isTabVisible,
   resolveActiveTab,
@@ -43,8 +43,8 @@ describe("SUPER_ADMIN_ONLY_TABS", () => {
 });
 
 describe("isTabVisible", () => {
-  const admin = { isSuperAdmin: false, isSelfHostedMode: false };
-  const superAdmin = { isSuperAdmin: true, isSelfHostedMode: false };
+  const admin = { isSuperAdmin: false, billingEnabled: false };
+  const superAdmin = { isSuperAdmin: true, billingEnabled: false };
 
   it.each(PLATFORM_TABS)("hides %s from a regular admin", (tab) => {
     expect(isTabVisible(tab, admin)).toBe(false);
@@ -58,13 +58,31 @@ describe("isTabVisible", () => {
     expect(isTabVisible(tab, admin)).toBe(true);
   });
 
-  it("hides billing in self-hosted mode, even from a super-admin", () => {
-    expect([...SELF_HOSTED_HIDDEN_TABS]).toEqual(["billing"]);
-    expect(
-      isTabVisible("billing", { isSuperAdmin: true, isSelfHostedMode: true }),
-    ).toBe(false);
-    expect(isTabVisible("billing", superAdmin)).toBe(true);
+  it("hides billing unless billing is enabled, even from a super-admin", () => {
+    expect([...BILLING_ONLY_TABS]).toEqual(["billing"]);
+    expect(isTabVisible("billing", superAdmin)).toBe(false);
+    expect(isTabVisible("billing", admin)).toBe(false);
   });
+
+  it("shows billing to every admin once billing is enabled", () => {
+    expect(
+      isTabVisible("billing", { isSuperAdmin: false, billingEnabled: true }),
+    ).toBe(true);
+    expect(
+      isTabVisible("billing", { isSuperAdmin: true, billingEnabled: true }),
+    ).toBe(true);
+  });
+
+  it.each([...ORG_TABS, ...PLATFORM_TABS])(
+    "does not tie %s to billing",
+    (tab) => {
+      const withBilling = { isSuperAdmin: true, billingEnabled: true };
+      const withoutBilling = { isSuperAdmin: true, billingEnabled: false };
+      expect(isTabVisible(tab, withBilling)).toBe(
+        isTabVisible(tab, withoutBilling),
+      );
+    },
+  );
 });
 
 describe("resolveActiveTab", () => {

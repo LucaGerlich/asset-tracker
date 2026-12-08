@@ -23,6 +23,11 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  // Trials belong to the legacy billing path; without it there is nothing to downgrade.
+  if (!isLegacyBillingActive()) {
+    return NextResponse.json({ downgraded: 0 });
+  }
+
   try {
     // Find orgs with expired trials that haven't subscribed
     const expiredTrialOrgs = await prisma.organization.findMany({
@@ -53,16 +58,11 @@ export async function GET() {
         trialEndsAt: null,
         maxAssets: PLANS.starter.maxAssets,
         maxUsers: PLANS.starter.maxUsers,
-        // Phase 1a dual-write: nothing reads it yet (SaaS boundary spec, section 7).
-        ...(isLegacyBillingActive()
-          ? {
-              entitlements: legacyPlanToEntitlements(
-                "starter",
-                PLANS.starter.maxAssets,
-                PLANS.starter.maxUsers,
-              ),
-            }
-          : {}),
+        entitlements: legacyPlanToEntitlements(
+          "starter",
+          PLANS.starter.maxAssets,
+          PLANS.starter.maxUsers,
+        ),
       },
     });
 

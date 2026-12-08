@@ -4,9 +4,10 @@ vi.mock("@/lib/prisma");
 vi.mock("@/lib/organization-context", () => ({
   getOrganizationContext: vi.fn().mockResolvedValue(null),
 }));
-vi.mock("@/lib/deployment-mode", () => ({ isSelfHosted: () => false }));
+vi.mock("@/lib/deployment-mode", () => ({ isCloudMode: () => true }));
 
-import { checkUserLimit } from "@/lib/tenant-limits";
+import { LimitError } from "@/lib/errors";
+import { assertSeatForReactivation, checkUserLimit } from "@/lib/tenant-limits";
 import prisma from "@/lib/prisma";
 
 const mockPrisma = vi.mocked(prisma, true);
@@ -34,5 +35,28 @@ describe("checkUserLimit", () => {
     mockPrisma.user.count.mockResolvedValue(3);
 
     expect((await checkUserLimit("org-1")).allowed).toBe(false);
+  });
+});
+
+describe("assertSeatForReactivation", () => {
+  it("throws a LimitError for users at the limit", async () => {
+    mockPrisma.user.count.mockResolvedValue(3);
+
+    const error = await assertSeatForReactivation(
+      mockPrisma as never,
+      "org-1",
+      "user-1",
+    ).catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(LimitError);
+    expect(error).toMatchObject({ resource: "users", max: 3 });
+  });
+
+  it("passes below the limit", async () => {
+    mockPrisma.user.count.mockResolvedValue(2);
+
+    await expect(
+      assertSeatForReactivation(mockPrisma as never, "org-1", "user-1"),
+    ).resolves.toBeUndefined();
   });
 });

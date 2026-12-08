@@ -26,6 +26,7 @@ vi.mock("@/lib/auth-utils", () => ({
 import { POST } from "@/app/api/auth/register/route";
 import prisma from "@/lib/prisma";
 import { checkRateLimit, createRateLimitResponse } from "@/lib/rate-limit";
+import { stubCloudMode } from "../../../../tests/setup/cloud-mode";
 
 const mockPrisma = vi.mocked(prisma, true);
 const mockCheckRateLimit = vi.mocked(checkRateLimit);
@@ -203,7 +204,7 @@ describe("POST /api/auth/register", () => {
     expect(res.status).toBe(429);
   });
 
-  describe("trial entitlements (phase 1a dual-write)", () => {
+  describe("trial rule per deployment mode", () => {
     beforeEach(() => {
       mockPrisma.user.findFirst.mockResolvedValue(null);
       mockPrisma.organization.create.mockResolvedValue({
@@ -228,14 +229,16 @@ describe("POST /api/auth/register", () => {
       return mockPrisma.organization.create.mock.calls[0][0].data;
     }
 
-    it("records the professional trial entitlements when legacy billing is active", async () => {
-      vi.stubEnv("SELF_HOSTED", "");
+    it("starts the professional trial and records its entitlements in cloud mode with legacy billing", async () => {
+      stubCloudMode();
       vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_x");
 
       const data = await register();
 
       expect(data).toMatchObject({
         plan: "professional",
+        maxAssets: 5000,
+        maxUsers: 25,
         entitlements: {
           features: [
             "api_keys",
@@ -249,20 +252,37 @@ describe("POST /api/auth/register", () => {
           maxUsers: 25,
         },
       });
+      expect(data.trialEndsAt).toBeInstanceOf(Date);
     });
 
-    it("writes no entitlements without legacy billing", async () => {
-      vi.stubEnv("SELF_HOSTED", "");
+    it("writes no trial fields in cloud mode without legacy billing", async () => {
+      stubCloudMode();
       vi.stubEnv("STRIPE_SECRET_KEY", "");
 
-      expect(await register()).not.toHaveProperty("entitlements");
+      expect(await register()).toEqual({
+        name: expect.any(String),
+        slug: expect.any(String),
+      });
     });
 
-    it("writes no entitlements when self-hosted", async () => {
+    it("derives unlimited columns from the self-hosted policy outside cloud mode", async () => {
+      vi.stubEnv("CONTROL_PLANE_SECRET", "");
+      vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_x");
+
+      expect(await register()).toEqual({
+        name: expect.any(String),
+        slug: expect.any(String),
+        maxAssets: -1,
+        maxUsers: -1,
+      });
+    });
+
+    it("ignores the deprecated SELF_HOSTED variable", async () => {
+      stubCloudMode();
       vi.stubEnv("SELF_HOSTED", "true");
       vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_x");
 
-      expect(await register()).not.toHaveProperty("entitlements");
+      expect(await register()).toMatchObject({ plan: "professional" });
     });
   });
 });

@@ -11,6 +11,7 @@ const mockPrisma = vi.mocked(prisma, true);
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_x");
   mockPrisma.organization.findMany.mockResolvedValue([
     { id: "org-1", name: "Acme", trialEndsAt: new Date(0) },
   ] as never);
@@ -23,8 +24,6 @@ afterEach(() => {
 
 describe("GET /api/cron/check-trials", () => {
   it("records starter entitlements when legacy billing is active", async () => {
-    vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_x");
-
     await GET();
 
     expect(mockPrisma.organization.updateMany.mock.calls[0][0]?.data).toEqual({
@@ -47,13 +46,14 @@ describe("GET /api/cron/check-trials", () => {
     });
   });
 
-  it("writes no entitlements without legacy billing", async () => {
+  it("does nothing, and queries nothing, without legacy billing", async () => {
     vi.stubEnv("STRIPE_SECRET_KEY", "");
 
-    await GET();
+    const response = await GET();
 
-    expect(
-      mockPrisma.organization.updateMany.mock.calls[0][0]?.data,
-    ).not.toHaveProperty("entitlements");
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ downgraded: 0 });
+    expect(mockPrisma.organization.findMany).not.toHaveBeenCalled();
+    expect(mockPrisma.organization.updateMany).not.toHaveBeenCalled();
   });
 });

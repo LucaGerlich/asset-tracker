@@ -13,8 +13,14 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { LegalLinks } from "@/components/LegalLinks";
+import type { LegalLinks as LegalLinkTargets } from "@/lib/legal-links";
 
-export default function RegisterForm() {
+export default function RegisterForm({
+  legalLinks = null,
+}: {
+  legalLinks?: LegalLinkTargets | null;
+}) {
   const router = useRouter();
   const [formData, setFormData] = useState({
     firstname: "",
@@ -197,17 +203,10 @@ export default function RegisterForm() {
             <Button type="submit" className="w-full" disabled={isLoading}>
               {isLoading ? "Creating account..." : "Create Account"}
             </Button>
-            <p className="text-muted-foreground text-center text-xs">
-              By registering, you agree to our{" "}
-              <Link href="/terms" className="text-primary hover:underline">
-                Terms
-              </Link>{" "}
-              and{" "}
-              <Link href="/privacy" className="text-primary hover:underline">
-                Privacy Policy
-              </Link>
-              .
-            </p>
+            <LegalLinks
+              links={legalLinks}
+              lead="By registering, you agree to our"
+            />
             <p className="text-muted-foreground text-center text-sm">
               Already have an account?{" "}
               <Link href="/login" className="text-primary hover:underline">

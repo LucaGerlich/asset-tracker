@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
   createMockRequest,
   parseResponse,
@@ -30,6 +30,7 @@ vi.mock("dns/promises", () => ({ default: { lookup } }));
 import { PUT as saveStorage } from "@/app/api/admin/settings/storage/route";
 import { POST as testStorage } from "@/app/api/admin/settings/storage/test/route";
 import prisma from "@/lib/prisma";
+import { stubCloudMode } from "../../../../tests/setup/cloud-mode";
 
 const mockPrisma = vi.mocked(prisma, true);
 
@@ -65,9 +66,14 @@ const BAD_ENDPOINTS = [
 ];
 
 beforeEach(() => {
+  stubCloudMode();
   vi.clearAllMocks();
   lookup.mockResolvedValue([{ address: "93.184.216.34", family: 4 }]);
   mockPrisma.organizationStorageConfig.findUnique.mockResolvedValue(null);
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 describe("PUT /api/admin/settings/storage endpoint validation", () => {
@@ -114,5 +120,38 @@ describe("POST /api/admin/settings/storage/test endpoint validation", () => {
     const { body } = await parseResponse(await test("https://s3.example.test"));
 
     expect(body).toEqual({ success: true });
+  });
+});
+
+describe("private storage endpoints outside cloud mode", () => {
+  beforeEach(() => {
+    vi.unstubAllEnvs();
+    vi.stubEnv("CONTROL_PLANE_SECRET", "");
+  });
+
+  it.each(BAD_ENDPOINTS)(
+    "still rejects %s without the opt-in",
+    async (endpoint) => {
+      const { status } = await parseResponse(await put(endpoint));
+
+      expect(status).toBe(400);
+    },
+  );
+
+  it("accepts an internal endpoint with ALLOW_PRIVATE_STORAGE_ENDPOINTS=true", async () => {
+    vi.stubEnv("ALLOW_PRIVATE_STORAGE_ENDPOINTS", "true");
+
+    const { status } = await parseResponse(await put("http://minio:9000"));
+
+    expect(status).toBe(200);
+  });
+
+  it("ignores the opt-in in cloud mode", async () => {
+    stubCloudMode();
+    vi.stubEnv("ALLOW_PRIVATE_STORAGE_ENDPOINTS", "true");
+
+    const { status } = await parseResponse(await put("http://minio:9000"));
+
+    expect(status).toBe(400);
   });
 });

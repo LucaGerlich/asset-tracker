@@ -18,10 +18,10 @@ export default defineConfig({
   },
   projects: [
     {
-      // Public marketing pages: anonymous, no auth setup, so it never needs a
-      // seeded database. Run with `npx playwright test --project=marketing`.
-      name: "marketing",
-      testMatch: /(marketing|accessibility|domain-split)\.spec\.ts/,
+      // Public pages (sign-in): anonymous, no auth setup, so it never needs a
+      // seeded database. Run with `npx playwright test --project=public`.
+      name: "public",
+      testMatch: /accessibility\.spec\.ts/,
       use: { ...devices["Desktop Chrome"] },
     },
     {

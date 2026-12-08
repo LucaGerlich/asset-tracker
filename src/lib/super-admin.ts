@@ -1,3 +1,5 @@
+import { parseSuperAdminEmails } from "./control-plane/config";
+import { isCloudMode } from "./deployment-mode";
 import prisma from "./prisma";
 import { countUsersByEmail } from "./user-email-query";
 
@@ -11,10 +13,7 @@ import { countUsersByEmail } from "./user-email-query";
 
 /** Parse SUPER_ADMIN_EMAILS: trimmed, lower-cased, empty entries dropped. */
 export function getSuperAdminEmails(): string[] {
-  return (process.env.SUPER_ADMIN_EMAILS ?? "")
-    .split(",")
-    .map((entry) => entry.trim().toLowerCase())
-    .filter((entry) => entry.length > 0);
+  return parseSuperAdminEmails(process.env.SUPER_ADMIN_EMAILS);
 }
 
 /**
@@ -25,10 +24,14 @@ export function getSuperAdminEmails(): string[] {
  *   duplicate ("Root@x.io" next to "root@x.io") must never inherit the rights
  *   of the listed address. Holders are counted with an exact lower()
  *   comparison, so "_" and "%" in an address are never wildcards.
- * - SUPER_ADMIN_EMAILS unset: only while the platform has at most one
- *   organization (a self-hosted single-tenant install). Creating a second
- *   organization closes this, so admins of a tenant never become platform
- *   admins by default.
+ * - SUPER_ADMIN_EMAILS unset, cloud mode: nobody. A hosted platform has many
+ *   tenants, so no admin may become a platform admin by default, not even
+ *   while there is a single organization. Startup validation requires the
+ *   variable in cloud mode; this is the second line of defence.
+ * - SUPER_ADMIN_EMAILS unset, self-hosted: only while the platform has at
+ *   most one organization (a self-hosted single-tenant install). Creating a
+ *   second organization closes this, so admins of a tenant never become
+ *   platform admins by default.
  *
  * The caller must pass the email stored in the database, not one taken from
  * the session or from request input. An untrimmed stored value never equals a
@@ -41,6 +44,7 @@ export async function isSuperAdmin(user: {
   const listed = getSuperAdminEmails();
 
   if (listed.length === 0) {
+    if (isCloudMode()) return false;
     return (await prisma.organization.count()) <= 1;
   }
 

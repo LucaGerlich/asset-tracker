@@ -36,15 +36,35 @@ function receiveEvent(type: string, object: Record<string, unknown>) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  process.env.STRIPE_WEBHOOK_SECRET = "whsec_test";
+  vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_x");
+  vi.stubEnv("STRIPE_WEBHOOK_SECRET", "whsec_test");
   mockGetStripe.mockReturnValue({ webhooks: { constructEvent } } as never);
 });
 
 afterEach(() => {
-  delete process.env.STRIPE_WEBHOOK_SECRET;
+  vi.unstubAllEnvs();
 });
 
 describe("POST /api/billing/webhook", () => {
+  it("answers 404 and does nothing while legacy billing is inactive", async () => {
+    vi.stubEnv("STRIPE_SECRET_KEY", "");
+
+    const response = await POST(
+      new NextRequest("http://localhost:3000/api/billing/webhook", {
+        method: "POST",
+        headers: { "stripe-signature": "sig" },
+        body: "{}",
+      }),
+    );
+
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ error: "Not found" });
+    expect(mockGetStripe).not.toHaveBeenCalled();
+    expect(constructEvent).not.toHaveBeenCalled();
+    expect(mockPrisma.organization.update).not.toHaveBeenCalled();
+    expect(mockPrisma.organization.updateMany).not.toHaveBeenCalled();
+  });
+
   it("rejects a request without a signature", async () => {
     const response = await POST(
       new NextRequest("http://localhost:3000/api/billing/webhook", {
