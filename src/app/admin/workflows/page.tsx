@@ -1,7 +1,6 @@
-import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
+import { requirePageAccess } from "@/lib/page-guards";
 import Breadcrumb from "@/components/Breadcrumb";
+import { allowsFeature } from "@/lib/entitlements-shared";
 import WorkflowsPageClient from "./ui/WorkflowsPageClient";
 
 export const metadata = {
@@ -10,15 +9,9 @@ export const metadata = {
 };
 
 export default async function WorkflowsPage() {
-  const session = await auth.api.getSession({ headers: await headers() });
-
-  if (!session?.user) {
-    redirect("/login");
-  }
-
-  if (!session.user.isadmin) {
-    redirect("/dashboard");
-  }
+  const ctx = await requirePageAccess({});
+  // Without the feature the rules stay listed, deactivatable and deletable.
+  const canEdit = allowsFeature(ctx.entitlements, "workflow_automation");
 
   return (
     <div className="container mx-auto px-4 py-8">
@@ -30,7 +23,7 @@ export default async function WorkflowsPage() {
         ]}
       />
       <div className="mt-6">
-        <WorkflowsPageClient />
+        <WorkflowsPageClient canEdit={canEdit} />
       </div>
     </div>
   );

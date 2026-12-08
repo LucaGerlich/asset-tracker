@@ -1,5 +1,6 @@
-import { requirePageAccess } from "@/lib/page-guards";
+import { pageFeatureState, requirePageAccess } from "@/lib/page-guards";
 import Breadcrumb from "@/components/Breadcrumb";
+import { FeatureUnavailable } from "@/components/FeatureUnavailable";
 import TCODashboard from "./ui/TCODashboard";
 
 export const metadata = {
@@ -8,7 +9,8 @@ export const metadata = {
 };
 
 export default async function Page() {
-  await requirePageAccess({});
+  const ctx = await requirePageAccess({});
+  const feature = pageFeatureState(ctx, "tco_dashboard");
 
   return (
     <>
@@ -18,7 +20,14 @@ export default async function Page() {
           { label: "TCO Analysis", href: "/tco" },
         ]}
       />
-      <TCODashboard />
+      {feature.available ? (
+        <TCODashboard />
+      ) : (
+        <FeatureUnavailable
+          feature="tco_dashboard"
+          billingEnabled={feature.billingEnabled}
+        />
+      )}
     </>
   );
 }

@@ -57,7 +57,8 @@ import RateLimitTab from "./RateLimitTab";
 import StatusWorkflowTab from "./StatusWorkflowTab";
 import ApiKeysTab from "./ApiKeysTab";
 import AssetTemplatesTab from "./AssetTemplatesTab";
-import { PlanGate } from "@/components/PlanGate";
+import { ManageBillingCard } from "@/components/ManageBillingCard";
+import type { GatedFeature } from "@/lib/entitlements-shared";
 import BillingTab from "./BillingTab";
 import StorageSettingsTab from "./StorageSettingsTab";
 import SessionSettingsTab from "./SessionSettingsTab";
@@ -199,11 +200,14 @@ interface AdminSettingsPageProps {
     statustypename: string;
   }>;
   isSuperAdmin?: boolean;
-  orgPlan?: "starter" | "professional" | "enterprise";
+  /** Features of the viewer's organization. */
+  features: readonly GatedFeature[];
   /** Cloud mode: the hosted deployment (entitlements and billing exist). */
   cloudMode: boolean;
   /** Cloud mode with a billing path configured (isBillingEnabled). */
   billingEnabled: boolean;
+  /** The in-app Stripe billing tab still runs (legacy billing). */
+  legacyBilling: boolean;
 }
 
 export default function AdminSettingsPage({
@@ -216,9 +220,10 @@ export default function AdminSettingsPage({
   envEmailConfig,
   statuses = [],
   isSuperAdmin = false,
-  orgPlan = "starter",
+  features,
   cloudMode,
   billingEnabled,
+  legacyBilling,
 }: AdminSettingsPageProps) {
   const searchParams = useSearchParams();
   const [requestedTab, setRequestedTab] = useState<string | null>(
@@ -324,7 +329,8 @@ export default function AdminSettingsPage({
               cloudMode={cloudMode}
             />
           )}
-          {activeTab === "billing" && <BillingTab />}
+          {activeTab === "billing" &&
+            (legacyBilling ? <BillingTab /> : <ManageBillingCard />)}
           {activeTab === "email" && (
             <EmailSettingsTab
               settings={settings.email || []}
@@ -341,7 +347,11 @@ export default function AdminSettingsPage({
           {activeTab === "depreciation" && (
             <DepreciationSettingsTab settings={depreciationSettings} />
           )}
-          {activeTab === "custom-fields" && <CustomFieldsAdminTab />}
+          {activeTab === "custom-fields" && (
+            <CustomFieldsAdminTab
+              canEdit={features.includes("custom_fields")}
+            />
+          )}
           {activeTab === "organizations" && <OrganizationsTab />}
           {activeTab === "departments" && <DepartmentsTab />}
           {activeTab === "roles" && <RolesTab />}
@@ -356,13 +366,7 @@ export default function AdminSettingsPage({
             <StatusWorkflowTab statuses={statuses} />
           )}
           {activeTab === "api-keys" && (
-            <PlanGate
-              feature="api_keys"
-              plan={orgPlan}
-              isSelfHosted={!cloudMode}
-            >
-              <ApiKeysTab />
-            </PlanGate>
+            <ApiKeysTab canCreate={features.includes("api_keys")} />
           )}
           {activeTab === "asset-templates" && <AssetTemplatesTab />}
           {activeTab === "storage" && <StorageSettingsTab />}

@@ -34,6 +34,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Plus, Edit, Trash2, Loader2, Zap } from "lucide-react";
+import { featureUnavailableMessage } from "@/components/FeatureUnavailable";
 
 interface AutomationRule {
   id: string;
@@ -124,7 +125,14 @@ function parseActions(raw: string): ActionConfig[] {
   }
 }
 
-export default function WorkflowsPageClient() {
+interface WorkflowsPageClientProps {
+  /** False when the organization lacks workflow_automation: rules stay listed, deactivatable and deletable. */
+  canEdit: boolean;
+}
+
+export default function WorkflowsPageClient({
+  canEdit,
+}: WorkflowsPageClientProps) {
   const [rules, setRules] = useState<AutomationRule[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -540,11 +548,19 @@ export default function WorkflowsPageClient() {
           <p className="text-muted-foreground mt-1 text-sm">
             Configure automated workflows triggered by asset events
           </p>
+          {!canEdit && (
+            <p className="text-muted-foreground mt-1 text-sm">
+              {featureUnavailableMessage("workflow_automation")} Existing rules
+              stay listed and can be deactivated or deleted.
+            </p>
+          )}
         </div>
-        <Button onClick={openCreateDialog}>
-          <Plus className="mr-2 h-4 w-4" />
-          Create Rule
-        </Button>
+        {canEdit && (
+          <Button onClick={openCreateDialog}>
+            <Plus className="mr-2 h-4 w-4" />
+            Create Rule
+          </Button>
+        )}
       </div>
 
       <Separator />
@@ -552,7 +568,9 @@ export default function WorkflowsPageClient() {
       {/* Rules table */}
       {rules.length === 0 ? (
         <div className="text-muted-foreground py-12 text-center text-sm">
-          No automation rules found. Create your first rule to get started.
+          {canEdit
+            ? "No automation rules found. Create your first rule to get started."
+            : "No automation rules found."}
         </div>
       ) : (
         <div className="overflow-hidden rounded-lg border">
@@ -597,7 +615,9 @@ export default function WorkflowsPageClient() {
                     <Switch
                       checked={rule.isActive}
                       onCheckedChange={() => handleToggleActive(rule)}
-                      disabled={togglingId === rule.id}
+                      disabled={
+                        togglingId === rule.id || (!canEdit && !rule.isActive)
+                      }
                     />
                   </TableCell>
                   <TableCell className="text-muted-foreground hidden md:table-cell">
@@ -610,14 +630,16 @@ export default function WorkflowsPageClient() {
                   </TableCell>
                   <TableCell className="text-right">
                     <div className="flex items-center justify-end gap-1">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => openEditDialog(rule)}
-                        title="Edit rule"
-                      >
-                        <Edit className="h-4 w-4" />
-                      </Button>
+                      {canEdit && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => openEditDialog(rule)}
+                          title="Edit rule"
+                        >
+                          <Edit className="h-4 w-4" />
+                        </Button>
+                      )}
                       <Button
                         variant="ghost"
                         size="sm"

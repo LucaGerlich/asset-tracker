@@ -1,5 +1,7 @@
 import { redirect } from "next/navigation";
 import type { Permission } from "@/lib/rbac";
+import { isBillingEnabled } from "@/lib/deployment-mode";
+import { allowsFeature, type GatedFeature } from "@/lib/entitlements-shared";
 import {
   getOrganizationContext,
   type OrganizationContext,
@@ -37,4 +39,20 @@ export async function requirePageAccess(
   }
 
   return ctx;
+}
+
+/**
+ * Whether a page's feature is available to the viewer's organization, and
+ * whether the "not available" panel may link to billing (admins of a
+ * deployment with billing). The page renders FeatureUnavailable itself: the
+ * guard above stays a redirect-or-context function.
+ */
+export function pageFeatureState(
+  ctx: Pick<OrganizationContext, "isAdmin" | "entitlements">,
+  feature: GatedFeature,
+): { available: boolean; billingEnabled: boolean } {
+  return {
+    available: allowsFeature(ctx.entitlements, feature),
+    billingEnabled: ctx.isAdmin && isBillingEnabled(),
+  };
 }

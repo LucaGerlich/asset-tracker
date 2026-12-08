@@ -1,4 +1,4 @@
-import { requirePageAccess } from "@/lib/page-guards";
+import { pageFeatureState, requirePageAccess } from "@/lib/page-guards";
 import ReportsPage from "./ui/ReportsPage";
 import Breadcrumb from "@/components/Breadcrumb";
 import { getReportData } from "./data";
@@ -24,6 +24,10 @@ export default async function Page() {
         data={reportData}
         warrantyAssets={reportData.warrantyAssets}
         depreciationAssets={reportData.depreciationAssets}
+        features={ctx.entitlements.features}
+        billingEnabled={
+          pageFeatureState(ctx, "advanced_reports").billingEnabled
+        }
       />
     </>
   );
