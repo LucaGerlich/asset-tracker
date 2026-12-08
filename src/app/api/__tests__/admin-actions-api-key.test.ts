@@ -246,6 +246,6 @@ describe("POST /api/user/addUser user limit", () => {
     const { status } = await parseResponse(await newUser({}));
 
     expect(status).toBe(201);
-    expect(mockPrisma.$queryRaw).toHaveBeenCalled();
+    expect(mockPrisma.$executeRaw).toHaveBeenCalled();
   });
 });

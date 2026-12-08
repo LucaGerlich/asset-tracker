@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { logger } from "@/lib/logger";
 import { isCloudMode } from "@/lib/deployment-mode";
@@ -68,6 +69,15 @@ export function parseStoredEntitlements(
   };
 }
 
+// Stored values are resolved on every authenticated request: report each
+// problem once per process instead of on every request.
+const reported = new Set<string>();
+function firstReport(key: string): boolean {
+  if (reported.has(key)) return false;
+  reported.add(key);
+  return true;
+}
+
 /**
  * Resolve the effective entitlements from a stored value (spec section 2).
  * Throws in cloud mode when the new-organization value is needed but
@@ -86,14 +96,18 @@ export function resolveEntitlements(
 
   const parsed = parseStoredEntitlements(stored);
   if (!parsed) {
-    logger.error(
-      "Stored entitlements are invalid; using the new-organization entitlements",
-      { organizationId: context.orgId },
-    );
+    if (firstReport(`invalid:${context.orgId}`))
+      logger.error(
+        "Stored entitlements are invalid; using the new-organization entitlements",
+        { organizationId: context.orgId },
+      );
     return parseNewOrgEntitlements();
   }
 
-  if (parsed.droppedFeatures.length > 0) {
+  if (
+    parsed.droppedFeatures.length > 0 &&
+    firstReport(`unknown:${context.orgId}:${parsed.droppedFeatures.join(",")}`)
+  ) {
     logger.warn("Stored entitlements name unknown features; ignoring them", {
       organizationId: context.orgId,
       features: parsed.droppedFeatures,
@@ -109,12 +123,13 @@ export function resolveEntitlements(
  */
 export async function getEffectiveEntitlements(
   orgId: string | null,
+  client: Pick<Prisma.TransactionClient, "organization"> = prisma,
 ): Promise<Entitlements> {
   if (!isCloudMode() || !orgId) {
     return resolveEntitlements(undefined, { orgId: orgId || null });
   }
 
-  const org = await prisma.organization.findUnique({
+  const org = await client.organization.findUnique({
     where: { id: orgId },
     select: { entitlements: true },
   });

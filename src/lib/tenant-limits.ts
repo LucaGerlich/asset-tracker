@@ -144,15 +144,21 @@ export async function remainingCapacity(
 }
 
 /**
- * Takes a row lock (SELECT ... FOR UPDATE) on the organization for the rest of
- * the transaction, so concurrent creators of the same organization queue up.
+ * Takes a row lock on the organization for the rest of the transaction, so
+ * concurrent creators of the same organization queue up.
+ *
+ * It is a no-op UPDATE rather than SELECT ... FOR UPDATE on purpose: the new
+ * row version makes a Serializable transaction (reactivation inside the
+ * admin-demotion guard) that waited behind a creator fail with a serialization
+ * error (P2034, answered as "try again") instead of counting from a snapshot
+ * taken before the creator committed.
  */
 export async function lockOrganization(
   tx: Prisma.TransactionClient,
   orgId: string,
 ): Promise<void> {
-  await tx.$queryRaw(
-    Prisma.sql`SELECT 1 FROM "public"."organizations" WHERE "id" = ${orgId}::uuid FOR UPDATE`,
+  await tx.$executeRaw(
+    Prisma.sql`UPDATE "public"."organizations" SET "id" = "id" WHERE "id" = ${orgId}::uuid`,
   );
 }
 
@@ -176,7 +182,9 @@ export async function assertCapacity(
   // Nothing is added (for example an inactive user): no seat is used.
   if (adding === 0) return;
 
-  const max = limitFor(await getEffectiveEntitlements(orgId), resource);
+  // Read on the transaction's own connection: a second pool connection per
+  // waiting creator would exhaust a small pool under concurrent creations.
+  const max = limitFor(await getEffectiveEntitlements(orgId, tx), resource);
   if (max === null) return;
 
   await lockOrganization(tx, orgId);

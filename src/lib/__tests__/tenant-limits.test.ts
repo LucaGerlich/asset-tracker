@@ -60,7 +60,7 @@ describe("without limits (self-hosted policy)", () => {
   it("takes no lock and counts nothing for an unlimited resource", async () => {
     await withCapacity("org-1", "assets", async () => "ok");
 
-    expect(mockPrisma.$queryRaw).not.toHaveBeenCalled();
+    expect(mockPrisma.$executeRaw).not.toHaveBeenCalled();
     expect(mockPrisma.asset.count).not.toHaveBeenCalled();
   });
 
@@ -170,7 +170,7 @@ describe("with limits", () => {
     it("locks the organization row, counts and writes inside one transaction", async () => {
       mockPrisma.asset.count.mockResolvedValue(10);
       const order: string[] = [];
-      mockPrisma.$queryRaw.mockImplementationOnce((async () => {
+      mockPrisma.$executeRaw.mockImplementationOnce((async () => {
         order.push("lock");
         return [{}];
       }) as never);
@@ -243,13 +243,27 @@ describe("with limits", () => {
   });
 
   describe("assertCapacity", () => {
+    it("reads the entitlements on the transaction client and locks with a row update", async () => {
+      mockPrisma.user.count.mockResolvedValue(1);
+
+      await assertCapacity(mockPrisma as never, "org-1", "users");
+
+      expect(mockEntitlements).toHaveBeenCalledWith("org-1", mockPrisma);
+      const [sql] = mockPrisma.$executeRaw.mock.calls[0] as unknown as [
+        { strings: string[] },
+      ];
+      expect(sql.strings.join("?")).toMatch(
+        /^UPDATE "public"\."organizations"/,
+      );
+    });
+
     it("takes the count on the transaction client", async () => {
       mockPrisma.user.count.mockResolvedValue(2);
 
       await expect(
         assertCapacity(mockPrisma as never, "org-1", "users"),
       ).resolves.toBeUndefined();
-      expect(mockPrisma.$queryRaw).toHaveBeenCalledTimes(1);
+      expect(mockPrisma.$executeRaw).toHaveBeenCalledTimes(1);
     });
 
     it("passes the number of records to add", async () => {

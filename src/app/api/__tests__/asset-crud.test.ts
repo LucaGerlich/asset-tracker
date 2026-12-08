@@ -204,7 +204,7 @@ describe("POST /api/asset", () => {
     );
 
     expect(res.status).toBe(201);
-    expect(mockPrisma.$queryRaw).toHaveBeenCalled();
+    expect(mockPrisma.$executeRaw).toHaveBeenCalled();
   });
 
   it("returns 401 when not authenticated", async () => {
