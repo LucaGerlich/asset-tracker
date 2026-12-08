@@ -1,6 +1,6 @@
 # Technical Debt
 
-Last updated: 2026-12-04 (v0.18.2, admin, settings, public pages)
+Last updated: 2026-12-08 (v0.18.3, table search)
 
 This document tracks issues found by whole-application audits. Items marked
 **FIXED** were resolved in the version noted; **DEFERRED** items are documented
@@ -959,6 +959,12 @@ planned upgrade (`better-auth` 1.7 is item 91, `maplibre-gl` 6 is item 92):
      other sessions" deleted usable until the cache expires. Deactivated users are refused at
      once, because every request checks `isActive`. Fix if needed: shorter cache or a revocation
      check on sensitive routes.
+
+123. **Server search ignores the leading "S" of scanned Apple serials (low):** since
+     0.18.3 the asset table also matches a serial when the query is an Apple serial with
+     the box barcode's "S" prefix (11 or 13 characters). The scanner page and the Cmd+K
+     search use the server search (`src/lib/fulltext-search.ts`) and still need the exact
+     serial. Fix if scanning boxes is common: apply the same rule in the server search.
 
 ## Repository loose ends (2026-09-07)
 
