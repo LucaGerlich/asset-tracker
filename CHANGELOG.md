@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.20.4] - 2026-12-08
+
+### Changed
+
+- Confirmation dialogs behave as alert dialogs: focus starts on Cancel, and a
+  click outside cannot dismiss them by accident. Escape still cancels, except
+  while the action runs.
+- Toasts use a neutral surface with the status colour only on the icon,
+  instead of coloured fills, and follow the theme chosen in the app.
+
+### Removed
+
+- An unused duplicate of the responsive table component.
+
 ## [0.20.3] - 2026-12-08
 
 ### Changed
