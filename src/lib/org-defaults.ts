@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { DEFAULT_LABEL_LAYOUT } from "@/lib/label-renderer";
 
@@ -73,9 +74,15 @@ const DEFAULT_LICENCE_CATEGORIES = [
 /**
  * Seed default status types, categories for a newly created organization.
  * Called during registration to give new orgs a usable starting set.
+ *
+ * Pass the transaction client when the organization was created inside a
+ * transaction, so the rows commit or roll back with it.
  */
-export async function seedOrgDefaults(organizationId: string): Promise<void> {
-  await prisma.statusType.createMany({
+export async function seedOrgDefaults(
+  organizationId: string,
+  db: Prisma.TransactionClient = prisma,
+): Promise<void> {
+  await db.statusType.createMany({
     data: DEFAULT_STATUS_TYPES.map((st) => ({
       statustypename: st.name,
       color: st.color,
@@ -84,28 +91,28 @@ export async function seedOrgDefaults(organizationId: string): Promise<void> {
     })),
   });
 
-  await prisma.assetCategoryType.createMany({
+  await db.assetCategoryType.createMany({
     data: DEFAULT_ASSET_CATEGORIES.map((name) => ({
       assetcategorytypename: name,
       organizationId,
     })),
   });
 
-  await prisma.accessorieCategoryType.createMany({
+  await db.accessorieCategoryType.createMany({
     data: DEFAULT_ACCESSORY_CATEGORIES.map((name) => ({
       accessoriecategorytypename: name,
       organizationId,
     })),
   });
 
-  await prisma.consumableCategoryType.createMany({
+  await db.consumableCategoryType.createMany({
     data: DEFAULT_CONSUMABLE_CATEGORIES.map((name) => ({
       consumablecategorytypename: name,
       organizationId,
     })),
   });
 
-  await prisma.licenceCategoryType.createMany({
+  await db.licenceCategoryType.createMany({
     data: DEFAULT_LICENCE_CATEGORIES.map((name) => ({
       licencecategorytypename: name,
       organizationId,
@@ -113,7 +120,7 @@ export async function seedOrgDefaults(organizationId: string): Promise<void> {
   });
 
   // Label templates are per organization; start with the admin UI's defaults.
-  await prisma.label_templates.create({
+  await db.label_templates.create({
     data: {
       name: "Standard label",
       width: 2,
