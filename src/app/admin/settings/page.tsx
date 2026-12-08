@@ -6,7 +6,7 @@ import Breadcrumb from "@/components/Breadcrumb";
 import prisma from "@/lib/prisma";
 import { isSuperAdmin } from "@/lib/super-admin";
 import { isBillingEnabled, isCloudMode } from "@/lib/deployment-mode";
-import { MASKED_VALUE } from "@/lib/settings-keys";
+import { HIDDEN_SETTING_KEY_PREFIXES, MASKED_VALUE } from "@/lib/settings-keys";
 import { getEnvEmailConfig } from "@/lib/env-email-config";
 import {
   getCustomFields,
@@ -34,12 +34,18 @@ type GroupedSettings = Record<
 
 /**
  * Platform-wide system settings, grouped by category. The table is shared by
- * every tenant: call this only for a super-admin. Short-lived sso.token.*
- * login rows are never part of the configuration and never leave the server.
+ * every tenant: call this only for a super-admin. Rows with a
+ * HIDDEN_SETTING_KEY_PREFIXES prefix (the short-lived sso.token.* login rows
+ * and the deployment.* marker) are never part of the configuration and never
+ * leave the server.
  */
 async function getSystemSettings(): Promise<GroupedSettings> {
   const settings = await prisma.system_settings.findMany({
-    where: { NOT: { settingKey: { startsWith: "sso.token." } } },
+    where: {
+      NOT: HIDDEN_SETTING_KEY_PREFIXES.map((prefix) => ({
+        settingKey: { startsWith: prefix },
+      })),
+    },
     orderBy: [{ category: "asc" }, { settingKey: "asc" }],
   });
 
