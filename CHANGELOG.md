@@ -6,6 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.20.2] - 2026-12-08
+
+### Changed
+
+- Cards, dialogs, sheets, popovers, dropdown menus, select lists, the command
+  palette and tooltips follow the design language: 12px corners, shadow rings
+  and soft elevation instead of borders, a light backdrop behind dialogs and
+  sheets, and dark tooltips. Card titles are 16px and dialog titles 18px.
+- Close buttons in dialogs and sheets show the keyboard focus outline.
+
+### Fixed
+
+- Overlays and page transitions animate again. The animation plugin was
+  installed but never loaded, so menus, dialogs and tooltips appeared without
+  their fade. Reduced-motion settings drop the scale and slide.
+
 ## [0.20.1] - 2026-12-08
 
 ### Changed
