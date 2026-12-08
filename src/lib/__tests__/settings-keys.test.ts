@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
+import { DEPLOYMENT_MODE_KEY } from "@/lib/deployment-marker";
 import {
   ALLOWED_SETTING_KEYS,
+  HIDDEN_SETTING_KEY_PREFIXES,
   MASKED_VALUE,
   isMaskedValue,
   partitionSettingKeys,
@@ -221,5 +223,27 @@ describe("settingsPayloadSchema", () => {
     ["an entry without a value", { settings: [{ key: "sso.enabled" }] }],
   ])("rejects %s", (_label, body) => {
     expect(settingsPayloadSchema.safeParse(body).success).toBe(false);
+  });
+});
+
+describe("HIDDEN_SETTING_KEY_PREFIXES", () => {
+  const isHidden = (key: string): boolean =>
+    HIDDEN_SETTING_KEY_PREFIXES.some((prefix) => key.startsWith(prefix));
+
+  it("hides the short-lived SSO login rows and the deployment marker", () => {
+    expect([...HIDDEN_SETTING_KEY_PREFIXES]).toEqual([
+      "sso.token.",
+      "deployment.",
+    ]);
+  });
+
+  it("covers the deployment marker key", () => {
+    expect(isHidden(DEPLOYMENT_MODE_KEY)).toBe(true);
+  });
+
+  it("does not hide ordinary configuration keys", () => {
+    expect(isHidden("sso.enabled")).toBe(false);
+    expect(isHidden("sso.tokenUrl")).toBe(false);
+    expect(isHidden("ldap.enabled")).toBe(false);
   });
 });

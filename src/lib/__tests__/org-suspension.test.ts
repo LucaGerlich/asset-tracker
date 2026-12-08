@@ -3,11 +3,12 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 vi.mock("@/lib/prisma");
 
 vi.mock("@/lib/deployment-mode", () => ({
-  isSelfHosted: vi.fn().mockReturnValue(false),
+  isCloudMode: vi.fn().mockReturnValue(true),
 }));
 
 import prisma from "@/lib/prisma";
-import { isSelfHosted } from "@/lib/deployment-mode";
+import { isCloudMode } from "@/lib/deployment-mode";
+import { getSelfHostedPolicy } from "@/lib/self-hosted-policy";
 import {
   getOrgStatus,
   getOrgSuspensionStatus,
@@ -15,14 +16,14 @@ import {
 } from "@/lib/org-suspension";
 
 const mockPrisma = vi.mocked(prisma, true);
-const mockIsSelfHosted = vi.mocked(isSelfHosted);
+const mockIsCloudMode = vi.mocked(isCloudMode);
 
 const NOW = new Date("2026-09-02T00:00:00Z");
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mockIsSelfHosted.mockReturnValue(false);
+  mockIsCloudMode.mockReturnValue(true);
   vi.useFakeTimers();
   vi.setSystemTime(NOW);
 });
@@ -88,11 +89,22 @@ describe("resolveOrgStatus", () => {
     expect(resolveOrgStatus(null)).toBe("active");
   });
 
-  it("is active in self-hosted mode regardless of the row", () => {
-    mockIsSelfHosted.mockReturnValue(true);
+  it("is active outside cloud mode regardless of the row", () => {
+    mockIsCloudMode.mockReturnValue(false);
     expect(resolveOrgStatus({ isActive: false, suspendedAt: null })).toBe(
       "active",
     );
+  });
+
+  it("stays active outside cloud mode for a long-suspended organization", () => {
+    // A database restored from the hosted service must never lock a self-hoster out.
+    mockIsCloudMode.mockReturnValue(false);
+    expect(
+      resolveOrgStatus({
+        isActive: false,
+        suspendedAt: new Date(NOW.getTime() - 400 * DAY_MS),
+      }),
+    ).toBe(getSelfHostedPolicy().status);
   });
 
   it("derives the status otherwise", () => {
@@ -103,8 +115,8 @@ describe("resolveOrgStatus", () => {
 });
 
 describe("getOrgSuspensionStatus", () => {
-  it("returns active in self-hosted mode regardless of org state", async () => {
-    mockIsSelfHosted.mockReturnValue(true);
+  it("returns active outside cloud mode regardless of org state", async () => {
+    mockIsCloudMode.mockReturnValue(false);
     mockPrisma.organization.findUnique.mockResolvedValue({
       isActive: false,
       suspendedAt: new Date(NOW.getTime() - 30 * DAY_MS),

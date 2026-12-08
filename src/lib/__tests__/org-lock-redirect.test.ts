@@ -11,6 +11,7 @@ import { auth } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import { logger } from "@/lib/logger";
 import { getLockedRedirect, shouldCheckOrgLock } from "@/lib/org-lock-redirect";
+import { stubCloudMode } from "../../../tests/setup/cloud-mode";
 
 const mockAuth = vi.mocked(auth, true);
 const mockPrisma = vi.mocked(prisma, true);
@@ -49,7 +50,7 @@ describe("shouldCheckOrgLock", () => {
   });
 
   it("skips any public route", () => {
-    expect(shouldCheckOrgLock("/pricing", true)).toBe(false);
+    expect(shouldCheckOrgLock("/login", true)).toBe(false);
   });
 
   it("does not mistake page routes sharing an api prefix for the API", () => {
@@ -60,14 +61,14 @@ describe("shouldCheckOrgLock", () => {
 describe("getLockedRedirect", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    delete process.env.SELF_HOSTED;
+    stubCloudMode();
     mockAuth.api.getSession.mockResolvedValue({
       user: { id: "user-1" },
     } as never);
   });
 
   afterEach(() => {
-    delete process.env.SELF_HOSTED;
+    vi.unstubAllEnvs();
   });
 
   it("returns null without a session", async () => {
@@ -157,15 +158,24 @@ describe("getLockedRedirect", () => {
     });
   });
 
-  it("never redirects self-hosted deployments and skips the lookups", async () => {
-    process.env.SELF_HOSTED = "true";
+  it("never redirects outside cloud mode, whatever the stored organization says", async () => {
+    vi.stubEnv("CONTROL_PLANE_SECRET", "");
     mockPrisma.user.findUnique.mockResolvedValue({
       organization: { isActive: false, suspendedAt: null },
     } as never);
 
     expect(await getLockedRedirect(pageRequest())).toBeNull();
-    expect(mockAuth.api.getSession).not.toHaveBeenCalled();
-    expect(mockPrisma.user.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("ignores the deprecated SELF_HOSTED variable in cloud mode", async () => {
+    vi.stubEnv("SELF_HOSTED", "true");
+    mockPrisma.user.findUnique.mockResolvedValue({
+      organization: { isActive: false, suspendedAt: null },
+    } as never);
+
+    const url = await getLockedRedirect(pageRequest());
+
+    expect(url?.pathname).toBe("/suspended");
   });
 
   it("fails open and logs when the session lookup throws", async () => {

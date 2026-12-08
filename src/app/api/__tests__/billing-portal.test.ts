@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { NextRequest } from "next/server";
 
 // The real api-auth guards run here (session + org status), because the point
@@ -13,6 +13,7 @@ import { POST } from "@/app/api/billing/portal/route";
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import { getStripe } from "@/lib/stripe";
+import { stubCloudMode } from "../../../../tests/setup/cloud-mode";
 
 const mockAuth = vi.mocked(auth, true);
 const mockPrisma = vi.mocked(prisma, true);
@@ -52,7 +53,9 @@ function portalRequest(contentType?: string): NextRequest {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  delete process.env.SELF_HOSTED;
+  // Cloud mode, so the org status is derived and the lock is really in play.
+  stubCloudMode();
+  vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_dummy_key_for_unit_tests");
   mockAuth.api.getSession.mockResolvedValue({
     user: { id: "user-1" },
   } as never);
@@ -66,7 +69,27 @@ beforeEach(() => {
   } as never);
 });
 
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
 describe("POST /api/billing/portal", () => {
+  it("answers 404 outside cloud mode", async () => {
+    vi.stubEnv("CONTROL_PLANE_SECRET", "");
+
+    const response = await POST(portalRequest("application/json"));
+
+    expect(response.status).toBe(404);
+  });
+
+  it("answers 404 in cloud mode without the legacy Stripe billing", async () => {
+    vi.stubEnv("STRIPE_SECRET_KEY", "");
+
+    const response = await POST(portalRequest("application/json"));
+
+    expect(response.status).toBe(404);
+  });
+
   it("answers a locked-out org's admin with the portal URL as JSON", async () => {
     mockPrisma.user.findUnique.mockResolvedValue(
       dbUser({ organization: { isActive: false, suspendedAt: null } }) as never,

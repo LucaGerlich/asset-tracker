@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 vi.mock("@/lib/prisma", () => ({
   default: {
@@ -15,12 +15,46 @@ vi.mock("@/lib/organization-context", () => ({
 import { checkAssetLimit, checkUserLimit } from "../tenant-limits";
 import prisma from "@/lib/prisma";
 import { getOrganizationContext } from "@/lib/organization-context";
+import { stubCloudMode } from "../../../tests/setup/cloud-mode";
 
 const mockPrisma = vi.mocked(prisma, true);
 const mockGetOrgContext = vi.mocked(getOrganizationContext);
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // Limits come from the stored columns only in cloud mode; the self-hosted
+  // policy is covered below.
+  stubCloudMode();
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+describe("outside cloud mode", () => {
+  beforeEach(() => {
+    vi.stubEnv("CONTROL_PLANE_SECRET", "");
+  });
+
+  it("never limits assets and does not query", async () => {
+    mockGetOrgContext.mockResolvedValue({
+      organization: { id: "org-1" },
+    } as any);
+
+    const result = await checkAssetLimit("org-1");
+
+    expect(result).toEqual({ allowed: true, current: 0, max: -1 });
+    expect(mockPrisma.organization.findUnique).not.toHaveBeenCalled();
+    expect(mockPrisma.asset.count).not.toHaveBeenCalled();
+  });
+
+  it("never limits users and does not query", async () => {
+    const result = await checkUserLimit("org-1");
+
+    expect(result).toEqual({ allowed: true, current: 0, max: -1 });
+    expect(mockPrisma.organization.findUnique).not.toHaveBeenCalled();
+    expect(mockPrisma.user.count).not.toHaveBeenCalled();
+  });
 });
 
 describe("checkAssetLimit", () => {

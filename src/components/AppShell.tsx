@@ -22,9 +22,6 @@ const PUBLIC_ROUTES = [
   "/mfa-verify",
   "/offline",
   "/suspended",
-  "/pricing",
-  "/terms",
-  "/privacy",
 ];
 
 interface AppShellProps {

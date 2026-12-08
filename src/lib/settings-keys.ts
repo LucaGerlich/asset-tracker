@@ -15,6 +15,16 @@ import { z } from "zod";
 /** Placeholder the GET routes return in place of an encrypted value. */
 export const MASKED_VALUE = "********";
 
+/**
+ * Key prefixes that are not platform configuration: the short-lived SSO login
+ * rows and the deployment marker. The admin settings page never sends rows
+ * with these prefixes to the browser.
+ */
+export const HIDDEN_SETTING_KEY_PREFIXES = [
+  "sso.token.",
+  "deployment.",
+] as const;
+
 export type SettingsGroup = "sso" | "ldap" | "intune" | "integrations";
 
 export const ALLOWED_SETTING_KEYS: Record<

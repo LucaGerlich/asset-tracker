@@ -30,7 +30,6 @@ import { setUserPassword } from "@/lib/auth-utils";
 import {
   assertSeatForReactivation,
   SeatConflictError,
-  SeatLimitError,
   withReactivationSeat,
 } from "@/lib/tenant-limits";
 import {
@@ -490,9 +489,6 @@ export async function PUT(req: NextRequest) {
   } catch (error) {
     const denied = apiErrorResponse(error);
     if (denied) return denied;
-    if (error instanceof SeatLimitError) {
-      return NextResponse.json({ error: error.message }, { status: 403 });
-    }
     if (error instanceof SeatConflictError) {
       return NextResponse.json({ error: error.message }, { status: 409 });
     }

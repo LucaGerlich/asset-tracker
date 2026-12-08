@@ -1,14 +1,31 @@
+import { isLegacyBillingActive } from "@/lib/legacy-billing";
+
 /**
  * Deployment mode detection.
  *
- * Set SELF_HOSTED=true in env to disable SaaS-specific features:
- * - Quota enforcement (unlimited assets/users)
- * - Org suspension / grace period
- * - Billing / Stripe integration
+ * There is exactly one switch: cloud mode, on while CONTROL_PLANE_SECRET is
+ * set. Without it the deployment follows the self-hosted policy
+ * (src/lib/self-hosted-policy.ts); stored entitlements, locks and suspensions
+ * are ignored.
  *
- * Org scoping remains active in both modes (harmless for single-tenant,
- * keeps data structured correctly for potential future migration to SaaS).
+ * Use isCloudMode() for hosting decisions: the internal API, the billing
+ * handoff, the deployment marker, events to the control plane, storage
+ * endpoint rules. Anything that means "active / every feature / no limits"
+ * reads the self-hosted policy instead.
+ *
+ * SELF_HOSTED is deprecated and no longer read.
  */
-export function isSelfHosted(): boolean {
-  return process.env.SELF_HOSTED === "true";
+export function isCloudMode(): boolean {
+  return Boolean(process.env.CONTROL_PLANE_SECRET);
+}
+
+/**
+ * True when the app should offer billing at all: cloud mode with either the
+ * control plane's BILLING_URL or the legacy in-core Stripe path configured.
+ */
+export function isBillingEnabled(): boolean {
+  return (
+    isCloudMode() &&
+    (Boolean(process.env.BILLING_URL) || isLegacyBillingActive())
+  );
 }

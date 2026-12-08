@@ -6,6 +6,43 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-08
+
+### Upgrade notes
+
+- `SELF_HOSTED` is no longer read. The hosted service is switched on by
+  `CONTROL_PLANE_SECRET` (cloud mode). Deployments without it follow the
+  self-hosted policy for organization status, features and limits; stored
+  plan values are ignored there.
+- Per-organization storage endpoints must now be public https URLs. To keep
+  an internal endpoint such as `http://minio:9000`, set
+  `ALLOW_PRIVATE_STORAGE_ENDPOINTS=true` (ignored in cloud mode).
+- The marketing pages (landing, pricing, legal pages, sitemap) are no longer
+  part of the app. `/` opens the dashboard or the sign-in page, and
+  `robots.txt` disallows all crawling. Set `NEXT_PUBLIC_MARKETING_URL` to show
+  privacy and terms links on the sign-in and register pages.
+
+### Added
+
+- Cloud mode configuration: `CONTROL_PLANE_SECRET`, an optional previous secret
+  for rotation, `NEW_ORG_ENTITLEMENTS`, `CONTROL_PLANE_WEBHOOK_URL` and
+  `BILLING_URL`, validated at startup and as a preflight in the production
+  build.
+- A deployment marker: a database marked as hosted refuses to start without
+  the control-plane secret, armed by a confirmed cut-over script.
+- Typed denials for missing features and reached limits, answered with a
+  consistent error body.
+
+### Changed
+
+- Reaching the user limit no longer suggests upgrading a plan.
+- The billing settings tab only shows in cloud mode.
+- The billing API routes answer 404 outside cloud mode; Stripe checkout and
+  portal also need the legacy Stripe billing to be configured.
+- `STRIPE_SECRET_KEY` without `STRIPE_WEBHOOK_SECRET` is reported as a
+  configuration error at startup.
+- The offline page no longer falls back to `/`, which is now a redirect.
+
 ## [0.18.3] - 2026-12-08
 
 ### Fixed

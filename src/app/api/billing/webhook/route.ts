@@ -2,7 +2,10 @@ import { NextResponse } from "next/server";
 import { getStripe, PLANS, PlanKey } from "@/lib/stripe";
 import prisma from "@/lib/prisma";
 import { logger } from "@/lib/logger";
-import { legacyPlanToEntitlements } from "@/lib/legacy-billing";
+import {
+  isLegacyBillingActive,
+  legacyPlanToEntitlements,
+} from "@/lib/legacy-billing";
 
 const PAYMENT_FAILED_STATUSES: ReadonlySet<string> = new Set([
   "past_due",
@@ -15,6 +18,12 @@ function isSessionSettled(paymentStatus: string | null | undefined): boolean {
 }
 
 export async function POST(req: Request) {
+  // Without a Stripe secret key the legacy billing path is off: the control
+  // plane owns billing, so this endpoint does not exist.
+  if (!isLegacyBillingActive()) {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
+
   const body = await req.text();
   const sig = req.headers.get("stripe-signature");
 
@@ -59,7 +68,7 @@ export async function POST(req: Request) {
               PLANS[plan].maxAssets === -1 ? 999999 : PLANS[plan].maxAssets,
             maxUsers:
               PLANS[plan].maxUsers === -1 ? 999999 : PLANS[plan].maxUsers,
-            // Phase 1a dual-write: nothing reads it yet (SaaS boundary spec, section 7).
+            // Legacy billing keeps entitlements in step with the plan columns.
             entitlements: legacyPlanToEntitlements(
               plan,
               PLANS[plan].maxAssets,
@@ -101,7 +110,7 @@ export async function POST(req: Request) {
               plan: planKey,
               maxAssets: planCfg.maxAssets === -1 ? 999999 : planCfg.maxAssets,
               maxUsers: planCfg.maxUsers === -1 ? 999999 : planCfg.maxUsers,
-              // Phase 1a dual-write: nothing reads it yet (SaaS boundary spec, section 7).
+              // Legacy billing keeps entitlements in step with the plan columns.
               entitlements: legacyPlanToEntitlements(
                 planKey,
                 planCfg.maxAssets,
@@ -134,7 +143,7 @@ export async function POST(req: Request) {
           stripeSubscriptionId: null,
           maxAssets: PLANS.starter.maxAssets,
           maxUsers: PLANS.starter.maxUsers,
-          // Phase 1a dual-write: nothing reads it yet (SaaS boundary spec, section 7).
+          // Legacy billing keeps entitlements in step with the plan columns.
           entitlements: legacyPlanToEntitlements(
             "starter",
             PLANS.starter.maxAssets,

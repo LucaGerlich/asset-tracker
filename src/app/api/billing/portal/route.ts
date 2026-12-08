@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { isCloudMode } from "@/lib/deployment-mode";
+import { isLegacyBillingActive } from "@/lib/legacy-billing";
 import { getAuthUser, rejectApiKey } from "@/lib/api-auth";
 import { apiErrorResponse, ForbiddenError } from "@/lib/errors";
 import { getStripe } from "@/lib/stripe";
@@ -10,6 +12,9 @@ const FORM_CONTENT_TYPE = "application/x-www-form-urlencoded";
 
 export async function POST(req: Request) {
   try {
+    if (!isCloudMode() || !isLegacyBillingActive()) {
+      return NextResponse.json({ error: "Not found" }, { status: 404 });
+    }
     // getAuthUser (not requireApiAuth) on purpose: admins of a read-only or
     // locked-out organization must still be able to pay to reactivate it.
     const user = await getAuthUser();

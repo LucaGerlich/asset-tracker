@@ -1,5 +1,6 @@
 import prisma from "@/lib/prisma";
-import { isSelfHosted } from "@/lib/deployment-mode";
+import { isCloudMode } from "@/lib/deployment-mode";
+import { getSelfHostedPolicy } from "@/lib/self-hosted-policy";
 
 export type OrgStatus = "active" | "read_only" | "locked_out";
 
@@ -22,9 +23,10 @@ export function getOrgStatus(org: OrgSuspensionFields): OrgStatus {
   return days <= GRACE_PERIOD_DAYS ? "read_only" : "locked_out";
 }
 
-/** Status for an org row that may be missing; self-hosted is always active. */
+/** Status for an org row that may be missing; outside cloud mode the self-hosted policy decides. */
 export function resolveOrgStatus(org: OrgSuspensionFields | null): OrgStatus {
-  if (isSelfHosted() || !org) return "active";
+  if (!isCloudMode()) return getSelfHostedPolicy().status;
+  if (!org) return "active";
   return getOrgStatus(org);
 }
 
@@ -32,7 +34,8 @@ export function resolveOrgStatus(org: OrgSuspensionFields | null): OrgStatus {
 export async function getOrgSuspensionStatus(
   organizationId: string | null | undefined,
 ): Promise<OrgStatus> {
-  if (isSelfHosted() || !organizationId) return "active";
+  if (!isCloudMode()) return getSelfHostedPolicy().status;
+  if (!organizationId) return "active";
   const org = await prisma.organization.findUnique({
     where: { id: organizationId },
     select: { isActive: true, suspendedAt: true },

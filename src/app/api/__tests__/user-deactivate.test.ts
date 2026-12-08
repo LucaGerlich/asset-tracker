@@ -12,7 +12,7 @@ vi.mock("@/lib/webhooks", () => ({
 vi.mock("@/lib/cache", () => ({
   invalidateCacheByPrefix: vi.fn().mockResolvedValue(undefined),
 }));
-vi.mock("@/lib/deployment-mode", () => ({ isSelfHosted: () => false }));
+vi.mock("@/lib/deployment-mode", () => ({ isCloudMode: () => true }));
 vi.mock("@/lib/audit-log", () => ({
   createAuditLog: vi.fn().mockResolvedValue(undefined),
   AUDIT_ACTIONS: { UPDATE: "UPDATE" },
@@ -139,9 +139,12 @@ describe("PUT /api/user with isActive", () => {
     const res = await put({ userid: TARGET_ID, isActive: true });
 
     expect(res.status).toBe(403);
-    expect(((await res.json()) as { error: string }).error).toBe(
-      "User limit reached (3/3). Upgrade your plan to add more users.",
-    );
+    expect(await res.json()).toEqual({
+      error: "Forbidden: Your organization has reached its user limit",
+      code: "limit_reached",
+      resource: "users",
+      max: 3,
+    });
     expect(mockPrisma.user.update).not.toHaveBeenCalled();
   });
 

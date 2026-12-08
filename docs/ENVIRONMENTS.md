@@ -35,7 +35,7 @@ Each project has its own secrets (`BETTER_AUTH_SECRET`, `ENCRYPTION_KEY`, `CRON_
 Never copy them between environments. `ENCRYPTION_KEY` in particular protects stored
 credentials and must stay the same for the lifetime of a database.
 
-Dev runs with `SELF_HOSTED=true` and has no email, Stripe or SSO configuration, so it cannot
+Dev runs without `CONTROL_PLANE_SECRET` (so it follows the self-hosted policy, not cloud mode) and has no email, Stripe or SSO configuration, so it cannot
 send real mail or touch billing. Set `BETTER_AUTH_URL` and `NEXT_PUBLIC_APP_URL` to the
 project's own domain, or sign-in fails.
 

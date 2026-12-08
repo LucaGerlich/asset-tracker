@@ -607,7 +607,7 @@ BETTER_AUTH_SECRET=         # openssl rand -base64 32
 ENCRYPTION_KEY=             # openssl rand -hex 32
 CRON_SECRET=                # openssl rand -hex 16
 
-SELF_HOSTED=true</code></pre>
+# CONTROL_PLANE_SECRET stays unset (no cloud mode)</code></pre>
         </div>
       </div>
 
@@ -701,7 +701,6 @@ curl -I http://localhost:3000</code></pre>
               <tr><td><code>BETTER_AUTH_SECRET</code></td><td>Generate with <code>openssl rand -base64 32</code></td></tr>
               <tr><td><code>ENCRYPTION_KEY</code></td><td>Generate with <code>openssl rand -hex 32</code></td></tr>
               <tr><td><code>CRON_SECRET</code></td><td>Generate with <code>openssl rand -hex 16</code></td></tr>
-              <tr><td><code>SELF_HOSTED</code></td><td><code>true</code></td></tr>
             </tbody>
           </table>
         </div>
@@ -781,7 +780,7 @@ pm2 startup   # follow printed command to enable on boot</code></pre>
       <table>
         <thead><tr><th>Variable</th><th>Description</th><th>Default</th></tr></thead>
         <tbody>
-          <tr><td><code>SELF_HOSTED</code></td><td>Disables landing page and pricing</td><td><code>false</code></td></tr>
+          <tr><td><code>CONTROL_PLANE_SECRET</code></td><td>Switches on cloud mode (hosted service only). Without it, limits and features follow the self-hosted policy.</td><td>unset</td></tr>
           <tr><td><code>ALLOW_PUBLIC_SIGNUP</code></td><td>Opens public sign-up at <code>/register</code> (SaaS). Leave unset to keep registration closed.</td><td><code>false</code></td></tr>
           <tr><td><code>CRON_SECRET</code></td><td><strong>Required in production.</strong> Protects all 7 cron endpoints. Min 16 chars.</td><td>&mdash;</td></tr>
           <tr><td><code>NODE_ENV</code></td><td>Runtime environment</td><td><code>production</code></td></tr>
@@ -1035,7 +1034,7 @@ pm2 logs assettracker</code></pre>
       <ul class="checklist">
         <li><code>NODE_ENV=production</code> is set</li>
         <li>All secrets are unique, generated with <code>openssl rand</code></li>
-        <li><code>SELF_HOSTED=true</code> (disables public landing page)</li>
+        <li><code>CONTROL_PLANE_SECRET</code> is unset (no cloud mode; the self-hosted policy applies)</li>
         <li><code>ALLOW_PUBLIC_SIGNUP</code> is unset (public sign-up at <code>/register</code> stays closed)</li>
         <li>HTTPS is enforced via reverse proxy</li>
         <li>Database is not exposed publicly (Docker internal network or localhost only)</li>
