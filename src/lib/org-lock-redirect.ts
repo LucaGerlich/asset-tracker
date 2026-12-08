@@ -60,7 +60,9 @@ export async function getLockedRedirect(req: NextRequest): Promise<URL | null> {
     const user = await prisma.user.findUnique({
       where: { userid: userId },
       select: {
-        organization: { select: { isActive: true, suspendedAt: true } },
+        organization: {
+          select: { isActive: true, suspendedAt: true, lockedAt: true },
+        },
       },
     });
 
