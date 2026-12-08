@@ -387,7 +387,7 @@ export default function UserEditForm({
                       /* validation fetch failure is non-blocking */
                     }
                   }}
-                  className={usernameTaken ? "border-destructive" : ""}
+                  aria-invalid={usernameTaken}
                 />
                 {usernameTaken && (
                   <p className="text-destructive mt-1 text-sm">
@@ -434,7 +434,7 @@ export default function UserEditForm({
                       /* validation fetch failure is non-blocking */
                     }
                   }}
-                  className={emailTaken ? "border-destructive" : ""}
+                  aria-invalid={emailTaken}
                 />
                 {emailTaken && (
                   <p className="text-destructive mt-1 text-sm">
@@ -687,7 +687,8 @@ export default function UserEditForm({
                       placeholder="Leave blank to keep current"
                       autoComplete="new-password"
                       minLength={MIN_PASSWORD_LENGTH}
-                      className={`pr-10 ${passwordTooShort ? "border-destructive" : ""}`}
+                      className="pr-10"
+                      aria-invalid={passwordTooShort}
                       aria-describedby="password-help"
                     />
                     <Button
@@ -744,7 +745,8 @@ export default function UserEditForm({
                       autoComplete="new-password"
                       minLength={MIN_PASSWORD_LENGTH}
                       disabled={!passwordEntered}
-                      className={`pr-10 ${passwordsMismatch ? "border-destructive" : ""}`}
+                      className="pr-10"
+                      aria-invalid={passwordsMismatch}
                       aria-describedby="confirm-help"
                     />
                     <Button

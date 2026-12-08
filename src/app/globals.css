@@ -183,6 +183,25 @@
   --text-stat--font-weight: 600;
 }
 
+/* Keyboard focus (docs/DESIGN.md §4.1): a 2px blue outline offset by 2px, so
+   the surface shows through as an inner ring. Outline instead of box-shadow:
+   it never clashes with shadow borders and survives forced-colours mode. */
+@utility focus-ring {
+  &:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+/* Text fields: the outline sits on the edge and replaces the shadow ring. */
+@utility focus-ring-inset {
+  &:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -1px;
+    box-shadow: none;
+  }
+}
+
 @layer base {
   * {
     @apply border-border;

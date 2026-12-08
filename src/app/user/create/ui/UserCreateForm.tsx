@@ -212,7 +212,7 @@ export default function UserCreateForm() {
                   name="username"
                   value={form.username}
                   onChange={onChange}
-                  className={usernameTaken ? "border-destructive" : ""}
+                  aria-invalid={usernameTaken}
                 />
                 {usernameTaken && (
                   <p className="text-destructive mt-1 text-sm">
@@ -243,7 +243,7 @@ export default function UserCreateForm() {
                   type="email"
                   value={form.email}
                   onChange={onChange}
-                  className={emailTaken ? "border-destructive" : ""}
+                  aria-invalid={emailTaken}
                 />
                 {emailTaken && (
                   <p className="text-destructive mt-1 text-sm">
