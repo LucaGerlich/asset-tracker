@@ -16,16 +16,15 @@ import {
   ChartTooltipContent,
 } from "@/components/ui/chart";
 
-/** CSS variable chart palette — matches shadcn defaults (--chart-1 … --chart-5) plus extras */
+/** Categorical chart palette from the design tokens (docs/DESIGN.md §2.3) */
 const CHART_COLORS = [
-  "hsl(var(--chart-1))",
-  "hsl(var(--chart-2))",
-  "hsl(var(--chart-3))",
-  "hsl(var(--chart-4))",
-  "hsl(var(--chart-5))",
-  "hsl(var(--chart-1) / 0.7)",
-  "hsl(var(--chart-2) / 0.7)",
-  "hsl(var(--chart-3) / 0.7)",
+  "var(--chart-1)",
+  "var(--chart-2)",
+  "var(--chart-3)",
+  "var(--chart-4)",
+  "var(--chart-5)",
+  "var(--signal-red)",
+  "var(--signal-gray)",
 ];
 
 /**

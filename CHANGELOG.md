@@ -6,6 +6,35 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-08
+
+### Added
+
+- A design language for the app in `docs/DESIGN.md`: grayscale surfaces, one
+  blue accent for links, focus and the current selection, signal colours as
+  small dots, Geist at three weights, shadow-ring borders, 6px and 12px
+  corners. The following releases move the interface to it step by step.
+- Design tokens for it in the global stylesheet: surfaces, text, signal and
+  chart colours, shadow rings, radii, an easing curve and the `text-title`,
+  `text-heading` and `text-stat` type roles. All text colour pairs pass WCAG AA
+  in light and dark mode.
+
+### Changed
+
+- Icons draw with a 1.5px stroke.
+- Corners are slightly tighter (6px controls, 8px large boxes, 12px cards).
+- The asset status chart and the TCO chart tooltip use the new chart and
+  surface tokens.
+- shadcn/ui configuration matches the project (TypeScript, Lucide icons,
+  Tailwind 4 stylesheet path).
+
+### Fixed
+
+- The app uses the Geist font. The font variable had the Tailwind 3 name, so
+  pages fell back to the system font.
+- Dark-mode styles follow the theme chosen in the app instead of the operating
+  system setting.
+
 ## [0.19.3] - 2026-12-08
 
 ### Added
