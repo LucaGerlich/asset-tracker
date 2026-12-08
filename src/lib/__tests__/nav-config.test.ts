@@ -174,41 +174,31 @@ describe("filterQuickCreateForUser", () => {
 });
 
 describe("navigation follows entitlements", () => {
-  it("marks Procurement, TCO Analysis and Workflows with their feature", () => {
+  it("marks only TCO Analysis with its feature", () => {
+    // Procurement and Workflows stay in the navigation without their feature:
+    // their pages keep stored records readable and deactivatable.
     const features = Object.fromEntries(
       navSections.flatMap((section) =>
         section.items.map((item) => [item.href, item.feature]),
       ),
     );
-    expect(features["/procurement"]).toBe("procurement");
     expect(features["/tco"]).toBe("tco_dashboard");
-    expect(features["/admin/workflows"]).toBe("workflow_automation");
+    expect(features["/procurement"]).toBeUndefined();
+    expect(features["/admin/workflows"]).toBeUndefined();
     expect(features["/reports"]).toBeUndefined();
   });
 
   it("hides a gated entry from an admin whose organization lacks the feature", () => {
     const visible = labels(access(true, [], []));
-    expect(visible).not.toContain("Procurement");
     expect(visible).not.toContain("TCO Analysis");
-    expect(visible).not.toContain("Workflows");
+    expect(visible).toContain("Procurement");
+    expect(visible).toContain("Workflows");
     expect(visible).toContain("Admin Settings");
   });
 
-  it("shows exactly the gated entries whose feature is present", () => {
-    const visible = labels(access(true, [], ["tco_dashboard"]));
-    expect(visible).toContain("TCO Analysis");
-    expect(visible).not.toContain("Procurement");
-    expect(visible).not.toContain("Workflows");
-  });
-
-  it("needs both the permission and the feature for a non-admin", () => {
-    const permissions = ["procurement:view"];
-    expect(labels(access(false, permissions, []))).not.toContain("Procurement");
-    expect(labels(access(false, [], ["procurement"]))).not.toContain(
-      "Procurement",
-    );
-    expect(labels(access(false, permissions, ["procurement"]))).toContain(
-      "Procurement",
+  it("shows a gated entry once its feature is present", () => {
+    expect(labels(access(true, [], ["tco_dashboard"]))).toContain(
+      "TCO Analysis",
     );
   });
 

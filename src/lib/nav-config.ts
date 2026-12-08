@@ -184,7 +184,6 @@ export const navSections: NavSection[] = [
         href: "/procurement",
         icon: ShoppingCart,
         permission: "procurement:view",
-        feature: "procurement",
       },
       { label: "QR Scanner", href: "/scanner", icon: QrCode },
       {
@@ -224,7 +223,6 @@ export const navSections: NavSection[] = [
         href: "/admin/workflows",
         icon: Zap,
         adminOnly: true,
-        feature: "workflow_automation",
       },
       { label: "API Docs", href: "/api-docs", icon: FileJson },
       {
