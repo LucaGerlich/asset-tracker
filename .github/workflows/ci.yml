@@ -35,6 +35,7 @@ jobs:
       # @/ imports (tsconfig paths); Vitest uses its own alias for them.
       - run: bun build scripts/backfill-entitlements.ts --target=bun --outfile /tmp/backfill-entitlements.js
       - run: bun build scripts/encrypt-licence-keys.ts --target=bun --outfile /tmp/encrypt-licence-keys.js
+      - run: bun build scripts/preflight-env.ts --target=bun --outfile /tmp/preflight-env.js
 
   unit-tests:
     name: Unit Tests
