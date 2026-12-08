@@ -23,27 +23,27 @@ Rules of thumb:
 
 ### 2.1 Surfaces and text (light / dark)
 
-| Token | Light | Dark | Role |
-|---|---|---|---|
-| `--background` | `#fafafa` (canvas gray) | `#0a0a0a` | Page canvas |
-| `--card` / `--popover` | `#ffffff` (paper white) | `#111111` | Cards, dialogs, menus, popovers |
-| `--muted` / `--secondary` | `#f2f2f2` (recessed gray) | `#1a1a1a` | Recessed surfaces: switch tracks, code, neutral pills, table header |
-| `--accent` | `#ebebeb` (hover gray) | `#1f1f1f` | Hover and pressed background for ghost and outline controls |
-| `--foreground` | `#171717` (ink) | `#ededed` | Headings, body text, primary icons |
-| `--muted-foreground` | `#666666` (graphite) | `#a1a1a1` | Secondary text, labels, captions, inactive nav. Meets 4.5:1 on canvas and card |
-| `--subtle-foreground` | `#8f8f8f` (ash) | `#707070` | Placeholder, disabled text, decorative glyphs. **Not for readable text** (below 4.5:1) |
-| `--border` | `rgb(0 0 0 / 0.08)` | `rgb(255 255 255 / 0.10)` | Colour of every hairline and shadow ring. It's translucent, so it suits any surface |
-| `--border-strong` | `rgb(0 0 0 / 0.15)` | `rgb(255 255 255 / 0.18)` | Hovered input ring, dividers that need more weight |
-| `--primary` | `#171717` | `#ededed` | Primary button fill, checked checkbox and switch |
-| `--primary-foreground` | `#ffffff` | `#0a0a0a` | Text and icons on primary |
+| Token                     | Light                     | Dark                      | Role                                                                                   |
+| ------------------------- | ------------------------- | ------------------------- | -------------------------------------------------------------------------------------- |
+| `--background`            | `#fafafa` (canvas gray)   | `#0a0a0a`                 | Page canvas                                                                            |
+| `--card` / `--popover`    | `#ffffff` (paper white)   | `#111111`                 | Cards, dialogs, menus, popovers                                                        |
+| `--muted` / `--secondary` | `#f2f2f2` (recessed gray) | `#1a1a1a`                 | Recessed surfaces: switch tracks, code, neutral pills, table header                    |
+| `--accent`                | `#ebebeb` (hover gray)    | `#1f1f1f`                 | Hover and pressed background for ghost and outline controls                            |
+| `--foreground`            | `#171717` (ink)           | `#ededed`                 | Headings, body text, primary icons                                                     |
+| `--muted-foreground`      | `#666666` (graphite)      | `#a1a1a1`                 | Secondary text, labels, captions, inactive nav. Meets 4.5:1 on canvas and card         |
+| `--subtle-foreground`     | `#8f8f8f` (ash)           | `#707070`                 | Placeholder, disabled text, decorative glyphs. **Not for readable text** (below 4.5:1) |
+| `--border`                | `rgb(0 0 0 / 0.08)`       | `rgb(255 255 255 / 0.10)` | Colour of every hairline and shadow ring. It's translucent, so it suits any surface    |
+| `--border-strong`         | `rgb(0 0 0 / 0.15)`       | `rgb(255 255 255 / 0.18)` | Hovered input ring, dividers that need more weight                                     |
+| `--primary`               | `#171717`                 | `#ededed`                 | Primary button fill, checked checkbox and switch                                       |
+| `--primary-foreground`    | `#ffffff`                 | `#0a0a0a`                 | Text and icons on primary                                                              |
 
 ### 2.2 The accent: one blue
 
-| Token | Light | Dark | Role |
-|---|---|---|---|
-| `--link` | `#0068d6` | `#3b8eff` | Inline links, "view all" text links |
-| `--ring` | `#0068d6` | `#3b8eff` | Keyboard focus outline (see 4.1) |
-| `--selection` | `#0068d6` | `#3b8eff` | The *current* item marker: active tab underline, selected nav item bar, selected table row edge, the active step in a progress indicator |
+| Token         | Light     | Dark      | Role                                                                                                                                     |
+| ------------- | --------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `--link`      | `#0068d6` | `#3b8eff` | Inline links, "view all" text links                                                                                                      |
+| `--ring`      | `#0068d6` | `#3b8eff` | Keyboard focus outline (see 4.1)                                                                                                         |
+| `--selection` | `#0068d6` | `#3b8eff` | The _current_ item marker: active tab underline, selected nav item bar, selected table row edge, the active step in a progress indicator |
 
 Blue is never a button fill, a card background, an icon colour for decoration, or a heading colour. Primary buttons are near-black (ink), not blue.
 
@@ -51,15 +51,15 @@ Blue is never a button fill, a card background, an icon colour for decoration, o
 
 Signal colours mark the state of a record. They appear as an **8px dot** (`size-2 rounded-full`) next to neutral text, in charts, and in exactly three larger places: the destructive button, inline form error text, and the left edge of an alert. Never as a pill fill, a row background or a large block of coloured text.
 
-| Token | Light | Dark | Meaning in this app |
-|---|---|---|---|
-| `--signal-green` | `#398e4a` | `#45a557` | Available, deployable, active, success |
-| `--signal-blue` | `#0062d1` | `#52aeff` | Assigned / deployed, in use, info |
-| `--signal-amber` | `#c27803` | `#ff990a` | Pending, expiring soon, maintenance, warning |
-| `--signal-red` | `#d93036` | `#e5484d` | Broken, lost, overdue, expired, error, destructive |
-| `--signal-purple` | `#7820bc` | `#bf89ec` | Archived, retired, reserved |
-| `--signal-teal` | `#067a6e` | `#45dec5` | Requests, in transit |
-| `--signal-gray` | `#8f8f8f` | `#707070` | Unknown, draft, not set |
+| Token             | Light     | Dark      | Meaning in this app                                |
+| ----------------- | --------- | --------- | -------------------------------------------------- |
+| `--signal-green`  | `#398e4a` | `#45a557` | Available, deployable, active, success             |
+| `--signal-blue`   | `#0062d1` | `#52aeff` | Assigned / deployed, in use, info                  |
+| `--signal-amber`  | `#c27803` | `#ff990a` | Pending, expiring soon, maintenance, warning       |
+| `--signal-red`    | `#d93036` | `#e5484d` | Broken, lost, overdue, expired, error, destructive |
+| `--signal-purple` | `#7820bc` | `#bf89ec` | Archived, retired, reserved                        |
+| `--signal-teal`   | `#067a6e` | `#45dec5` | Requests, in transit                               |
+| `--signal-gray`   | `#8f8f8f` | `#707070` | Unknown, draft, not set                            |
 
 User-defined status colours (status types in settings) are drawn as the dot colour only. The label next to them stays in `--foreground`.
 
@@ -75,16 +75,16 @@ User-defined status colours (status types in settings) are drawn as the dot colo
 
 **Scale.** Tracking is in `em`, so it scales with size:
 
-| Role | Tailwind | Size / line | Weight | Tracking |
-|---|---|---|---|---|
-| Page title (app) | `text-2xl` | 24 / 32 | 600 | `tracking-[-0.03em]` |
-| Section heading | `text-lg` | 18 / 28 | 600 | `tracking-[-0.02em]` |
-| Card / dialog title | `text-sm` | 14 / 20 | 500 | `tracking-[-0.01em]` |
-| Body | `text-sm` | 14 / 20 | 400 | normal |
-| Long-form body (docs, help) | `text-base` | 16 / 24 | 400 | normal |
-| Caption, helper text, table meta | `text-xs` | 12 / 16 | 400 | normal |
-| Stat value | `text-[32px] leading-10` | 32 / 40 | 600 | `tracking-[-0.04em]`, `tabular-nums` |
-| Code, tag, serial | `font-mono text-[13px]` | 13 / 20 | 500 | normal |
+| Role                             | Tailwind                 | Size / line | Weight | Tracking                             |
+| -------------------------------- | ------------------------ | ----------- | ------ | ------------------------------------ |
+| Page title (app)                 | `text-2xl`               | 24 / 32     | 600    | `tracking-[-0.03em]`                 |
+| Section heading                  | `text-lg`                | 18 / 28     | 600    | `tracking-[-0.02em]`                 |
+| Card / dialog title              | `text-sm`                | 14 / 20     | 500    | `tracking-[-0.01em]`                 |
+| Body                             | `text-sm`                | 14 / 20     | 400    | normal                               |
+| Long-form body (docs, help)      | `text-base`              | 16 / 24     | 400    | normal                               |
+| Caption, helper text, table meta | `text-xs`                | 12 / 16     | 400    | normal                               |
+| Stat value                       | `text-[32px] leading-10` | 32 / 40     | 600    | `tracking-[-0.04em]`, `tabular-nums` |
+| Code, tag, serial                | `font-mono text-[13px]`  | 13 / 20     | 500    | normal                               |
 
 Phase 1 adds named utilities for the tracked roles (`text-title`, `text-heading`, `text-stat`) so pages don't repeat arbitrary values. Below 16px, tracking stays normal. App UI text is 14px by default. 16px is for reading, not for controls.
 
@@ -106,12 +106,12 @@ The 2px offset lets the surface behind show through as an inner ring, so it look
 
 Containers get their edge from a 1px shadow ring, not a CSS `border`. A ring doesn't affect layout, stacks with elevation in one `box-shadow`, and lines up exactly with the corner radius.
 
-| Token (Tailwind utility) | Value (composed with `--border`) | Use |
-|---|---|---|
-| `shadow-border` | `0 0 0 1px var(--border)` | Default edge: inputs, outline buttons, cards in a grid, table wrapper |
-| `shadow-raised` | ring + `0 2px 2px rgb(0 0 0 / 0.04)` | Cards that sit on the canvas (dashboard widgets, detail-page panels) |
-| `shadow-popover` | ring + `0 1px 1px rgb(0 0 0 / 0.02), 0 4px 8px -4px rgb(0 0 0 / 0.04), 0 16px 24px -8px rgb(0 0 0 / 0.06)` | Dropdown menus, popovers, selects, command palette, tooltips |
-| `shadow-modal` | ring + `0 1px 1px rgb(0 0 0 / 0.02), 0 8px 16px -4px rgb(0 0 0 / 0.04), 0 24px 32px -8px rgb(0 0 0 / 0.06)` | Dialogs, sheets |
+| Token (Tailwind utility) | Value (composed with `--border`)                                                                            | Use                                                                   |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `shadow-border`          | `0 0 0 1px var(--border)`                                                                                   | Default edge: inputs, outline buttons, cards in a grid, table wrapper |
+| `shadow-raised`          | ring + `0 2px 2px rgb(0 0 0 / 0.04)`                                                                        | Cards that sit on the canvas (dashboard widgets, detail-page panels)  |
+| `shadow-popover`         | ring + `0 1px 1px rgb(0 0 0 / 0.02), 0 4px 8px -4px rgb(0 0 0 / 0.04), 0 16px 24px -8px rgb(0 0 0 / 0.06)`  | Dropdown menus, popovers, selects, command palette, tooltips          |
+| `shadow-modal`           | ring + `0 1px 1px rgb(0 0 0 / 0.02), 0 8px 16px -4px rgb(0 0 0 / 0.04), 0 24px 32px -8px rgb(0 0 0 / 0.06)` | Dialogs, sheets                                                       |
 
 In dark mode the depth layers are invisible, so elevation reads from the surface colour (`--card` is lighter than `--background`) and the ring.
 
@@ -119,13 +119,13 @@ CSS `border` is still right for **hairlines inside a component**: table rows (`b
 
 ### 4.3 Corner radius
 
-| Tailwind | Value | Use |
-|---|---|---|
-| `rounded-sm` | 4px | Checkbox, small inline elements (kbd, code) |
-| `rounded-md` | 6px | **Default.** Buttons, inputs, selects, menu items, tabs, tooltips |
-| `rounded-lg` | 8px | Image thumbnails, photo galleries |
-| `rounded-xl` | 12px | Cards, dialogs, popovers, dropdown menus, sheets (top corners only when docked to the bottom) |
-| `rounded-full` | pill / circle | Avatars, status dots, count badges, switch. Nothing else |
+| Tailwind       | Value         | Use                                                                                           |
+| -------------- | ------------- | --------------------------------------------------------------------------------------------- |
+| `rounded-sm`   | 4px           | Checkbox, small inline elements (kbd, code)                                                   |
+| `rounded-md`   | 6px           | **Default.** Buttons, inputs, selects, menu items, tabs, tooltips                             |
+| `rounded-lg`   | 8px           | Image thumbnails, photo galleries                                                             |
+| `rounded-xl`   | 12px          | Cards, dialogs, popovers, dropdown menus, sheets (top corners only when docked to the bottom) |
+| `rounded-full` | pill / circle | Avatars, status dots, count badges, switch. Nothing else                                      |
 
 Nothing on functional UI goes above 12px (`rounded-2xl` and up are out).
 
@@ -135,18 +135,18 @@ Nothing on functional UI goes above 12px (`rounded-2xl` and up are out).
 
 Tailwind's spacing unit is already 4px. Use only these steps: `0.5` (2px, icon nudges), `1`, `1.5` (6px, inside compact controls), `2`, `3`, `4`, `6`, `8`, `10`, `12`, `16`, `24`. No arbitrary spacing values (`p-[13px]`).
 
-| Thing | Value |
-|---|---|
-| Control heights | `h-8` small (32), `h-10` default (40), `h-12` large (48). Icon buttons are square at the same heights |
-| Control padding | `px-3` inputs, `px-4` buttons (`px-3` small) |
-| Gap between related controls | `gap-2` (8) |
-| Gap inside a group (form fields, card body) | `gap-3` / `gap-4` |
-| Gap between sections and cards | `gap-6` (24) |
-| Card padding | `p-6` (24), `p-4` (16) for compact widgets |
-| Page padding | `px-4 md:px-6`, `py-6` |
-| Content width | `max-w-[1200px]` for reading pages and forms, `max-w-[1400px]` for tables and dashboards |
-| App header | `h-16` (64) |
-| Page header | title (page title style) + optional `text-sm text-muted-foreground` description on the left, actions on the right, `mb-6`. One shared `PageHeader` component, not per-page markup |
+| Thing                                       | Value                                                                                                                                                                             |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Control heights                             | `h-8` small (32), `h-10` default (40), `h-12` large (48). Icon buttons are square at the same heights                                                                             |
+| Control padding                             | `px-3` inputs, `px-4` buttons (`px-3` small)                                                                                                                                      |
+| Gap between related controls                | `gap-2` (8)                                                                                                                                                                       |
+| Gap inside a group (form fields, card body) | `gap-3` / `gap-4`                                                                                                                                                                 |
+| Gap between sections and cards              | `gap-6` (24)                                                                                                                                                                      |
+| Card padding                                | `p-6` (24), `p-4` (16) for compact widgets                                                                                                                                        |
+| Page padding                                | `px-4 md:px-6`, `py-6`                                                                                                                                                            |
+| Content width                               | `max-w-[1200px]` for reading pages and forms, `max-w-[1400px]` for tables and dashboards                                                                                          |
+| App header                                  | `h-16` (64)                                                                                                                                                                       |
+| Page header                                 | title (page title style) + optional `text-sm text-muted-foreground` description on the left, actions on the right, `mb-6`. One shared `PageHeader` component, not per-page markup |
 
 Use the standard Tailwind breakpoints (`sm` 640, `md` 768, `lg` 1024, `xl` 1280). Tables fall back to the card list (`ResponsiveTable`) below `md`.
 
@@ -164,22 +164,22 @@ Use the standard Tailwind breakpoints (`sm` 640, `md` 768, `lg` 1024, `xl` 1280)
 
 Every control comes from `src/components/ui`. If a page needs a control that doesn't exist there yet, add the shadcn primitive (`npx shadcn add …`) and restyle it to this document. Don't hand-roll it in the page. The primitives carry the design, so pages compose them and add only layout classes (`flex`, `gap`, `w-full`, grid placement). They don't add colour, radius, border, shadow or font-weight overrides.
 
-| Component | Spec |
-|---|---|
-| **Button** | `rounded-md text-sm font-medium`, colour transition only. `default`: ink fill (`bg-primary`), hover `bg-primary/90`. `secondary`: `bg-secondary`, hover `bg-accent`. `outline`: transparent with `shadow-border`, hover `bg-accent`. `ghost`: transparent, `text-muted-foreground`, hover `bg-accent text-foreground`. `destructive`: `bg-signal-red text-white`, only for the confirming action of a destructive flow. `link`: `text-link`, underline on hover. Sizes `sm`/`default`/`lg`/`icon` per section 5 |
-| **Input / Textarea / Select trigger** | `h-10 rounded-md bg-card px-3 text-sm shadow-border`. Placeholder `text-subtle-foreground`. Hover `shadow-[0_0_0_1px_var(--border-strong)]`. Focus: blue outline, offset 0. Invalid (`aria-invalid`): red ring plus error text below in `text-signal-red text-xs` |
-| **Checkbox / Radio / Switch** | Unchecked: `shadow-border` on `bg-card` (switch track `bg-muted`). Checked: `bg-primary` (ink). No blue fills |
-| **Card** | `rounded-xl bg-card shadow-raised` (or `shadow-border` inside a grid of equal cards). No CSS border. Header `p-6 pb-0`, title as card title style, description `text-sm text-muted-foreground` |
-| **Dialog / Sheet / AlertDialog** | `rounded-xl bg-popover shadow-modal`. Backdrop `bg-background/80` (no black scrim, no blur). Title `text-lg font-semibold tracking-[-0.02em]`. Destructive confirmations use AlertDialog with a `destructive` confirm button |
-| **Dropdown / Popover / Select content / Command / Tooltip** | `rounded-xl bg-popover shadow-popover p-1`. Items `rounded-md px-2 py-1.5 text-sm`, hover/highlight `bg-accent`. Tooltip: `rounded-md bg-primary text-primary-foreground text-xs px-2 py-1` |
-| **Badge** | Neutral by default: `rounded-full bg-secondary text-foreground text-xs font-medium px-2 h-5`. A status badge is the neutral badge plus a leading 8px signal dot. No coloured fills. Count badges (unread, totals) also neutral |
-| **Table** | Wrapper `rounded-xl bg-card shadow-border overflow-hidden`. Header row `bg-muted text-xs font-medium text-muted-foreground`. Rows separated by `border-b border-border`, hover `bg-accent/50`. Selected row: `bg-accent` plus a 2px `--selection` left edge. Numbers in `tabular-nums`, IDs and tags in `font-mono` |
-| **Tabs** | Underline style: list has a `border-b` baseline. The active trigger is `text-foreground` with a 2px `--selection` underline, inactive ones `text-muted-foreground`. No pill or segmented background |
-| **Alert** | `rounded-md bg-card shadow-border`, a 2px left edge in the signal colour, icon in the signal colour, text in `--foreground`. No coloured background |
-| **Navigation (sidebar)** | Items `rounded-md h-8 px-2 text-sm text-muted-foreground`, hover `bg-accent text-foreground`. Current item `text-foreground font-medium` with a 2px `--selection` bar |
-| **Empty state** | Centred in the content area: a 20px icon in `text-subtle-foreground`, a title in card title style, one line of `text-muted-foreground`, an optional primary button. One shared component |
-| **Skeleton** | `rounded-md bg-muted`, a gentle pulse that turns off with reduced motion |
-| **Link** | `text-link` with underline on hover (`underline-offset-4`). Links in tables and lists that point to a record (name columns) stay `text-foreground` with underline on hover |
+| Component                                                   | Spec                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Button**                                                  | `rounded-md text-sm font-medium`, colour transition only. `default`: ink fill (`bg-primary`), hover `bg-primary/90`. `secondary`: `bg-secondary`, hover `bg-accent`. `outline`: transparent with `shadow-border`, hover `bg-accent`. `ghost`: transparent, `text-muted-foreground`, hover `bg-accent text-foreground`. `destructive`: `bg-destructive text-destructive-foreground` (white text in light mode, ink text in dark mode, where white on the brighter red falls below 4.5:1), only for the confirming action of a destructive flow. `link`: `text-link`, underline on hover. Sizes `sm`/`default`/`lg`/`icon` per section 5 |
+| **Input / Textarea / Select trigger**                       | `h-10 rounded-md bg-card px-3 text-sm shadow-border`. Placeholder `text-subtle-foreground`. Hover `shadow-[0_0_0_1px_var(--border-strong)]`. Focus: blue outline, offset 0. Invalid (`aria-invalid`): red ring plus error text below in `text-signal-red text-xs`                                                                                                                                                                                                                                                                                                                                                                      |
+| **Checkbox / Radio / Switch**                               | Unchecked: `shadow-border` on `bg-card` (switch track `bg-muted`). Checked: `bg-primary` (ink). No blue fills                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| **Card**                                                    | `rounded-xl bg-card shadow-raised` (or `shadow-border` inside a grid of equal cards). No CSS border. Header `p-6 pb-0`, title as card title style, description `text-sm text-muted-foreground`                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| **Dialog / Sheet / AlertDialog**                            | `rounded-xl bg-popover shadow-modal`. Backdrop `bg-background/80` (no black scrim, no blur). Title `text-lg font-semibold tracking-[-0.02em]`. Destructive confirmations use AlertDialog with a `destructive` confirm button                                                                                                                                                                                                                                                                                                                                                                                                           |
+| **Dropdown / Popover / Select content / Command / Tooltip** | `rounded-xl bg-popover shadow-popover p-1`. Items `rounded-md px-2 py-1.5 text-sm`, hover/highlight `bg-accent`. Tooltip: `rounded-md bg-primary text-primary-foreground text-xs px-2 py-1`                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| **Badge**                                                   | Neutral by default: `rounded-full bg-secondary text-foreground text-xs font-medium px-2 h-5`. A status badge is the neutral badge plus a leading 8px signal dot. No coloured fills. Count badges (unread, totals) also neutral                                                                                                                                                                                                                                                                                                                                                                                                         |
+| **Table**                                                   | Wrapper `rounded-xl bg-card shadow-border overflow-hidden`. Header row `bg-muted text-xs font-medium text-muted-foreground`. Rows separated by `border-b border-border`, hover `bg-accent/50`. Selected row: `bg-accent` plus a 2px `--selection` left edge. Numbers in `tabular-nums`, IDs and tags in `font-mono`                                                                                                                                                                                                                                                                                                                    |
+| **Tabs**                                                    | Underline style: list has a `border-b` baseline. The active trigger is `text-foreground` with a 2px `--selection` underline, inactive ones `text-muted-foreground`. No pill or segmented background                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| **Alert**                                                   | `rounded-md bg-card shadow-border`, a 2px left edge in the signal colour, icon in the signal colour, text in `--foreground`. No coloured background                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| **Navigation (sidebar)**                                    | Items `rounded-md h-8 px-2 text-sm text-muted-foreground`, hover `bg-accent text-foreground`. Current item `text-foreground font-medium` with a 2px `--selection` bar                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| **Empty state**                                             | Centred in the content area: a 20px icon in `text-subtle-foreground`, a title in card title style, one line of `text-muted-foreground`, an optional primary button. One shared component                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| **Skeleton**                                                | `rounded-md bg-muted`, a gentle pulse that turns off with reduced motion                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| **Link**                                                    | `text-link` with underline on hover (`underline-offset-4`). Links in tables and lists that point to a record (name columns) stay `text-foreground` with underline on hover                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 
 ### Icons
 
@@ -203,12 +203,14 @@ Dark mode is the same system with different token values, toggled by the `.dark`
 ## 9. Do and don't
 
 **Do**
+
 - Compose screens from `src/components/ui` primitives and shared components (`PageHeader`, `EmptyState`, `StatusBadge`, `DetailPrimitives`).
 - Use semantic tokens for every colour, `shadow-border` / `shadow-raised` / `shadow-popover` / `shadow-modal` for edges and depth, `rounded-md` / `rounded-xl` for corners.
 - Show state with a signal dot plus a neutral label.
 - Keep focus visible with the blue outline on everything interactive.
 
 **Don't**
+
 - `font-bold`, `font-extrabold`, `font-black`.
 - Tailwind palette colours in app code (`bg-blue-500`, `text-green-600`, `bg-red-50`, `text-gray-500`, `bg-white`, `text-black`), hex values in `className` or `style`.
 - Coloured pill backgrounds, coloured table rows, coloured card backgrounds, gradients, glows, blur.
@@ -227,93 +229,97 @@ Phase 1 moves `src/app/globals.css` to this shape. It follows the shadcn/ui Tail
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-	--background: #fafafa;
-	--foreground: #171717;
-	--card: #ffffff;
-	--card-foreground: #171717;
-	--popover: #ffffff;
-	--popover-foreground: #171717;
-	--primary: #171717;
-	--primary-foreground: #ffffff;
-	--secondary: #f2f2f2;
-	--secondary-foreground: #171717;
-	--muted: #f2f2f2;
-	--muted-foreground: #666666;
-	--subtle-foreground: #8f8f8f;
-	--accent: #ebebeb;
-	--accent-foreground: #171717;
-	--destructive: #d93036;
-	--border: rgb(0 0 0 / 0.08);
-	--border-strong: rgb(0 0 0 / 0.15);
-	--input: rgb(0 0 0 / 0.08);
-	--ring: #0068d6;
-	--link: #0068d6;
-	--selection: #0068d6;
-	--signal-green: #398e4a;
-	--signal-blue: #0062d1;
-	--signal-amber: #c27803;
-	--signal-red: #d93036;
-	--signal-purple: #7820bc;
-	--signal-teal: #067a6e;
-	--signal-gray: #8f8f8f;
-	--radius: 6px;
+  --background: #fafafa;
+  --foreground: #171717;
+  --card: #ffffff;
+  --card-foreground: #171717;
+  --popover: #ffffff;
+  --popover-foreground: #171717;
+  --primary: #171717;
+  --primary-foreground: #ffffff;
+  --secondary: #f2f2f2;
+  --secondary-foreground: #171717;
+  --muted: #f2f2f2;
+  --muted-foreground: #666666;
+  --subtle-foreground: #8f8f8f;
+  --accent: #ebebeb;
+  --accent-foreground: #171717;
+  --destructive: #d93036;
+  --destructive-foreground: #ffffff;
+  --border: rgb(0 0 0 / 0.08);
+  --border-strong: rgb(0 0 0 / 0.15);
+  --input: rgb(0 0 0 / 0.08);
+  --ring: #0068d6;
+  --link: #0068d6;
+  --selection: #0068d6;
+  --signal-green: #398e4a;
+  --signal-blue: #0062d1;
+  --signal-amber: #c27803;
+  --signal-red: #d93036;
+  --signal-purple: #7820bc;
+  --signal-teal: #067a6e;
+  --signal-gray: #8f8f8f;
+  --radius: 6px;
 }
 
 .dark {
-	--background: #0a0a0a;
-	--foreground: #ededed;
-	--card: #111111;
-	--card-foreground: #ededed;
-	--popover: #111111;
-	--popover-foreground: #ededed;
-	--primary: #ededed;
-	--primary-foreground: #0a0a0a;
-	--secondary: #1a1a1a;
-	--secondary-foreground: #ededed;
-	--muted: #1a1a1a;
-	--muted-foreground: #a1a1a1;
-	--subtle-foreground: #707070;
-	--accent: #1f1f1f;
-	--accent-foreground: #ededed;
-	--destructive: #e5484d;
-	--border: rgb(255 255 255 / 0.1);
-	--border-strong: rgb(255 255 255 / 0.18);
-	--input: rgb(255 255 255 / 0.1);
-	--ring: #3b8eff;
-	--link: #3b8eff;
-	--selection: #3b8eff;
-	--signal-green: #45a557;
-	--signal-blue: #52aeff;
-	--signal-amber: #ff990a;
-	--signal-red: #e5484d;
-	--signal-purple: #bf89ec;
-	--signal-teal: #45dec5;
-	--signal-gray: #707070;
+  --background: #0a0a0a;
+  --foreground: #ededed;
+  --card: #111111;
+  --card-foreground: #ededed;
+  --popover: #111111;
+  --popover-foreground: #ededed;
+  --primary: #ededed;
+  --primary-foreground: #0a0a0a;
+  --secondary: #1a1a1a;
+  --secondary-foreground: #ededed;
+  --muted: #1a1a1a;
+  --muted-foreground: #a1a1a1;
+  --subtle-foreground: #707070;
+  --accent: #1f1f1f;
+  --accent-foreground: #ededed;
+  --destructive: #e5484d;
+  --destructive-foreground: #0a0a0a;
+  --border: rgb(255 255 255 / 0.1);
+  --border-strong: rgb(255 255 255 / 0.18);
+  --input: rgb(255 255 255 / 0.1);
+  --ring: #3b8eff;
+  --link: #3b8eff;
+  --selection: #3b8eff;
+  --signal-green: #45a557;
+  --signal-blue: #52aeff;
+  --signal-amber: #ff990a;
+  --signal-red: #e5484d;
+  --signal-purple: #bf89ec;
+  --signal-teal: #45dec5;
+  --signal-gray: #707070;
 }
 
 @theme inline {
-	--font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
-	--font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
 
-	--color-background: var(--background);
-	--color-foreground: var(--foreground);
-	/* …one --color-* line per variable above (card, popover, primary, secondary,
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  /* …one --color-* line per variable above (card, popover, primary, secondary,
 	   muted, subtle-foreground, accent, destructive, border, border-strong, input,
 	   ring, link, selection, signal-*) */
 
-	--radius-sm: 4px;
-	--radius-md: 6px;
-	--radius-lg: 8px;
-	--radius-xl: 12px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
 
-	--shadow-border: 0 0 0 1px var(--border);
-	--shadow-raised: 0 0 0 1px var(--border), 0 2px 2px rgb(0 0 0 / 0.04);
-	--shadow-popover: 0 0 0 1px var(--border), 0 1px 1px rgb(0 0 0 / 0.02),
-		0 4px 8px -4px rgb(0 0 0 / 0.04), 0 16px 24px -8px rgb(0 0 0 / 0.06);
-	--shadow-modal: 0 0 0 1px var(--border), 0 1px 1px rgb(0 0 0 / 0.02),
-		0 8px 16px -4px rgb(0 0 0 / 0.04), 0 24px 32px -8px rgb(0 0 0 / 0.06);
+  --shadow-border: 0 0 0 1px var(--border);
+  --shadow-raised: 0 0 0 1px var(--border), 0 2px 2px rgb(0 0 0 / 0.04);
+  --shadow-popover:
+    0 0 0 1px var(--border), 0 1px 1px rgb(0 0 0 / 0.02),
+    0 4px 8px -4px rgb(0 0 0 / 0.04), 0 16px 24px -8px rgb(0 0 0 / 0.06);
+  --shadow-modal:
+    0 0 0 1px var(--border), 0 1px 1px rgb(0 0 0 / 0.02),
+    0 8px 16px -4px rgb(0 0 0 / 0.04), 0 24px 32px -8px rgb(0 0 0 / 0.06);
 
-	--ease-swift: cubic-bezier(0.175, 0.885, 0.32, 1.1);
+  --ease-swift: cubic-bezier(0.175, 0.885, 0.32, 1.1);
 }
 ```
 

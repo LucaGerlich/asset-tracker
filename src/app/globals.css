@@ -1,197 +1,205 @@
 @import "tailwindcss";
 
-@theme {
-  --font-family-sans: var(--font-geist-sans);
-  --font-family-mono: var(--font-geist-mono);
+/* Dark mode follows the `.dark` class that next-themes sets on <html>,
+   not the OS preference (Tailwind 4's default). See docs/DESIGN.md §8. */
+@custom-variant dark (&:where(.dark, .dark *));
 
-  --color-border: hsl(var(--border));
-  --color-input: hsl(var(--input));
-  --color-ring: hsl(var(--ring));
-  --color-background: hsl(var(--background));
-  --color-foreground: hsl(var(--foreground));
-  --color-primary: hsl(var(--primary));
-  --color-primary-foreground: hsl(var(--primary-foreground));
-  --color-secondary: hsl(var(--secondary));
-  --color-secondary-foreground: hsl(var(--secondary-foreground));
-  --color-destructive: hsl(var(--destructive));
-  --color-destructive-foreground: hsl(var(--destructive-foreground));
-  --color-muted: hsl(var(--muted));
-  --color-muted-foreground: hsl(var(--muted-foreground));
-  --color-accent: hsl(var(--accent));
-  --color-accent-foreground: hsl(var(--accent-foreground));
-  --color-popover: hsl(var(--popover));
-  --color-popover-foreground: hsl(var(--popover-foreground));
-  --color-card: hsl(var(--card));
-  --color-card-foreground: hsl(var(--card-foreground));
+/* Design tokens: docs/DESIGN.md §2 and §10. Plain CSS variables in the
+   shadcn/ui Tailwind 4 convention, exposed to Tailwind via @theme inline. */
+:root {
+  color-scheme: light;
 
-  --color-success-bg: hsl(var(--success-bg));
-  --color-success-foreground: hsl(var(--success-foreground));
-  --color-warning-bg: hsl(var(--warning-bg));
-  --color-warning-foreground: hsl(var(--warning-foreground));
-  --color-info-bg: hsl(var(--info-bg));
-  --color-info-foreground: hsl(var(--info-foreground));
+  --background: #fafafa;
+  --foreground: #171717;
+  --card: #ffffff;
+  --card-foreground: #171717;
+  --popover: #ffffff;
+  --popover-foreground: #171717;
+  --primary: #171717;
+  --primary-foreground: #ffffff;
+  --secondary: #f2f2f2;
+  --secondary-foreground: #171717;
+  --muted: #f2f2f2;
+  --muted-foreground: #666666;
+  --subtle-foreground: #8f8f8f;
+  --accent: #ebebeb;
+  --accent-foreground: #171717;
+  --destructive: #d93036;
+  --destructive-foreground: #ffffff;
+  --border: rgb(0 0 0 / 0.08);
+  --border-strong: rgb(0 0 0 / 0.15);
+  --input: rgb(0 0 0 / 0.08);
+  --ring: #0068d6;
+  --link: #0068d6;
+  --selection: #0068d6;
 
-  --radius-lg: var(--radius);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-sm: calc(var(--radius) - 4px);
+  --signal-green: #398e4a;
+  --signal-blue: #0062d1;
+  --signal-amber: #c27803;
+  --signal-red: #d93036;
+  --signal-purple: #7820bc;
+  --signal-teal: #067a6e;
+  --signal-gray: #8f8f8f;
 
-  --container-center: true;
-  --container-padding: 2rem;
-  --container-screen-2xl: 1400px;
+  --chart-1: var(--signal-blue);
+  --chart-2: var(--signal-green);
+  --chart-3: var(--signal-amber);
+  --chart-4: var(--signal-purple);
+  --chart-5: var(--signal-teal);
 
-  --breakpoint-sm: 640px;
-  --breakpoint-md: 768px;
-  --breakpoint-lg: 1024px;
-  --breakpoint-xl: 1280px;
-  --breakpoint-2xl: 1536px;
+  /* Legacy tokens, kept until their consumers move to the design language.
+     Removed in the design-guard PR. */
+  --success-foreground: hsl(144 61% 20%);
+  --success-bg: hsl(138 76% 94%);
+  --warning-foreground: hsl(32 95% 24%);
+  --warning-bg: hsl(48 96% 93%);
+  --info-foreground: hsl(221 83% 24%);
+  --info-bg: hsl(214 95% 94%);
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.03), 0 1px 3px 0 rgb(0 0 0 / 0.04);
 }
 
-@utility text-balance {
-  text-wrap: balance;
+.dark {
+  color-scheme: dark;
+
+  --background: #0a0a0a;
+  --foreground: #ededed;
+  --card: #111111;
+  --card-foreground: #ededed;
+  --popover: #111111;
+  --popover-foreground: #ededed;
+  --primary: #ededed;
+  --primary-foreground: #0a0a0a;
+  --secondary: #1a1a1a;
+  --secondary-foreground: #ededed;
+  --muted: #1a1a1a;
+  --muted-foreground: #a1a1a1;
+  --subtle-foreground: #707070;
+  --accent: #1f1f1f;
+  --accent-foreground: #ededed;
+  --destructive: #e5484d;
+  --destructive-foreground: #0a0a0a; /* white on this red is 3.9:1 */
+  --border: rgb(255 255 255 / 0.1);
+  --border-strong: rgb(255 255 255 / 0.18);
+  --input: rgb(255 255 255 / 0.1);
+  --ring: #3b8eff;
+  --link: #3b8eff;
+  --selection: #3b8eff;
+
+  --signal-green: #45a557;
+  --signal-blue: #52aeff;
+  --signal-amber: #ff990a;
+  --signal-red: #e5484d;
+  --signal-purple: #bf89ec;
+  --signal-teal: #45dec5;
+  --signal-gray: #707070;
+
+  --success-foreground: hsl(144 61% 80%);
+  --success-bg: hsl(144 50% 12%);
+  --warning-foreground: hsl(48 96% 80%);
+  --warning-bg: hsl(36 50% 12%);
+  --info-foreground: hsl(214 95% 80%);
+  --info-bg: hsl(220 50% 12%);
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.08), 0 1px 3px 0 rgb(0 0 0 / 0.1);
 }
 
-@layer components {
-  .scroll-shadow {
-    overflow-y: auto;
-    position: relative;
-  }
+@theme inline {
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono:
+    var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  .scroll-shadow::before,
-  .scroll-shadow::after {
-    content: "";
-    position: sticky;
-    left: 0;
-    right: 0;
-    height: 20px;
-    pointer-events: none;
-    z-index: 10;
-  }
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-subtle-foreground: var(--subtle-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-link: var(--link);
+  --color-selection: var(--selection);
 
-  .scroll-shadow::before {
-    top: 0;
-    background: linear-gradient(to bottom, hsl(var(--background)), transparent);
-  }
+  --color-signal-green: var(--signal-green);
+  --color-signal-blue: var(--signal-blue);
+  --color-signal-amber: var(--signal-amber);
+  --color-signal-red: var(--signal-red);
+  --color-signal-purple: var(--signal-purple);
+  --color-signal-teal: var(--signal-teal);
+  --color-signal-gray: var(--signal-gray);
 
-  .scroll-shadow::after {
-    bottom: 0;
-    background: linear-gradient(to top, hsl(var(--background)), transparent);
-  }
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  --color-success-bg: var(--success-bg);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning-bg: var(--warning-bg);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-info-bg: var(--info-bg);
+  --color-info-foreground: var(--info-foreground);
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+
+  --shadow-border: 0 0 0 1px var(--border);
+  --shadow-raised: 0 0 0 1px var(--border), 0 2px 2px rgb(0 0 0 / 0.04);
+  --shadow-popover:
+    0 0 0 1px var(--border), 0 1px 1px rgb(0 0 0 / 0.02),
+    0 4px 8px -4px rgb(0 0 0 / 0.04), 0 16px 24px -8px rgb(0 0 0 / 0.06);
+  --shadow-modal:
+    0 0 0 1px var(--border), 0 1px 1px rgb(0 0 0 / 0.02),
+    0 8px 16px -4px rgb(0 0 0 / 0.04), 0 24px 32px -8px rgb(0 0 0 / 0.06);
+
+  --ease-swift: cubic-bezier(0.175, 0.885, 0.32, 1.1);
+
+  /* Tracked type roles (docs/DESIGN.md §3): text-title, text-heading, text-stat */
+  --text-title: 1.5rem;
+  --text-title--line-height: 2rem;
+  --text-title--letter-spacing: -0.03em;
+  --text-title--font-weight: 600;
+  --text-heading: 1.125rem;
+  --text-heading--line-height: 1.75rem;
+  --text-heading--letter-spacing: -0.02em;
+  --text-heading--font-weight: 600;
+  --text-stat: 2rem;
+  --text-stat--line-height: 2.5rem;
+  --text-stat--letter-spacing: -0.04em;
+  --text-stat--font-weight: 600;
 }
 
 @layer base {
-  :root {
-    --background: 0 0% 100%;
-    --foreground: 220 9% 12%;
-    --card: 0 0% 100%;
-    --card-foreground: 220 9% 12%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 220 9% 12%;
-    --primary: 220 9% 12%;
-    --primary-foreground: 0 0% 98%;
-    --secondary: 220 6% 96%;
-    --secondary-foreground: 220 9% 12%;
-    --muted: 220 6% 96%;
-    --muted-foreground: 220 5% 44%;
-    --accent: 220 6% 96%;
-    --accent-foreground: 220 9% 12%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 220 6% 92%;
-    --input: 220 6% 92%;
-    --ring: 220 9% 12%;
-    --chart-1: 12 76% 61%;
-    --chart-2: 173 58% 39%;
-    --chart-3: 197 37% 24%;
-    --chart-4: 43 74% 66%;
-    --chart-5: 27 87% 67%;
-    --radius: 0.625rem;
-
-    --success: 142 71% 45%;
-    --success-foreground: 144 61% 20%;
-    --success-bg: 138 76% 94%;
-    --warning: 38 92% 50%;
-    --warning-foreground: 32 95% 24%;
-    --warning-bg: 48 96% 93%;
-    --info: 217 91% 60%;
-    --info-foreground: 221 83% 24%;
-    --info-bg: 214 95% 94%;
-
-    --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.03), 0 1px 3px 0 rgb(0 0 0 / 0.04);
-    --shadow-md:
-      0 2px 4px -1px rgb(0 0 0 / 0.04), 0 4px 12px -2px rgb(0 0 0 / 0.06);
-  }
-  .dark {
-    --background: 220 13% 6%;
-    --foreground: 0 0% 98%;
-    --card: 220 13% 8%;
-    --card-foreground: 0 0% 98%;
-    --popover: 220 13% 8%;
-    --popover-foreground: 0 0% 98%;
-    --primary: 0 0% 98%;
-    --primary-foreground: 220 9% 12%;
-    --secondary: 220 10% 16%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 220 10% 16%;
-    --muted-foreground: 0 0% 63.9%;
-    --accent: 220 10% 16%;
-    --accent-foreground: 0 0% 98%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 220 10% 16%;
-    --input: 220 10% 16%;
-    --ring: 0 0% 83.1%;
-    --chart-1: 220 70% 50%;
-    --chart-2: 160 60% 45%;
-    --chart-3: 30 80% 55%;
-    --chart-4: 280 65% 60%;
-    --chart-5: 340 75% 55%;
-
-    --success: 142 71% 45%;
-    --success-foreground: 144 61% 80%;
-    --success-bg: 144 50% 12%;
-    --warning: 38 92% 50%;
-    --warning-foreground: 48 96% 80%;
-    --warning-bg: 36 50% 12%;
-    --info: 217 91% 60%;
-    --info-foreground: 214 95% 80%;
-    --info-bg: 220 50% 12%;
-
-    --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.08), 0 1px 3px 0 rgb(0 0 0 / 0.1);
-    --shadow-md:
-      0 2px 4px -1px rgb(0 0 0 / 0.1), 0 4px 12px -2px rgb(0 0 0 / 0.15);
-  }
-}
-
-@layer base {
-  :root {
-    color-scheme: light;
-  }
-  .dark {
-    color-scheme: dark;
-  }
   * {
     @apply border-border;
-    scrollbar-color: hsl(var(--muted-foreground) / 0.3) transparent;
+    scrollbar-color: color-mix(
+        in srgb,
+        var(--muted-foreground) 30%,
+        transparent
+      )
+      transparent;
   }
   body {
     @apply bg-background text-foreground;
   }
-}
-
-/* Transition utilities for micro-interactions */
-.transition-height {
-  transition: max-height 0.2s ease-in-out;
-}
-
-.hover-lift {
-  transition:
-    transform 0.15s ease,
-    box-shadow 0.15s ease;
-}
-
-.hover-lift:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  /* Icons: 1.5px hairline stroke (docs/DESIGN.md §7, Icons). */
+  .lucide {
+    stroke-width: 1.5;
+  }
 }
 
 /* Safe area for mobile bottom nav */
@@ -207,23 +215,24 @@
   }
 }
 
-/* MapLibre popup dark mode */
+/* MapLibre popups can't use Tailwind classes, so they read the tokens. */
 .dark .maplibregl-popup-content {
-  background: hsl(220 13% 10%);
-  color: hsl(0 0% 98%);
-  border: 1px solid hsl(220 10% 20%);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow:
+    0 0 0 1px var(--border),
+    0 16px 24px -8px rgb(0 0 0 / 0.4);
 }
 
 .dark .maplibregl-popup-tip {
-  border-top-color: hsl(220 13% 10%);
+  border-top-color: var(--popover);
 }
 
 .dark .maplibregl-popup-close-button {
-  color: hsl(0 0% 64%);
+  color: var(--muted-foreground);
 }
 
 .dark .maplibregl-popup-close-button:hover {
-  color: hsl(0 0% 98%);
-  background: hsl(220 10% 16%);
+  color: var(--foreground);
+  background: var(--accent);
 }
