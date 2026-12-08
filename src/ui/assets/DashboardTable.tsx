@@ -61,6 +61,7 @@ import PrintLabelDialog from "@/components/PrintLabelDialog";
 import RequestItemDialog from "@/components/RequestItemDialog";
 import { Undo2 as Undo2Icon } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
+import { matchesAssetSearch } from "@/ui/assets/assetSearch";
 import { sortAssets } from "@/ui/assets/sortAssets";
 
 const statusColorMap = {
@@ -581,12 +582,8 @@ export default function App({
     let filteredAssets = [...assetsData];
 
     if (hasSearchFilter) {
-      const needle = filterValue.toLowerCase();
-      filteredAssets = filteredAssets.filter(
-        (data) =>
-          data.assetname?.toLowerCase().includes(needle) ||
-          data.assettag?.toLowerCase().includes(needle) ||
-          data.serialnumber?.toLowerCase().includes(needle),
+      filteredAssets = filteredAssets.filter((data) =>
+        matchesAssetSearch(data, filterValue),
       );
     }
     if (statusFilter.size !== statusOptions.length) {
@@ -604,7 +601,7 @@ export default function App({
     return filteredAssets;
   }, [assetsData, status, filterValue, statusFilter, hasSearchFilter]);
 
-  const pages = Math.ceil(filteredItems.length / rowsPerPage);
+  const pages = Math.max(1, Math.ceil(filteredItems.length / rowsPerPage));
 
   // Sort the whole filtered list first, then cut the page, so the order holds
   // across pages.
@@ -1369,7 +1366,7 @@ export default function App({
               variant="outline"
               size="sm"
               onClick={() => setPage(Math.min(pages, page + 1))}
-              disabled={page === pages}
+              disabled={page >= pages}
             >
               Next
             </Button>
