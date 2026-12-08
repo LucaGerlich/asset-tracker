@@ -307,7 +307,8 @@ export default function ChangePasswordSection() {
                 onChange={(e) => setNewPassword(e.target.value)}
                 autoComplete="new-password"
                 minLength={MIN_PASSWORD_LENGTH}
-                className={`pr-10 ${tooShort || sameAsCurrent ? "border-destructive" : ""}`}
+                className="pr-10"
+                aria-invalid={tooShort || sameAsCurrent}
                 placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`}
               />
               <Button
@@ -380,7 +381,8 @@ export default function ChangePasswordSection() {
                 autoComplete="new-password"
                 minLength={MIN_PASSWORD_LENGTH}
                 disabled={newPassword.length === 0}
-                className={`pr-10 ${mismatch ? "border-destructive" : ""}`}
+                className="pr-10"
+                aria-invalid={mismatch}
                 placeholder="Re-enter the new password"
               />
               <Button
