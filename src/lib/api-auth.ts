@@ -118,6 +118,13 @@ export async function getAuthUser(): Promise<AuthUser> {
     if (!user) {
       throw new UnauthorizedError();
     }
+    // Use-time gate: a key works only while its organization is entitled to
+    // API keys. A locked organization is skipped here so the guards answer
+    // org_locked. Browser sessions are never gated, which keeps the key list
+    // and key deletion reachable in the admin UI after a revocation.
+    if (user.orgStatus !== "locked_out") {
+      await requireFeature(user, "api_keys");
+    }
     return user;
   }
 
