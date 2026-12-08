@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState, useLayoutEffect } from "react";
 import Link from "next/link";
+import type { GatedFeature } from "@/lib/entitlements-shared";
 import { usePathname } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -59,9 +60,14 @@ const useIsomorphicLayoutEffect =
 interface SidebarProps {
   initialCollapsed?: boolean;
   permissions: string[];
+  features: GatedFeature[];
 }
 
-const Sidebar = ({ initialCollapsed = false, permissions }: SidebarProps) => {
+const Sidebar = ({
+  initialCollapsed = false,
+  permissions,
+  features,
+}: SidebarProps) => {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(initialCollapsed);
   const { data: session, isPending } = useSession();
@@ -69,8 +75,12 @@ const Sidebar = ({ initialCollapsed = false, permissions }: SidebarProps) => {
   const isAdmin = !!user?.isadmin;
 
   const access = useMemo(
-    () => ({ isAdmin, permissions: new Set(permissions) }),
-    [isAdmin, permissions],
+    () => ({
+      isAdmin,
+      permissions: new Set(permissions),
+      features: new Set(features),
+    }),
+    [isAdmin, permissions, features],
   );
 
   const filteredSections = useMemo(

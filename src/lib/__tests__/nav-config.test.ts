@@ -8,6 +8,7 @@ import {
   filterSectionsForUser,
   type NavAccess,
 } from "@/lib/nav-config";
+import { GATED_FEATURES, type GatedFeature } from "@/lib/entitlements-shared";
 
 const managerPermissions = [
   "asset:view",
@@ -42,8 +43,16 @@ const standardPermissions = [
   "reservation:create",
 ];
 
-function access(isAdmin: boolean, permissions: string[]): NavAccess {
-  return { isAdmin, permissions: new Set(permissions) };
+function access(
+  isAdmin: boolean,
+  permissions: string[],
+  features: readonly GatedFeature[] = GATED_FEATURES,
+): NavAccess {
+  return {
+    isAdmin,
+    permissions: new Set(permissions),
+    features: new Set(features),
+  };
 }
 
 function labels(nav: Parameters<typeof filterSectionsForUser>[1]): string[] {
@@ -161,5 +170,52 @@ describe("filterQuickCreateForUser", () => {
     expect(
       filterQuickCreateForUser(quickCreateEntries, access(true, [])),
     ).toHaveLength(quickCreateEntries.length);
+  });
+});
+
+describe("navigation follows entitlements", () => {
+  it("marks Procurement, TCO Analysis and Workflows with their feature", () => {
+    const features = Object.fromEntries(
+      navSections.flatMap((section) =>
+        section.items.map((item) => [item.href, item.feature]),
+      ),
+    );
+    expect(features["/procurement"]).toBe("procurement");
+    expect(features["/tco"]).toBe("tco_dashboard");
+    expect(features["/admin/workflows"]).toBe("workflow_automation");
+    expect(features["/reports"]).toBeUndefined();
+  });
+
+  it("hides a gated entry from an admin whose organization lacks the feature", () => {
+    const visible = labels(access(true, [], []));
+    expect(visible).not.toContain("Procurement");
+    expect(visible).not.toContain("TCO Analysis");
+    expect(visible).not.toContain("Workflows");
+    expect(visible).toContain("Admin Settings");
+  });
+
+  it("shows exactly the gated entries whose feature is present", () => {
+    const visible = labels(access(true, [], ["tco_dashboard"]));
+    expect(visible).toContain("TCO Analysis");
+    expect(visible).not.toContain("Procurement");
+    expect(visible).not.toContain("Workflows");
+  });
+
+  it("needs both the permission and the feature for a non-admin", () => {
+    const permissions = ["procurement:view"];
+    expect(labels(access(false, permissions, []))).not.toContain("Procurement");
+    expect(labels(access(false, [], ["procurement"]))).not.toContain(
+      "Procurement",
+    );
+    expect(labels(access(false, permissions, ["procurement"]))).toContain(
+      "Procurement",
+    );
+  });
+
+  it("shows every gated entry to an admin with every feature", () => {
+    const visible = labels(access(true, []));
+    for (const label of ["Procurement", "TCO Analysis", "Workflows"]) {
+      expect(visible).toContain(label);
+    }
   });
 });

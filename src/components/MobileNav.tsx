@@ -24,12 +24,14 @@ import {
   filterSectionsForUser,
   filterNavItemsForUser,
 } from "@/lib/nav-config";
+import type { GatedFeature } from "@/lib/entitlements-shared";
 
 interface MobileNavProps {
   permissions: string[];
+  features: GatedFeature[];
 }
 
-export default function MobileNav({ permissions }: MobileNavProps) {
+export default function MobileNav({ permissions, features }: MobileNavProps) {
   const pathname = usePathname();
   const [sheetOpen, setSheetOpen] = useState(false);
   const { data: session, isPending } = useSession();
@@ -37,8 +39,12 @@ export default function MobileNav({ permissions }: MobileNavProps) {
   const isAdmin = !!user?.isadmin;
 
   const access = useMemo(
-    () => ({ isAdmin, permissions: new Set(permissions) }),
-    [isAdmin, permissions],
+    () => ({
+      isAdmin,
+      permissions: new Set(permissions),
+      features: new Set(features),
+    }),
+    [isAdmin, permissions, features],
   );
 
   const filteredSections = useMemo(

@@ -39,6 +39,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { Permission } from "@/lib/rbac";
+import type { GatedFeature } from "@/lib/entitlements-shared";
 
 export interface NavItem {
   label: string;
@@ -49,6 +50,8 @@ export interface NavItem {
   adminOnly?: boolean;
   /** Visible to users holding this permission (and to admins). */
   permission?: Permission;
+  /** Hidden for everyone, admins included, unless the organization has it. */
+  feature?: GatedFeature;
 }
 
 export interface NavSection {
@@ -181,6 +184,7 @@ export const navSections: NavSection[] = [
         href: "/procurement",
         icon: ShoppingCart,
         permission: "procurement:view",
+        feature: "procurement",
       },
       { label: "QR Scanner", href: "/scanner", icon: QrCode },
       {
@@ -213,12 +217,14 @@ export const navSections: NavSection[] = [
         href: "/tco",
         icon: BarChart3,
         adminOnly: true,
+        feature: "tco_dashboard",
       },
       {
         label: "Workflows",
         href: "/admin/workflows",
         icon: Zap,
         adminOnly: true,
+        feature: "workflow_automation",
       },
       { label: "API Docs", href: "/api-docs", icon: FileJson },
       {
@@ -267,12 +273,21 @@ export function isActivePath(pathname: string, href: string, exact = false) {
 export interface NavAccess {
   isAdmin: boolean;
   permissions: ReadonlySet<string>;
+  /** Features of the viewer's organization. */
+  features: ReadonlySet<GatedFeature>;
 }
 
 function isVisible(
-  rule: { adminOnly?: boolean; permission?: Permission },
+  rule: {
+    adminOnly?: boolean;
+    permission?: Permission;
+    feature?: GatedFeature;
+  },
   access: NavAccess,
 ): boolean {
+  // The feature check comes first: an admin of an organization without the
+  // feature does not see its entry either.
+  if (rule.feature && !access.features.has(rule.feature)) return false;
   if (access.isAdmin) return true;
   if (rule.adminOnly) return false;
   if (rule.permission) return access.permissions.has(rule.permission);
@@ -290,7 +305,6 @@ export function filterSectionsForUser(
   sections: NavSection[],
   access: NavAccess,
 ): NavSection[] {
-  if (access.isAdmin) return sections;
   return sections.reduce<NavSection[]>((acc, section) => {
     const items = filterNavItemsForUser(section.items, access);
     if (items.length > 0) acc.push({ ...section, items });
