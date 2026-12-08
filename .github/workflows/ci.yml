@@ -36,6 +36,7 @@ jobs:
       - run: bun build scripts/backfill-entitlements.ts --target=bun --outfile /tmp/backfill-entitlements.js
       - run: bun build scripts/encrypt-licence-keys.ts --target=bun --outfile /tmp/encrypt-licence-keys.js
       - run: bun build scripts/preflight-env.ts --target=bun --outfile /tmp/preflight-env.js
+      - run: bun build scripts/set-deployment-mode.ts --target=bun --outfile /tmp/set-deployment-mode.js
 
   unit-tests:
     name: Unit Tests
