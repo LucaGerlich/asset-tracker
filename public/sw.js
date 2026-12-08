@@ -2,7 +2,7 @@
 // load them.
 importScripts('/sw-queue-rules.js');
 
-const CACHE_NAME = 'asset-tracker-v2';
+const CACHE_NAME = 'asset-tracker-v3';
 // Holds worker state that must survive the browser stopping an idle worker.
 const META_CACHE_NAME = 'asset-tracker-meta';
 const META_USER_KEY = '/__sw-meta/user';
@@ -10,7 +10,6 @@ const OFFLINE_URL = '/offline';
 
 // Static assets to pre-cache
 const PRECACHE_URLS = [
-  '/',
   '/offline',
   '/manifest.json',
   '/icons/icon.svg',
@@ -208,10 +207,7 @@ self.addEventListener('fetch', (event) => {
         .catch(() => {
           return caches.match(request).then((cached) => {
             if (cached) return cached;
-            return caches.match(OFFLINE_URL).then((offlinePage) => {
-              if (offlinePage) return offlinePage;
-              return caches.match('/');
-            });
+            return caches.match(OFFLINE_URL);
           });
         })
     );

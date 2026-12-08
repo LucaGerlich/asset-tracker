@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { isCloudMode } from "@/lib/deployment-mode";
+import { isLegacyBillingActive } from "@/lib/legacy-billing";
 import { getAuthUser, requireNotDemoMode, rejectApiKey } from "@/lib/api-auth";
 import { apiErrorResponse, ForbiddenError } from "@/lib/errors";
 import { getStripe, PLANS, PlanKey } from "@/lib/stripe";
@@ -8,6 +10,9 @@ import { logger } from "@/lib/logger";
 
 export async function POST(req: Request) {
   try {
+    if (!isCloudMode() || !isLegacyBillingActive()) {
+      return NextResponse.json({ error: "Not found" }, { status: 404 });
+    }
     const demoBlock = requireNotDemoMode();
     if (demoBlock) return demoBlock;
 

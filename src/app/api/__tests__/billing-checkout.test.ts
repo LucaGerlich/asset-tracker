@@ -60,6 +60,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   // Cloud mode, so the org status is derived and the lock is really in play.
   stubCloudMode();
+  vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_dummy_key_for_unit_tests");
   delete process.env.DEMO_MODE;
   mockAuth.api.getSession.mockResolvedValue({
     user: { id: "user-1" },
@@ -81,6 +82,22 @@ afterEach(() => {
 });
 
 describe("POST /api/billing/checkout", () => {
+  it("answers 404 outside cloud mode", async () => {
+    vi.stubEnv("CONTROL_PLANE_SECRET", "");
+
+    const response = await POST(checkoutRequest());
+
+    expect(response.status).toBe(404);
+  });
+
+  it("answers 404 in cloud mode without the legacy Stripe billing", async () => {
+    vi.stubEnv("STRIPE_SECRET_KEY", "");
+
+    const response = await POST(checkoutRequest());
+
+    expect(response.status).toBe(404);
+  });
+
   it("lets a locked-out org's admin start a checkout", async () => {
     mockPrisma.user.findUnique.mockResolvedValue(
       dbUser({ organization: { isActive: false, suspendedAt: null } }) as never,

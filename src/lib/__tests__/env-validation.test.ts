@@ -52,6 +52,18 @@ describe("env-validation", () => {
       expect(result.errors.some((e) => e.includes("STRIPE"))).toBe(false);
     });
 
+    it("reports a Stripe secret key without the webhook secret as an error", () => {
+      vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_dummy_key_for_unit_tests");
+      vi.stubEnv("STRIPE_WEBHOOK_SECRET", "");
+
+      const result = validateEnvironment();
+
+      expect(result.valid).toBe(false);
+      expect(
+        result.errors.some((e) => e.includes("STRIPE_WEBHOOK_SECRET")),
+      ).toBe(true);
+    });
+
     it("masks the Stripe secrets when they are set", () => {
       vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_dummy_key_for_unit_tests");
 

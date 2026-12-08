@@ -298,6 +298,12 @@ export function validateEnvironment(): ValidationResult {
 
   errors.push(...validateControlPlaneConfig());
 
+  if (process.env.STRIPE_SECRET_KEY && !process.env.STRIPE_WEBHOOK_SECRET) {
+    errors.push(
+      "STRIPE_WEBHOOK_SECRET is required when STRIPE_SECRET_KEY is set (Stripe webhooks are rejected without it)",
+    );
+  }
+
   return {
     valid: errors.length === 0,
     errors,

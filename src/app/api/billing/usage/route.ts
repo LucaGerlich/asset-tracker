@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isBillingEnabled } from "@/lib/deployment-mode";
 import { requireApiAdmin } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import prisma from "@/lib/prisma";
@@ -9,6 +10,9 @@ import { logger } from "@/lib/logger";
 
 export async function GET() {
   try {
+    if (!isBillingEnabled()) {
+      return NextResponse.json({ error: "Not found" }, { status: 404 });
+    }
     const user = await requireApiAdmin();
 
     if (!user.organizationId) {
