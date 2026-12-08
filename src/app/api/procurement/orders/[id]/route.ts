@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import { requirePermission, requirePlanFeature } from "@/lib/api-auth";
+import { requirePermission, requireFeature } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import {
   getOrganizationContext,
@@ -17,7 +17,7 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
   try {
     const { id } = await params;
     const user = await requirePermission("procurement:view");
-    await requirePlanFeature(user, "procurement");
+    await requireFeature(user, "procurement");
 
     const orgContext = await getOrganizationContext();
     const orgId = orgContext?.organization?.id;

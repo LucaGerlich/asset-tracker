@@ -9,14 +9,18 @@ import {
 } from "./rbac";
 import prisma from "./prisma";
 import { validateApiKey } from "./api-keys";
-import { resolveOrgStatus, type OrgStatus } from "./org-suspension";
-import { ForbiddenError, UnauthorizedError } from "./errors";
-import { isSuperAdmin } from "./super-admin";
+import type { OrgStatus } from "./org-suspension";
+import { orgAccessSelect, resolveOrgAccess } from "./org-access";
+import { isCloudMode } from "./deployment-mode";
+import { getSelfHostedPolicy } from "./self-hosted-policy";
+import { getEffectiveEntitlements } from "./entitlements";
 import {
-  isPlanFeatureEnabled,
-  getRequiredPlan,
-  type PlanFeature,
-} from "./plan-features";
+  allowsFeature,
+  type Entitlements,
+  type GatedFeature,
+} from "./entitlements-shared";
+import { EntitlementError, ForbiddenError, UnauthorizedError } from "./errors";
+import { isSuperAdmin } from "./super-admin";
 
 /**
  * Block mutating operations in demo mode.
@@ -50,6 +54,8 @@ export interface AuthUser {
   apiKeyScopes?: string[];
   /** Suspension state of the user's organization, loaded with the user */
   orgStatus: OrgStatus;
+  /** Entitlements of the user's organization, loaded with the user (optional so hand-built users keep compiling) */
+  entitlements?: Entitlements;
 }
 
 /**
@@ -77,6 +83,11 @@ async function authenticateWithApiKey(
   const dbUser = record.user;
   if (!dbUser || !dbUser.isActive) return null;
 
+  const access = resolveOrgAccess(
+    dbUser.organization ?? null,
+    dbUser.organizationId ?? null,
+  );
+
   return {
     id: dbUser.userid,
     name: `${dbUser.firstname} ${dbUser.lastname}`,
@@ -87,7 +98,8 @@ async function authenticateWithApiKey(
     isAdmin: dbUser.isadmin,
     canRequest: dbUser.canrequest,
     organizationId: dbUser.organizationId || undefined,
-    orgStatus: resolveOrgStatus(dbUser.organization ?? null),
+    orgStatus: access.status,
+    entitlements: access.entitlements,
     apiKeyId: record.id,
     apiKeyScopes: record.scopes,
   };
@@ -131,13 +143,18 @@ export async function getAuthUser(): Promise<AuthUser> {
       organizationId: true,
       departmentId: true,
       isActive: true,
-      organization: { select: { isActive: true, suspendedAt: true } },
+      organization: { select: orgAccessSelect },
     },
   });
 
   if (!dbUser || !dbUser.isActive) {
     throw new UnauthorizedError();
   }
+
+  const access = resolveOrgAccess(
+    dbUser.organization ?? null,
+    dbUser.organizationId ?? null,
+  );
 
   return {
     id: dbUser.userid,
@@ -150,7 +167,8 @@ export async function getAuthUser(): Promise<AuthUser> {
     canRequest: dbUser.canrequest,
     organizationId: dbUser.organizationId || undefined,
     departmentId: dbUser.departmentId,
-    orgStatus: resolveOrgStatus(dbUser.organization ?? null),
+    orgStatus: access.status,
+    entitlements: access.entitlements,
   };
 }
 
@@ -226,20 +244,23 @@ export async function requireWritableOrg(user: AuthUser): Promise<void> {
 }
 
 /**
- * Require that the user's org has a plan that includes a specific feature.
- * Self-hosted mode: always passes. Call after requireApiAuth/requireApiAdmin.
+ * Require that the user's organization is entitled to a gated feature. Uses
+ * the entitlements loaded with the user (no extra query) and falls back to a
+ * lookup by organization id for a hand-built user. Outside cloud mode the
+ * self-hosted policy decides. Throws EntitlementError (403,
+ * feature_not_entitled). Call after requireApiAuth/requireApiAdmin/
+ * requirePermission.
  */
-export async function requirePlanFeature(
+export async function requireFeature(
   user: AuthUser,
-  feature: PlanFeature,
+  feature: GatedFeature,
 ): Promise<void> {
-  const enabled = await isPlanFeatureEnabled(user.organizationId, feature);
-  if (!enabled) {
-    const required = getRequiredPlan(feature);
-    throw new ForbiddenError(
-      "feature_not_entitled",
-      `This feature requires the ${required} plan. Please upgrade.`,
-    );
+  const entitlements = isCloudMode()
+    ? (user.entitlements ??
+      (await getEffectiveEntitlements(user.organizationId ?? null)))
+    : getSelfHostedPolicy().entitlements;
+  if (!allowsFeature(entitlements, feature)) {
+    throw new EntitlementError(feature);
   }
 }
 

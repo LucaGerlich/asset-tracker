@@ -54,7 +54,13 @@ async function findAndValidateInvitation(token: string) {
     where: { token },
     include: {
       organization: {
-        select: { id: true, name: true, isActive: true, suspendedAt: true },
+        select: {
+          id: true,
+          name: true,
+          isActive: true,
+          suspendedAt: true,
+          lockedAt: true,
+        },
       },
       role: { select: { id: true, name: true, organizationId: true } },
       inviter: { select: { firstname: true, lastname: true } },

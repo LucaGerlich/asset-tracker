@@ -79,3 +79,24 @@ describe("validateApiKey", () => {
     expect(findMany).not.toHaveBeenCalled();
   });
 });
+
+describe("validateApiKey organization select", () => {
+  it("loads the organization status and entitlement columns with the key's user", async () => {
+    const { key } = await generateApiKey();
+    findMany.mockResolvedValue([] as never);
+
+    await expect(validateApiKey(key)).resolves.toBeNull();
+
+    const args = findMany.mock.calls[0][0] as unknown as {
+      include: { user: { select: { organization: unknown } } };
+    };
+    expect(args.include.user.select.organization).toEqual({
+      select: {
+        isActive: true,
+        suspendedAt: true,
+        lockedAt: true,
+        entitlements: true,
+      },
+    });
+  });
+});

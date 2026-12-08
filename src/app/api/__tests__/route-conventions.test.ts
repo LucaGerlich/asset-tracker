@@ -4,7 +4,7 @@ import path from "node:path";
 
 const API_DIR = path.resolve(__dirname, "..");
 const THROWING_GUARDS =
-  /\b(requireApiAuth|requireApiAdmin|requirePermission|requireSuperAdmin|requirePlanFeature|requireApiCanRequest|getAuthUser)\s*\(/;
+  /\b(requireApiAuth|requireApiAdmin|requirePermission|requireSuperAdmin|requireFeature|requireEntitlement|requireApiCanRequest|getAuthUser)\s*\(/;
 const MUTATING_EXPORT =
   /export\s+(?:async\s+)?(?:function\s+|const\s+)(POST|PUT|PATCH|DELETE)\b/g;
 

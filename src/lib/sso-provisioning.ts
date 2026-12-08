@@ -49,7 +49,12 @@ export async function resolveSsoUserData<T extends Record<string, unknown>>(
 
   const org = await prisma.organization.findUnique({
     where: { id: organizationId },
-    select: { isActive: true, suspendedAt: true, maxUsers: true },
+    select: {
+      isActive: true,
+      suspendedAt: true,
+      lockedAt: true,
+      maxUsers: true,
+    },
   });
   if (!org || resolveOrgStatus(org) !== "active") {
     return reject("default organization missing, inactive or suspended");
