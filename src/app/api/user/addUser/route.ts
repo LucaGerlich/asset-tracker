@@ -19,7 +19,7 @@ import { createUserSchema } from "@/lib/validation";
 import { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITIES } from "@/lib/audit-log";
 import { triggerWebhook } from "@/lib/webhooks";
 import { notifyIntegrations } from "@/lib/integrations/slack-teams";
-import { checkUserLimit } from "@/lib/tenant-limits";
+import { assertCapacity } from "@/lib/tenant-limits";
 import { invalidateCacheByPrefix } from "@/lib/cache";
 import { sendSetPasswordLink } from "@/lib/magic-link";
 import crypto from "crypto";
@@ -35,16 +35,6 @@ export async function POST(request) {
     // Require user:create permission
     const admin = await requirePermission("user:create");
     await requireWritableOrg(admin);
-
-    const limitCheck = await checkUserLimit();
-    if (!limitCheck.allowed) {
-      return NextResponse.json(
-        {
-          error: `User limit reached (${limitCheck.current}/${limitCheck.max}). Upgrade your plan to add more users.`,
-        },
-        { status: 403 },
-      );
-    }
 
     const body = await request.json();
 
@@ -126,6 +116,8 @@ export async function POST(request) {
         : null;
 
     const created = await prisma.$transaction(async (tx) => {
+      // Counted and written under one organization lock.
+      await assertCapacity(tx, orgContext?.organization?.id ?? null, "users");
       const user = await tx.user.create({
         data: {
           username: username ?? null,

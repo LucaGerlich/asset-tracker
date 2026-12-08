@@ -42,9 +42,10 @@ vi.mock("@/lib/integrations/slack-teams", () => ({
   notifyIntegrations: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("@/lib/tenant-limits", () => ({
-  checkUserLimit: vi
-    .fn()
-    .mockResolvedValue({ allowed: false, current: 5, max: 5 }),
+  withCapacity: vi.fn(async () => {
+    const { LimitError } = await import("@/lib/errors");
+    throw new LimitError("users", 5);
+  }),
 }));
 vi.mock("@/lib/scim", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/scim")>()),
@@ -64,7 +65,7 @@ import { POST as requestApproval } from "@/app/api/approvals/route";
 import { GET as listFilters } from "@/app/api/saved-filters/route";
 import { POST as scimCreateUser } from "@/app/api/scim/v2/Users/route";
 import prisma from "@/lib/prisma";
-import { checkUserLimit } from "@/lib/tenant-limits";
+import { withCapacity } from "@/lib/tenant-limits";
 import { requireApiAuth } from "@/lib/api-auth";
 
 const mockPrisma = vi.mocked(prisma, true);
@@ -287,7 +288,12 @@ describe("SCIM user limit (item 90)", () => {
       ),
     );
 
-    expect(checkUserLimit).toHaveBeenCalledWith(CALLER_ORG);
+    expect(withCapacity).toHaveBeenCalledWith(
+      CALLER_ORG,
+      "users",
+      expect.any(Function),
+      1,
+    );
     expect(status).toBe(403);
     expect(mockPrisma.user.create).not.toHaveBeenCalled();
   });

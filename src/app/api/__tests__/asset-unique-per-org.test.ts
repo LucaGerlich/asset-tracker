@@ -18,12 +18,6 @@ vi.mock("@/lib/organization-context", () => ({
     organizationId: "org-uuid-001",
   })),
 }));
-vi.mock("@/lib/tenant-limits", () => ({
-  checkAssetLimit: vi
-    .fn()
-    .mockResolvedValue({ allowed: true, current: 5, max: 100 }),
-  checkUserLimit: vi.fn().mockResolvedValue({ allowed: true, max: -1 }),
-}));
 vi.mock("@/lib/webhooks", () => ({
   triggerWebhook: vi.fn().mockResolvedValue(undefined),
 }));

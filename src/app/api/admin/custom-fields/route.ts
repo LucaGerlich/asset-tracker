@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   requireApiAdmin,
+  requireFeature,
   requireNotDemoMode,
   requireWritableOrg,
 } from "@/lib/api-auth";
@@ -44,6 +45,7 @@ export async function POST(request: NextRequest) {
 
     const user = await requireApiAdmin();
     await requireWritableOrg(user);
+    await requireFeature(user, "custom_fields");
 
     const orgId = user.organizationId;
     if (!orgId) {

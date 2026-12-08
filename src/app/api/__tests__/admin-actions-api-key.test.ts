@@ -1,4 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { stubCloudMode } from "../../../../tests/setup/cloud-mode";
 import {
   createMockRequest,
   parseResponse,
@@ -17,9 +18,6 @@ vi.mock("@/lib/webhooks", () => ({
 }));
 vi.mock("@/lib/integrations/slack-teams", () => ({
   notifyIntegrations: vi.fn().mockResolvedValue(undefined),
-}));
-vi.mock("@/lib/tenant-limits", () => ({
-  checkUserLimit: vi.fn().mockResolvedValue({ allowed: true, max: -1 }),
 }));
 vi.mock("@/lib/cache", () => ({
   invalidateCacheByPrefix: vi.fn().mockResolvedValue(undefined),
@@ -43,6 +41,13 @@ vi.mock("@/lib/organization-context", () => ({
     organizationId: "org-uuid-001",
   })),
 }));
+vi.mock("@/lib/entitlements", () => ({
+  getEffectiveEntitlements: vi.fn().mockResolvedValue({
+    features: [],
+    maxAssets: null,
+    maxUsers: null,
+  }),
+}));
 vi.mock("@/lib/org-references", () => ({
   findForeignReference: vi.fn().mockResolvedValue(null),
   foreignReferenceError: vi.fn(),
@@ -51,6 +56,7 @@ vi.mock("@/lib/org-references", () => ({
 import { POST as addUser } from "@/app/api/user/addUser/route";
 import { PUT, DELETE } from "@/app/api/procurement/requests/[id]/route";
 import prisma from "@/lib/prisma";
+import { getEffectiveEntitlements } from "@/lib/entitlements";
 import { requirePermission } from "@/lib/api-auth";
 
 const mockPrisma = vi.mocked(prisma, true);
@@ -192,5 +198,54 @@ describe("procurement draft edits by an admin's API key", () => {
 
     expect(res.status).toBe(200);
     expect(mockPrisma.purchaseRequest.delete).toHaveBeenCalled();
+  });
+});
+
+describe("POST /api/user/addUser user limit", () => {
+  beforeEach(() => {
+    vi.mocked(getEffectiveEntitlements).mockResolvedValue({
+      features: [],
+      maxAssets: null,
+      maxUsers: 3,
+    });
+  });
+
+  afterEach(() => {
+    vi.mocked(getEffectiveEntitlements).mockResolvedValue({
+      features: [],
+      maxAssets: null,
+      maxUsers: null,
+    });
+    vi.unstubAllEnvs();
+  });
+
+  it("answers 403 limit_reached and creates nothing when the organization is full", async () => {
+    stubCloudMode();
+    caller({ isAdmin: true });
+    mockPrisma.user.count.mockResolvedValue(3);
+
+    const { status, body } = await parseResponse<Record<string, unknown>>(
+      await newUser({}),
+    );
+
+    expect(status).toBe(403);
+    expect(body).toMatchObject({
+      code: "limit_reached",
+      resource: "users",
+      max: 3,
+    });
+    expect(String(body.error)).not.toMatch(/plan|upgrade/i);
+    expect(mockPrisma.user.create).not.toHaveBeenCalled();
+  });
+
+  it("creates the user while a seat is free", async () => {
+    stubCloudMode();
+    caller({ isAdmin: true });
+    mockPrisma.user.count.mockResolvedValue(2);
+
+    const { status } = await parseResponse(await newUser({}));
+
+    expect(status).toBe(201);
+    expect(mockPrisma.$executeRaw).toHaveBeenCalled();
   });
 });

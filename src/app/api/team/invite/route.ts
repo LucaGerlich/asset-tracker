@@ -13,7 +13,7 @@ import {
   renderTemplate,
   renderTextTemplate,
 } from "@/lib/email/templates";
-import { checkUserLimit } from "@/lib/tenant-limits";
+import { requireUserCapacity } from "@/lib/tenant-limits";
 import { logger } from "@/lib/logger";
 import { getBaseUrl } from "@/lib/url";
 import { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITIES } from "@/lib/audit-log";
@@ -80,15 +80,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const limitCheck = await checkUserLimit(user.organizationId);
-    if (!limitCheck.allowed) {
-      return NextResponse.json(
-        {
-          error: `User limit reached (${limitCheck.current}/${limitCheck.max}). Upgrade your plan to invite more users.`,
-        },
-        { status: 403 },
-      );
-    }
+    // An invitation reserves no seat; the seat is counted again when it is
+    // accepted.
+    await requireUserCapacity(user.organizationId);
 
     // Generate unique token and set 7-day expiry
     const token = crypto.randomUUID();

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import { requirePermission, requirePlanFeature } from "@/lib/api-auth";
+import { requirePermission } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import {
   getOrganizationContext,
@@ -24,7 +24,6 @@ const ORDER_SORT_FIELDS = [
 export async function GET(req: NextRequest) {
   try {
     const user = await requirePermission("procurement:view");
-    await requirePlanFeature(user, "procurement");
 
     const orgContext = await getOrganizationContext();
     const orgId = orgContext?.organization?.id;

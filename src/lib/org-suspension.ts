@@ -10,13 +10,16 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export interface OrgSuspensionFields {
   isActive: boolean;
   suspendedAt: Date | null;
+  /** Control-plane lock, written only by the internal API. Optional so older row shapes still type-check. */
+  lockedAt?: Date | null;
 }
 
 /**
- * Precedence: an inactive org is locked out first; a suspension is read-only
- * for 14 days and locked out afterwards.
+ * Precedence: a control-plane lock and an inactive org are locked out first; a
+ * suspension is read-only for 14 days and locked out afterwards.
  */
 export function getOrgStatus(org: OrgSuspensionFields): OrgStatus {
+  if (org.lockedAt) return "locked_out";
   if (!org.isActive) return "locked_out";
   if (!org.suspendedAt) return "active";
   const days = (Date.now() - org.suspendedAt.getTime()) / DAY_MS;
@@ -38,7 +41,7 @@ export async function getOrgSuspensionStatus(
   if (!organizationId) return "active";
   const org = await prisma.organization.findUnique({
     where: { id: organizationId },
-    select: { isActive: true, suspendedAt: true },
+    select: { isActive: true, suspendedAt: true, lockedAt: true },
   });
   return resolveOrgStatus(org);
 }

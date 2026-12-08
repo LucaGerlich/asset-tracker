@@ -3,7 +3,7 @@ import { vi } from "vitest";
 /**
  * Vitest automock for `@/lib/api-auth`.
  *
- * Routes gained new guards over time (requirePlanFeature, requireWritableOrg,
+ * Routes gained new guards over time (requireFeature, requireWritableOrg,
  * …); a hand-written mock omitting one throws "No X export defined on mock" as
  * soon as a route calls it. This provides every export with a sensible default
  * (authenticated admin) that a test overrides as needed, e.g.:
@@ -41,4 +41,4 @@ export const isAdminActor = (user: { apiKeyId?: string; isAdmin?: boolean }) =>
   user.apiKeyId === undefined && user.isAdmin === true;
 export const hasEffectivePermission = vi.fn().mockResolvedValue(true);
 export const requireWritableOrg = vi.fn().mockResolvedValue(undefined);
-export const requirePlanFeature = vi.fn().mockResolvedValue(undefined);
+export const requireFeature = vi.fn().mockResolvedValue(undefined);

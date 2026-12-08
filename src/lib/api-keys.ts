@@ -1,6 +1,7 @@
 import { randomBytes } from "crypto";
 import bcrypt from "bcryptjs";
 import prisma from "./prisma";
+import { orgAccessSelect } from "./org-access";
 
 const API_KEY_PREFIX = "at_live_";
 const KEY_RANDOM_BYTES = 32;
@@ -43,7 +44,7 @@ const apiKeyInclude = {
       canrequest: true,
       organizationId: true,
       isActive: true,
-      organization: { select: { isActive: true, suspendedAt: true } },
+      organization: { select: orgAccessSelect },
     },
   },
 } as const;

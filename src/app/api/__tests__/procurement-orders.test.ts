@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { stubCloudMode } from "../../../../tests/setup/cloud-mode";
 import { NextRequest } from "next/server";
 import {
   createMockRequest,
@@ -22,6 +23,13 @@ vi.mock("@/lib/organization-context", () => ({
     orgId?: string | null,
   ) => ({ ...where, organizationId: orgId ?? null }),
 }));
+vi.mock("@/lib/entitlements", () => ({
+  getEffectiveEntitlements: vi.fn().mockResolvedValue({
+    features: [],
+    maxAssets: null,
+    maxUsers: null,
+  }),
+}));
 vi.mock("@/lib/po-number", () => ({
   generatePONumber: vi.fn().mockResolvedValue("PO-202612-0001"),
 }));
@@ -29,6 +37,7 @@ vi.mock("@/lib/po-number", () => ({
 import { POST as generatePo } from "@/app/api/procurement/requests/[id]/generate-po/route";
 import { POST as receive } from "@/app/api/procurement/orders/[id]/receive/route";
 import prisma from "@/lib/prisma";
+import { getEffectiveEntitlements } from "@/lib/entitlements";
 import {
   buildReceivePayload,
   toOrderDetailView,
@@ -177,6 +186,57 @@ describe("POST /api/procurement/orders/[id]/receive", () => {
       assetname: "Laptop",
       assettag: args.data.assettag,
     })) as never);
+  });
+
+  describe("asset limit", () => {
+    beforeEach(() => {
+      vi.mocked(getEffectiveEntitlements).mockResolvedValue({
+        features: [],
+        maxAssets: 10,
+        maxUsers: null,
+      });
+    });
+
+    afterEach(() => {
+      vi.mocked(getEffectiveEntitlements).mockResolvedValue({
+        features: [],
+        maxAssets: null,
+        maxUsers: null,
+      });
+      vi.unstubAllEnvs();
+    });
+
+    it("answers 403 limit_reached and creates no asset when the receipt does not fit", async () => {
+      stubCloudMode();
+      mockPrisma.asset.count.mockResolvedValue(9);
+
+      const res = await receiveBody([{ itemId: ITEM_A, receivedQty: 2 }]);
+      const { status, body } =
+        await parseResponse<Record<string, unknown>>(res);
+
+      expect(status).toBe(403);
+      expect(body).toMatchObject({ code: "limit_reached", resource: "assets" });
+      expect(mockPrisma.asset.create).not.toHaveBeenCalled();
+    });
+
+    it("creates the assets when the receipt fits", async () => {
+      stubCloudMode();
+      mockPrisma.asset.count.mockResolvedValue(8);
+
+      const res = await receiveBody([{ itemId: ITEM_A, receivedQty: 2 }]);
+
+      expect(res.status).toBe(201);
+      expect(mockPrisma.asset.create).toHaveBeenCalledTimes(2);
+    });
+
+    it("needs no room for a receipt without asset lines", async () => {
+      stubCloudMode();
+      mockPrisma.asset.count.mockResolvedValue(10);
+
+      const res = await receiveBody([{ itemId: ITEM_B, receivedQty: 1 }]);
+
+      expect(res.status).toBe(201);
+    });
   });
 
   it("raises each line only while the ordered quantity is not exceeded", async () => {

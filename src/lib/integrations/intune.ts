@@ -10,6 +10,7 @@ import prisma from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
 import { decrypt } from "@/lib/encryption";
 import { scopeToOrganization } from "@/lib/organization-context";
+import { withCapacity } from "@/lib/tenant-limits";
 import { logger } from "@/lib/logger";
 
 const GRAPH_API_TIMEOUT_MS = 30_000;
@@ -417,27 +418,29 @@ export async function syncIntuneDevices(
           device.serialNumber || `INT-${device.id.slice(0, 8)}`;
         const assetTag = `INT-${serialNumber}`;
 
-        await prisma.asset.create({
-          data: {
-            assetname: device.deviceName,
-            assettag: assetTag,
-            serialnumber: serialNumber,
-            externalId: device.id,
-            externalSource: "intune",
-            specs: specs || null,
-            manufacturerid: manufacturerId || null,
-            modelid: modelId || null,
-            assetcategorytypeid: categoryId || null,
-            organizationId: organizationId || null,
-            creation_date: new Date(),
-            purchasedate: device.enrolledDateTime
-              ? new Date(device.enrolledDateTime)
-              : null,
-            notes: device.managedDeviceOwnerType
-              ? `Owner: ${device.managedDeviceOwnerType}`
-              : null,
-          },
-        });
+        await withCapacity(organizationId || null, "assets", (tx) =>
+          tx.asset.create({
+            data: {
+              assetname: device.deviceName,
+              assettag: assetTag,
+              serialnumber: serialNumber,
+              externalId: device.id,
+              externalSource: "intune",
+              specs: specs || null,
+              manufacturerid: manufacturerId || null,
+              modelid: modelId || null,
+              assetcategorytypeid: categoryId || null,
+              organizationId: organizationId || null,
+              creation_date: new Date(),
+              purchasedate: device.enrolledDateTime
+                ? new Date(device.enrolledDateTime)
+                : null,
+              notes: device.managedDeviceOwnerType
+                ? `Owner: ${device.managedDeviceOwnerType}`
+                : null,
+            },
+          }),
+        );
         created++;
       }
     } catch (error) {

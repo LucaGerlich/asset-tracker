@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   requireApiAdmin,
+  requireFeature,
   requireNotDemoMode,
   requireWritableOrg,
 } from "@/lib/api-auth";
@@ -48,6 +49,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
 
     const user = await requireApiAdmin();
     await requireWritableOrg(user);
+    await requireFeature(user, "custom_fields");
 
     const { id } = await params;
     if (!(await ownsDefinition(id, user.organizationId))) {
@@ -90,6 +92,12 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
     const body = await request.json();
     const validated = validateBody(toggleCustomFieldDefinitionSchema, body);
     if (validated instanceof NextResponse) return validated;
+
+    // Switching a definition off stays possible after a revocation; switching
+    // it on is configuration.
+    if (validated.isActive) {
+      await requireFeature(user, "custom_fields");
+    }
 
     const definition = await prisma.custom_field_definitions.update({
       where: { id },

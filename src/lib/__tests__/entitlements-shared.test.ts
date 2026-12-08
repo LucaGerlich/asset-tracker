@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   GATED_FEATURES,
   UNRESTRICTED,
+  allowsFeature,
   entitlementsSchema,
   featuresInOrder,
   isOverLimit,
@@ -100,5 +101,31 @@ describe("featuresInOrder", () => {
       "api_keys",
       "scim",
     ]);
+  });
+});
+
+describe("allowsFeature", () => {
+  const entitlements = {
+    features: ["api_keys", "scim"],
+    maxAssets: null,
+    maxUsers: null,
+  } satisfies Parameters<typeof allowsFeature>[0];
+
+  it("is true only for listed features", () => {
+    expect(allowsFeature(entitlements, "scim")).toBe(true);
+    expect(allowsFeature(entitlements, "procurement")).toBe(false);
+  });
+
+  it("is false for every feature when none is listed", () => {
+    const none = { features: [], maxAssets: 0, maxUsers: 0 };
+    for (const feature of GATED_FEATURES) {
+      expect(allowsFeature(none, feature)).toBe(false);
+    }
+  });
+
+  it("is true for every feature of UNRESTRICTED", () => {
+    for (const feature of GATED_FEATURES) {
+      expect(allowsFeature(UNRESTRICTED, feature)).toBe(true);
+    }
   });
 });

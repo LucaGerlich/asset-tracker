@@ -2,6 +2,9 @@ import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { cache } from "react";
 import prisma from "./prisma";
+import { resolveOrgAccess } from "./org-access";
+import type { OrgStatus } from "./org-suspension";
+import type { Entitlements } from "./entitlements-shared";
 
 /** Typed interface for dynamic Prisma model access */
 interface PrismaDelegate {
@@ -27,6 +30,10 @@ export interface OrganizationContext {
     /** Idle logout in minutes; 0 means off. */
     autoLogoutMinutes: number;
   } | null;
+  /** Status of the organization, resolved from the row loaded with the user. */
+  orgStatus: OrgStatus;
+  /** Entitlements of the organization, resolved from the same row. */
+  entitlements: Entitlements;
   userId: string;
   departmentId: string | null;
   isAdmin: boolean;
@@ -50,6 +57,10 @@ function toContext(
   isAdmin: boolean,
   sessionStartedAt: number | null = null,
 ): OrganizationContext {
+  const access = resolveOrgAccess(
+    user.organization ?? null,
+    user.organizationId ?? null,
+  );
   return {
     organization: user.organization
       ? {
@@ -63,6 +74,8 @@ function toContext(
           autoLogoutMinutes: user.organization.autoLogoutMinutes ?? 0,
         }
       : null,
+    orgStatus: access.status,
+    entitlements: access.entitlements,
     userId: user.userid,
     departmentId: user.departmentId,
     isAdmin,

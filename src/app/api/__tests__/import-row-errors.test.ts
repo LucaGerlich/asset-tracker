@@ -15,10 +15,6 @@ vi.mock("@/lib/webhooks", () => ({
 vi.mock("@/lib/integrations/slack-teams", () => ({
   notifyIntegrations: vi.fn().mockResolvedValue(undefined),
 }));
-vi.mock("@/lib/tenant-limits", () => ({
-  checkUserLimit: vi.fn().mockResolvedValue({ allowed: true, max: -1 }),
-  checkAssetLimit: vi.fn().mockResolvedValue({ allowed: true, max: -1 }),
-}));
 vi.mock("bcryptjs", () => ({
   default: { hash: vi.fn().mockResolvedValue("hashed-password") },
 }));

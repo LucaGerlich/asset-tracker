@@ -22,7 +22,7 @@ import { createAssetSchema } from "@/lib/validation";
 import { triggerWebhook } from "@/lib/webhooks";
 import { notifyIntegrations } from "@/lib/integrations/slack-teams";
 import { invalidateCacheByPrefix } from "@/lib/cache";
-import { checkAssetLimit } from "@/lib/tenant-limits";
+import { withCapacity } from "@/lib/tenant-limits";
 import { logger, logCatchError } from "@/lib/logger";
 import { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITIES } from "@/lib/audit-log";
 
@@ -56,16 +56,6 @@ export async function POST(req: NextRequest) {
     if (demoBlock) return demoBlock;
     const user = await requirePermission("asset:create");
     await requireWritableOrg(user);
-
-    const limitCheck = await checkAssetLimit();
-    if (!limitCheck.allowed) {
-      return new Response(
-        JSON.stringify({
-          error: `Asset limit reached (${limitCheck.current}/${limitCheck.max}). Upgrade your plan to add more assets.`,
-        }),
-        { status: 403 },
-      );
-    }
 
     const body = await req.json();
 
@@ -101,28 +91,36 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const created = await prisma.asset.create({
-      data: {
-        assetname,
-        assettag,
-        serialnumber,
-        modelid: rest.modelid ?? null,
-        specs: rest.specs ?? null,
-        notes: rest.notes ?? null,
-        purchaseprice: rest.purchaseprice ?? null,
-        purchasedate: rest.purchasedate ? new Date(rest.purchasedate) : null,
-        mobile: typeof rest.mobile === "boolean" ? rest.mobile : null,
-        requestable:
-          typeof rest.requestable === "boolean" ? rest.requestable : null,
-        assetcategorytypeid: rest.assetcategorytypeid ?? null,
-        statustypeid: rest.statustypeid ?? null,
-        supplierid: rest.supplierid ?? null,
-        locationid: rest.locationid ?? null,
-        manufacturerid: rest.manufacturerid ?? null,
-        creation_date: new Date(),
-        organizationId: orgContext?.organization?.id || null,
-      } as Prisma.assetUncheckedCreateInput,
-    });
+    // The limit is counted and the asset written under one organization lock.
+    const created = await withCapacity(
+      orgContext?.organization?.id ?? null,
+      "assets",
+      (tx) =>
+        tx.asset.create({
+          data: {
+            assetname,
+            assettag,
+            serialnumber,
+            modelid: rest.modelid ?? null,
+            specs: rest.specs ?? null,
+            notes: rest.notes ?? null,
+            purchaseprice: rest.purchaseprice ?? null,
+            purchasedate: rest.purchasedate
+              ? new Date(rest.purchasedate)
+              : null,
+            mobile: typeof rest.mobile === "boolean" ? rest.mobile : null,
+            requestable:
+              typeof rest.requestable === "boolean" ? rest.requestable : null,
+            assetcategorytypeid: rest.assetcategorytypeid ?? null,
+            statustypeid: rest.statustypeid ?? null,
+            supplierid: rest.supplierid ?? null,
+            locationid: rest.locationid ?? null,
+            manufacturerid: rest.manufacturerid ?? null,
+            creation_date: new Date(),
+            organizationId: orgContext?.organization?.id || null,
+          } as Prisma.assetUncheckedCreateInput,
+        }),
+    );
 
     createAuditLog({
       userId: orgContext?.userId ?? null,

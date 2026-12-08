@@ -1,6 +1,6 @@
 # Technical Debt
 
-Last updated: 2026-12-08 (v0.19.0, cloud mode, app without marketing pages)
+Last updated: 2026-12-08 (v0.19.1, entitlements and limits)
 
 This document tracks issues found by whole-application audits. Items marked
 **FIXED** were resolved in the version noted; **DEFERRED** items are documented
@@ -948,7 +948,7 @@ planned upgrade (`better-auth` 1.7 is item 91, `maplibre-gl` 6 is item 92):
      line. Fix: reject NUL characters in row validation before the database call so no
      error is logged.
 
-121. **Seat limit is checked outside the creating transaction (low):** user creation
+121. **FIXED in v0.19.1. Seat limit is checked outside the creating transaction (low):** user creation
      (add user, import, invite acceptance, SCIM create) checks the plan's seat limit
      before the user is written, so concurrent creations can exceed the limit by a few
      seats. Reactivation is already checked inside a Serializable transaction. Fix:
@@ -965,6 +965,21 @@ planned upgrade (`better-auth` 1.7 is item 91, `maplibre-gl` 6 is item 92):
      the box barcode's "S" prefix (11 or 13 characters). The scanner page and the Cmd+K
      search use the server search (`src/lib/fulltext-search.ts`) and still need the exact
      serial. Fix if scanning boxes is common: apply the same rule in the server search.
+
+124. **First SSO sign-ups can pass the user limit (low):** the SSO sign-up hook
+     (`src/lib/sso-provisioning.ts`) checks the limit before BetterAuth creates the user,
+     outside the organization lock, so simultaneous first sign-ups of one organization can
+     end a few seats over. Every other creator counts under the lock. Fix: create SSO users
+     through `withCapacity` or re-check after creation.
+
+125. **Revoked SCIM also stops deprovisioning (decision, low):** without the SCIM feature
+     the organization's SCIM tokens are refused for every request, so the identity provider
+     cannot deactivate leavers. Administrators deactivate them in the app. Revisit if
+     customers downgrade with active SCIM.
+
+126. **Organization-less admins can create locations without an organization (low,
+     pre-existing):** the location creator does not use the capacity helpers and accepts a
+     NULL organization. Fix: refuse org-less creation like the other creators.
 
 ## Repository loose ends (2026-09-07)
 

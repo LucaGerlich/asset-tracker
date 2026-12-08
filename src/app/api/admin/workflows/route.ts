@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import {
   requireApiAdmin,
+  requireFeature,
   requireNotDemoMode,
   requireWritableOrg,
 } from "@/lib/api-auth";
@@ -52,6 +53,7 @@ export async function POST(req: Request) {
 
     const user = await requireApiAdmin();
     await requireWritableOrg(user);
+    await requireFeature(user, "workflow_automation");
 
     const orgId = user.organizationId;
     if (!orgId) {

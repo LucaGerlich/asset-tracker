@@ -11,9 +11,14 @@ vi.mock("@/lib/deployment-mode", () => ({
   isCloudMode: vi.fn(() => true),
 }));
 
+vi.mock("@/lib/entitlements", () => ({
+  getEffectiveEntitlements: vi.fn(),
+}));
+
 import { resolveSsoUserData } from "../sso-provisioning";
 import prisma from "@/lib/prisma";
 import { isCloudMode } from "@/lib/deployment-mode";
+import { getEffectiveEntitlements } from "@/lib/entitlements";
 
 const mockPrisma = vi.mocked(prisma, true);
 const ORG_ID = "11111111-1111-1111-1111-111111111111";
@@ -27,10 +32,18 @@ beforeEach(() => {
   vi.stubEnv("MICROSOFT_TENANT_ID", TENANT_ID);
   mockPrisma.organization.findUnique.mockResolvedValue({
     isActive: true,
-    maxUsers: 10,
   } as never);
   mockPrisma.user.count.mockResolvedValue(3 as never);
+  limitUsers(10);
 });
+
+function limitUsers(maxUsers: number | null) {
+  vi.mocked(getEffectiveEntitlements).mockResolvedValue({
+    features: [],
+    maxAssets: null,
+    maxUsers,
+  });
+}
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -96,15 +109,17 @@ describe("resolveSsoUserData", () => {
     expect(await resolveSsoUserData(ssoUser, "microsoft")).toBeNull();
   });
 
-  it("ignores the quota outside cloud mode or when unlimited", async () => {
+  it("counts active users only", async () => {
+    await resolveSsoUserData(ssoUser, "microsoft");
+    expect(mockPrisma.user.count).toHaveBeenCalledWith({
+      where: { organizationId: ORG_ID, isActive: true },
+    });
+  });
+
+  it("ignores the quota when the entitlements are unlimited", async () => {
     mockPrisma.user.count.mockResolvedValue(10 as never);
-    vi.mocked(isCloudMode).mockReturnValue(false);
+    limitUsers(null);
     expect(await resolveSsoUserData(ssoUser, "microsoft")).not.toBeNull();
-    vi.mocked(isCloudMode).mockReturnValue(true);
-    mockPrisma.organization.findUnique.mockResolvedValue({
-      isActive: true,
-      maxUsers: -1,
-    } as never);
-    expect(await resolveSsoUserData(ssoUser, "microsoft")).not.toBeNull();
+    expect(mockPrisma.user.count).not.toHaveBeenCalled();
   });
 });

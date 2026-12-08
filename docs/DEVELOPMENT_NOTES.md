@@ -192,7 +192,7 @@ The application went through a major modernization from a legacy Next.js + HeroU
 - `src/lib/workflow-engine.ts` — Automated workflow execution engine
 - `src/lib/integrations/slack-teams.ts` — Slack/Teams notification module
 - `src/lib/gdpr-retention.ts` — GDPR retention enforcement
-- `src/lib/tenant-limits.ts` — Plan-based resource limit enforcement
+- `src/lib/tenant-limits.ts` — Resource limits from entitlements (organization row lock, count and write in one transaction)
 - `src/proxy.ts` — Rate limiting middleware
 - `prisma/schema.prisma` — Full data model (69 models)
 - `vercel.json` — Cron job scheduling

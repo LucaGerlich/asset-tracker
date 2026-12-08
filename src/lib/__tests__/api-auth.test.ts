@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 vi.mock("@/lib/prisma");
 
@@ -28,17 +28,22 @@ vi.mock("@/lib/super-admin", () => ({
   isSuperAdmin: vi.fn(),
 }));
 
+vi.mock("@/lib/logger");
+
 import { headers } from "next/headers";
 import {
+  getAuthUser,
   requireApiAuth,
   requireApiAdmin,
   requireApiCanRequest,
+  requireFeature,
   requireSuperAdmin,
   requirePermission,
   hasEffectivePermission,
   requireWritableOrg,
   rejectApiKey,
   isAdminActor,
+  type AuthUser,
 } from "@/lib/api-auth";
 import prisma from "@/lib/prisma";
 import { auth } from "@/lib/auth";
@@ -46,7 +51,17 @@ import { resolveOrgStatus } from "@/lib/org-suspension";
 import { validateApiKey } from "@/lib/api-keys";
 import { hasPermission, getUserPermissions } from "@/lib/rbac";
 import { isSuperAdmin } from "@/lib/super-admin";
-import { ForbiddenError, UnauthorizedError } from "@/lib/errors";
+import {
+  EntitlementError,
+  ForbiddenError,
+  UnauthorizedError,
+} from "@/lib/errors";
+import { getSelfHostedPolicy } from "@/lib/self-hosted-policy";
+import type { Entitlements } from "@/lib/entitlements-shared";
+import {
+  stubCloudMode,
+  TEST_NEW_ORG_ENTITLEMENTS,
+} from "../../../tests/setup/cloud-mode";
 
 const mockPrisma = vi.mocked(prisma, true);
 const mockAuth = vi.mocked(auth, true);
@@ -68,7 +83,12 @@ const activeDbUser = {
   organizationId: "org-1",
   departmentId: null,
   isActive: true,
-  organization: { isActive: true, suspendedAt: null },
+  organization: {
+    isActive: true,
+    suspendedAt: null,
+    lockedAt: null,
+    entitlements: null,
+  },
 };
 
 beforeEach(() => {
@@ -108,10 +128,9 @@ describe("requireApiAuth", () => {
 
     const user = await requireApiAuth();
 
-    expect(mockResolveOrgStatus).toHaveBeenCalledWith({
-      isActive: true,
-      suspendedAt: null,
-    });
+    expect(mockResolveOrgStatus).toHaveBeenCalledWith(
+      activeDbUser.organization,
+    );
     expect(user.orgStatus).toBe("read_only");
   });
 
@@ -205,7 +224,12 @@ describe("requirePermission", () => {
       scopes: ["asset:view"],
       user: {
         ...activeDbUser,
-        organization: { isActive: false, suspendedAt: null },
+        organization: {
+          isActive: true,
+          suspendedAt: null,
+          lockedAt: new Date("2026-10-01T00:00:00Z"),
+          entitlements: null,
+        },
       },
     } as any);
     vi.mocked(headers).mockResolvedValue(
@@ -216,10 +240,9 @@ describe("requirePermission", () => {
     await expect(requirePermission("asset:view")).rejects.toMatchObject({
       code: "org_locked",
     });
-    expect(mockResolveOrgStatus).toHaveBeenCalledWith({
-      isActive: false,
-      suspendedAt: null,
-    });
+    expect(mockResolveOrgStatus).toHaveBeenCalledWith(
+      expect.objectContaining({ lockedAt: new Date("2026-10-01T00:00:00Z") }),
+    );
   });
 
   it("throws api_key_scope when the API key lacks the scope", async () => {
@@ -515,5 +538,203 @@ describe("hasEffectivePermission", () => {
         "license:edit",
       ),
     ).toBe(false);
+  });
+});
+
+describe("organization access loaded with the user", () => {
+  beforeEach(() => {
+    mockPrisma.organization.findUnique.mockResolvedValue(null as never);
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  const stored = { features: ["api_keys"], maxAssets: 10, maxUsers: 2 };
+
+  function dbUserWithEntitlements(entitlements: unknown) {
+    return {
+      ...activeDbUser,
+      organization: { ...activeDbUser.organization, entitlements },
+    };
+  }
+
+  it("selects the status and entitlement columns with the user, in one query", async () => {
+    await requireApiAuth();
+
+    expect(mockPrisma.user.findUnique).toHaveBeenCalledTimes(1);
+    const args = mockPrisma.user.findUnique.mock.calls[0][0] as {
+      select: { organization: unknown };
+    };
+    expect(args.select.organization).toEqual({
+      select: {
+        isActive: true,
+        suspendedAt: true,
+        lockedAt: true,
+        entitlements: true,
+      },
+    });
+    expect(mockPrisma.organization.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("exposes the stored entitlements of the user's organization", async () => {
+    stubCloudMode();
+    mockPrisma.user.findUnique.mockResolvedValue(
+      dbUserWithEntitlements(stored) as never,
+    );
+
+    const user = await requireApiAuth();
+
+    expect(user.entitlements).toEqual(stored);
+    expect(mockPrisma.organization.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("falls back to the new-organization entitlements when none are stored", async () => {
+    stubCloudMode();
+
+    const user = await requireApiAuth();
+
+    expect(user.entitlements).toEqual(TEST_NEW_ORG_ENTITLEMENTS);
+  });
+
+  it("gives an organization-less user the new-organization entitlements", async () => {
+    stubCloudMode();
+    mockPrisma.user.findUnique.mockResolvedValue({
+      ...activeDbUser,
+      organizationId: null,
+      organization: null,
+    } as never);
+
+    const user = await requireApiAuth();
+
+    expect(user.organizationId).toBeUndefined();
+    expect(user.entitlements).toEqual(TEST_NEW_ORG_ENTITLEMENTS);
+  });
+
+  it("ignores restrictive stored entitlements outside cloud mode", async () => {
+    mockPrisma.user.findUnique.mockResolvedValue(
+      dbUserWithEntitlements({
+        features: [],
+        maxAssets: 0,
+        maxUsers: 0,
+      }) as never,
+    );
+
+    const user = await requireApiAuth();
+
+    expect(user.entitlements).toEqual(getSelfHostedPolicy().entitlements);
+  });
+
+  it("carries the entitlements on the API-key path too", async () => {
+    stubCloudMode();
+    vi.mocked(validateApiKey).mockResolvedValue({
+      id: "key-1",
+      scopes: ["asset:view"],
+      user: dbUserWithEntitlements(stored),
+    } as never);
+    vi.mocked(headers).mockResolvedValue(
+      new Headers({ authorization: "Bearer at_test_key" }),
+    );
+
+    const user = await getAuthUser();
+
+    expect(user.apiKeyId).toBe("key-1");
+    expect(user.entitlements).toEqual(stored);
+    expect(mockResolveOrgStatus).toHaveBeenCalledWith(
+      expect.objectContaining({ entitlements: stored }),
+    );
+    expect(mockPrisma.organization.findUnique).not.toHaveBeenCalled();
+  });
+});
+
+describe("requireFeature", () => {
+  beforeEach(() => {
+    mockPrisma.organization.findUnique.mockResolvedValue(null as never);
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  const granted = {
+    features: ["scim"],
+    maxAssets: null,
+    maxUsers: null,
+  } satisfies Entitlements;
+
+  function userWith(overrides: Partial<AuthUser> = {}): AuthUser {
+    return {
+      id: "user-1",
+      organizationId: "org-1",
+      orgStatus: "active",
+      ...overrides,
+    };
+  }
+
+  it("passes when the user's entitlements include the feature", async () => {
+    stubCloudMode();
+
+    await expect(
+      requireFeature(userWith({ entitlements: granted }), "scim"),
+    ).resolves.toBeUndefined();
+    expect(mockPrisma.organization.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("throws an EntitlementError when they do not", async () => {
+    stubCloudMode();
+    const guarded = requireFeature(
+      userWith({ entitlements: granted }),
+      "procurement",
+    );
+
+    await expect(guarded).rejects.toBeInstanceOf(EntitlementError);
+    await expect(guarded).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(guarded).rejects.toMatchObject({
+      code: "feature_not_entitled",
+      feature: "procurement",
+    });
+    await expect(guarded).rejects.toThrow(
+      "Forbidden: This feature is not available for your organization",
+    );
+  });
+
+  it("looks the organization up when the user carries no entitlements", async () => {
+    stubCloudMode();
+    mockPrisma.organization.findUnique.mockResolvedValue({
+      entitlements: granted,
+    } as never);
+
+    await expect(requireFeature(userWith(), "scim")).resolves.toBeUndefined();
+    await expect(requireFeature(userWith(), "api_keys")).rejects.toMatchObject({
+      code: "feature_not_entitled",
+    });
+    expect(mockPrisma.organization.findUnique).toHaveBeenCalledWith({
+      where: { id: "org-1" },
+      select: { entitlements: true },
+    });
+  });
+
+  it("denies a user without an organization what the new-organization entitlements lack, without a query", async () => {
+    stubCloudMode();
+
+    await expect(
+      requireFeature(userWith({ organizationId: undefined }), "api_keys"),
+    ).rejects.toBeInstanceOf(EntitlementError);
+    expect(mockPrisma.organization.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("always passes outside cloud mode, whatever the user carries", async () => {
+    await expect(
+      requireFeature(
+        userWith({
+          entitlements: { features: [], maxAssets: 0, maxUsers: 0 },
+        }),
+        "scim",
+      ),
+    ).resolves.toBeUndefined();
+    await expect(
+      requireFeature(userWith({ organizationId: undefined }), "api_keys"),
+    ).resolves.toBeUndefined();
+    expect(mockPrisma.organization.findUnique).not.toHaveBeenCalled();
   });
 });

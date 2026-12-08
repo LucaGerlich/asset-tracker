@@ -24,7 +24,11 @@ import { importJobSchema } from "@/lib/validation-organization";
 import { createAuditLog, AUDIT_ACTIONS } from "@/lib/audit-log";
 import { triggerWebhook } from "@/lib/webhooks";
 import { notifyIntegrations } from "@/lib/integrations/slack-teams";
-import { checkAssetLimit, checkUserLimit } from "@/lib/tenant-limits";
+import {
+  requireAssetCapacity,
+  requireUserCapacity,
+  withCapacity,
+} from "@/lib/tenant-limits";
 import { logger, logCatchError } from "@/lib/logger";
 import {
   findForeignReference,
@@ -280,48 +284,12 @@ export async function POST(req: NextRequest) {
     }
 
     const rowCount = lines.length - 1;
+    // Fast refusal when the whole file cannot fit; each row is counted again
+    // under the organization lock when it is created.
     if (validatedInput.entityType === "asset") {
-      const limitCheck = await checkAssetLimit();
-      if (!limitCheck.allowed) {
-        return NextResponse.json(
-          {
-            error: `Asset limit reached (${limitCheck.current}/${limitCheck.max}). Upgrade your plan to import more assets.`,
-          },
-          { status: 403 },
-        );
-      }
-      if (
-        limitCheck.max !== -1 &&
-        limitCheck.current + rowCount > limitCheck.max
-      ) {
-        return NextResponse.json(
-          {
-            error: `Import would exceed asset limit. You have ${limitCheck.max - limitCheck.current} slots remaining but are trying to import ${rowCount} assets.`,
-          },
-          { status: 403 },
-        );
-      }
+      await requireAssetCapacity(importOrgId, rowCount);
     } else if (validatedInput.entityType === "user") {
-      const limitCheck = await checkUserLimit();
-      if (!limitCheck.allowed) {
-        return NextResponse.json(
-          {
-            error: `User limit reached (${limitCheck.current}/${limitCheck.max}). Upgrade your plan to import more users.`,
-          },
-          { status: 403 },
-        );
-      }
-      if (
-        limitCheck.max !== -1 &&
-        limitCheck.current + rowCount > limitCheck.max
-      ) {
-        return NextResponse.json(
-          {
-            error: `Import would exceed user limit. You have ${limitCheck.max - limitCheck.current} slots remaining but are trying to import ${rowCount} users.`,
-          },
-          { status: 403 },
-        );
-      }
+      await requireUserCapacity(importOrgId, rowCount);
     }
 
     const job = await prisma.importJob.create({
@@ -606,27 +574,29 @@ async function createEntity(
   switch (entityType) {
     case "asset":
       try {
-        await prisma.asset.create({
-          data: {
-            assetname: data.assetname,
-            assettag: data.assettag,
-            serialnumber: data.serialnumber,
-            specs: data.specs || null,
-            notes: data.notes || null,
-            purchaseprice: data.purchaseprice
-              ? parseFloat(data.purchaseprice)
-              : null,
-            purchasedate: data.purchasedate
-              ? new Date(data.purchasedate)
-              : null,
-            mobile: data.mobile ? data.mobile.toLowerCase() === "true" : null,
-            requestable: data.requestable
-              ? data.requestable.toLowerCase() === "true"
-              : null,
-            creation_date: now,
-            organizationId,
-          },
-        });
+        await withCapacity(organizationId, "assets", (tx) =>
+          tx.asset.create({
+            data: {
+              assetname: data.assetname,
+              assettag: data.assettag,
+              serialnumber: data.serialnumber,
+              specs: data.specs || null,
+              notes: data.notes || null,
+              purchaseprice: data.purchaseprice
+                ? parseFloat(data.purchaseprice)
+                : null,
+              purchasedate: data.purchasedate
+                ? new Date(data.purchasedate)
+                : null,
+              mobile: data.mobile ? data.mobile.toLowerCase() === "true" : null,
+              requestable: data.requestable
+                ? data.requestable.toLowerCase() === "true"
+                : null,
+              creation_date: now,
+              organizationId,
+            },
+          }),
+        );
       } catch (error) {
         if (isUniqueViolation(error)) {
           throw new ImportRowError(DUPLICATE_ASSET_MESSAGE);
@@ -781,22 +751,25 @@ async function createEntity(
         crypto.randomBytes(32).toString("hex"),
         10,
       );
-      const newUser = await prisma.user.create({
-        data: {
-          username: data.username || null,
-          email,
-          firstname: data.firstname,
-          lastname: data.lastname,
-          password: randomPassword,
-          // An importer without admin rights cannot create admins: the column
-          // is ignored for them.
-          isadmin:
-            callerIsAdmin && (data.isadmin === "true" || data.isadmin === "1"),
-          canrequest: data.canrequest !== "false" && data.canrequest !== "0",
-          creation_date: now,
-          organizationId,
-        },
-      });
+      const newUser = await withCapacity(organizationId, "users", (tx) =>
+        tx.user.create({
+          data: {
+            username: data.username || null,
+            email,
+            firstname: data.firstname,
+            lastname: data.lastname,
+            password: randomPassword,
+            // An importer without admin rights cannot create admins: the column
+            // is ignored for them.
+            isadmin:
+              callerIsAdmin &&
+              (data.isadmin === "true" || data.isadmin === "1"),
+            canrequest: data.canrequest !== "false" && data.canrequest !== "0",
+            creation_date: now,
+            organizationId,
+          },
+        }),
+      );
       // Mirror to accounts.password — imported users still need a credential row
       // for the BetterAuth password-reset flow to find them.
       await prisma.accounts

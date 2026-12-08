@@ -67,6 +67,14 @@ export function isOverLimit(
   );
 }
 
+/** Whether the entitlements include a gated feature. */
+export function allowsFeature(
+  entitlements: Entitlements,
+  feature: GatedFeature,
+): boolean {
+  return entitlements.features.includes(feature);
+}
+
 /** Deduplicated features in GATED_FEATURES order, for stable stored values. */
 export function featuresInOrder(
   features: Iterable<GatedFeature>,

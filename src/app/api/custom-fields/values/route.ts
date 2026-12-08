@@ -1,13 +1,33 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   requireApiAuth,
+  requireFeature,
   requireNotDemoMode,
   requireWritableOrg,
+  type AuthUser,
 } from "@/lib/api-auth";
+import {
+  CUSTOM_FIELDS_EDITABLE_HEADER,
+  editableHeaderValue,
+} from "@/lib/custom-fields-editable";
+import { getEffectiveEntitlements } from "@/lib/entitlements";
+import { allowsFeature } from "@/lib/entitlements-shared";
 import { apiErrorResponse } from "@/lib/errors";
 import prisma from "@/lib/prisma";
 import { verifyEntityOrgOwnership } from "@/lib/organization-context";
 import { isGuid } from "@/lib/validation";
+
+/**
+ * True when the user's organization may still write custom field values. Uses
+ * the entitlements loaded with the user; only a user object without them
+ * falls back to a read by organization id.
+ */
+async function canEditCustomFields(user: AuthUser): Promise<boolean> {
+  const entitlements =
+    user.entitlements ??
+    (await getEffectiveEntitlements(user.organizationId ?? null));
+  return allowsFeature(entitlements, "custom_fields");
+}
 
 export async function GET(request: NextRequest) {
   try {
@@ -24,11 +44,19 @@ export async function GET(request: NextRequest) {
       );
     }
 
+    // Existing values stay readable after a revocation. The header tells the
+    // form section to render them without inputs.
+    const editableHeaders = {
+      [CUSTOM_FIELDS_EDITABLE_HEADER]: editableHeaderValue(
+        await canEditCustomFields(user),
+      ),
+    };
+
     // A user without an organization owns no entities and no definitions.
     // Never pass an undefined organizationId to Prisma: it would drop the
     // filter and match every org.
     const orgId = user.organizationId;
-    if (!orgId) return NextResponse.json([]);
+    if (!orgId) return NextResponse.json([], { headers: editableHeaders });
 
     // Verify entity belongs to user's organization
     const entityOwned = await verifyEntityOrgOwnership(
@@ -65,7 +93,7 @@ export async function GET(request: NextRequest) {
       value: valueMap.get(def.id) ?? null,
     }));
 
-    return NextResponse.json(result);
+    return NextResponse.json(result, { headers: editableHeaders });
   } catch (error) {
     const denied = apiErrorResponse(error);
     if (denied) return denied;
@@ -83,6 +111,7 @@ export async function POST(request: NextRequest) {
 
     const user = await requireApiAuth();
     await requireWritableOrg(user);
+    await requireFeature(user, "custom_fields");
 
     const orgId = user.organizationId;
     if (!orgId) {

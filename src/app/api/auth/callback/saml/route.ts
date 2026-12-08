@@ -3,6 +3,8 @@ import { validateSamlResponse } from "@/lib/sso";
 import prisma from "@/lib/prisma";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
+import { ForbiddenError } from "@/lib/errors";
+import { withCapacity } from "@/lib/tenant-limits";
 import { logger } from "@/lib/logger";
 import { getBaseUrl } from "@/lib/url";
 import { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITIES } from "@/lib/audit-log";
@@ -52,21 +54,25 @@ export async function POST(req: Request) {
         10,
       );
 
-      user = await prisma.user.create({
-        data: {
-          username: profile.username || profile.email || profile.nameID,
-          email: profile.email || null,
-          firstname: profile.firstName || "SSO",
-          lastname: profile.lastName || "User",
-          password: randomPassword,
-          isadmin: false,
-          canrequest: true,
-          authProvider: "saml",
-          externalId: profile.nameID,
-          isActive: true,
-          creation_date: new Date(),
-        },
-      });
+      // A sign-up here has no organization: a multi-tenant deployment refuses
+      // it, any other follows the self-hosted policy.
+      user = await withCapacity(null, "users", (tx) =>
+        tx.user.create({
+          data: {
+            username: profile.username || profile.email || profile.nameID,
+            email: profile.email || null,
+            firstname: profile.firstName || "SSO",
+            lastname: profile.lastName || "User",
+            password: randomPassword,
+            isadmin: false,
+            canrequest: true,
+            authProvider: "saml",
+            externalId: profile.nameID,
+            isActive: true,
+            creation_date: new Date(),
+          },
+        }),
+      );
     } else {
       await prisma.user.update({
         where: { userid: user.userid },
@@ -119,6 +125,15 @@ export async function POST(req: Request) {
       new URL(`/api/auth/sso-login?token=${ssoToken}`, getBaseUrl()),
     );
   } catch (error: any) {
+    if (
+      error instanceof ForbiddenError &&
+      error.code === "organization_required"
+    ) {
+      logger.warn("SSO sign-in refused: no organization to create the user in");
+      return NextResponse.redirect(
+        new URL("/login?error=organization_required", req.url),
+      );
+    }
     logger.error("SAML callback error", { error: error.message });
     return NextResponse.redirect(new URL("/login?error=saml_failed", req.url));
   }
