@@ -8,8 +8,10 @@
 import prisma from "@/lib/prisma";
 import { decrypt } from "@/lib/encryption";
 import { EmailConflictError } from "@/lib/email-ownership";
+import { isCloudMode } from "@/lib/deployment-mode";
+import { allowsFeature } from "@/lib/entitlements-shared";
 import { ForbiddenError } from "@/lib/errors";
-import { getOrgSuspensionStatus } from "@/lib/org-suspension";
+import { getOrgAccess } from "@/lib/org-access";
 import { logger } from "@/lib/logger";
 import { NextResponse } from "next/server";
 import crypto from "crypto";
@@ -29,21 +31,33 @@ export interface ScimAuthResult {
   organizationId: string;
 }
 
+function scimForbidden(detail: string): NextResponse {
+  return NextResponse.json(scimError(detail, 403), {
+    status: 403,
+    headers: scimHeaders(),
+  });
+}
+
 /**
- * SCIM authenticates by token, not session, so the org-suspension rules the
- * session guards enforce are applied here instead: a locked-out org is denied
- * entirely, a read-only org may still read (GET) but not provision.
+ * SCIM authenticates by token, not session, so the rules the session guards
+ * enforce are applied here instead, from one read of the token's
+ * organization: a locked-out org is denied entirely, a read-only org may still
+ * read (GET) but not provision, and an org without the scim entitlement is
+ * denied.
  */
-async function rejectSuspendedOrg(
+export async function authorizeScimOrg(
   organizationId: string,
   method: string,
 ): Promise<NextResponse | ScimAuthResult> {
-  const status = await getOrgSuspensionStatus(organizationId);
-  if (status === "locked_out" || (status === "read_only" && method !== "GET")) {
-    return NextResponse.json(scimError("Organization suspended", 403), {
-      status: 403,
-      headers: scimHeaders(),
-    });
+  const access = await getOrgAccess(organizationId);
+  if (
+    access.status === "locked_out" ||
+    (access.status === "read_only" && method !== "GET")
+  ) {
+    return scimForbidden("Organization suspended");
+  }
+  if (!allowsFeature(access.entitlements, "scim")) {
+    return scimForbidden("SCIM is not available for your organization");
   }
   return { organizationId };
 }
@@ -52,7 +66,8 @@ async function rejectSuspendedOrg(
  * Validate SCIM bearer token from Authorization header.
  * Tokens are stored per-org in the scim_tokens table.
  * Returns the matched organization ID on success, or a NextResponse error
- * (401 for a bad token, 403 when the token's organization is suspended).
+ * (401 for a bad token, 403 when the token's organization is suspended or has
+ * no SCIM entitlement).
  */
 export async function authenticateScim(
   req: Request,
@@ -74,7 +89,7 @@ export async function authenticateScim(
     select: { id: true, organizationId: true },
   });
   if (hashedMatch) {
-    return rejectSuspendedOrg(hashedMatch.organizationId, req.method);
+    return authorizeScimOrg(hashedMatch.organizationId, req.method);
   }
 
   // Legacy rows hold the plaintext token: compare with timing-safe equality
@@ -84,6 +99,15 @@ export async function authenticateScim(
   });
 
   if (scimTokens.length === 0) {
+    // The legacy global token maps to the first organization found, so a
+    // multi-tenant cloud deployment never accepts it.
+    if (isCloudMode()) {
+      return NextResponse.json(scimError("Invalid bearer token", 401), {
+        status: 401,
+        headers: scimHeaders(),
+      });
+    }
+
     // Fall back to legacy global token in system_settings
     const legacyRow = await prisma.system_settings.findUnique({
       where: { settingKey: "scim.bearerToken" },
@@ -122,7 +146,7 @@ export async function authenticateScim(
         headers: scimHeaders(),
       });
     }
-    return rejectSuspendedOrg(firstOrg.id, req.method);
+    return authorizeScimOrg(firstOrg.id, req.method);
   }
 
   const tokenBuf = Buffer.from(token);
@@ -141,7 +165,7 @@ export async function authenticateScim(
         .catch((error: unknown) => {
           logger.warn("Failed to hash legacy SCIM token", { error });
         });
-      return rejectSuspendedOrg(record.organizationId, req.method);
+      return authorizeScimOrg(record.organizationId, req.method);
     }
   }
 
