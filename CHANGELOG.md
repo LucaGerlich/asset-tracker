@@ -6,6 +6,31 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.19.2] - 2026-12-08
+
+### Added
+
+- Super-admins create an organization together with its first administrator
+  (Admin > Settings > Organizations). The administrator gets a link to set a
+  password; the response says whether the mail went out. Registration uses the
+  same path, and every new organization's administrator counts as a seat.
+- An internal API for the control plane (`/api/internal/*`, cloud mode only):
+  list organizations, push entitlements, suspend, lock and reactivate,
+  authenticated with the control-plane secret (and the previous secret during
+  rotation).
+- Signed `org.created` events to the control plane once the first
+  administrator exists, with the administrator as billing contact.
+- A billing handoff from the billing settings to `BILLING_URL` with a signed,
+  single-use token; the content security policy allows that form target.
+- Test vectors for the control plane (`tests/fixtures/control-plane-vectors.json`).
+
+### Changed
+
+- `POST /api/organizations` requires the first administrator (name and
+  e-mail).
+- In cloud mode, self-registration stays closed unless it is switched on; the
+  settings form shows the state the server enforces.
+
 ## [0.19.1] - 2026-12-08
 
 ### Added

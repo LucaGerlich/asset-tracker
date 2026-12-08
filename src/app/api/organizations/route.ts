@@ -7,7 +7,12 @@ import {
   requireWritableOrg,
 } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
-import { organizationSchema } from "@/lib/validation-organization";
+import { createOrganizationWithAdminSchema } from "@/lib/validation-organization";
+import {
+  assertEmailAssignable,
+  EmailConflictError,
+} from "@/lib/email-ownership";
+import { createOrganizationWithFirstAdmin } from "@/lib/organization-creation";
 import { createAuditLog, AUDIT_ACTIONS } from "@/lib/audit-log";
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
@@ -108,7 +113,7 @@ export async function POST(req: NextRequest) {
     await requireWritableOrg(authUser);
 
     const body = await req.json();
-    const validated = organizationSchema.parse(body);
+    const validated = createOrganizationWithAdminSchema.parse(body);
 
     const existingOrg = await prisma.organization.findUnique({
       where: { slug: validated.slug },
@@ -121,32 +126,82 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const organization = await prisma.organization.create({
-      data: {
-        name: validated.name,
-        slug: validated.slug,
-        description: validated.description,
-        settings: validated.settings
-          ? (validated.settings as Prisma.InputJsonValue)
-          : Prisma.JsonNull,
-      },
-      select: organizationApiSelect,
-    });
+    // The operator may assign reserved addresses; duplicates are refused. The
+    // organization is not created at all when the address is unusable.
+    let adminEmail: string;
+    try {
+      adminEmail = await assertEmailAssignable(validated.admin.email, {
+        callerIsSuperAdmin: true,
+      });
+    } catch (emailError) {
+      if (emailError instanceof EmailConflictError) {
+        return NextResponse.json(
+          { error: "Admin email is already in use", code: "email_in_use" },
+          { status: 409 },
+        );
+      }
+      throw emailError;
+    }
+
+    const { organization, adminUserId, setPasswordLinkSent } =
+      await createOrganizationWithFirstAdmin({
+        organization: {
+          name: validated.name,
+          slug: validated.slug,
+          description: validated.description,
+          ...(validated.settings
+            ? { settings: validated.settings as Prisma.InputJsonValue }
+            : {}),
+        },
+        admin: {
+          firstname: validated.admin.firstname,
+          lastname: validated.admin.lastname,
+          email: adminEmail,
+        },
+      });
 
     await createAuditLog({
       userId: authUser.id!,
       action: AUDIT_ACTIONS.CREATE,
       entity: "Organization",
       entityId: organization.id,
-      details: { name: organization.name, slug: organization.slug },
+      details: {
+        name: organization.name,
+        slug: organization.slug,
+        firstAdminUserId: adminUserId,
+        setPasswordLinkSent,
+      },
     });
 
-    return NextResponse.json(organization, { status: 201 });
+    // A failed mail does not undo the creation: the admin can use "forgot
+    // password" with this address to get a link.
+    return NextResponse.json(
+      {
+        ...organization,
+        firstAdmin: { userid: adminUserId, email: adminEmail },
+        setPasswordLinkSent,
+      },
+      { status: 201 },
+    );
   } catch (error) {
     const denied = apiErrorResponse(error);
     if (denied) return denied;
     if (error instanceof z.ZodError) {
       return NextResponse.json({ error: error.issues }, { status: 400 });
+    }
+    // A concurrent creation took the slug or the admin e-mail between the
+    // pre-checks and the insert; the transaction rolled back.
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002"
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "An organization with this slug or an account with this e-mail already exists",
+        },
+        { status: 409 },
+      );
     }
     logger.error("Error creating organization", { error });
     return NextResponse.json(
@@ -157,3 +212,5 @@ export async function POST(req: NextRequest) {
 }
 
 export const dynamic = "force-dynamic";
+// The org.created delivery runs after the response: 3 attempts of 5 s plus pauses.
+export const maxDuration = 30;

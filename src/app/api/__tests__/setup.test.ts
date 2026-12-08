@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
   createMockRequest,
   parseResponse,
@@ -9,6 +9,8 @@ vi.mock("@/lib/prisma");
 
 vi.mock("@/lib/logger");
 
+vi.mock("@/lib/control-plane/events", () => ({ notifyOrgCreated: vi.fn() }));
+
 vi.mock("@/lib/auth-utils", () => ({
   hashPassword: vi.fn().mockResolvedValue("hashed_password"),
 }));
@@ -16,6 +18,11 @@ vi.mock("@/lib/auth-utils", () => ({
 import { POST } from "@/app/api/setup/route";
 import { GET } from "@/app/api/setup/status/route";
 import prisma from "@/lib/prisma";
+import { notifyOrgCreated } from "@/lib/control-plane/events";
+import {
+  TEST_NEW_ORG_ENTITLEMENTS,
+  stubCloudMode,
+} from "../../../../tests/setup/cloud-mode";
 
 const mockPrisma = vi.mocked(prisma, true);
 
@@ -200,5 +207,78 @@ describe("POST /api/setup", () => {
         }),
       }),
     );
+  });
+});
+
+describe("POST /api/setup: organization creation", () => {
+  const validBody = {
+    firstname: "Admin",
+    lastname: "User",
+    email: "admin@example.com",
+    organization: "My Company",
+    username: "admin",
+    password: "SecurePass123!@",
+  };
+  const createdOrg = {
+    id: "org-id",
+    name: "My Company",
+    slug: "my-company-abc123",
+    createdAt: new Date("2026-10-12T08:00:00.000Z"),
+  };
+
+  function setup() {
+    return POST(
+      createMockRequest("/api/setup", { method: "POST", body: validBody }),
+    );
+  }
+
+  async function setupOrgData(): Promise<Record<string, unknown>> {
+    await setup();
+    return mockPrisma.organization.create.mock.calls[0][0].data as Record<
+      string,
+      unknown
+    >;
+  }
+
+  beforeEach(() => {
+    mockPrisma.user.count.mockResolvedValue(0);
+    mockPrisma.organization.create.mockResolvedValue(createdOrg as never);
+    mockPrisma.user.create.mockResolvedValue({
+      userid: "user-id",
+      username: "admin",
+    } as never);
+    mockPrisma.accounts.create.mockResolvedValue({} as never);
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("stores no entitlements outside cloud mode", async () => {
+    expect(await setupOrgData()).not.toHaveProperty("entitlements");
+  });
+
+  it("stores NEW_ORG_ENTITLEMENTS in cloud mode", async () => {
+    stubCloudMode();
+
+    expect((await setupOrgData()).entitlements).toEqual(
+      TEST_NEW_ORG_ENTITLEMENTS,
+    );
+  });
+
+  it("announces the organization after the transaction", async () => {
+    const res = await setup();
+
+    expect(res.status).toBe(201);
+    expect(notifyOrgCreated).toHaveBeenCalledWith(createdOrg);
+  });
+
+  it("announces nothing when setup was already completed", async () => {
+    mockPrisma.user.count.mockResolvedValue(1);
+
+    const res = await setup();
+
+    expect(res.status).toBe(403);
+    expect(notifyOrgCreated).not.toHaveBeenCalled();
   });
 });

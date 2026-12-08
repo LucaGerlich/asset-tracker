@@ -11,7 +11,7 @@ import {
   renderTemplate,
   renderTextTemplate,
 } from "./email";
-import { escapeHtml } from "./email/templates";
+import { escapeHtml } from "@/lib/html-escape";
 
 interface AssetNotificationData {
   assetId: string;

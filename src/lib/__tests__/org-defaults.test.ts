@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import type { Prisma } from "@prisma/client";
 
 vi.mock("@/lib/prisma");
 
@@ -47,5 +48,26 @@ describe("seedOrgDefaults", () => {
         updatedAt: expect.any(Date),
       },
     });
+  });
+
+  it("writes through the transaction client it is given", async () => {
+    const model = () => ({
+      createMany: vi.fn().mockResolvedValue({ count: 0 }),
+    });
+    const tx = {
+      statusType: model(),
+      assetCategoryType: model(),
+      accessorieCategoryType: model(),
+      consumableCategoryType: model(),
+      licenceCategoryType: model(),
+      label_templates: { create: vi.fn().mockResolvedValue({}) },
+    };
+
+    await seedOrgDefaults(ORG_ID, tx as unknown as Prisma.TransactionClient);
+
+    expect(tx.statusType.createMany).toHaveBeenCalledTimes(1);
+    expect(tx.label_templates.create).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.statusType.createMany).not.toHaveBeenCalled();
+    expect(mockPrisma.label_templates.create).not.toHaveBeenCalled();
   });
 });
