@@ -1,6 +1,6 @@
 # Asset Tracker Design Language
 
-This is the design language for the Asset Tracker app and its marketing pages. Use it for every new screen and every UI change. It describes the target. `src/app/globals.css` gets these tokens in phase 1 of the migration (see the plan below), and until then parts of the app still look the old way.
+This is the design language for the Asset Tracker app. Use it for every new screen and every UI change. It describes the target. `src/app/globals.css` gets these tokens in phase 1 of the migration, and until then parts of the app still look the old way. The marketing site is a separate project and not covered here.
 
 **In short:** grayscale UI. Near-black for primary actions. One blue for links, focus and the current selection. Signal colours only as small dots and in data (charts). Geist at weights 400, 500 and 600. Borders drawn as 1px shadow rings. Tight letter-spacing on headings. A 4px spacing grid. 6px corners on controls, 12px on cards and overlays.
 
@@ -77,18 +77,16 @@ User-defined status colours (status types in settings) are drawn as the dot colo
 
 | Role | Tailwind | Size / line | Weight | Tracking |
 |---|---|---|---|---|
-| Display (marketing hero only) | `text-5xl` | 48 / 48 | 600 | `tracking-[-0.0475em]` |
-| Marketing section title | `text-[32px] leading-10` | 32 / 40 | 600 | `tracking-[-0.04em]` |
 | Page title (app) | `text-2xl` | 24 / 32 | 600 | `tracking-[-0.03em]` |
 | Section heading | `text-lg` | 18 / 28 | 600 | `tracking-[-0.02em]` |
 | Card / dialog title | `text-sm` | 14 / 20 | 500 | `tracking-[-0.01em]` |
 | Body | `text-sm` | 14 / 20 | 400 | normal |
-| Long-form body (docs, help, marketing) | `text-base` | 16 / 24 | 400 | normal |
+| Long-form body (docs, help) | `text-base` | 16 / 24 | 400 | normal |
 | Caption, helper text, table meta | `text-xs` | 12 / 16 | 400 | normal |
 | Stat value | `text-[32px] leading-10` | 32 / 40 | 600 | `tracking-[-0.04em]`, `tabular-nums` |
 | Code, tag, serial | `font-mono text-[13px]` | 13 / 20 | 500 | normal |
 
-Phase 1 adds named utilities for the tracked roles (`text-display`, `text-title`, `text-heading`, `text-stat`) so pages don't repeat arbitrary values. Below 16px, tracking stays normal. App UI text is 14px by default. 16px is for reading, not for controls.
+Phase 1 adds named utilities for the tracked roles (`text-title`, `text-heading`, `text-stat`) so pages don't repeat arbitrary values. Below 16px, tracking stays normal. App UI text is 14px by default. 16px is for reading, not for controls.
 
 ---
 
@@ -125,7 +123,7 @@ CSS `border` is still right for **hairlines inside a component**: table rows (`b
 |---|---|---|
 | `rounded-sm` | 4px | Checkbox, small inline elements (kbd, code) |
 | `rounded-md` | 6px | **Default.** Buttons, inputs, selects, menu items, tabs, tooltips |
-| `rounded-lg` | 8px | Marketing tiles, image thumbnails |
+| `rounded-lg` | 8px | Image thumbnails, photo galleries |
 | `rounded-xl` | 12px | Cards, dialogs, popovers, dropdown menus, sheets (top corners only when docked to the bottom) |
 | `rounded-full` | pill / circle | Avatars, status dots, count badges, switch. Nothing else |
 
@@ -202,13 +200,7 @@ Dark mode is the same system with different token values, toggled by the `.dark`
 
 ---
 
-## 9. Marketing pages
-
-The marketing pages share the base system: Geist, the weight rule, tracking, shadow rings and radii. They may use the larger display sizes and `rounded-lg` tiles. Their scoped `mkt-*` tokens in `globals.css` (including the lime accent and grid backgrounds) predate this document. Whether they move to the blue accent is an open decision in the migration plan.
-
----
-
-## 10. Do and don't
+## 9. Do and don't
 
 **Do**
 - Compose screens from `src/components/ui` primitives and shared components (`PageHeader`, `EmptyState`, `StatusBadge`, `DetailPrimitives`).
@@ -226,7 +218,7 @@ The marketing pages share the base system: Geist, the weight rule, tracking, sha
 
 ---
 
-## 11. Target tokens (Tailwind 4)
+## 10. Target tokens (Tailwind 4)
 
 Phase 1 moves `src/app/globals.css` to this shape. It follows the shadcn/ui Tailwind 4 convention (plain CSS variables plus `@theme inline`), so `npx shadcn add` output works without edits:
 
