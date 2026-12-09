@@ -47,16 +47,6 @@
   --chart-3: var(--signal-amber);
   --chart-4: var(--signal-purple);
   --chart-5: var(--signal-teal);
-
-  /* Legacy tokens, kept until their consumers move to the design language.
-     Removed in the design-guard PR. */
-  --success-foreground: hsl(144 61% 20%);
-  --success-bg: hsl(138 76% 94%);
-  --warning-foreground: hsl(32 95% 24%);
-  --warning-bg: hsl(48 96% 93%);
-  --info-foreground: hsl(221 83% 24%);
-  --info-bg: hsl(214 95% 94%);
-  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.03), 0 1px 3px 0 rgb(0 0 0 / 0.04);
 }
 
 .dark {
@@ -93,14 +83,6 @@
   --signal-purple: #bf89ec;
   --signal-teal: #45dec5;
   --signal-gray: #707070;
-
-  --success-foreground: hsl(144 61% 80%);
-  --success-bg: hsl(144 50% 12%);
-  --warning-foreground: hsl(48 96% 80%);
-  --warning-bg: hsl(36 50% 12%);
-  --info-foreground: hsl(214 95% 80%);
-  --info-bg: hsl(220 50% 12%);
-  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.08), 0 1px 3px 0 rgb(0 0 0 / 0.1);
 }
 
 @theme inline {
@@ -145,13 +127,6 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
-
-  --color-success-bg: var(--success-bg);
-  --color-success-foreground: var(--success-foreground);
-  --color-warning-bg: var(--warning-bg);
-  --color-warning-foreground: var(--warning-foreground);
-  --color-info-bg: var(--info-bg);
-  --color-info-foreground: var(--info-foreground);
 
   --radius-sm: 4px;
   --radius-md: 6px;

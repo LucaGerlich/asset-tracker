@@ -163,7 +163,7 @@ export default function SearchTypeahead({ className }: SearchTypeaheadProps) {
       </div>
 
       {isOpen && (
-        <div className="bg-popover shadow-border absolute z-50 mt-1 w-full rounded-md shadow-lg">
+        <div className="bg-popover shadow-popover absolute z-50 mt-1 w-full rounded-xl">
           {query.length >= 2 && !isLoading && results.length === 0 && (
             <p className="text-muted-foreground px-3 py-6 text-center text-sm">
               No results found

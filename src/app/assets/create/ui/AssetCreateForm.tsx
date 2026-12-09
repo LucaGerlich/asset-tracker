@@ -307,7 +307,7 @@ export default function AssetCreateForm({
             </Button>
             <Button
               variant="default"
-              className="w-full shadow-lg sm:w-auto"
+              className="w-full sm:w-auto"
               disabled={submitting || assettagTaken || serialTaken}
               type="button"
               onClick={() => onSubmit({ preventDefault: () => {} }, true)}
@@ -783,7 +783,7 @@ export default function AssetCreateForm({
           </Button>
           <Button
             variant="default"
-            className="w-full shadow-lg sm:w-auto"
+            className="w-full sm:w-auto"
             disabled={submitting || assettagTaken || serialTaken}
             type="button"
             onClick={() => onSubmit({ preventDefault: () => {} }, true)}
