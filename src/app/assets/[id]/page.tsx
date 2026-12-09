@@ -280,7 +280,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
         <Separator className="my-4" />
 
         {/* Hero: photo + meta + key metrics */}
-        <div className="border-border flex flex-col gap-5 rounded-xl border p-5 lg:flex-row">
+        <div className="shadow-border flex flex-col gap-5 rounded-xl p-5 lg:flex-row">
           <div className="bg-muted relative h-44 w-full shrink-0 overflow-hidden rounded-lg lg:w-60">
             {primaryPhoto ? (
               <LazyImage
@@ -549,7 +549,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
         </div>
 
         <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-3">
-          <section className="border-border col-span-1 rounded-lg border p-4 md:col-span-3">
+          <section className="bg-card shadow-raised col-span-1 rounded-xl p-4 md:col-span-3">
             <AssetLifecycle
               assetId={asset.assetid}
               currentStatus={statusName}
@@ -561,14 +561,14 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
         </div>
 
         <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2">
-          <section className="border-border overflow-hidden rounded-lg border p-4">
+          <section className="bg-card shadow-raised overflow-hidden rounded-xl p-4">
             <AssetReservations
               assetId={asset.assetid}
               assetName={asset.assetname}
             />
           </section>
           {isAdmin && (
-            <section className="border-border overflow-hidden rounded-lg border p-4">
+            <section className="bg-card shadow-raised overflow-hidden rounded-xl p-4">
               <AssetTransfers
                 assetId={asset.assetid}
                 currentUserId={userByAsset?.userid}
@@ -577,7 +577,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
             </section>
           )}
           {isAdmin && (
-            <section className="border-border overflow-hidden rounded-lg border p-4 md:col-span-2">
+            <section className="bg-card shadow-raised overflow-hidden rounded-xl p-4 md:col-span-2">
               <AssetCheckoutHistory
                 assetId={asset.assetid}
                 assetName={asset.assetname}

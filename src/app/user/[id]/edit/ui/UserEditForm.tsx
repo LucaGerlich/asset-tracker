@@ -347,7 +347,7 @@ export default function UserEditForm({
         <Separator />
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3">
-          <section className="border-border col-span-1 rounded-lg border p-4">
+          <section className="bg-card shadow-raised col-span-1 rounded-xl p-4">
             <h2 className="text-muted-foreground mb-3 text-sm font-semibold">
               Profile
             </h2>
@@ -415,7 +415,7 @@ export default function UserEditForm({
             </div>
           </section>
 
-          <section className="border-border col-span-1 rounded-lg border p-4">
+          <section className="bg-card shadow-raised col-span-1 rounded-xl p-4">
             <h2 className="text-muted-foreground mb-3 text-sm font-semibold">
               Contact
             </h2>
@@ -454,7 +454,7 @@ export default function UserEditForm({
           </section>
 
           {isAdmin && (
-            <section className="border-border col-span-1 rounded-lg border p-4">
+            <section className="bg-card shadow-raised col-span-1 rounded-xl p-4">
               <h2 className="text-muted-foreground mb-3 text-sm font-semibold">
                 Permissions
               </h2>
@@ -678,7 +678,7 @@ export default function UserEditForm({
 
         {!isSelf && (
           <div className="grid grid-cols-1 gap-4 sm:gap-6">
-            <section className="border-border rounded-lg border p-4">
+            <section className="bg-card shadow-raised rounded-xl p-4">
               <h2 className="text-muted-foreground mb-3 text-sm font-semibold">
                 Security
               </h2>

@@ -60,7 +60,7 @@ export function TicketList({ tickets, onTicketClick }: TicketListProps) {
             type="button"
             key={ticket.id}
             onClick={() => onTicketClick(ticket)}
-            className="bg-card cursor-pointer rounded-lg border p-4 text-left transition-all hover:shadow-md"
+            className="bg-card hover:bg-accent/50 shadow-border cursor-pointer rounded-lg p-4 text-left transition-all"
           >
             <div className="mb-2 flex items-start justify-between">
               <h3 className="text-lg font-semibold">{ticket.title}</h3>

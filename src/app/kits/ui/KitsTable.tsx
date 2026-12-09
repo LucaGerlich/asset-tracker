@@ -76,7 +76,7 @@ export default function KitsTable({ kits }: { kits: Kit[] }) {
   }
 
   return (
-    <div className="rounded-md border">
+    <div className="shadow-border rounded-md">
       <Table>
         <TableHeader>
           <TableRow className="bg-muted/50">

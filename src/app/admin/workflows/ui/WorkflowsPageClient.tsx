@@ -568,7 +568,7 @@ export default function WorkflowsPageClient({
             : "No automation rules found."}
         </div>
       ) : (
-        <div className="overflow-hidden rounded-lg border">
+        <div className="shadow-border overflow-hidden rounded-lg">
           <Table>
             <TableHeader>
               <TableRow className="bg-muted/50">

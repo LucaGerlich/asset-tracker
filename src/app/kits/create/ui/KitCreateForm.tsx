@@ -183,7 +183,10 @@ export default function KitCreateForm({
         </div>
 
         {items.map((item, i) => (
-          <div key={i} className="flex items-end gap-2 rounded-md border p-3">
+          <div
+            key={i}
+            className="shadow-border flex items-end gap-2 rounded-md p-3"
+          >
             <div className="flex-1 space-y-1">
               <Label className="text-xs">Type</Label>
               <Select

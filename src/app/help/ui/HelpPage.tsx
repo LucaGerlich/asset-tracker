@@ -372,7 +372,7 @@ export default function HelpPage({ isAdmin }: { isAdmin: boolean }) {
               </p>
             </div>
 
-            <div className="border-border divide-y rounded-lg border">
+            <div className="shadow-border divide-y rounded-lg">
               {section.items.map((item) => (
                 <Collapsible key={item.question}>
                   <CollapsibleTrigger className="group hover:bg-accent/50 flex w-full items-center justify-between px-4 py-3 text-left text-sm font-medium transition-colors">
@@ -407,7 +407,7 @@ export default function HelpPage({ isAdmin }: { isAdmin: boolean }) {
       </div>
 
       {/* Footer */}
-      <div className="border-border mt-8 rounded-lg border p-4 text-center">
+      <div className="shadow-border mt-8 rounded-lg p-4 text-center">
         <p className="text-sm font-medium">Still need help?</p>
         <p className="text-muted-foreground mt-1 text-xs">
           Create a support ticket and we&apos;ll get back to you.

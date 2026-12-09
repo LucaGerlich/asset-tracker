@@ -91,7 +91,7 @@ export default function CustomFieldsSection({
   }
 
   return (
-    <section className="border-border rounded-lg border p-4">
+    <section className="bg-card shadow-raised rounded-xl p-4">
       <h2 className="text-muted-foreground mb-3 text-sm font-semibold">
         Custom Fields
       </h2>

@@ -344,7 +344,7 @@ export default function OrganizationsTab() {
               No organizations found. Create one to get started.
             </p>
           ) : (
-            <div className="rounded-lg border">
+            <div className="shadow-border rounded-lg">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -461,7 +461,7 @@ export default function OrganizationsTab() {
             </div>
 
             {!editingId && (
-              <fieldset className="space-y-4 rounded-lg border p-4">
+              <fieldset className="shadow-border space-y-4 rounded-lg p-4">
                 <legend className="px-1 text-sm font-medium">
                   First administrator
                 </legend>

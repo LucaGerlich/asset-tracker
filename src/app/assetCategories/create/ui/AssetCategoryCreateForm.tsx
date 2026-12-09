@@ -92,7 +92,7 @@ export default function AssetCategoryCreateForm({
 
         {error ? <p className="text-destructive text-sm">{error}</p> : null}
 
-        <section className="border-border space-y-2 rounded-lg border p-4">
+        <section className="bg-card shadow-raised space-y-2 rounded-xl p-4">
           <Label htmlFor="assetcategorytypename">
             Category Name <span className="text-destructive">*</span>
           </Label>

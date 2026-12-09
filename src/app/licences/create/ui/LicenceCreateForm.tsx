@@ -217,7 +217,7 @@ export default function LicenceCreateForm({
         {error ? <p className="text-destructive text-sm">{error}</p> : null}
 
         <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6">
-          <div className="rounded-lg border p-4">
+          <div className="shadow-border rounded-lg p-4">
             <h2 className="text-muted-foreground mb-3 text-sm font-semibold">
               Assignment
             </h2>
@@ -286,7 +286,7 @@ export default function LicenceCreateForm({
             </div>
           </div>
 
-          <div className="rounded-lg border p-4">
+          <div className="shadow-border rounded-lg p-4">
             <h2 className="text-muted-foreground mb-3 text-sm font-semibold">
               Catalogue
             </h2>
@@ -393,7 +393,7 @@ export default function LicenceCreateForm({
           </div>
         </section>
 
-        <section className="rounded-lg border p-4">
+        <section className="bg-card shadow-raised rounded-xl p-4">
           <h2 className="text-muted-foreground mb-3 text-sm font-semibold">
             Notes
           </h2>

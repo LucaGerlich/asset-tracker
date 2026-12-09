@@ -26,7 +26,10 @@ const PRIORITIES = [
   { value: "urgent", label: "Urgent" },
 ];
 
-export function NewTicketForm({ onTicketCreated, onCancel }: NewTicketFormProps) {
+export function NewTicketForm({
+  onTicketCreated,
+  onCancel,
+}: NewTicketFormProps) {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [priority, setPriority] = useState("medium");
@@ -71,8 +74,8 @@ export function NewTicketForm({ onTicketCreated, onCancel }: NewTicketFormProps)
   };
 
   return (
-    <div className="rounded-lg border bg-card p-6">
-      <h2 className="text-xl font-semibold mb-4">Create New Ticket</h2>
+    <div className="bg-card shadow-border rounded-lg p-6">
+      <h2 className="mb-4 text-xl font-semibold">Create New Ticket</h2>
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
           <Label htmlFor="title">Title *</Label>

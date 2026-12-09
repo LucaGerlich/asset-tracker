@@ -331,7 +331,7 @@ export default function AdvancedSearchClient() {
               return (
                 <div
                   key={filter.id}
-                  className="border-border/60 bg-muted/30 flex flex-wrap items-end gap-2 rounded-lg border p-3"
+                  className="border-border/60 bg-muted/30 shadow-border flex flex-wrap items-end gap-2 rounded-lg p-3"
                 >
                   {index > 0 && (
                     <Badge variant="secondary" className="mb-1 self-center">
@@ -496,7 +496,7 @@ export default function AdvancedSearchClient() {
               </p>
             ) : (
               <>
-                <div className="rounded-md border">
+                <div className="shadow-border rounded-md">
                   <Table>
                     <TableHeader>
                       <TableRow>

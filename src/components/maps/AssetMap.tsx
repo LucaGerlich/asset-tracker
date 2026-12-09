@@ -140,13 +140,13 @@ export default function AssetMap({
   }
 
   return (
-    <div className="relative h-[420px] w-full overflow-hidden rounded-lg border">
+    <div className="shadow-border relative h-[420px] w-full overflow-hidden rounded-lg">
       <div ref={mapContainer} className="h-full w-full" />
 
       {/* Stats overlay */}
       {totalAssets !== undefined && (
         <div className="pointer-events-none absolute top-3 left-3 z-10">
-          <div className="bg-background/90 pointer-events-auto rounded-lg border px-4 py-3 shadow-sm backdrop-blur-sm">
+          <div className="bg-background/90 shadow-border pointer-events-auto rounded-lg px-4 py-3 backdrop-blur-sm">
             <p className="text-muted-foreground text-[10px] font-medium tracking-wider uppercase">
               Total Assets
             </p>
@@ -161,7 +161,7 @@ export default function AssetMap({
 
       {/* Legend */}
       <div className="pointer-events-none absolute bottom-3 left-3 z-10">
-        <div className="bg-background/90 pointer-events-auto flex items-center gap-3 rounded-md border px-3 py-1.5 text-[11px] shadow-sm backdrop-blur-sm">
+        <div className="bg-background/90 shadow-border pointer-events-auto flex items-center gap-3 rounded-md px-3 py-1.5 text-[11px] backdrop-blur-sm">
           <span className="flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
             High

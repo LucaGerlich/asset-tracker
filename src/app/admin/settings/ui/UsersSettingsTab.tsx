@@ -263,7 +263,7 @@ export default function UsersSettingsTab({
             )}
           </div>
 
-          <div className="rounded-lg border">
+          <div className="shadow-border rounded-lg">
             <Table>
               <TableHeader>
                 <TableRow>

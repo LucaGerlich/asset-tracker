@@ -89,7 +89,7 @@ export default function ModelCreateForm({
 
         {error ? <p className="text-destructive text-sm">{error}</p> : null}
 
-        <section className="border-border space-y-4 rounded-lg border p-4">
+        <section className="bg-card shadow-raised space-y-4 rounded-xl p-4">
           <div className="space-y-2">
             <Label htmlFor="modelname">
               Model Name <span className="text-destructive">*</span>

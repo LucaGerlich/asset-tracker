@@ -93,7 +93,7 @@ function DashboardTable({ data, columns }) {
   }, []);
 
   return (
-    <div className="rounded-md border">
+    <div className="shadow-border rounded-md">
       <Table>
         <TableHeader>
           <TableRow>

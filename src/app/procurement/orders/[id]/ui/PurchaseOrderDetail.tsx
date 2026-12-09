@@ -333,7 +333,7 @@ export default function PurchaseOrderDetail() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="rounded-md border">
+          <div className="shadow-border rounded-md">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -399,7 +399,10 @@ export default function PurchaseOrderDetail() {
           </CardHeader>
           <CardContent className="space-y-4">
             {order.goodsReceipts.map((receipt, index) => (
-              <div key={receipt.id} className="space-y-2 rounded-lg border p-4">
+              <div
+                key={receipt.id}
+                className="shadow-border space-y-2 rounded-lg p-4"
+              >
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-medium">
                     Receipt #{index + 1}
@@ -464,7 +467,7 @@ export default function PurchaseOrderDetail() {
             {receiptLines.map((line) => (
               <div
                 key={line.itemId}
-                className="space-y-2 rounded-lg border p-3"
+                className="shadow-border space-y-2 rounded-lg p-3"
               >
                 <p className="text-sm font-medium">{line.description}</p>
                 <div className="grid grid-cols-2 gap-3">

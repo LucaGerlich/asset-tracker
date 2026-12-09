@@ -107,7 +107,7 @@ export default function ComponentDetailClient({
   };
 
   return (
-    <div className="border-border rounded-lg border p-4">
+    <div className="shadow-border rounded-lg p-4">
       <h2 className="text-muted-foreground mb-3 text-sm font-semibold">
         Actions & Active Checkouts
       </h2>
@@ -170,7 +170,7 @@ export default function ComponentDetailClient({
           {checkouts.map((c) => (
             <div
               key={c.id}
-              className="flex items-center justify-between rounded-md border p-2 text-sm"
+              className="shadow-border flex items-center justify-between rounded-md p-2 text-sm"
             >
               <div>
                 <Link

@@ -217,7 +217,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
             )}
             <Link
               href={`/user/${user.userid}/settings`}
-              className="border-border hover:bg-muted rounded-md border px-3 py-1.5 text-sm font-medium"
+              className="hover:bg-muted shadow-border rounded-md px-3 py-1.5 text-sm font-medium"
             >
               Settings
             </Link>
@@ -232,7 +232,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
         <Separator className="my-4" />
 
         <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-          <section className="border-border col-span-1 rounded-lg border p-4">
+          <section className="bg-card shadow-raised col-span-1 rounded-xl p-4">
             <h2 className="text-muted-foreground mb-3 text-sm font-semibold">
               Profile
             </h2>
@@ -288,7 +288,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
             </dl>
           </section>
 
-          <section className="border-border col-span-2 rounded-lg border p-4">
+          <section className="bg-card shadow-raised col-span-2 rounded-xl p-4">
             <div className="mb-3 flex items-center justify-between">
               <h2 className="text-muted-foreground text-sm font-semibold">
                 Assigned Assets
@@ -352,7 +352,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
           </section>
         </div>
 
-        <section className="border-border mt-6 rounded-lg border p-4">
+        <section className="bg-card shadow-raised mt-6 rounded-xl p-4">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-muted-foreground text-sm font-semibold">
               Checkout History
@@ -441,7 +441,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
 
         <Separator className="my-6" />
 
-        <section className="border-border rounded-lg border p-4">
+        <section className="bg-card shadow-raised rounded-xl p-4">
           <h2 className="text-muted-foreground mb-4 text-sm font-semibold">
             User History
           </h2>

@@ -176,7 +176,7 @@ export default function SessionManagement() {
               {sessions.map((session) => (
                 <div
                   key={session.id}
-                  className="flex items-center justify-between rounded-lg border p-4"
+                  className="shadow-border flex items-center justify-between rounded-lg p-4"
                 >
                   <div className="flex items-start gap-3">
                     {getDeviceIcon(session.deviceName)}

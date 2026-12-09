@@ -150,7 +150,7 @@ export function TicketDetailsModal({
                 ticket.comments.map((comment) => (
                   <div
                     key={comment.id}
-                    className="bg-muted/50 rounded-lg border p-3 text-sm"
+                    className="bg-muted/50 shadow-border rounded-lg p-3 text-sm"
                   >
                     <div className="mb-1 flex items-start justify-between">
                       <span className="font-medium">

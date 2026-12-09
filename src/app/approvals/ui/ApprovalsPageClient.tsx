@@ -552,7 +552,7 @@ export default function ApprovalsPageClient({
               </p>
             </div>
           ) : (
-            <div className="rounded-md border">
+            <div className="shadow-border rounded-md">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -696,7 +696,7 @@ export default function ApprovalsPageClient({
             </p>
           </div>
         ) : (
-          <div className="rounded-md border">
+          <div className="shadow-border rounded-md">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -839,7 +839,7 @@ export default function ApprovalsPageClient({
             </p>
           </div>
         ) : (
-          <div className="rounded-md border">
+          <div className="shadow-border rounded-md">
             <Table>
               <TableHeader>
                 <TableRow>

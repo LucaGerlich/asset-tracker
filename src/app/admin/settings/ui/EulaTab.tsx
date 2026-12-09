@@ -228,7 +228,7 @@ export default function EulaTab() {
           No EULA templates found. Create your first template to get started.
         </div>
       ) : (
-        <div className="overflow-hidden rounded-lg border">
+        <div className="shadow-border overflow-hidden rounded-lg">
           <Table>
             <TableHeader>
               <TableRow className="bg-muted/50">
