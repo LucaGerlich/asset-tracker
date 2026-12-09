@@ -391,7 +391,7 @@ export default function EmailSettingsTab({
 
           {connectionStatus === "connected" && (
             <Alert>
-              <CheckCircle className="h-4 w-4 text-green-600" />
+              <CheckCircle className="text-signal-green h-4 w-4" />
               <AlertDescription>
                 Test email sent successfully! Check your inbox at {testEmail}
               </AlertDescription>

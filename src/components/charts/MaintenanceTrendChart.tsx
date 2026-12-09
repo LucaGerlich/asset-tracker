@@ -35,7 +35,7 @@ export default function MaintenanceTrendChart({
             <Line
               type="monotone"
               dataKey="count"
-              stroke="#8884d8"
+              stroke="var(--chart-1)"
               strokeWidth={2}
               name="Maintenance Events"
             />

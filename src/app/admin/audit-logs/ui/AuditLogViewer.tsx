@@ -214,7 +214,7 @@ function DetailPanel({
                       <TableCell className="font-mono text-sm">
                         {field}
                       </TableCell>
-                      <TableCell className="text-sm text-red-600 dark:text-red-400">
+                      <TableCell className="text-muted-foreground text-sm line-through">
                         <pre className="break-all whitespace-pre-wrap">
                           {from === null
                             ? "null"
@@ -223,7 +223,7 @@ function DetailPanel({
                               : String(from)}
                         </pre>
                       </TableCell>
-                      <TableCell className="text-sm text-green-600 dark:text-green-400">
+                      <TableCell className="text-foreground text-sm">
                         <pre className="break-all whitespace-pre-wrap">
                           {to === null
                             ? "null"

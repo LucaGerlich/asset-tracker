@@ -175,7 +175,7 @@ export default function SavedFilters({
               >
                 <span className="flex items-center gap-2 truncate">
                   {filter.isDefault && (
-                    <Star className="h-3 w-3 flex-shrink-0 fill-yellow-500 text-yellow-500" />
+                    <Star className="fill-signal-amber text-signal-amber h-3 w-3 flex-shrink-0" />
                   )}
                   <span className="truncate">{filter.name}</span>
                 </span>
@@ -183,7 +183,7 @@ export default function SavedFilters({
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="h-auto w-auto p-0.5 hover:text-yellow-500"
+                    className="hover:text-signal-amber h-auto w-auto p-0.5"
                     onClick={(e) => {
                       e.stopPropagation();
                       handleToggleDefault(filter);
@@ -193,7 +193,7 @@ export default function SavedFilters({
                     }
                   >
                     <Star
-                      className={`h-3 w-3 ${filter.isDefault ? "fill-yellow-500 text-yellow-500" : ""}`}
+                      className={`h-3 w-3 ${filter.isDefault ? "fill-signal-amber text-signal-amber" : ""}`}
                     />
                   </Button>
                   <Button

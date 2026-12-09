@@ -283,7 +283,7 @@ export default function CreatePurchaseRequest() {
                   onClick={() => handleRemoveItem(item.id)}
                   disabled={isSubmitting || items.length <= 1}
                 >
-                  <Trash2 className="h-4 w-4 text-red-500" />
+                  <Trash2 className="text-signal-red h-4 w-4" />
                 </Button>
               </div>
 

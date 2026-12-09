@@ -178,7 +178,7 @@ export default function DepreciationReport({
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-muted-foreground flex items-center gap-2 text-sm font-medium">
-              <BarChart3 className="h-4 w-4 text-blue-500" />
+              <BarChart3 className="text-signal-blue h-4 w-4" />
               Total Current Value
             </CardTitle>
           </CardHeader>
@@ -192,7 +192,7 @@ export default function DepreciationReport({
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-muted-foreground flex items-center gap-2 text-sm font-medium">
-              <TrendingDown className="h-4 w-4 text-orange-500" />
+              <TrendingDown className="text-signal-amber h-4 w-4" />
               Total Depreciation
             </CardTitle>
           </CardHeader>
@@ -206,7 +206,7 @@ export default function DepreciationReport({
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-muted-foreground flex items-center gap-2 text-sm font-medium">
-              <CheckCircle className="h-4 w-4 text-red-500" />
+              <CheckCircle className="text-signal-red h-4 w-4" />
               Fully Depreciated
             </CardTitle>
           </CardHeader>
@@ -238,17 +238,17 @@ export default function DepreciationReport({
                 <Bar
                   dataKey="originalValue"
                   name="Original Value"
-                  fill="#8884d8"
+                  fill="var(--chart-1)"
                 />
                 <Bar
                   dataKey="currentValue"
                   name="Current Value"
-                  fill="#82ca9d"
+                  fill="var(--chart-2)"
                 />
                 <Bar
                   dataKey="depreciation"
                   name="Depreciation"
-                  fill="#ff8042"
+                  fill="var(--chart-3)"
                 />
               </BarChart>
             </ResponsiveContainer>

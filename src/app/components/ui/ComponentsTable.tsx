@@ -162,7 +162,9 @@ export default function ComponentsTable({
                     <td className="px-4 py-3">
                       <span
                         className={
-                          isLow ? "font-semibold text-red-600" : "font-medium"
+                          isLow
+                            ? "text-destructive font-semibold"
+                            : "font-medium"
                         }
                       >
                         {item.remainingQuantity}

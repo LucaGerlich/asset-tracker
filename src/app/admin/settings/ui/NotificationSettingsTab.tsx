@@ -148,7 +148,7 @@ export default function NotificationSettingsTab({
             <div className="flex items-center justify-between">
               <div className="space-y-0.5">
                 <div className="flex items-center gap-2">
-                  <AlertTriangle className="h-4 w-4 text-yellow-500" />
+                  <AlertTriangle className="text-signal-amber h-4 w-4" />
                   <Label className="font-medium">License Expiry Alerts</Label>
                 </div>
                 <p className="text-muted-foreground text-sm">
@@ -193,7 +193,7 @@ export default function NotificationSettingsTab({
             <div className="flex items-center justify-between">
               <div className="space-y-0.5">
                 <div className="flex items-center gap-2">
-                  <Wrench className="h-4 w-4 text-blue-500" />
+                  <Wrench className="text-signal-blue h-4 w-4" />
                   <Label className="font-medium">Maintenance Reminders</Label>
                 </div>
                 <p className="text-muted-foreground text-sm">
@@ -238,7 +238,7 @@ export default function NotificationSettingsTab({
             <div className="flex items-center justify-between">
               <div className="space-y-0.5">
                 <div className="flex items-center gap-2">
-                  <Package className="h-4 w-4 text-red-500" />
+                  <Package className="text-signal-red h-4 w-4" />
                   <Label className="font-medium">Low Stock Alerts</Label>
                 </div>
                 <p className="text-muted-foreground text-sm">
@@ -286,7 +286,7 @@ export default function NotificationSettingsTab({
             <div className="flex items-center justify-between">
               <div className="space-y-0.5">
                 <div className="flex items-center gap-2">
-                  <AlertTriangle className="h-4 w-4 text-orange-500" />
+                  <AlertTriangle className="text-signal-amber h-4 w-4" />
                   <Label className="font-medium">Warranty Expiry Alerts</Label>
                 </div>
                 <p className="text-muted-foreground text-sm">

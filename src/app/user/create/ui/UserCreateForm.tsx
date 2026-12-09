@@ -396,7 +396,7 @@ export default function UserCreateForm() {
                         onClick={copyPassword}
                       >
                         {copied ? (
-                          <Check className="h-4 w-4 text-green-600" />
+                          <Check className="text-signal-green h-4 w-4" />
                         ) : (
                           <Copy className="h-4 w-4" />
                         )}

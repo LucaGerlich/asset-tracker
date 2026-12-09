@@ -208,7 +208,7 @@ export default function MfaSettings({
         <div>
           <p className="text-sm">
             {enabled ? (
-              <span className="flex items-center gap-1.5 font-medium text-green-600 dark:text-green-400">
+              <span className="text-foreground flex items-center gap-1.5 font-medium">
                 <ShieldCheck className="h-4 w-4" />
                 MFA is enabled
               </span>
@@ -436,7 +436,7 @@ export default function MfaSettings({
                         onClick={() => copyBackupCode(value, i)}
                       >
                         {copiedIndex === i ? (
-                          <Check className="h-3 w-3 text-green-500" />
+                          <Check className="text-signal-green h-3 w-3" />
                         ) : (
                           <Copy className="h-3 w-3" />
                         )}

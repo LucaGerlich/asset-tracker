@@ -463,7 +463,7 @@ export default function AuditScanClient({
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="flex items-center gap-2 text-base">
-              <XCircle className="h-4 w-4 text-yellow-500" />
+              <XCircle className="text-signal-amber h-4 w-4" />
               Remaining (
               {entries.filter((e) => e.status === "unscanned").length})
             </CardTitle>

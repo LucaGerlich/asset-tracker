@@ -605,7 +605,7 @@ export default function LabelSettingsTab({
                     </TableCell>
                     <TableCell>
                       {template.includeQR ? (
-                        <QrCode className="h-4 w-4 text-green-600" />
+                        <QrCode className="text-signal-green h-4 w-4" />
                       ) : (
                         <span className="text-muted-foreground">-</span>
                       )}

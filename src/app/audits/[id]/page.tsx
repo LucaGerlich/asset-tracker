@@ -99,9 +99,9 @@ export default async function AuditCampaignDetailPage({ params }: PageProps) {
               />
             </div>
             <div className="text-muted-foreground flex gap-6 text-sm">
-              <span className="text-green-600">Found: {found}</span>
-              <span className="text-red-600">Missing: {missing}</span>
-              <span className="text-yellow-600">Moved: {moved}</span>
+              <span className="dot-green">Found: {found}</span>
+              <span className="dot-red">Missing: {missing}</span>
+              <span className="dot-amber">Moved: {moved}</span>
               <span>Unscanned: {unscanned}</span>
               <span>Total: {total}</span>
             </div>

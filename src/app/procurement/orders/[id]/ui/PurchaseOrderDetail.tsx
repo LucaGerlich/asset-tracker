@@ -369,7 +369,7 @@ export default function PurchaseOrderDetail() {
                       <span
                         className={
                           (item.receivedQuantity ?? 0) >= item.quantity
-                            ? "font-medium text-green-600"
+                            ? "font-medium"
                             : ""
                         }
                       >

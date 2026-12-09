@@ -318,7 +318,7 @@ export default function ConsumableCreateForm({
               {Number(form.quantity) > 0 &&
                 Number(form.minQuantity) > 0 &&
                 Number(form.quantity) <= Number(form.minQuantity) && (
-                  <p className="text-sm text-amber-600">
+                  <p className="text-muted-foreground text-sm">
                     Stock is at or below minimum threshold.
                   </p>
                 )}

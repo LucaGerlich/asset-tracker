@@ -117,24 +117,24 @@ function evaluateStrength(password: string): Strength {
     return {
       level: 2,
       label: "Weak",
-      colorClass: "bg-orange-500",
+      colorClass: "bg-signal-amber",
     };
   if (score === 2)
     return {
       level: 3,
       label: "Good",
-      colorClass: "bg-yellow-500",
+      colorClass: "bg-signal-blue",
     };
   if (score === 3)
     return {
       level: 4,
       label: "Strong",
-      colorClass: "bg-emerald-500",
+      colorClass: "bg-signal-green",
     };
   return {
     level: 4,
     label: "Very strong",
-    colorClass: "bg-emerald-600",
+    colorClass: "bg-signal-green",
   };
 }
 
@@ -406,7 +406,7 @@ export default function ChangePasswordSection() {
               <p className="text-destructive text-xs">Passwords do not match</p>
             ) : confirmPassword.length > 0 &&
               newPassword === confirmPassword ? (
-              <p className="inline-flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400">
+              <p className="text-muted-foreground inline-flex items-center gap-1 text-xs">
                 <Check className="h-3 w-3" />
                 Passwords match
               </p>

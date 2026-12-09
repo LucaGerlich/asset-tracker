@@ -265,12 +265,12 @@ export default function AssetAttachments({
                   className="hover:bg-muted/50 flex items-center justify-between gap-2 rounded p-1 px-2 text-sm"
                 >
                   <div className="flex min-w-0 flex-1 items-center gap-2">
-                    <ImageIcon className="h-3.5 w-3.5 flex-shrink-0 text-blue-500" />
+                    <ImageIcon className="text-signal-blue h-3.5 w-3.5 flex-shrink-0" />
                     <span className="text-muted-foreground truncate text-xs">
                       {att.originalName}
                     </span>
                     {att.isPrimary && (
-                      <Star className="h-3 w-3 flex-shrink-0 fill-yellow-500 text-yellow-500" />
+                      <Star className="fill-signal-amber text-signal-amber h-3 w-3 flex-shrink-0" />
                     )}
                   </div>
                   <Button

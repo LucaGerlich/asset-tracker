@@ -11,14 +11,13 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 const COLORS = [
-  "#0088FE",
-  "#00C49F",
-  "#FFBB28",
-  "#FF8042",
-  "#8884d8",
-  "#82ca9d",
-  "#ffc658",
-  "#8dd1e1",
+  "var(--chart-1)",
+  "var(--chart-2)",
+  "var(--chart-3)",
+  "var(--chart-4)",
+  "var(--chart-5)",
+  "var(--signal-red)",
+  "var(--signal-gray)",
 ];
 
 interface LocationDistributionChartProps {
@@ -41,7 +40,7 @@ export default function LocationDistributionChart({
               cx="50%"
               cy="50%"
               outerRadius={80}
-              fill="#8884d8"
+              fill="var(--chart-1)"
               dataKey="value"
             >
               {data.map((_entry, index) => (

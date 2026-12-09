@@ -29,9 +29,9 @@ interface KanbanBoardProps {
 }
 
 const STATUSES = [
-  { id: "new", label: "New", color: "bg-blue-500" },
-  { id: "in_progress", label: "In Progress", color: "bg-yellow-500" },
-  { id: "completed", label: "Completed", color: "bg-green-500" },
+  { id: "new", label: "New", color: "bg-signal-blue" },
+  { id: "in_progress", label: "In Progress", color: "bg-signal-amber" },
+  { id: "completed", label: "Completed", color: "bg-signal-green" },
 ];
 
 export default function KanbanBoard({

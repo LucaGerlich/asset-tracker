@@ -80,21 +80,6 @@ export function frequencyToDays(frequency: string): number {
   }
 }
 
-export function labelColor(label: HealthLabel): string {
-  switch (label) {
-    case "excellent":
-      return "text-green-600";
-    case "good":
-      return "text-blue-600";
-    case "fair":
-      return "text-yellow-600";
-    case "poor":
-      return "text-orange-600";
-    case "critical":
-      return "text-red-600";
-  }
-}
-
 export function labelBgColor(label: HealthLabel): string {
   switch (label) {
     case "excellent":

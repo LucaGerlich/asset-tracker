@@ -36,23 +36,28 @@ export default function CostBreakdownChart({ data }: CostBreakdownChartProps) {
             <YAxis />
             <Tooltip />
             <Legend />
-            <Bar dataKey="assets" stackId="a" fill="#3b82f6" name="Assets" />
+            <Bar
+              dataKey="assets"
+              stackId="a"
+              fill="var(--chart-1)"
+              name="Assets"
+            />
             <Bar
               dataKey="accessories"
               stackId="a"
-              fill="#22c55e"
+              fill="var(--chart-2)"
               name="Accessories"
             />
             <Bar
               dataKey="consumables"
               stackId="a"
-              fill="#f59e0b"
+              fill="var(--chart-3)"
               name="Consumables"
             />
             <Bar
               dataKey="licences"
               stackId="a"
-              fill="#8b5cf6"
+              fill="var(--chart-4)"
               name="Licences"
             />
           </BarChart>
