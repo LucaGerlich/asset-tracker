@@ -153,7 +153,7 @@ export default function SavedFilters({
         <DropdownMenuTrigger asChild>
           <Button variant="outline" size="sm" className="gap-1.5">
             <Bookmark className="h-4 w-4" />
-            Filters
+            Saved views
             {savedFilters.length > 0 && (
               <span className="bg-primary/10 ml-1 rounded-full px-1.5 py-0.5 text-xs">
                 {savedFilters.length}
@@ -164,7 +164,7 @@ export default function SavedFilters({
         <DropdownMenuContent align="end" className="w-56">
           {savedFilters.length === 0 ? (
             <div className="text-muted-foreground px-2 py-3 text-center text-sm">
-              No saved filters
+              No saved views
             </div>
           ) : (
             savedFilters.map((filter) => (

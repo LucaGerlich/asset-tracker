@@ -32,7 +32,7 @@ export default async function Page() {
     { name: "TAG", uid: "assettag", sortable: true },
     { name: "SERIAL", uid: "serialnumber" },
     { name: "BELONGS TO", uid: "belongsto", sortable: true },
-    { name: "MANUFACTUERER", uid: "manufacturerid", sortable: true },
+    { name: "MANUFACTURER", uid: "manufacturerid", sortable: true },
     { name: "MODEL", uid: "modelid", sortable: true },
     { name: "SPECS", uid: "specs" },
     { name: "NOTES", uid: "notes" },
