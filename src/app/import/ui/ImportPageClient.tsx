@@ -444,7 +444,7 @@ export default function ImportPageClient() {
 
   return (
     <div className="w-full space-y-6">
-      <h1 className="text-2xl font-semibold">Bulk Import</h1>
+      <h1 className="text-title">Bulk Import</h1>
 
       <Card>
         <CardHeader>

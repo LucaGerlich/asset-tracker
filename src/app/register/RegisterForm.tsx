@@ -92,9 +92,7 @@ export default function RegisterForm({
     <div className="bg-background flex min-h-screen items-center justify-center p-4">
       <Card className="w-full max-w-md">
         <CardHeader className="space-y-1">
-          <CardTitle className="text-2xl font-semibold">
-            Create an Account
-          </CardTitle>
+          <CardTitle className="text-title">Create an Account</CardTitle>
           <CardDescription>
             Register to start tracking your assets
           </CardDescription>

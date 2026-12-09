@@ -53,7 +53,7 @@ export default function AssetDetailHeader({
   return (
     <div className="flex items-start justify-between gap-4">
       <div>
-        <h1 className="text-2xl font-semibold">{asset.assetname}</h1>
+        <h1 className="text-title">{asset.assetname}</h1>
         <p className="text-muted-foreground mt-1 text-sm">
           Asset Tag {asset.assettag} • Serial {asset.serialnumber}
         </p>

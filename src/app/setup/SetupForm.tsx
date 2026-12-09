@@ -114,7 +114,7 @@ export default function SetupForm() {
         <CardHeader className="space-y-1">
           <div className="flex items-center gap-2">
             <ShieldCheck className="text-primary h-6 w-6" />
-            <CardTitle className="text-2xl font-semibold">
+            <CardTitle className="text-title">
               Welcome to Asset Tracker
             </CardTitle>
           </div>

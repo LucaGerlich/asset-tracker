@@ -14,7 +14,7 @@ export default async function WorkflowsPage() {
   const canEdit = allowsFeature(ctx.entitlements, "workflow_automation");
 
   return (
-    <div className="container mx-auto px-4 py-8">
+    <div>
       <Breadcrumb
         options={[
           { label: "Home", href: "/" },

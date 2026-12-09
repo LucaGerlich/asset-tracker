@@ -346,7 +346,7 @@ export default function MaintenancePageClient() {
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Wrench className="text-muted-foreground h-6 w-6" />
-          <h1 className="text-2xl font-semibold">Maintenance Schedules</h1>
+          <h1 className="text-title">Maintenance Schedules</h1>
         </div>
         <Button onClick={() => setCreateOpen(true)}>
           <Plus className="mr-2 h-4 w-4" />

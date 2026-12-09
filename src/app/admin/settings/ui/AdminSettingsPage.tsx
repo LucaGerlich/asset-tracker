@@ -258,7 +258,7 @@ export default function AdminSettingsPage({
     <div className="flex h-[calc(100vh-6rem)] flex-col">
       {/* Header — fixed, never scrolls */}
       <div className="shrink-0 pb-4">
-        <h1 className="text-2xl font-semibold">Admin Settings</h1>
+        <h1 className="text-title">Admin Settings</h1>
         <p className="text-muted-foreground mt-1 text-sm">
           Configure system settings, manage users, and customize the application
         </p>

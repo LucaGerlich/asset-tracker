@@ -158,7 +158,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
       <div className="flex h-full w-full flex-col overflow-hidden">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
           <div className="min-w-0">
-            <h1 className="text-2xl font-semibold">
+            <h1 className="text-title">
               {user.firstname} {user.lastname}
             </h1>
             <p className="text-muted-foreground mt-1 text-sm">

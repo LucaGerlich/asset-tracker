@@ -6,6 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.20.9] - 2026-12-09
+
+### Changed
+
+- Page titles look the same on every page: 24px semibold with tight letter
+  spacing. Form pages no longer grow their titles to 30px on wide screens,
+  and the sign-in, registration, setup and password screens use the same
+  title size.
+- Report, compliance, dashboard and TCO figures use one stat style with
+  aligned digits; coloured figures in the warranty and depreciation reports
+  are neutral, with the meaning carried by their labels.
+- The admin audit log, workflows, tickets, GDPR, compliance and team pages
+  and the user tickets page no longer add their own padding on top of the
+  app's page padding, so they line up with the other pages.
+
 ## [0.20.8] - 2026-12-09
 
 ### Changed

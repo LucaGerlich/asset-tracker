@@ -232,7 +232,7 @@ export default function SuppliersTable({ items }) {
     <div className="w-full space-y-4">
       <div className="flex flex-col gap-4">
         <div className="flex items-center justify-between">
-          <h1 className="text-2xl font-semibold">Suppliers</h1>
+          <h1 className="text-title">Suppliers</h1>
         </div>
         <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
           <div className="relative w-full lg:max-w-md">

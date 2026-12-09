@@ -91,7 +91,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
       <div className="flex h-full w-full flex-col overflow-hidden">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-semibold">{component.name}</h1>
+            <h1 className="text-title">{component.name}</h1>
             <p className="text-muted-foreground mt-1 text-sm">
               {component.category?.name ?? "No Category"}{" "}
               {component.manufacturer && (

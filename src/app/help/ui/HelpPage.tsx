@@ -338,7 +338,7 @@ export default function HelpPage({ isAdmin }: { isAdmin: boolean }) {
   return (
     <div className="mx-auto max-w-3xl pb-12">
       <div className="mb-8">
-        <h1 className="text-2xl font-semibold">Help & FAQ</h1>
+        <h1 className="text-title">Help & FAQ</h1>
         <p className="text-muted-foreground mt-1 text-sm">
           Find answers to common questions about Asset Tracker
         </p>

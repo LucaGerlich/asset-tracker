@@ -64,7 +64,7 @@ export default async function AuditCampaignDetailPage({ params }: PageProps) {
       <div className="space-y-6 p-6">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-semibold">{campaign.name}</h1>
+            <h1 className="text-title">{campaign.name}</h1>
             {campaign.description && (
               <p className="text-muted-foreground mt-1">
                 {campaign.description}

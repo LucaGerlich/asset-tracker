@@ -63,9 +63,7 @@ export default function SetPasswordPage() {
       <div className="bg-background flex min-h-screen items-center justify-center p-4">
         <Card className="w-full max-w-md">
           <CardHeader>
-            <CardTitle className="text-2xl font-semibold">
-              Password Set
-            </CardTitle>
+            <CardTitle className="text-title">Password Set</CardTitle>
             <CardDescription>
               Your password has been set successfully. You can now sign in.
             </CardDescription>
@@ -84,9 +82,7 @@ export default function SetPasswordPage() {
     <div className="bg-background flex min-h-screen items-center justify-center p-4">
       <Card className="w-full max-w-md">
         <CardHeader>
-          <CardTitle className="text-2xl font-semibold">
-            Set Your Password
-          </CardTitle>
+          <CardTitle className="text-title">Set Your Password</CardTitle>
           <CardDescription>
             Choose a password for your Asset Tracker account.
           </CardDescription>

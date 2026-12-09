@@ -536,7 +536,7 @@ export default function WorkflowsPageClient({
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="flex items-center gap-2 text-3xl font-semibold">
+          <h1 className="text-title flex items-center gap-2">
             <Zap className="h-7 w-7" />
             Automation Rules
           </h1>

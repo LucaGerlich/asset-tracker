@@ -294,7 +294,7 @@ export default function AuditScanClient({
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-semibold">Audit Scan</h1>
+          <h1 className="text-title">Audit Scan</h1>
           <p className="text-muted-foreground mt-1 text-sm">{campaignName}</p>
         </div>
         <Button variant="outline" onClick={handleFinish}>

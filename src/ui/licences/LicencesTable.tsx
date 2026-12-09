@@ -373,7 +373,7 @@ export default function LicencesTable({
     <div className="w-full space-y-4">
       <div className="flex flex-col gap-4">
         <div className="flex items-center justify-between">
-          <h1 className="text-2xl font-semibold">Licences</h1>
+          <h1 className="text-title">Licences</h1>
           {isAdmin && (
             <Button asChild>
               <Link href="/licences/create">
