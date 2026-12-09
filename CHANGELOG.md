@@ -6,6 +6,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.20.15] - 2026-12-09
+
+### Added
+
+- The asset list filters by category, location, manufacturer, model and
+  assignment (assigned or unassigned), next to status. Filters live in the
+  address bar, so a filtered list can be bookmarked or shared, and "Clear
+  filters" resets them. The model list follows the chosen manufacturer, and
+  the entry count shows how many assets match.
+
+### Changed
+
+- The "Filters" button is now called "Saved views"; a saved view also keeps
+  the new filters.
+
+### Fixed
+
+- The status filter offers the organization's own statuses. Before, it showed
+  a fixed list, and unticking any status hid assets in statuses such as
+  "Lost/Stolen", "Out for Repair" or "Retired".
+- The asset list's "Manufacturer" column header was misspelled.
+
 ## [0.20.14] - 2026-12-09
 
 ### Changed
