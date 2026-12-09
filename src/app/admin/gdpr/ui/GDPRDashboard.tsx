@@ -163,7 +163,7 @@ function DataExportTab() {
         </div>
 
         {users.length > 0 && (
-          <div className="divide-y rounded-lg border">
+          <div className="shadow-border divide-y rounded-lg">
             {users.map((user) => (
               <div
                 key={user.userid}
@@ -309,7 +309,7 @@ function DataAnonymizationTab() {
           </div>
 
           {users.length > 0 && (
-            <div className="divide-y rounded-lg border">
+            <div className="shadow-border divide-y rounded-lg">
               {users.map((user) => (
                 <div
                   key={user.userid}

@@ -208,7 +208,7 @@ export default function TeamInvitationsClient() {
         </Button>
       </div>
 
-      <div className="rounded-md border">
+      <div className="shadow-border rounded-md">
         <Table className="min-w-[700px]">
           <TableHeader>
             <TableRow className="bg-muted/50">

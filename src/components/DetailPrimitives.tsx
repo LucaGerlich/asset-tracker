@@ -9,7 +9,7 @@ export function StatTile({
   children: React.ReactNode;
 }) {
   return (
-    <div className="border-border bg-muted/40 flex flex-col gap-1 rounded-lg border px-3 py-2">
+    <div className="bg-muted/40 shadow-border flex flex-col gap-1 rounded-lg px-3 py-2">
       <span className="text-muted-foreground text-[11px] font-medium tracking-wide uppercase">
         {label}
       </span>

@@ -95,7 +95,7 @@ export default function StatusTypeCreateForm({
 
         {error ? <p className="text-destructive text-sm">{error}</p> : null}
 
-        <section className="border-border space-y-4 rounded-lg border p-4">
+        <section className="bg-card shadow-raised space-y-4 rounded-xl p-4">
           <div>
             <Label htmlFor="statustypename">
               Status Type Name <span className="text-destructive">*</span>

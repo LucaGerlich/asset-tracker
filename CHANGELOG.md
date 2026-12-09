@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.20.10] - 2026-12-09
+
+### Changed
+
+- Sections on detail pages and in create and edit forms are white cards with
+  12px corners and a soft ring, like the rest of the app's cards, instead of
+  outlined boxes on the page background.
+- Boxes inside cards (list rows, table wrappers, setting panels, key and code
+  fields) draw their edge as a hairline ring instead of a border, and
+  clickable ones highlight on hover instead of lifting with a shadow.
+
 ## [0.20.9] - 2026-12-09
 
 ### Changed

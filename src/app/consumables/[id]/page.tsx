@@ -154,7 +154,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
         <Separator className="my-4" />
 
         <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-          <section className="border-border col-span-1 rounded-lg border p-4">
+          <section className="bg-card shadow-raised col-span-1 rounded-xl p-4">
             <h2 className="text-muted-foreground mb-3 text-sm font-semibold">
               Details
             </h2>
@@ -198,7 +198,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
             </dl>
           </section>
 
-          <section className="border-border col-span-1 rounded-lg border p-4">
+          <section className="bg-card shadow-raised col-span-1 rounded-xl p-4">
             <h2 className="text-muted-foreground mb-3 text-sm font-semibold">
               Stock
             </h2>
@@ -262,7 +262,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
 
         <Separator className="my-6" />
 
-        <section className="border-border rounded-lg border p-4">
+        <section className="bg-card shadow-raised rounded-xl p-4">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-muted-foreground text-sm font-semibold">
               Checkout History

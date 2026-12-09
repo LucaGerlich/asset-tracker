@@ -480,7 +480,7 @@ export default function ProcurementDetail() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="rounded-md border">
+          <div className="shadow-border rounded-md">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -560,7 +560,7 @@ export default function ProcurementDetail() {
                 {request.purchaseOrders.map((po) => (
                   <div
                     key={po.id}
-                    className="flex items-center justify-between rounded-lg border p-3"
+                    className="shadow-border flex items-center justify-between rounded-lg p-3"
                   >
                     <div className="flex items-center gap-3">
                       <span className="font-mono text-sm font-medium">

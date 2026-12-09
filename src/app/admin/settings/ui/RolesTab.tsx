@@ -291,7 +291,7 @@ export default function RolesTab() {
           No roles found. Create your first role to get started.
         </div>
       ) : (
-        <div className="overflow-hidden rounded-lg border">
+        <div className="shadow-border overflow-hidden rounded-lg">
           <Table>
             <TableHeader>
               <TableRow className="bg-muted/50">
@@ -439,7 +439,7 @@ export default function RolesTab() {
                 return (
                   <div
                     key={group.label}
-                    className="space-y-3 rounded-lg border p-4"
+                    className="shadow-border space-y-3 rounded-lg p-4"
                   >
                     {/* Group header with select-all */}
                     <div className="flex items-center gap-2">

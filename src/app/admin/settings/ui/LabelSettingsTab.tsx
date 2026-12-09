@@ -519,7 +519,7 @@ export default function LabelSettingsTab({
                     <div className="space-y-2">
                       <Label>Live Preview</Label>
                       <div
-                        className="min-h-[60px] rounded-md border bg-white p-3 font-mono text-xs break-words whitespace-pre-wrap"
+                        className="shadow-border min-h-[60px] rounded-md bg-white p-3 font-mono text-xs break-words whitespace-pre-wrap"
                         style={{ maxWidth: `${formData.width * 96}px` }}
                       >
                         {previewHtml || (

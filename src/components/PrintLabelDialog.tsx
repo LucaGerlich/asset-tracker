@@ -471,7 +471,7 @@ export default function PrintLabelDialog({
               </div>
 
               {selectedTemplate && (
-                <div className="bg-muted/30 rounded-lg border p-4">
+                <div className="bg-muted/30 shadow-border rounded-lg p-4">
                   <p className="mb-3 text-sm font-medium">Preview</p>
                   <div ref={printRef} className="space-y-3">
                     {assets.map((asset) => {

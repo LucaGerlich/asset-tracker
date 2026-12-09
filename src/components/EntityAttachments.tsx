@@ -145,7 +145,7 @@ export default function EntityAttachments({
   };
 
   return (
-    <section className="border-border rounded-lg border p-4">
+    <section className="bg-card shadow-raised rounded-xl p-4">
       <div className="mb-3 flex items-center justify-between">
         <h2 className="text-muted-foreground text-sm font-semibold">
           Photos {attachments.length > 0 && `(${attachments.length})`}

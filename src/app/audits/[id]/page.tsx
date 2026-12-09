@@ -122,7 +122,7 @@ export default async function AuditCampaignDetailPage({ params }: PageProps) {
                 : "No entries found."}
             </p>
           ) : (
-            <div className="max-h-[600px] overflow-y-auto rounded-md border">
+            <div className="shadow-border max-h-[600px] overflow-y-auto rounded-md">
               <Table>
                 <TableHeader className="bg-background sticky top-0">
                   <TableRow className="bg-muted/50">

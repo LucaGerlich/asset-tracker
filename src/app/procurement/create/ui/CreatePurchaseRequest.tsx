@@ -269,7 +269,10 @@ export default function CreatePurchaseRequest() {
         </CardHeader>
         <CardContent className="space-y-4">
           {items.map((item, index) => (
-            <div key={item.id} className="space-y-3 rounded-lg border p-4">
+            <div
+              key={item.id}
+              className="shadow-border space-y-3 rounded-lg p-4"
+            >
               <div className="flex items-center justify-between">
                 <span className="text-muted-foreground text-sm font-medium">
                   Item {index + 1}

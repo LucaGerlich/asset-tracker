@@ -197,7 +197,7 @@ function DetailPanel({
       {changes && Object.keys(changes).length > 0 && (
         <div>
           <h4 className="mb-2 text-sm font-semibold">Changes</h4>
-          <div className="rounded-md border">
+          <div className="shadow-border rounded-md">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -568,7 +568,7 @@ export default function AuditLogViewer() {
         </form>
 
         {/* Table */}
-        <div className="rounded-md border">
+        <div className="shadow-border rounded-md">
           <Table>
             <TableHeader>
               <TableRow>

@@ -218,7 +218,7 @@ export default function MyItemRequestsClient() {
           </p>
         </div>
       ) : (
-        <div className="rounded-md border">
+        <div className="shadow-border rounded-md">
           <Table>
             <TableHeader>
               <TableRow>

@@ -397,7 +397,7 @@ export default function ApiKeysTab({ canCreate }: ApiKeysTabProps) {
             : "No API keys found."}
         </div>
       ) : (
-        <div className="overflow-hidden rounded-lg border">
+        <div className="shadow-border overflow-hidden rounded-lg">
           <Table>
             <TableHeader>
               <TableRow className="bg-muted/50">
@@ -694,7 +694,7 @@ export default function ApiKeysTab({ canCreate }: ApiKeysTabProps) {
               <div className="space-y-2">
                 <Label>API Key</Label>
                 <div className="flex items-center gap-2">
-                  <code className="bg-muted flex-1 rounded-md border px-3 py-2 font-mono text-xs break-all">
+                  <code className="bg-muted shadow-border flex-1 rounded-md px-3 py-2 font-mono text-xs break-all">
                     {createdKey.key}
                   </code>
                   <Button
@@ -709,7 +709,7 @@ export default function ApiKeysTab({ canCreate }: ApiKeysTabProps) {
               </div>
 
               {/* Scopes summary */}
-              <div className="rounded-md border">
+              <div className="shadow-border rounded-md">
                 <ScopesSummary scopes={createdKey.scopes} />
               </div>
 

@@ -80,7 +80,7 @@ export default async function KitDetailPage({ params }: PageProps) {
           {kit.items.length === 0 ? (
             <p className="text-muted-foreground">No items in this kit.</p>
           ) : (
-            <div className="rounded-md border">
+            <div className="shadow-border rounded-md">
               <Table>
                 <TableHeader>
                   <TableRow className="bg-muted/50">

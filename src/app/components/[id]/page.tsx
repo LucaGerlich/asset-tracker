@@ -126,7 +126,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
         <Separator className="my-4" />
 
         {/* Hero: photo + meta + key metrics */}
-        <div className="border-border flex flex-col gap-5 rounded-xl border p-5 lg:flex-row">
+        <div className="shadow-border flex flex-col gap-5 rounded-xl p-5 lg:flex-row">
           <div className="bg-muted relative h-44 w-full shrink-0 overflow-hidden rounded-lg lg:w-60">
             {primaryPhoto ? (
               <LazyImage
@@ -243,7 +243,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
 
         <Separator className="my-6" />
 
-        <section className="border-border rounded-lg border p-4">
+        <section className="bg-card shadow-raised rounded-xl p-4">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-muted-foreground text-sm font-semibold">
               Checkout History

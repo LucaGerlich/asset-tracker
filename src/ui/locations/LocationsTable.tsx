@@ -324,7 +324,7 @@ export default function LocationsTable({ items }) {
       </div>
 
       {/* Tree table */}
-      <div className="rounded-md border">
+      <div className="shadow-border rounded-md">
         <Table>
           <TableHeader>
             <TableRow>

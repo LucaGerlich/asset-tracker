@@ -318,7 +318,7 @@ export default function AssetCreateForm({
         </div>
 
         {templates.length > 0 && (
-          <div className="border-border bg-muted/30 flex items-center gap-3 rounded-lg border p-3">
+          <div className="bg-muted/30 shadow-border flex items-center gap-3 rounded-lg p-3">
             <FileText className="text-muted-foreground h-4 w-4 shrink-0" />
             <Label htmlFor="template" className="shrink-0 text-sm font-medium">
               From Template
@@ -340,7 +340,7 @@ export default function AssetCreateForm({
         )}
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 md:grid-cols-2 lg:grid-cols-3">
-          <section className="border-border col-span-1 rounded-lg border p-4">
+          <section className="bg-card shadow-raised col-span-1 rounded-xl p-4">
             <h2 className="text-muted-foreground mb-3 text-sm font-semibold">
               Summary
             </h2>
@@ -431,7 +431,7 @@ export default function AssetCreateForm({
             </div>
           </section>
 
-          <section className="border-border col-span-1 rounded-lg border p-4">
+          <section className="bg-card shadow-raised col-span-1 rounded-xl p-4">
             <h2 className="text-muted-foreground mb-3 text-sm font-semibold">
               Specifications
             </h2>
@@ -493,7 +493,7 @@ export default function AssetCreateForm({
             </div>
           </section>
 
-          <section className="border-border col-span-1 rounded-lg border p-4">
+          <section className="bg-card shadow-raised col-span-1 rounded-xl p-4">
             <h2 className="text-muted-foreground mb-3 text-sm font-semibold">
               Procurement
             </h2>
@@ -570,7 +570,7 @@ export default function AssetCreateForm({
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 md:grid-cols-2 lg:grid-cols-3">
-          <section className="border-border col-span-1 rounded-lg border p-4">
+          <section className="bg-card shadow-raised col-span-1 rounded-xl p-4">
             <h2 className="text-muted-foreground mb-3 text-sm font-semibold">
               Identifiers
             </h2>
