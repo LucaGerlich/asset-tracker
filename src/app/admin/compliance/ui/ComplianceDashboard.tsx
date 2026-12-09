@@ -1,5 +1,7 @@
 "use client";
 
+import { SkeletonRegion } from "@/components/skeletons/SkeletonRegion";
+import { StatCardSkeleton } from "@/components/skeletons/StatCardSkeleton";
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -224,18 +226,12 @@ export default function ComplianceDashboard() {
       <div className="space-y-6">
         <div>
           <h1 className="text-title mb-2">Compliance Reporting</h1>
-          <p className="text-muted-foreground">Loading compliance data...</p>
         </div>
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <SkeletonRegion className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           {[1, 2, 3, 4].map((i) => (
-            <Card key={i}>
-              <CardContent className="py-8">
-                <div className="bg-muted mb-2 h-4 w-3/4 animate-pulse rounded" />
-                <div className="bg-muted h-8 w-1/2 animate-pulse rounded" />
-              </CardContent>
-            </Card>
+            <StatCardSkeleton key={i} />
           ))}
-        </div>
+        </SkeletonRegion>
       </div>
     );
   }

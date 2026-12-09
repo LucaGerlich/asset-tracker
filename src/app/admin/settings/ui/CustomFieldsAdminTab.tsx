@@ -1,5 +1,6 @@
 "use client";
 
+import { ListSkeleton } from "@/components/skeletons/ListSkeleton";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -280,12 +281,7 @@ export default function CustomFieldsAdminTab({
         </CardHeader>
         <CardContent>
           {loading ? (
-            <div className="flex items-center justify-center py-12">
-              <Loader2 className="text-muted-foreground h-6 w-6 animate-spin" />
-              <span className="text-muted-foreground ml-2 text-sm">
-                Loading custom fields...
-              </span>
-            </div>
+            <ListSkeleton rows={4} card={false} />
           ) : fields.length === 0 ? (
             <div className="py-12 text-center">
               <p className="text-muted-foreground text-sm">

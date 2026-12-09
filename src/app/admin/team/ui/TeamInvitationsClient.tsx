@@ -1,5 +1,6 @@
 "use client";
 
+import { TableSkeleton } from "@/components/skeletons/TableSkeleton";
 import { useEffect, useState, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -187,11 +188,7 @@ export default function TeamInvitationsClient() {
   }
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center py-12">
-        <div className="text-muted-foreground">Loading invitations...</div>
-      </div>
-    );
+    return <TableSkeleton columns={5} rows={4} toolbar={false} />;
   }
 
   return (

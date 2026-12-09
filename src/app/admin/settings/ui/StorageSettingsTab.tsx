@@ -1,5 +1,6 @@
 "use client";
 
+import { FormSkeleton } from "@/components/skeletons/FormSkeleton";
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -225,12 +226,7 @@ export default function StorageSettingsTab() {
   };
 
   if (isLoading) {
-    return (
-      <div className="text-muted-foreground flex items-center gap-2 py-8">
-        <Loader2 className="h-4 w-4 animate-spin" />
-        <span className="text-sm">Loading storage configuration…</span>
-      </div>
-    );
+    return <FormSkeleton header={false} cards={1} fieldsPerCard={4} />;
   }
 
   return (

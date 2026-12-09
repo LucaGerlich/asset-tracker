@@ -1,5 +1,6 @@
 "use client";
 
+import { ListSkeleton } from "@/components/skeletons/ListSkeleton";
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -336,9 +337,7 @@ export default function OrganizationsTab() {
         </CardHeader>
         <CardContent>
           {isLoading ? (
-            <p className="text-muted-foreground py-8 text-center text-sm">
-              Loading organizations...
-            </p>
+            <ListSkeleton rows={3} card={false} />
           ) : organizations.length === 0 ? (
             <p className="text-muted-foreground py-8 text-center text-sm">
               No organizations found. Create one to get started.

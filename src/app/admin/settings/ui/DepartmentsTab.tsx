@@ -1,5 +1,6 @@
 "use client";
 
+import { ListSkeleton } from "@/components/skeletons/ListSkeleton";
 import { useState, useEffect, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -181,9 +182,7 @@ export default function DepartmentsTab() {
   );
 
   if (loading) {
-    return (
-      <p className="text-muted-foreground text-sm">Loading departments...</p>
-    );
+    return <ListSkeleton rows={4} />;
   }
 
   return (
