@@ -134,9 +134,9 @@ export default function WarrantyReport({
     entry: { month: string; count: number },
     index: number,
   ) => {
-    if (index < 1) return "#ef4444";
-    if (index < 3) return "#f59e0b";
-    return "#22c55e";
+    if (index < 1) return "var(--signal-red)";
+    if (index < 3) return "var(--chart-3)";
+    return "var(--chart-2)";
   };
 
   return (
@@ -151,7 +151,7 @@ export default function WarrantyReport({
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-semibold">
+            <div className="text-stat tabular-nums">
               {warrantyAssets.length}
             </div>
           </CardContent>
@@ -160,56 +160,48 @@ export default function WarrantyReport({
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-muted-foreground flex items-center gap-2 text-sm font-medium">
-              <ShieldX className="h-4 w-4 text-red-500" />
+              <ShieldX className="text-signal-red h-4 w-4" />
               Expired
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-semibold text-red-600">
-              {counts.expired}
-            </div>
+            <div className="text-stat tabular-nums">{counts.expired}</div>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-muted-foreground flex items-center gap-2 text-sm font-medium">
-              <Clock className="h-4 w-4 text-yellow-500" />
+              <Clock className="text-signal-amber h-4 w-4" />
               Expiring &lt; 30d
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-semibold text-yellow-600">
-              {counts.expiring30}
-            </div>
+            <div className="text-stat tabular-nums">{counts.expiring30}</div>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-muted-foreground flex items-center gap-2 text-sm font-medium">
-              <ShieldAlert className="h-4 w-4 text-orange-500" />
+              <ShieldAlert className="text-signal-amber h-4 w-4" />
               Expiring &lt; 90d
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-semibold text-orange-600">
-              {counts.expiring90}
-            </div>
+            <div className="text-stat tabular-nums">{counts.expiring90}</div>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-muted-foreground flex items-center gap-2 text-sm font-medium">
-              <ShieldCheck className="h-4 w-4 text-green-500" />
+              <ShieldCheck className="text-signal-green h-4 w-4" />
               Active
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-semibold text-green-600">
-              {counts.active}
-            </div>
+            <div className="text-stat tabular-nums">{counts.active}</div>
           </CardContent>
         </Card>
       </div>
@@ -302,12 +294,12 @@ export default function WarrantyReport({
                           <Badge variant="destructive">Expired</Badge>
                         )}
                         {warrantyStatus === "expiring-soon" && (
-                          <Badge className="border-yellow-300 bg-yellow-100 text-yellow-800 hover:bg-yellow-100">
+                          <Badge className="bg-secondary text-secondary-foreground dot-amber">
                             Expiring Soon
                           </Badge>
                         )}
                         {warrantyStatus === "active" && (
-                          <Badge className="border-green-300 bg-green-100 text-green-800 hover:bg-green-100">
+                          <Badge className="bg-secondary text-secondary-foreground dot-green">
                             Active
                           </Badge>
                         )}

@@ -58,19 +58,21 @@ function getTypeIcon(type: string) {
 
 function getTypeBadge(type: string) {
   const colors: Record<string, string> = {
-    asset: "bg-blue-100 text-blue-700",
-    user: "bg-green-100 text-green-700",
-    accessory: "bg-purple-100 text-purple-700",
-    license: "bg-yellow-100 text-yellow-700",
-    consumable: "bg-orange-100 text-orange-700",
-    location: "bg-teal-100 text-teal-700",
-    manufacturer: "bg-pink-100 text-pink-700",
+    asset: "bg-secondary text-secondary-foreground dot-blue",
+    user: "bg-secondary text-secondary-foreground dot-green",
+    accessory: "bg-secondary text-secondary-foreground dot-purple",
+    license: "bg-secondary text-secondary-foreground dot-amber",
+    consumable: "bg-secondary text-secondary-foreground dot-amber",
+    location: "bg-secondary text-secondary-foreground dot-teal",
+    manufacturer: "bg-secondary text-secondary-foreground dot-red",
   };
 
   return (
     <Badge
       variant="outline"
-      className={colors[type] || "bg-gray-100 text-gray-700"}
+      className={
+        colors[type] || "bg-secondary text-secondary-foreground dot-gray"
+      }
     >
       {type}
     </Badge>
@@ -167,8 +169,8 @@ export default function GlobalSearch({
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder="Search assets, users, accessories..."
-            className="h-14 border-0 text-lg focus-visible:ring-0"
-             
+            className="h-14 bg-transparent text-lg shadow-none hover:shadow-none"
+
             autoFocus
           />
           {isLoading && (
@@ -209,10 +211,10 @@ export default function GlobalSearch({
                     <button
                       type="button"
                       key={`${result.type}-${result.id}`}
-                      className={`flex w-full cursor-pointer items-center gap-3 rounded-lg p-3 text-left transition-colors ${
+                      className={`focus-ring flex w-full cursor-pointer items-center gap-3 rounded-lg p-3 text-left transition-colors ${
                         selectedIndex === results.indexOf(result)
-                          ? "bg-neutral-100"
-                          : "hover:bg-neutral-100"
+                          ? "bg-accent"
+                          : "hover:bg-accent"
                       }`}
                       onClick={() => handleResultClick(result)}
                       onMouseEnter={() =>

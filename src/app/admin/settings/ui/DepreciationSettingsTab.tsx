@@ -141,7 +141,7 @@ export default function DepreciationSettingsTab({
         <CardContent>
           <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-3">
             {DEPRECIATION_METHODS.map((method) => (
-              <div key={method.id} className="rounded-lg border p-4">
+              <div key={method.id} className="shadow-border rounded-lg p-4">
                 <h4 className="font-medium">{method.name}</h4>
                 <p className="text-muted-foreground mt-1 text-sm">
                   {method.description}
@@ -173,6 +173,7 @@ export default function DepreciationSettingsTab({
                   <TableCell>{Number(setting.salvagePercent)}%</TableCell>
                   <TableCell className="text-right">
                     <Button
+                      aria-label="Edit"
                       variant="ghost"
                       size="sm"
                       onClick={() => openEditDialog(setting)}

@@ -12,6 +12,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 
 export default function SetPasswordPage() {
   const { token } = useParams<{ token: string }>();
@@ -62,9 +63,7 @@ export default function SetPasswordPage() {
       <div className="bg-background flex min-h-screen items-center justify-center p-4">
         <Card className="w-full max-w-md">
           <CardHeader>
-            <CardTitle className="text-2xl font-semibold">
-              Password Set
-            </CardTitle>
+            <CardTitle className="text-title">Password Set</CardTitle>
             <CardDescription>
               Your password has been set successfully. You can now sign in.
             </CardDescription>
@@ -83,9 +82,7 @@ export default function SetPasswordPage() {
     <div className="bg-background flex min-h-screen items-center justify-center p-4">
       <Card className="w-full max-w-md">
         <CardHeader>
-          <CardTitle className="text-2xl font-semibold">
-            Set Your Password
-          </CardTitle>
+          <CardTitle className="text-title">Set Your Password</CardTitle>
           <CardDescription>
             Choose a password for your Asset Tracker account.
           </CardDescription>
@@ -118,9 +115,11 @@ export default function SetPasswordPage() {
               />
             </div>
             {error && (
-              <div className="bg-destructive/10 text-destructive rounded-md p-3 text-sm">
-                {error}
-              </div>
+              <Alert variant="destructive">
+                <AlertDescription className="text-foreground">
+                  {error}
+                </AlertDescription>
+              </Alert>
             )}
             <Button type="submit" className="w-full" disabled={isLoading}>
               {isLoading ? "Setting password..." : "Set Password"}

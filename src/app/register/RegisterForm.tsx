@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/card";
 import { LegalLinks } from "@/components/LegalLinks";
 import type { LegalLinks as LegalLinkTargets } from "@/lib/legal-links";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 
 export default function RegisterForm({
   legalLinks = null,
@@ -91,9 +92,7 @@ export default function RegisterForm({
     <div className="bg-background flex min-h-screen items-center justify-center p-4">
       <Card className="w-full max-w-md">
         <CardHeader className="space-y-1">
-          <CardTitle className="text-2xl font-semibold">
-            Create an Account
-          </CardTitle>
+          <CardTitle className="text-title">Create an Account</CardTitle>
           <CardDescription>
             Register to start tracking your assets
           </CardDescription>
@@ -196,9 +195,11 @@ export default function RegisterForm({
               />
             </div>
             {error && (
-              <div className="bg-destructive/10 text-destructive rounded-md p-3 text-sm">
-                {error}
-              </div>
+              <Alert variant="destructive">
+                <AlertDescription className="text-foreground">
+                  {error}
+                </AlertDescription>
+              </Alert>
             )}
             <Button type="submit" className="w-full" disabled={isLoading}>
               {isLoading ? "Creating account..." : "Create Account"}

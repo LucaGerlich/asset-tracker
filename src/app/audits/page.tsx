@@ -24,7 +24,7 @@ export default async function AuditsPage() {
         ]}
       />
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">Audit Campaigns</h1>
+        <h1 className="text-title">Audit Campaigns</h1>
         <Button asChild>
           <Link href="/audits/create">Create Campaign</Link>
         </Button>

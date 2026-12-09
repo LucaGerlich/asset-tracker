@@ -27,9 +27,7 @@ export default function OfflineBanner() {
       className={[
         "fixed inset-x-0 top-0 z-[9999] block px-4 py-2 text-sm font-medium",
         "transition-all duration-300 ease-in-out",
-        showOffline
-          ? "bg-amber-500 text-amber-950 dark:bg-amber-600 dark:text-amber-50"
-          : "bg-green-500 text-green-950 dark:bg-green-600 dark:text-green-50",
+        "bg-popover text-popover-foreground shadow-popover",
       ].join(" ")}
       style={{
         animation: "slideDown 300ms ease-out forwards",
@@ -38,14 +36,14 @@ export default function OfflineBanner() {
       <div className="mx-auto flex max-w-7xl items-center justify-center gap-2">
         {showOffline ? (
           <>
-            <WifiOff className="h-4 w-4 flex-shrink-0" />
+            <WifiOff className="text-signal-amber size-4 shrink-0" />
             <span>
               You are currently offline. Some features may be unavailable.
             </span>
           </>
         ) : (
           <>
-            <Wifi className="h-4 w-4 flex-shrink-0" />
+            <Wifi className="text-signal-green size-4 shrink-0" />
             <span>Back online</span>
           </>
         )}

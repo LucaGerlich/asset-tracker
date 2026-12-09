@@ -66,7 +66,7 @@ export default function ModelCreateForm({
       <form onSubmit={onSubmit} className="flex flex-col gap-4 sm:gap-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <h1 className="text-xl font-semibold sm:text-2xl md:text-3xl">
+            <h1 className="text-title">
               {mode === "edit" ? "Edit Model" : "Create Model"}
             </h1>
             <p className="text-muted-foreground mt-1 text-sm">
@@ -89,7 +89,7 @@ export default function ModelCreateForm({
 
         {error ? <p className="text-destructive text-sm">{error}</p> : null}
 
-        <section className="border-border space-y-4 rounded-lg border p-4">
+        <section className="bg-card shadow-raised space-y-4 rounded-xl p-4">
           <div className="space-y-2">
             <Label htmlFor="modelname">
               Model Name <span className="text-destructive">*</span>

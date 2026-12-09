@@ -74,12 +74,12 @@ export default async function TicketsPage() {
   const tickets = await getUserTickets(session.user.id!);
 
   return (
-    <div className="container mx-auto px-4 py-8">
+    <div>
       <Breadcrumb
         options={[{ label: "Home", href: "/" }, { label: "My Tickets" }]}
       />
       <div className="mt-6">
-        <h1 className="mb-6 text-3xl font-semibold">My Tickets</h1>
+        <h1 className="text-title mb-6">My Tickets</h1>
         <UserTicketsPage tickets={tickets} />
       </div>
     </div>

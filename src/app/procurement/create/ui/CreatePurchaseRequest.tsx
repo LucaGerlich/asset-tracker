@@ -186,7 +186,7 @@ export default function CreatePurchaseRequest() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="flex items-center gap-2 text-2xl font-semibold">
+        <h1 className="text-title flex items-center gap-2">
           <ShoppingCart className="h-6 w-6" />
           New Purchase Request
         </h1>
@@ -269,18 +269,22 @@ export default function CreatePurchaseRequest() {
         </CardHeader>
         <CardContent className="space-y-4">
           {items.map((item, index) => (
-            <div key={item.id} className="space-y-3 rounded-lg border p-4">
+            <div
+              key={item.id}
+              className="shadow-border space-y-3 rounded-lg p-4"
+            >
               <div className="flex items-center justify-between">
                 <span className="text-muted-foreground text-sm font-medium">
                   Item {index + 1}
                 </span>
                 <Button
+                  aria-label="Delete"
                   variant="ghost"
                   size="sm"
                   onClick={() => handleRemoveItem(item.id)}
                   disabled={isSubmitting || items.length <= 1}
                 >
-                  <Trash2 className="h-4 w-4 text-red-500" />
+                  <Trash2 className="text-signal-red h-4 w-4" />
                 </Button>
               </div>
 

@@ -39,6 +39,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { Plus, Edit, Trash2, GripVertical } from "lucide-react";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 interface CustomFieldsTabProps {
   fields: Array<{
@@ -83,6 +84,7 @@ const ENTITY_TYPES = [
 export default function CustomFieldsTab({
   fields: initialFields,
 }: CustomFieldsTabProps) {
+  const confirmAction = useConfirm();
   const [fields, setFields] = useState(initialFields);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -157,9 +159,11 @@ export default function CustomFieldsTab({
 
   const handleDelete = async (id: string) => {
     if (
-      !confirm(
-        "Are you sure you want to delete this custom field? All data will be lost.",
-      )
+      !(await confirmAction({
+        title: "Delete this custom field?",
+        description: "All data stored in this field will be lost.",
+        confirmLabel: "Delete",
+      }))
     )
       return;
 
@@ -426,6 +430,7 @@ export default function CustomFieldsTab({
                               {field.isActive ? "Disable" : "Enable"}
                             </Button>
                             <Button
+                              aria-label="Edit"
                               variant="ghost"
                               size="sm"
                               onClick={() => openEditDialog(field)}
@@ -433,6 +438,7 @@ export default function CustomFieldsTab({
                               <Edit className="h-4 w-4" />
                             </Button>
                             <Button
+                              aria-label="Delete"
                               variant="ghost"
                               size="sm"
                               onClick={() => handleDelete(field.id)}

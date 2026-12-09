@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Camera, CheckCircle2, Loader2, Search, XCircle } from "lucide-react";
 import { toast } from "sonner";
+import { Alert } from "@/components/ui/alert";
 
 interface AuditScanProps {
   campaignId: string;
@@ -293,7 +294,7 @@ export default function AuditScanClient({
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-semibold">Audit Scan</h1>
+          <h1 className="text-title">Audit Scan</h1>
           <p className="text-muted-foreground mt-1 text-sm">{campaignName}</p>
         </div>
         <Button variant="outline" onClick={handleFinish}>
@@ -340,13 +341,13 @@ export default function AuditScanClient({
           )}
 
           {cameraPermission === "denied" && (
-            <div className="rounded-lg border border-red-300 bg-red-50 p-4 text-center text-sm text-red-800 dark:border-red-600 dark:bg-red-950 dark:text-red-200">
+            <Alert variant="destructive">
               <p className="mb-1 font-medium">Camera access denied</p>
               <p>
                 Please enable camera permissions in your browser settings and
                 reload the page. You can still use manual entry below.
               </p>
-            </div>
+            </Alert>
           )}
 
           {cameraPermission === "granted" && (
@@ -429,7 +430,7 @@ export default function AuditScanClient({
               {recentScans.map((item, idx) => (
                 <div
                   key={`${item.assetId}-${idx}`}
-                  className="flex items-center justify-between rounded-lg border p-3"
+                  className="shadow-border flex items-center justify-between rounded-lg p-3"
                 >
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium">
@@ -462,7 +463,7 @@ export default function AuditScanClient({
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="flex items-center gap-2 text-base">
-              <XCircle className="h-4 w-4 text-yellow-500" />
+              <XCircle className="text-signal-amber h-4 w-4" />
               Remaining (
               {entries.filter((e) => e.status === "unscanned").length})
             </CardTitle>

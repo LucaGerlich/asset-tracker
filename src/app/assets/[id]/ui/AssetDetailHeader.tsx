@@ -10,12 +10,15 @@ import RequestItemDialog from "@/components/RequestItemDialog";
 function StatusChip({ name }) {
   const cls = useMemo(() => {
     const n = (name || "").toLowerCase();
-    if (n === "active") return "bg-primary/10 text-primary";
-    if (n === "available") return "bg-success-100 text-success-700";
-    if (n === "pending") return "bg-warning-100 text-warning-700";
+    if (n === "active")
+      return "bg-secondary text-secondary-foreground dot-blue";
+    if (n === "available")
+      return "bg-secondary text-secondary-foreground dot-green";
+    if (n === "pending")
+      return "bg-secondary text-secondary-foreground dot-amber";
     if (n.includes("lost") || n.includes("stolen"))
-      return "bg-danger-100 text-danger-700";
-    return "bg-muted text-foreground";
+      return "bg-secondary text-secondary-foreground dot-red";
+    return "bg-secondary text-secondary-foreground dot-gray";
   }, [name]);
   if (!name) return null;
   return (
@@ -50,7 +53,7 @@ export default function AssetDetailHeader({
   return (
     <div className="flex items-start justify-between gap-4">
       <div>
-        <h1 className="text-2xl font-semibold">{asset.assetname}</h1>
+        <h1 className="text-title">{asset.assetname}</h1>
         <p className="text-muted-foreground mt-1 text-sm">
           Asset Tag {asset.assettag} • Serial {asset.serialnumber}
         </p>

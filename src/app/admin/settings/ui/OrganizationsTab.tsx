@@ -30,6 +30,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { Plus, Edit, Trash2, Building2, Settings } from "lucide-react";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 interface OrgSettings {
   currency?: string;
@@ -61,6 +62,8 @@ function generateSlug(name: string): string {
 
 export default function OrganizationsTab() {
   const [organizations, setOrganizations] = useState<Organization[]>([]);
+
+  const confirmAction = useConfirm();
   const [isLoading, setIsLoading] = useState(true);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -265,9 +268,11 @@ export default function OrganizationsTab() {
 
   const handleDelete = async (id: string) => {
     if (
-      !confirm(
-        "Are you sure you want to delete this organization? This action cannot be undone.",
-      )
+      !(await confirmAction({
+        title: "Delete this organization?",
+        description: "This cannot be undone.",
+        confirmLabel: "Delete",
+      }))
     )
       return;
 
@@ -339,7 +344,7 @@ export default function OrganizationsTab() {
               No organizations found. Create one to get started.
             </p>
           ) : (
-            <div className="rounded-lg border">
+            <div className="shadow-border rounded-lg">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -380,6 +385,7 @@ export default function OrganizationsTab() {
                             <Settings className="h-4 w-4" />
                           </Button>
                           <Button
+                            aria-label="Edit"
                             variant="ghost"
                             size="sm"
                             onClick={() => openEditDialog(org)}
@@ -387,6 +393,7 @@ export default function OrganizationsTab() {
                             <Edit className="h-4 w-4" />
                           </Button>
                           <Button
+                            aria-label="Delete"
                             variant="ghost"
                             size="sm"
                             onClick={() => handleDelete(org.id)}
@@ -456,7 +463,7 @@ export default function OrganizationsTab() {
             </div>
 
             {!editingId && (
-              <fieldset className="space-y-4 rounded-lg border p-4">
+              <fieldset className="shadow-border space-y-4 rounded-lg p-4">
                 <legend className="px-1 text-sm font-medium">
                   First administrator
                 </legend>

@@ -26,6 +26,7 @@ import {
   FEATURE_LABELS,
   getPlanFeatures,
 } from "@/lib/plan-features-shared";
+import { Alert } from "@/components/ui/alert";
 
 interface UsageData {
   plan: string;
@@ -122,15 +123,15 @@ export default function BillingTab() {
     <div className="space-y-6">
       {/* Trial banner */}
       {isTrialActive && (
-        <Card className="border-blue-200 bg-blue-50 dark:border-blue-800 dark:bg-blue-950/30">
-          <CardContent className="flex items-center gap-3 py-4">
-            <Clock className="h-5 w-5 text-blue-600 dark:text-blue-400" />
+        <Alert variant="info">
+          <Clock />
+          <div className="flex items-center gap-3">
             <div className="flex-1">
-              <p className="text-sm font-medium text-blue-900 dark:text-blue-100">
+              <p className="text-foreground text-sm font-medium">
                 Professional trial — {trialDaysLeft} day
                 {trialDaysLeft !== 1 ? "s" : ""} remaining
               </p>
-              <p className="text-xs text-blue-700 dark:text-blue-300">
+              <p className="text-muted-foreground text-xs">
                 Upgrade now to keep all Professional features after the trial
                 ends.
               </p>
@@ -138,8 +139,8 @@ export default function BillingTab() {
             <Button size="sm" onClick={() => handleUpgrade("professional")}>
               Upgrade
             </Button>
-          </CardContent>
-        </Card>
+          </div>
+        </Alert>
       )}
 
       {/* Current plan */}
@@ -294,12 +295,12 @@ export default function BillingTab() {
 
                   <ul className="space-y-1.5 text-sm">
                     <li className="flex items-center gap-1.5">
-                      <Check className="h-3.5 w-3.5 text-green-600" />
+                      <Check className="text-signal-green h-3.5 w-3.5" />
                       Asset Management
                     </li>
                     {Array.from(features).map((f) => (
                       <li key={f} className="flex items-center gap-1.5">
-                        <Check className="h-3.5 w-3.5 text-green-600" />
+                        <Check className="text-signal-green h-3.5 w-3.5" />
                         {FEATURE_LABELS[f]}
                       </li>
                     ))}

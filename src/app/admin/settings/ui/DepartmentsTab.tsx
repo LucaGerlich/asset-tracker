@@ -29,6 +29,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Plus, Edit, Trash2, FolderTree } from "lucide-react";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 interface Department {
   id: string;
@@ -47,6 +48,8 @@ interface Organization {
 export default function DepartmentsTab() {
   const [departments, setDepartments] = useState<Department[]>([]);
   const [organizations, setOrganizations] = useState<Organization[]>([]);
+
+  const confirmAction = useConfirm();
   const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<Department | null>(null);
@@ -146,7 +149,14 @@ export default function DepartmentsTab() {
   };
 
   const handleDelete = async (dept: Department) => {
-    if (!confirm(`Delete department "${dept.name}"?`)) return;
+    if (
+      !(await confirmAction({
+        title: `Delete department "${dept.name}"?`,
+        description: "This cannot be undone.",
+        confirmLabel: "Delete",
+      }))
+    )
+      return;
     try {
       const res = await fetch(`/api/departments/${dept.id}`, {
         method: "DELETE",

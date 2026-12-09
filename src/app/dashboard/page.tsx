@@ -40,9 +40,7 @@ export default async function DashboardPage() {
         <Breadcrumb
           options={[{ label: "Dashboard", href: "/dashboard", current: true }]}
         />
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-          My Dashboard
-        </h1>
+        <h1 className="text-title">My Dashboard</h1>
         <p className="text-muted-foreground mt-1 text-sm">
           Your assets, requests, and tickets at a glance
         </p>
@@ -180,7 +178,7 @@ export default async function DashboardPage() {
           { label: "Dashboard", href: "/dashboard" },
         ]}
       />
-      <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+      <h1 className="text-title">
         {greeting}
         {firstName ? `, ${firstName}` : ""}
       </h1>
@@ -199,7 +197,7 @@ export default async function DashboardPage() {
       <div className="mt-4 sm:mt-6">
         <Suspense
           fallback={
-            <div className="text-muted-foreground flex h-[420px] items-center justify-center rounded-lg border text-sm">
+            <div className="text-muted-foreground shadow-border flex h-[420px] items-center justify-center rounded-lg text-sm">
               Loading map...
             </div>
           }

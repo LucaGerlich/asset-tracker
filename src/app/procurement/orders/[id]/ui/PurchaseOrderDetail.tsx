@@ -70,37 +70,37 @@ function getStatusBadge(status: string) {
   switch (status) {
     case "draft":
       return (
-        <Badge className="bg-gray-100 text-gray-800 hover:bg-gray-100">
+        <Badge className="bg-secondary text-secondary-foreground dot-gray">
           Draft
         </Badge>
       );
     case "sent":
       return (
-        <Badge className="bg-blue-100 text-blue-800 hover:bg-blue-100">
+        <Badge className="bg-secondary text-secondary-foreground dot-blue">
           Sent
         </Badge>
       );
     case "acknowledged":
       return (
-        <Badge className="bg-yellow-100 text-yellow-800 hover:bg-yellow-100">
+        <Badge className="bg-secondary text-secondary-foreground dot-amber">
           Acknowledged
         </Badge>
       );
     case "partially_received":
       return (
-        <Badge className="bg-orange-100 text-orange-800 hover:bg-orange-100">
+        <Badge className="bg-secondary text-secondary-foreground dot-amber">
           Partially Received
         </Badge>
       );
     case "received":
       return (
-        <Badge className="bg-green-100 text-green-800 hover:bg-green-100">
+        <Badge className="bg-secondary text-secondary-foreground dot-green">
           Received
         </Badge>
       );
     case "cancelled":
       return (
-        <Badge className="bg-red-100 text-red-800 hover:bg-red-100">
+        <Badge className="bg-secondary text-secondary-foreground dot-red">
           Cancelled
         </Badge>
       );
@@ -255,7 +255,7 @@ export default function PurchaseOrderDetail() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-semibold">
+          <h1 className="text-title flex items-center gap-2">
             <FileText className="h-6 w-6" />
             {order.poNumber}
           </h1>
@@ -333,7 +333,7 @@ export default function PurchaseOrderDetail() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="rounded-md border">
+          <div className="shadow-border rounded-md">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -369,7 +369,7 @@ export default function PurchaseOrderDetail() {
                       <span
                         className={
                           (item.receivedQuantity ?? 0) >= item.quantity
-                            ? "font-medium text-green-600"
+                            ? "font-medium"
                             : ""
                         }
                       >
@@ -399,7 +399,10 @@ export default function PurchaseOrderDetail() {
           </CardHeader>
           <CardContent className="space-y-4">
             {order.goodsReceipts.map((receipt, index) => (
-              <div key={receipt.id} className="space-y-2 rounded-lg border p-4">
+              <div
+                key={receipt.id}
+                className="shadow-border space-y-2 rounded-lg p-4"
+              >
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-medium">
                     Receipt #{index + 1}
@@ -431,13 +434,12 @@ export default function PurchaseOrderDetail() {
                         </span>
                         <span>Qty: {ri.receivedQty}</span>
                         <Badge
-                          variant="outline"
                           className={
                             ri.condition === "good"
-                              ? "border-green-300 text-green-700"
+                              ? "dot-green"
                               : ri.condition === "damaged"
-                                ? "border-orange-300 text-orange-700"
-                                : "border-red-300 text-red-700"
+                                ? "dot-amber"
+                                : "dot-red"
                           }
                         >
                           {ri.condition}
@@ -465,7 +467,7 @@ export default function PurchaseOrderDetail() {
             {receiptLines.map((line) => (
               <div
                 key={line.itemId}
-                className="space-y-2 rounded-lg border p-3"
+                className="shadow-border space-y-2 rounded-lg p-3"
               >
                 <p className="text-sm font-medium">{line.description}</p>
                 <div className="grid grid-cols-2 gap-3">

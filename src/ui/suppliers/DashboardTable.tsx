@@ -96,7 +96,7 @@ function DashboardTable({ data, columns }) {
   }, []);
 
   return (
-    <div className="w-full overflow-x-auto rounded-md border">
+    <div className="shadow-border w-full overflow-x-auto rounded-md">
       <Table>
         <TableHeader>
           <TableRow>

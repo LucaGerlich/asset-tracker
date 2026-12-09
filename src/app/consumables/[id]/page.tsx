@@ -122,26 +122,24 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
       <div className="flex h-full w-full flex-col overflow-hidden">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-semibold">
-              {consumable.consumablename}
-            </h1>
+            <h1 className="text-title">{consumable.consumablename}</h1>
             <p className="text-muted-foreground mt-1 text-sm">
               {categoryName} &bull; {manufacturerName}
             </p>
           </div>
           <div className="flex items-center gap-2">
             {stockStatus === "out_of_stock" && (
-              <span className="inline-flex items-center rounded-full bg-red-100 px-2 py-1 text-xs font-medium text-red-700">
+              <span className="bg-secondary text-secondary-foreground dot-red inline-flex items-center rounded-full px-2 py-1 text-xs font-medium">
                 Out of Stock
               </span>
             )}
             {stockStatus === "low_stock" && (
-              <span className="inline-flex items-center rounded-full bg-yellow-100 px-2 py-1 text-xs font-medium text-yellow-700">
+              <span className="bg-secondary text-secondary-foreground dot-amber inline-flex items-center rounded-full px-2 py-1 text-xs font-medium">
                 Low Stock
               </span>
             )}
             {stockStatus === "in_stock" && (
-              <span className="inline-flex items-center rounded-full bg-green-100 px-2 py-1 text-xs font-medium text-green-700">
+              <span className="bg-secondary text-secondary-foreground dot-green inline-flex items-center rounded-full px-2 py-1 text-xs font-medium">
                 In Stock
               </span>
             )}
@@ -156,7 +154,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
         <Separator className="my-4" />
 
         <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-          <section className="border-border col-span-1 rounded-lg border p-4">
+          <section className="bg-card shadow-raised col-span-1 rounded-xl p-4">
             <h2 className="text-muted-foreground mb-3 text-sm font-semibold">
               Details
             </h2>
@@ -200,7 +198,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
             </dl>
           </section>
 
-          <section className="border-border col-span-1 rounded-lg border p-4">
+          <section className="bg-card shadow-raised col-span-1 rounded-xl p-4">
             <h2 className="text-muted-foreground mb-3 text-sm font-semibold">
               Stock
             </h2>
@@ -264,7 +262,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
 
         <Separator className="my-6" />
 
-        <section className="border-border rounded-lg border p-4">
+        <section className="bg-card shadow-raised rounded-xl p-4">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-muted-foreground text-sm font-semibold">
               Checkout History

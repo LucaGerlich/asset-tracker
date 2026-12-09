@@ -53,15 +53,15 @@ function StatsWidget({
   return (
     <div className="grid grid-cols-3 gap-2 text-center">
       <div>
-        <p className="text-2xl font-semibold">{serverStats.assets}</p>
+        <p className="text-stat tabular-nums">{serverStats.assets}</p>
         <p className="text-muted-foreground text-xs">Assets</p>
       </div>
       <div>
-        <p className="text-2xl font-semibold">{serverStats.accessories}</p>
+        <p className="text-stat tabular-nums">{serverStats.accessories}</p>
         <p className="text-muted-foreground text-xs">Accessories</p>
       </div>
       <div>
-        <p className="text-2xl font-semibold">{serverStats.users}</p>
+        <p className="text-stat tabular-nums">{serverStats.users}</p>
         <p className="text-muted-foreground text-xs">Users</p>
       </div>
     </div>
@@ -250,11 +250,11 @@ function ExpiringLicencesWidget() {
   return (
     <ul className="space-y-2">
       {licences.map((licence) => {
-        let badgeClass = "bg-blue-100 text-blue-800";
+        let badgeClass = "bg-secondary text-secondary-foreground dot-blue";
         if (licence.daysUntilExpiry < 7) {
-          badgeClass = "bg-red-100 text-red-800";
+          badgeClass = "bg-secondary text-secondary-foreground dot-red";
         } else if (licence.daysUntilExpiry < 30) {
-          badgeClass = "bg-yellow-100 text-yellow-800";
+          badgeClass = "bg-secondary text-secondary-foreground dot-amber";
         }
 
         return (
@@ -421,7 +421,7 @@ function FleetValueWidget() {
       </div>
       <div className="flex items-center justify-between text-sm">
         <span className="text-muted-foreground">Current Value</span>
-        <span className="font-medium text-green-600">
+        <span className="font-medium">
           $
           {data.totalCurrentValue.toLocaleString(undefined, {
             minimumFractionDigits: 2,
@@ -498,15 +498,15 @@ function MyAssetsWidget() {
 function entityTypeBadgeClass(entityType: string): string {
   switch (entityType) {
     case "asset":
-      return "bg-blue-100 text-blue-800";
+      return "bg-secondary text-secondary-foreground dot-blue";
     case "accessory":
-      return "bg-purple-100 text-purple-800";
+      return "bg-secondary text-secondary-foreground dot-purple";
     case "consumable":
-      return "bg-orange-100 text-orange-800";
+      return "bg-secondary text-secondary-foreground dot-amber";
     case "licence":
-      return "bg-teal-100 text-teal-800";
+      return "bg-secondary text-secondary-foreground dot-teal";
     default:
-      return "bg-gray-100 text-gray-800";
+      return "bg-secondary text-secondary-foreground dot-gray";
   }
 }
 
@@ -785,26 +785,26 @@ function HealthScoreWidget() {
   }
 
   const labelColors: Record<string, string> = {
-    excellent: "bg-green-500",
-    good: "bg-blue-500",
-    fair: "bg-yellow-500",
-    poor: "bg-orange-500",
-    critical: "bg-red-500",
+    excellent: "bg-signal-green",
+    good: "bg-signal-blue",
+    fair: "bg-signal-amber",
+    poor: "bg-signal-red/60",
+    critical: "bg-signal-red",
   };
 
   const labelBadgeColors: Record<string, string> = {
-    excellent: "bg-green-100 text-green-800",
-    good: "bg-blue-100 text-blue-800",
-    fair: "bg-yellow-100 text-yellow-800",
-    poor: "bg-orange-100 text-orange-800",
-    critical: "bg-red-100 text-red-800",
+    excellent: "bg-secondary text-secondary-foreground dot-green",
+    good: "bg-secondary text-secondary-foreground dot-blue",
+    fair: "bg-secondary text-secondary-foreground dot-amber",
+    poor: "bg-secondary text-secondary-foreground dot-amber",
+    critical: "bg-secondary text-secondary-foreground dot-red",
   };
 
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <span className="text-muted-foreground text-sm">Average Score</span>
-        <span className="text-2xl font-semibold">{data.averageScore}</span>
+        <span className="text-stat tabular-nums">{data.averageScore}</span>
       </div>
 
       <div className="flex h-2 overflow-hidden rounded-full">
@@ -812,7 +812,7 @@ function HealthScoreWidget() {
           d.count > 0 ? (
             <div
               key={d.label}
-              className={`${labelColors[d.label] ?? "bg-gray-300"}`}
+              className={`${labelColors[d.label] ?? "bg-signal-gray"}`}
               style={{
                 width: `${(d.count / data.totalAssets) * 100}%`,
               }}
@@ -960,16 +960,16 @@ function DuplicateDetectionWidget() {
   };
 
   const confidenceColor: Record<string, string> = {
-    high: "bg-red-100 text-red-800",
-    medium: "bg-yellow-100 text-yellow-800",
-    low: "bg-blue-100 text-blue-800",
+    high: "bg-secondary text-secondary-foreground dot-red",
+    medium: "bg-secondary text-secondary-foreground dot-amber",
+    low: "bg-secondary text-secondary-foreground dot-blue",
   };
 
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <span className="text-muted-foreground text-sm">Duplicate Groups</span>
-        <span className="text-2xl font-semibold">{data.totalGroups}</span>
+        <span className="text-stat tabular-nums">{data.totalGroups}</span>
       </div>
 
       <ul className="space-y-2">
@@ -1091,7 +1091,7 @@ function SortableWidget({
           <CardTitle className="text-sm font-medium">{title}</CardTitle>
           <div className="flex items-center gap-1">
             <button
-              className="hover:bg-muted cursor-grab rounded p-1"
+              className="focus-ring hover:bg-muted cursor-grab rounded p-1"
               {...attributes}
               {...listeners}
               aria-label="Drag to reorder"

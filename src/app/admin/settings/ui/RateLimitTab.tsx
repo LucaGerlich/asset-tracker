@@ -166,6 +166,7 @@ export default function RateLimitTab() {
                     </TableCell>
                     <TableCell className="text-right">
                       <Button
+                        aria-label="Delete"
                         variant="ghost"
                         size="sm"
                         onClick={() => handleReset(entry.key)}

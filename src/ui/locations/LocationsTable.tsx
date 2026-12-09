@@ -210,8 +210,9 @@ export default function LocationsTable({ items }) {
             >
               {hasChildren ? (
                 <button
+                  aria-label="Next"
                   onClick={() => toggleExpand(item.locationid)}
-                  className="hover:bg-muted flex h-6 w-6 shrink-0 items-center justify-center rounded"
+                  className="focus-ring hover:bg-muted flex h-6 w-6 shrink-0 items-center justify-center rounded"
                 >
                   <ChevronRight
                     className={`text-muted-foreground h-4 w-4 transition-transform ${isExpanded ? "rotate-90" : ""}`}
@@ -254,7 +255,7 @@ export default function LocationsTable({ items }) {
     <div className="w-full space-y-4">
       {/* Header */}
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">Locations</h1>
+        <h1 className="text-title">Locations</h1>
         <Button asChild>
           <Link href="/locations/create">
             <PlusIcon className="mr-2 h-4 w-4" />
@@ -324,7 +325,7 @@ export default function LocationsTable({ items }) {
       </div>
 
       {/* Tree table */}
-      <div className="rounded-md border">
+      <div className="shadow-border rounded-md">
         <Table>
           <TableHeader>
             <TableRow>

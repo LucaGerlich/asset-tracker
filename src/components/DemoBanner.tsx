@@ -22,21 +22,21 @@ export default function DemoBanner({ isDemo }: DemoBannerProps) {
   }
 
   return (
-    <div className="bg-amber-500 px-4 py-2 text-sm text-amber-950 dark:bg-amber-600 dark:text-amber-50">
+    <div className="bg-card text-foreground border-b px-4 py-2 text-sm">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
         <div className="flex flex-1 items-center gap-2">
-          <Info className="h-4 w-4 flex-shrink-0" />
+          <Info className="text-signal-amber size-4 shrink-0" />
           <p className="flex-1">
             <strong>Demo Mode</strong> — This is a demonstration environment.
             Data may be reset at any time.
             <span className="hidden sm:inline">
               {" "}
               Login:{" "}
-              <code className="rounded bg-amber-400/50 px-1 text-xs dark:bg-amber-700/50">
+              <code className="bg-muted rounded-sm px-1 font-mono text-xs">
                 demo_admin
               </code>{" "}
               /{" "}
-              <code className="rounded bg-amber-400/50 px-1 text-xs dark:bg-amber-700/50">
+              <code className="bg-muted rounded-sm px-1 font-mono text-xs">
                 demo123
               </code>
             </span>
@@ -44,7 +44,7 @@ export default function DemoBanner({ isDemo }: DemoBannerProps) {
         </div>
         <button
           onClick={() => setDismissed(true)}
-          className="flex-shrink-0 rounded p-1 transition-colors hover:bg-amber-400/50 dark:hover:bg-amber-700/50"
+          className="focus-ring text-muted-foreground hover:bg-accent hover:text-foreground shrink-0 rounded-md p-1 transition-colors duration-150"
           aria-label="Dismiss demo banner"
         >
           <X className="h-4 w-4" />

@@ -56,7 +56,7 @@ export default async function KitDetailPage({ params }: PageProps) {
       <div className="space-y-6 p-6">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-semibold">{kit.name}</h1>
+            <h1 className="text-title">{kit.name}</h1>
             {kit.description && (
               <p className="text-muted-foreground mt-1">{kit.description}</p>
             )}
@@ -80,7 +80,7 @@ export default async function KitDetailPage({ params }: PageProps) {
           {kit.items.length === 0 ? (
             <p className="text-muted-foreground">No items in this kit.</p>
           ) : (
-            <div className="rounded-md border">
+            <div className="shadow-border rounded-md">
               <Table>
                 <TableHeader>
                   <TableRow className="bg-muted/50">

@@ -1,6 +1,6 @@
 # Asset Tracker Design Language
 
-This is the design language for the Asset Tracker app. Use it for every new screen and every UI change. It describes the target. `src/app/globals.css` gets these tokens in phase 1 of the migration, and until then parts of the app still look the old way. The marketing site is a separate project and not covered here.
+This is the design language for the Asset Tracker app. Use it for every new screen and every UI change. The tokens live in `src/app/globals.css`, the primitives in `src/components/ui`, and `bun run lint:design` (run in CI) rejects the patterns listed in §9. The marketing site is a separate project and not covered here.
 
 **In short:** grayscale UI. Near-black for primary actions. One blue for links, focus and the current selection. Signal colours only as small dots and in data (charts). Geist at weights 400, 500 and 600. Borders drawn as 1px shadow rings. Tight letter-spacing on headings. A 4px spacing grid. 6px corners on controls, 12px on cards and overlays.
 
@@ -61,6 +61,8 @@ Signal colours mark the state of a record. They appear as an **8px dot** (`size-
 | `--signal-teal`   | `#067a6e` | `#45dec5` | Requests, in transit                               |
 | `--signal-gray`   | `#8f8f8f` | `#707070` | Unknown, draft, not set                            |
 
+In code, a status is a neutral pill with one of the `dot-green`, `dot-blue`, `dot-amber`, `dot-red`, `dot-purple`, `dot-teal` or `dot-gray` utilities (from `globals.css`), which add the leading dot. Colour maps return `"bg-secondary text-secondary-foreground dot-green"`, never palette fills. Badge's `success`/`warning`/`info`/`destructive` variants use the same utilities, and `StatusBadge` maps status names to them. A standalone dot (a legend, a table cell without a label) is `size-2 rounded-full bg-signal-green`.
+
 User-defined status colours (status types in settings) are drawn as the dot colour only. The label next to them stays in `--foreground`.
 
 **Charts** use the signal colours as their categorical palette, in this order: blue, green, amber, purple, teal, red, gray. `--chart-1` to `--chart-5` map to the first five. A chart is data, so full-colour bars and lines are allowed there and nowhere else.
@@ -75,19 +77,19 @@ User-defined status colours (status types in settings) are drawn as the dot colo
 
 **Scale.** Tracking is in `em`, so it scales with size:
 
-| Role                             | Tailwind                 | Size / line | Weight | Tracking                             |
-| -------------------------------- | ------------------------ | ----------- | ------ | ------------------------------------ |
-| Page title (app)                 | `text-2xl`               | 24 / 32     | 600    | `tracking-[-0.03em]`                 |
-| Section heading                  | `text-lg`                | 18 / 28     | 600    | `tracking-[-0.02em]`                 |
-| Card title                       | `text-base`              | 16 / 24     | 600    | `tracking-[-0.01em]`                 |
-| Dialog / sheet title             | `text-heading`           | 18 / 28     | 600    | `tracking-[-0.02em]`                 |
-| Body                             | `text-sm`                | 14 / 20     | 400    | normal                               |
-| Long-form body (docs, help)      | `text-base`              | 16 / 24     | 400    | normal                               |
-| Caption, helper text, table meta | `text-xs`                | 12 / 16     | 400    | normal                               |
-| Stat value                       | `text-[32px] leading-10` | 32 / 40     | 600    | `tracking-[-0.04em]`, `tabular-nums` |
-| Code, tag, serial                | `font-mono text-[13px]`  | 13 / 20     | 500    | normal                               |
+| Role                             | Tailwind                 | Size / line | Weight | Tracking             |
+| -------------------------------- | ------------------------ | ----------- | ------ | -------------------- |
+| Page title (app)                 | `text-2xl`               | 24 / 32     | 600    | `tracking-[-0.03em]` |
+| Section heading                  | `text-lg`                | 18 / 28     | 600    | `tracking-[-0.02em]` |
+| Card title                       | `text-base`              | 16 / 24     | 600    | `tracking-[-0.01em]` |
+| Dialog / sheet title             | `text-heading`           | 18 / 28     | 600    | `tracking-[-0.02em]` |
+| Body                             | `text-sm`                | 14 / 20     | 400    | normal               |
+| Long-form body (docs, help)      | `text-base`              | 16 / 24     | 400    | normal               |
+| Caption, helper text, table meta | `text-xs`                | 12 / 16     | 400    | normal               |
+| Stat value                       | `text-stat tabular-nums` | 24 / 32     | 600    | `tracking-[-0.03em]` |
+| Code, tag, serial                | `font-mono text-[13px]`  | 13 / 20     | 500    | normal               |
 
-Phase 1 adds named utilities for the tracked roles (`text-title`, `text-heading`, `text-stat`) so pages don't repeat arbitrary values. Below 16px, tracking stays normal. App UI text is 14px by default. 16px is for reading, not for controls.
+`globals.css` defines named utilities for the tracked roles (`text-title`, `text-heading`, `text-stat`) so pages don't repeat arbitrary values. Below 16px, tracking stays normal. App UI text is 14px by default. 16px is for reading, not for controls.
 
 ---
 
@@ -139,18 +141,18 @@ Nothing on functional UI goes above 12px (`rounded-2xl` and up are out).
 
 Tailwind's spacing unit is already 4px. Use only these steps: `0.5` (2px, icon nudges), `1`, `1.5` (6px, inside compact controls), `2`, `3`, `4`, `6`, `8`, `10`, `12`, `16`, `24`. No arbitrary spacing values (`p-[13px]`).
 
-| Thing                                       | Value                                                                                                                                                                             |
-| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Control heights                             | `h-8` small (32), `h-10` default (40), `h-12` large (48). Icon buttons are square at the same heights                                                                             |
-| Control padding                             | `px-3` inputs, `px-4` buttons (`px-3` small)                                                                                                                                      |
-| Gap between related controls                | `gap-2` (8)                                                                                                                                                                       |
-| Gap inside a group (form fields, card body) | `gap-3` / `gap-4`                                                                                                                                                                 |
-| Gap between sections and cards              | `gap-6` (24)                                                                                                                                                                      |
-| Card padding                                | `p-6` (24), `p-4` (16) for compact widgets                                                                                                                                        |
-| Page padding                                | `px-4 md:px-6`, `py-6`                                                                                                                                                            |
-| Content width                               | `max-w-[1200px]` for reading pages and forms, `max-w-[1400px]` for tables and dashboards                                                                                          |
-| App header                                  | `h-16` (64)                                                                                                                                                                       |
-| Page header                                 | title (page title style) + optional `text-sm text-muted-foreground` description on the left, actions on the right, `mb-6`. One shared `PageHeader` component, not per-page markup |
+| Thing                                       | Value                                                                                                                                                                                                                                         |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Control heights                             | `h-8` small (32), `h-10` default (40), `h-12` large (48). Icon buttons are square at the same heights                                                                                                                                         |
+| Control padding                             | `px-3` inputs, `px-4` buttons (`px-3` small)                                                                                                                                                                                                  |
+| Gap between related controls                | `gap-2` (8)                                                                                                                                                                                                                                   |
+| Gap inside a group (form fields, card body) | `gap-3` / `gap-4`                                                                                                                                                                                                                             |
+| Gap between sections and cards              | `gap-6` (24)                                                                                                                                                                                                                                  |
+| Card padding                                | `p-6` (24), `p-4` (16) for compact widgets                                                                                                                                                                                                    |
+| Page padding                                | `px-4 md:px-6`, `py-6`                                                                                                                                                                                                                        |
+| Content width                               | `max-w-[1200px]` for reading pages and forms, `max-w-[1400px]` for tables and dashboards                                                                                                                                                      |
+| App header                                  | `h-16` (64)                                                                                                                                                                                                                                   |
+| Page header                                 | `<h1 className="text-title">` plus an optional `text-sm text-muted-foreground` description on the left, actions on the right, `mb-6`. The page sits directly in `<main>` (which already pads `p-4 md:p-8`), with no extra `container` padding |
 
 Use the standard Tailwind breakpoints (`sm` 640, `md` 768, `lg` 1024, `xl` 1280). Tables fall back to the card list (`ResponsiveTable`) below `md`.
 
@@ -191,7 +193,7 @@ Every control comes from `src/components/ui`. If a page needs a control that doe
 - Sizes: 16px (`size-4`) in controls, menus, tables and inputs. 20px (`size-5`) in empty states and page-level actions. Nothing bigger in app UI.
 - Stroke: 1.5px at 16px and 20px. Colour is `currentColor`, so icons inherit the text colour. No coloured icons except a signal colour on an alert icon.
 - Icon-only buttons need an `aria-label` and a Tooltip.
-- The icon library is being decided (see the migration plan). Until then: `lucide-react` with `strokeWidth={1.5}`.
+- The icon library is `lucide-react`. `globals.css` sets every `.lucide` icon to a 1.5px stroke, so don't pass `strokeWidth`. For a heavier mark inside a small control (the checkbox tick), use a `stroke-[2.5]` class.
 
 ---
 
@@ -207,9 +209,11 @@ Dark mode is the same system with different token values, toggled by the `.dark`
 
 ## 9. Do and don't
 
+`bun run lint:design` (`scripts/lint-design.ts`, part of the CI lint job) fails on palette colour classes, `font-bold` and heavier, `rounded-2xl`+, `shadow-lg`+, hover/press transforms, ring-based focus and `hover-lift`. Fix the code, don't loosen the rules; vendored files are listed in the script's skip list.
+
 **Do**
 
-- Compose screens from `src/components/ui` primitives and shared components (`PageHeader`, `EmptyState`, `StatusBadge`, `DetailPrimitives`).
+- Compose screens from `src/components/ui` primitives and shared components (`StatusBadge`, `ConfirmDialog`/`useConfirm`, `DetailPrimitives`).
 - Use semantic tokens for every colour, `shadow-border` / `shadow-raised` / `shadow-popover` / `shadow-modal` for edges and depth, `rounded-md` / `rounded-xl` for corners.
 - Show state with a signal dot plus a neutral label.
 - Keep focus visible with the blue outline on everything interactive.
@@ -227,7 +231,7 @@ Dark mode is the same system with different token values, toggled by the `.dark`
 
 ## 10. Target tokens (Tailwind 4)
 
-Phase 1 moves `src/app/globals.css` to this shape. It follows the shadcn/ui Tailwind 4 convention (plain CSS variables plus `@theme inline`), so `npx shadcn add` output works without edits:
+`src/app/globals.css` follows this shape. It follows the shadcn/ui Tailwind 4 convention (plain CSS variables plus `@theme inline`), so `npx shadcn add` output works without edits:
 
 ```css
 @import "tailwindcss";
@@ -328,4 +332,4 @@ Phase 1 moves `src/app/globals.css` to this shape. It follows the shadcn/ui Tail
 }
 ```
 
-Every foreground/background pair in this file must pass WCAG AA (4.5:1 for text, 3:1 for the focus outline and signal dots against their surface). Phase 1 checks every pair with a contrast script before the tokens land.
+Every foreground/background pair in this file must pass WCAG AA (4.5:1 for text, 3:1 for the focus outline and signal dots against their surface). The pairs were checked with a contrast script when the tokens landed (0.20.0); check new tokens the same way.

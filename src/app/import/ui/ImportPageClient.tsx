@@ -243,7 +243,7 @@ function StatusBadge({ status }: { status: string }) {
   switch (status) {
     case "completed":
       return (
-        <Badge className="bg-green-100 text-green-700 hover:bg-green-100">
+        <Badge className="bg-secondary text-secondary-foreground dot-green">
           Completed
         </Badge>
       );
@@ -251,7 +251,7 @@ function StatusBadge({ status }: { status: string }) {
       return <Badge variant="destructive">Failed</Badge>;
     case "processing":
       return (
-        <Badge className="bg-yellow-100 text-yellow-700 hover:bg-yellow-100">
+        <Badge className="bg-secondary text-secondary-foreground dot-amber">
           Processing
         </Badge>
       );
@@ -422,14 +422,12 @@ export default function ImportPageClient() {
       case "totalRows":
         return item.totalRows;
       case "successCount":
-        return (
-          <span className="font-medium text-green-600">
-            {item.successCount}
-          </span>
-        );
+        return <span className="font-medium">{item.successCount}</span>;
       case "errorCount":
         return item.errorCount > 0 ? (
-          <span className="font-medium text-red-600">{item.errorCount}</span>
+          <span className="text-destructive font-medium">
+            {item.errorCount}
+          </span>
         ) : (
           <span className="text-muted-foreground">0</span>
         );
@@ -444,7 +442,7 @@ export default function ImportPageClient() {
 
   return (
     <div className="w-full space-y-6">
-      <h1 className="text-2xl font-semibold">Bulk Import</h1>
+      <h1 className="text-title">Bulk Import</h1>
 
       <Card>
         <CardHeader>
@@ -533,7 +531,7 @@ export default function ImportPageClient() {
                         <span className="text-sm font-medium">
                           {FIELD_LABELS[field] || field}
                           {isRequired && (
-                            <span className="ml-0.5 text-red-500">*</span>
+                            <span className="text-destructive ml-0.5">*</span>
                           )}
                         </span>
                         <Select
@@ -565,7 +563,7 @@ export default function ImportPageClient() {
                 </div>
 
                 {!allRequiredMapped && (
-                  <p className="text-sm text-amber-600">
+                  <p className="text-muted-foreground text-sm">
                     All required fields (*) must be mapped before importing.
                   </p>
                 )}
@@ -587,7 +585,7 @@ export default function ImportPageClient() {
             <Card className="bg-muted/50">
               <CardContent className="space-y-3 pt-4">
                 <div className="flex flex-wrap gap-3">
-                  <Badge className="bg-green-100 text-green-700 hover:bg-green-100">
+                  <Badge className="bg-secondary text-secondary-foreground dot-green">
                     {result.successCount} succeeded
                   </Badge>
                   {result.errorCount > 0 && (

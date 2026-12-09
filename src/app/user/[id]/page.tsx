@@ -131,12 +131,15 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
   );
   const statusColor = (name: string | undefined) => {
     const n = (name || "").toLowerCase();
-    if (n === "active") return "bg-primary/10 text-primary";
-    if (n === "available") return "bg-success-100 text-success-700";
-    if (n === "pending") return "bg-warning-100 text-warning-700";
+    if (n === "active")
+      return "bg-secondary text-secondary-foreground dot-blue";
+    if (n === "available")
+      return "bg-secondary text-secondary-foreground dot-green";
+    if (n === "pending")
+      return "bg-secondary text-secondary-foreground dot-amber";
     if (n.includes("lost") || n.includes("stolen"))
-      return "bg-danger-100 text-danger-700";
-    return "bg-muted text-foreground";
+      return "bg-secondary text-secondary-foreground dot-red";
+    return "bg-secondary text-secondary-foreground dot-gray";
   };
 
   const breadcrumbOptions = [
@@ -155,7 +158,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
       <div className="flex h-full w-full flex-col overflow-hidden">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
           <div className="min-w-0">
-            <h1 className="text-2xl font-semibold">
+            <h1 className="text-title">
               {user.firstname} {user.lastname}
             </h1>
             <p className="text-muted-foreground mt-1 text-sm">
@@ -186,12 +189,12 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
                 );
                 const color =
                   daysLeft <= 0
-                    ? "bg-gray-100 text-gray-700"
+                    ? "bg-secondary text-secondary-foreground dot-gray"
                     : daysLeft <= 7
-                      ? "bg-red-100 text-red-700"
+                      ? "bg-secondary text-secondary-foreground dot-red"
                       : daysLeft <= 30
-                        ? "bg-yellow-100 text-yellow-700"
-                        : "bg-green-100 text-green-700";
+                        ? "bg-secondary text-secondary-foreground dot-amber"
+                        : "bg-secondary text-secondary-foreground dot-green";
                 const label =
                   daysLeft <= 0
                     ? "Access Expired"
@@ -214,7 +217,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
             )}
             <Link
               href={`/user/${user.userid}/settings`}
-              className="border-border hover:bg-muted rounded-md border px-3 py-1.5 text-sm font-medium"
+              className="hover:bg-muted shadow-border rounded-md px-3 py-1.5 text-sm font-medium"
             >
               Settings
             </Link>
@@ -229,7 +232,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
         <Separator className="my-4" />
 
         <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-          <section className="border-border col-span-1 rounded-lg border p-4">
+          <section className="bg-card shadow-raised col-span-1 rounded-xl p-4">
             <h2 className="text-muted-foreground mb-3 text-sm font-semibold">
               Profile
             </h2>
@@ -285,7 +288,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
             </dl>
           </section>
 
-          <section className="border-border col-span-2 rounded-lg border p-4">
+          <section className="bg-card shadow-raised col-span-2 rounded-xl p-4">
             <div className="mb-3 flex items-center justify-between">
               <h2 className="text-muted-foreground text-sm font-semibold">
                 Assigned Assets
@@ -349,7 +352,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
           </section>
         </div>
 
-        <section className="border-border mt-6 rounded-lg border p-4">
+        <section className="bg-card shadow-raised mt-6 rounded-xl p-4">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-muted-foreground text-sm font-semibold">
               Checkout History
@@ -391,18 +394,18 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
                     </TableCell>
                     <TableCell>
                       {c.status === "returned" ? (
-                        <Badge className="bg-green-100 text-green-700 hover:bg-green-100">
+                        <Badge className="bg-secondary text-secondary-foreground dot-green">
                           Returned
                         </Badge>
                       ) : c.status === "overdue" ||
                         (c.status === "checked_out" &&
                           c.expectedReturn &&
                           new Date(c.expectedReturn) < new Date()) ? (
-                        <Badge className="bg-red-100 text-red-700 hover:bg-red-100">
+                        <Badge className="bg-secondary text-secondary-foreground dot-red">
                           Overdue
                         </Badge>
                       ) : c.status === "checked_out" ? (
-                        <Badge className="bg-blue-100 text-blue-700 hover:bg-blue-100">
+                        <Badge className="bg-secondary text-secondary-foreground dot-blue">
                           Checked Out
                         </Badge>
                       ) : (
@@ -438,7 +441,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
 
         <Separator className="my-6" />
 
-        <section className="border-border rounded-lg border p-4">
+        <section className="bg-card shadow-raised rounded-xl p-4">
           <h2 className="text-muted-foreground mb-4 text-sm font-semibold">
             User History
           </h2>

@@ -59,19 +59,19 @@ function StatusBadge({
 
   const variants: Record<string, { className: string; label: string }> = {
     pending: {
-      className: "bg-yellow-100 text-yellow-800 border-yellow-200",
+      className: "bg-secondary text-secondary-foreground dot-amber",
       label: "Pending",
     },
     accepted: {
-      className: "bg-green-100 text-green-800 border-green-200",
+      className: "bg-secondary text-secondary-foreground dot-green",
       label: "Accepted",
     },
     expired: {
-      className: "bg-gray-100 text-gray-800 border-gray-200",
+      className: "bg-secondary text-secondary-foreground dot-gray",
       label: "Expired",
     },
     revoked: {
-      className: "bg-red-100 text-red-800 border-red-200",
+      className: "bg-secondary text-secondary-foreground dot-red",
       label: "Revoked",
     },
   };
@@ -198,7 +198,7 @@ export default function TeamInvitationsClient() {
     <div>
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold">Team Management</h1>
+          <h1 className="text-title">Team Management</h1>
           <p className="text-muted-foreground">
             Invite and manage team members
           </p>
@@ -208,7 +208,7 @@ export default function TeamInvitationsClient() {
         </Button>
       </div>
 
-      <div className="rounded-md border">
+      <div className="shadow-border rounded-md">
         <Table className="min-w-[700px]">
           <TableHeader>
             <TableRow className="bg-muted/50">

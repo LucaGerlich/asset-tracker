@@ -12,6 +12,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 
 export default function MfaVerifyForm() {
   const [code, setCode] = useState("");
@@ -55,7 +56,7 @@ export default function MfaVerifyForm() {
     <div className="bg-background flex min-h-screen items-center justify-center p-4">
       <Card className="w-full max-w-md">
         <CardHeader className="space-y-1">
-          <CardTitle className="text-2xl font-semibold">
+          <CardTitle className="text-title">
             Two-Factor Authentication
           </CardTitle>
           <CardDescription>
@@ -87,9 +88,11 @@ export default function MfaVerifyForm() {
             </div>
 
             {error && (
-              <div className="bg-destructive/10 text-destructive rounded-md p-3 text-sm">
-                {error}
-              </div>
+              <Alert variant="destructive">
+                <AlertDescription className="text-foreground">
+                  {error}
+                </AlertDescription>
+              </Alert>
             )}
 
             <Button type="submit" className="w-full" disabled={isLoading}>

@@ -14,6 +14,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { toast } from "sonner";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 interface Campaign {
   id: string;
@@ -41,11 +42,19 @@ export default function AuditCampaignsTable({
 }: {
   campaigns: Campaign[];
 }) {
+  const confirmAction = useConfirm();
   const router = useRouter();
   const [deleting, setDeleting] = useState<string | null>(null);
 
   async function handleDelete(id: string, name: string) {
-    if (!confirm(`Delete campaign "${name}"?`)) return;
+    if (
+      !(await confirmAction({
+        title: `Delete campaign "${name}"?`,
+        description: "This cannot be undone.",
+        confirmLabel: "Delete",
+      }))
+    )
+      return;
     setDeleting(id);
     try {
       const res = await fetch("/api/audits", {
@@ -73,7 +82,7 @@ export default function AuditCampaignsTable({
   }
 
   return (
-    <div className="rounded-md border">
+    <div className="shadow-border rounded-md">
       <Table>
         <TableHeader>
           <TableRow className="bg-muted/50">

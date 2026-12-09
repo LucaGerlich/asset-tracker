@@ -154,9 +154,7 @@ export default function UserCreateForm() {
       <form onSubmit={onSubmit} className="flex flex-col gap-4 sm:gap-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <h1 className="text-xl font-semibold sm:text-2xl md:text-3xl">
-              Create User
-            </h1>
+            <h1 className="text-title">Create User</h1>
             <p className="text-muted-foreground mt-1 text-sm">
               Fill out details below
             </p>
@@ -182,7 +180,7 @@ export default function UserCreateForm() {
         <Separator />
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 md:grid-cols-2 lg:grid-cols-3">
-          <section className="col-span-1 rounded-lg border p-4">
+          <section className="bg-card shadow-raised col-span-1 rounded-xl p-4">
             <h2 className="mb-3 text-sm font-semibold">Profile</h2>
             <div className="grid grid-cols-1 gap-3">
               <div>
@@ -232,7 +230,7 @@ export default function UserCreateForm() {
             </div>
           </section>
 
-          <section className="col-span-1 rounded-lg border p-4">
+          <section className="bg-card shadow-raised col-span-1 rounded-xl p-4">
             <h2 className="mb-3 text-sm font-semibold">Contact</h2>
             <div className="grid grid-cols-1 gap-3">
               <div>
@@ -254,7 +252,7 @@ export default function UserCreateForm() {
             </div>
           </section>
 
-          <section className="col-span-1 rounded-lg border p-4">
+          <section className="bg-card shadow-raised col-span-1 rounded-xl p-4">
             <h2 className="mb-3 text-sm font-semibold">Permissions</h2>
             <div className="flex flex-col gap-3">
               <div className="flex flex-wrap gap-2">
@@ -324,7 +322,7 @@ export default function UserCreateForm() {
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 md:grid-cols-2 lg:grid-cols-3">
-          <section className="col-span-1 rounded-lg border p-4 sm:col-span-2 lg:col-span-3">
+          <section className="bg-card shadow-raised col-span-1 rounded-xl p-4 sm:col-span-2 lg:col-span-3">
             <h2 className="mb-3 text-sm font-semibold">Security</h2>
             <div className="grid grid-cols-1 gap-4">
               <RadioGroup
@@ -398,7 +396,7 @@ export default function UserCreateForm() {
                         onClick={copyPassword}
                       >
                         {copied ? (
-                          <Check className="h-4 w-4 text-green-600" />
+                          <Check className="text-signal-green h-4 w-4" />
                         ) : (
                           <Copy className="h-4 w-4" />
                         )}

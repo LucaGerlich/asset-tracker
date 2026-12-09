@@ -47,16 +47,6 @@
   --chart-3: var(--signal-amber);
   --chart-4: var(--signal-purple);
   --chart-5: var(--signal-teal);
-
-  /* Legacy tokens, kept until their consumers move to the design language.
-     Removed in the design-guard PR. */
-  --success-foreground: hsl(144 61% 20%);
-  --success-bg: hsl(138 76% 94%);
-  --warning-foreground: hsl(32 95% 24%);
-  --warning-bg: hsl(48 96% 93%);
-  --info-foreground: hsl(221 83% 24%);
-  --info-bg: hsl(214 95% 94%);
-  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.03), 0 1px 3px 0 rgb(0 0 0 / 0.04);
 }
 
 .dark {
@@ -93,14 +83,6 @@
   --signal-purple: #bf89ec;
   --signal-teal: #45dec5;
   --signal-gray: #707070;
-
-  --success-foreground: hsl(144 61% 80%);
-  --success-bg: hsl(144 50% 12%);
-  --warning-foreground: hsl(48 96% 80%);
-  --warning-bg: hsl(36 50% 12%);
-  --info-foreground: hsl(214 95% 80%);
-  --info-bg: hsl(220 50% 12%);
-  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.08), 0 1px 3px 0 rgb(0 0 0 / 0.1);
 }
 
 @theme inline {
@@ -146,13 +128,6 @@
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
 
-  --color-success-bg: var(--success-bg);
-  --color-success-foreground: var(--success-foreground);
-  --color-warning-bg: var(--warning-bg);
-  --color-warning-foreground: var(--warning-foreground);
-  --color-info-bg: var(--info-bg);
-  --color-info-foreground: var(--info-foreground);
-
   --radius-sm: 4px;
   --radius-md: 6px;
   --radius-lg: 8px;
@@ -178,9 +153,9 @@
   --text-heading--line-height: 1.75rem;
   --text-heading--letter-spacing: -0.02em;
   --text-heading--font-weight: 600;
-  --text-stat: 2rem;
-  --text-stat--line-height: 2.5rem;
-  --text-stat--letter-spacing: -0.04em;
+  --text-stat: 1.5rem;
+  --text-stat--line-height: 2rem;
+  --text-stat--letter-spacing: -0.03em;
   --text-stat--font-weight: 600;
 }
 
@@ -200,6 +175,107 @@
     outline: 2px solid var(--ring);
     outline-offset: -1px;
     box-shadow: none;
+  }
+}
+
+/* Status dots (docs/DESIGN.md §2.3): a leading 6px signal dot on a neutral
+   pill. `dot-green` … `dot-gray`; colour maps return these instead of fills. */
+@utility dot-green {
+  --dot: var(--signal-green);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  &::before {
+    content: "";
+    width: 0.375rem;
+    height: 0.375rem;
+    flex-shrink: 0;
+    border-radius: 9999px;
+    background: var(--dot);
+  }
+}
+@utility dot-blue {
+  --dot: var(--signal-blue);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  &::before {
+    content: "";
+    width: 0.375rem;
+    height: 0.375rem;
+    flex-shrink: 0;
+    border-radius: 9999px;
+    background: var(--dot);
+  }
+}
+@utility dot-amber {
+  --dot: var(--signal-amber);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  &::before {
+    content: "";
+    width: 0.375rem;
+    height: 0.375rem;
+    flex-shrink: 0;
+    border-radius: 9999px;
+    background: var(--dot);
+  }
+}
+@utility dot-red {
+  --dot: var(--signal-red);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  &::before {
+    content: "";
+    width: 0.375rem;
+    height: 0.375rem;
+    flex-shrink: 0;
+    border-radius: 9999px;
+    background: var(--dot);
+  }
+}
+@utility dot-purple {
+  --dot: var(--signal-purple);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  &::before {
+    content: "";
+    width: 0.375rem;
+    height: 0.375rem;
+    flex-shrink: 0;
+    border-radius: 9999px;
+    background: var(--dot);
+  }
+}
+@utility dot-teal {
+  --dot: var(--signal-teal);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  &::before {
+    content: "";
+    width: 0.375rem;
+    height: 0.375rem;
+    flex-shrink: 0;
+    border-radius: 9999px;
+    background: var(--dot);
+  }
+}
+@utility dot-gray {
+  --dot: var(--signal-gray);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  &::before {
+    content: "";
+    width: 0.375rem;
+    height: 0.375rem;
+    flex-shrink: 0;
+    border-radius: 9999px;
+    background: var(--dot);
   }
 }
 
@@ -247,6 +323,16 @@
     min-height: 44px;
     min-width: 44px;
   }
+}
+
+/* Recharts draws grid lines and axis text with fixed library colours;
+   point them at the tokens so charts follow the theme. */
+.recharts-cartesian-grid line {
+  stroke: var(--border);
+}
+.recharts-cartesian-axis-tick text,
+.recharts-legend-item-text {
+  fill: var(--muted-foreground);
 }
 
 /* MapLibre popups can't use Tailwind classes, so they read the tokens. */

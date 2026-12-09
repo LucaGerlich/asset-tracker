@@ -184,7 +184,7 @@ export default function UserResources({
           {isRefreshing ? "Refreshing..." : "Refresh"}
         </Button>
       </div>
-      <section className="col-span-1 rounded-lg border p-4">
+      <section className="bg-card shadow-raised col-span-1 rounded-xl p-4">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-sm font-semibold">Accessories</h2>
           <div className="flex gap-2">
@@ -228,7 +228,7 @@ export default function UserResources({
         )}
       </section>
 
-      <section className="col-span-1 rounded-lg border p-4">
+      <section className="bg-card shadow-raised col-span-1 rounded-xl p-4">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-sm font-semibold">Licences</h2>
           <div className="flex gap-2">

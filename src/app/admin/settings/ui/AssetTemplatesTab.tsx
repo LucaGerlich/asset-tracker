@@ -264,7 +264,7 @@ export default function AssetTemplatesTab() {
           No asset templates found. Create your first template to get started.
         </div>
       ) : (
-        <div className="overflow-hidden rounded-lg border">
+        <div className="shadow-border overflow-hidden rounded-lg">
           <Table>
             <TableHeader>
               <TableRow className="bg-muted/50">
@@ -295,7 +295,7 @@ export default function AssetTemplatesTab() {
                     {template.isActive ? (
                       <Badge
                         variant="outline"
-                        className="border-green-200 bg-green-50 text-xs text-green-700"
+                        className="bg-secondary text-secondary-foreground dot-green text-xs"
                       >
                         Active
                       </Badge>

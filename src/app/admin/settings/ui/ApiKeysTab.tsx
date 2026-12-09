@@ -397,7 +397,7 @@ export default function ApiKeysTab({ canCreate }: ApiKeysTabProps) {
             : "No API keys found."}
         </div>
       ) : (
-        <div className="overflow-hidden rounded-lg border">
+        <div className="shadow-border overflow-hidden rounded-lg">
           <Table>
             <TableHeader>
               <TableRow className="bg-muted/50">
@@ -436,7 +436,7 @@ export default function ApiKeysTab({ canCreate }: ApiKeysTabProps) {
                     <TableCell className="hidden px-4 py-3 text-center md:table-cell">
                       <Popover>
                         <PopoverTrigger asChild>
-                          <button className="cursor-pointer">
+                          <button className="focus-ring cursor-pointer">
                             <Badge variant="secondary" className="text-xs">
                               {apiKey.scopes.length} scope
                               {apiKey.scopes.length !== 1 ? "s" : ""}
@@ -472,7 +472,7 @@ export default function ApiKeysTab({ canCreate }: ApiKeysTabProps) {
                       ) : (
                         <Badge
                           variant="outline"
-                          className="border-green-200 bg-green-50 text-xs text-green-700"
+                          className="bg-secondary text-secondary-foreground dot-green text-xs"
                         >
                           Active
                         </Badge>
@@ -557,7 +557,7 @@ export default function ApiKeysTab({ canCreate }: ApiKeysTabProps) {
                   <Label className="text-sm font-medium">Read</Label>
                   <button
                     type="button"
-                    className="text-muted-foreground hover:text-foreground text-xs underline"
+                    className="focus-ring text-muted-foreground hover:text-foreground text-xs underline"
                     onClick={() => {
                       const readValues = READ_SCOPES.map((s) => s.value);
                       const allSelected = readValues.every((v) =>
@@ -606,7 +606,7 @@ export default function ApiKeysTab({ canCreate }: ApiKeysTabProps) {
                   <Label className="text-sm font-medium">Write</Label>
                   <button
                     type="button"
-                    className="text-muted-foreground hover:text-foreground text-xs underline"
+                    className="focus-ring text-muted-foreground hover:text-foreground text-xs underline"
                     onClick={() => {
                       const writeValues = WRITE_SCOPES.map((s) => s.value);
                       const allSelected = writeValues.every((v) =>
@@ -681,7 +681,7 @@ export default function ApiKeysTab({ canCreate }: ApiKeysTabProps) {
         <DialogContent>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <AlertTriangle className="h-5 w-5 text-amber-500" />
+              <AlertTriangle className="text-signal-amber h-5 w-5" />
               API Key Created
             </DialogTitle>
             <DialogDescription>
@@ -694,7 +694,7 @@ export default function ApiKeysTab({ canCreate }: ApiKeysTabProps) {
               <div className="space-y-2">
                 <Label>API Key</Label>
                 <div className="flex items-center gap-2">
-                  <code className="bg-muted flex-1 rounded-md border px-3 py-2 font-mono text-xs break-all">
+                  <code className="bg-muted shadow-border flex-1 rounded-md px-3 py-2 font-mono text-xs break-all">
                     {createdKey.key}
                   </code>
                   <Button
@@ -709,7 +709,7 @@ export default function ApiKeysTab({ canCreate }: ApiKeysTabProps) {
               </div>
 
               {/* Scopes summary */}
-              <div className="rounded-md border">
+              <div className="shadow-border rounded-md">
                 <ScopesSummary scopes={createdKey.scopes} />
               </div>
 

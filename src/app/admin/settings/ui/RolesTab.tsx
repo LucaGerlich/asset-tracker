@@ -25,6 +25,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Plus, Edit, Trash2, Shield, Lock, Loader2 } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 
 interface Role {
   id: string;
@@ -290,7 +291,7 @@ export default function RolesTab() {
           No roles found. Create your first role to get started.
         </div>
       ) : (
-        <div className="overflow-hidden rounded-lg border">
+        <div className="shadow-border overflow-hidden rounded-lg">
           <Table>
             <TableHeader>
               <TableRow className="bg-muted/50">
@@ -438,7 +439,7 @@ export default function RolesTab() {
                 return (
                   <div
                     key={group.label}
-                    className="space-y-3 rounded-lg border p-4"
+                    className="shadow-border space-y-3 rounded-lg p-4"
                   >
                     {/* Group header with select-all */}
                     <div className="flex items-center gap-2">
@@ -527,11 +528,13 @@ export default function RolesTab() {
           </DialogHeader>
 
           {deletingRole && deletingRole._count.userRoles > 0 && (
-            <div className="border-destructive/50 bg-destructive/10 text-destructive rounded-md border p-3 text-sm">
-              This role has {deletingRole._count.userRoles} user
-              {deletingRole._count.userRoles === 1 ? "" : "s"} assigned. You
-              must reassign them before deleting.
-            </div>
+            <Alert variant="destructive">
+              <AlertDescription className="text-foreground">
+                This role has {deletingRole._count.userRoles} user
+                {deletingRole._count.userRoles === 1 ? "" : "s"} assigned. You
+                must reassign them before deleting.
+              </AlertDescription>
+            </Alert>
           )}
 
           <DialogFooter>

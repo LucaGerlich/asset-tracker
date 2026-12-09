@@ -64,7 +64,7 @@ export default async function AuditCampaignDetailPage({ params }: PageProps) {
       <div className="space-y-6 p-6">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-semibold">{campaign.name}</h1>
+            <h1 className="text-title">{campaign.name}</h1>
             {campaign.description && (
               <p className="text-muted-foreground mt-1">
                 {campaign.description}
@@ -99,9 +99,9 @@ export default async function AuditCampaignDetailPage({ params }: PageProps) {
               />
             </div>
             <div className="text-muted-foreground flex gap-6 text-sm">
-              <span className="text-green-600">Found: {found}</span>
-              <span className="text-red-600">Missing: {missing}</span>
-              <span className="text-yellow-600">Moved: {moved}</span>
+              <span className="dot-green">Found: {found}</span>
+              <span className="dot-red">Missing: {missing}</span>
+              <span className="dot-amber">Moved: {moved}</span>
               <span>Unscanned: {unscanned}</span>
               <span>Total: {total}</span>
             </div>
@@ -122,7 +122,7 @@ export default async function AuditCampaignDetailPage({ params }: PageProps) {
                 : "No entries found."}
             </p>
           ) : (
-            <div className="max-h-[600px] overflow-y-auto rounded-md border">
+            <div className="shadow-border max-h-[600px] overflow-y-auto rounded-md">
               <Table>
                 <TableHeader className="bg-background sticky top-0">
                   <TableRow className="bg-muted/50">

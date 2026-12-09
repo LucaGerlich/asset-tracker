@@ -16,6 +16,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
+import { Alert } from "@/components/ui/alert";
 
 interface User {
   userid: string;
@@ -41,7 +42,7 @@ export default function GDPRDashboard({
 }: GDPRDashboardProps) {
   return (
     <div>
-      <h1 className="mb-2 text-2xl font-semibold">GDPR Management</h1>
+      <h1 className="text-title mb-2">GDPR Management</h1>
       <p className="text-muted-foreground mb-6">
         Manage data subject requests, anonymization, and data retention
         policies.
@@ -162,7 +163,7 @@ function DataExportTab() {
         </div>
 
         {users.length > 0 && (
-          <div className="divide-y rounded-lg border">
+          <div className="shadow-border divide-y rounded-lg">
             {users.map((user) => (
               <div
                 key={user.userid}
@@ -308,7 +309,7 @@ function DataAnonymizationTab() {
           </div>
 
           {users.length > 0 && (
-            <div className="divide-y rounded-lg border">
+            <div className="shadow-border divide-y rounded-lg">
               {users.map((user) => (
                 <div
                   key={user.userid}
@@ -356,8 +357,8 @@ function DataAnonymizationTab() {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
-            <div className="border-destructive/50 bg-destructive/10 rounded-lg border p-4">
-              <p className="text-destructive text-sm font-medium">
+            <Alert variant="destructive">
+              <p className="text-sm font-medium">
                 Warning: This will permanently anonymize all personal data for:
               </p>
               {selectedUser && (
@@ -375,7 +376,7 @@ function DataAnonymizationTab() {
                 <li>User preferences will be deleted</li>
                 <li>PII in audit logs will be redacted</li>
               </ul>
-            </div>
+            </Alert>
 
             <div>
               <Label htmlFor="confirm-anonymize">

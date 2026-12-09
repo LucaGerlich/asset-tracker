@@ -41,9 +41,7 @@ export default function ForgotPasswordForm() {
     <div className="bg-background flex min-h-screen items-center justify-center p-4">
       <Card className="w-full max-w-md">
         <CardHeader className="space-y-1">
-          <CardTitle className="text-2xl font-semibold">
-            Forgot Password
-          </CardTitle>
+          <CardTitle className="text-title">Forgot Password</CardTitle>
           <CardDescription>
             Enter your email address and we&apos;ll send you a reset link
           </CardDescription>

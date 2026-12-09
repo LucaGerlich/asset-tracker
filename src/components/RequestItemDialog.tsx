@@ -96,7 +96,7 @@ export default function RequestItemDialog({
       <Dialog open={open} onOpenChange={handleClose}>
         <DialogContent>
           <div className="flex flex-col items-center py-6 text-center">
-            <CheckCircle className="mb-3 h-12 w-12 text-green-500" />
+            <CheckCircle className="text-signal-green mb-3 h-12 w-12" />
             <h3 className="text-lg font-semibold">Request Submitted</h3>
             <p className="text-muted-foreground mt-1 text-sm">
               Your request for <span className="font-medium">{entityName}</span>{" "}

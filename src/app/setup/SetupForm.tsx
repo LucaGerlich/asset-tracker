@@ -13,6 +13,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { ShieldCheck } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 
 export default function SetupForm() {
   const router = useRouter();
@@ -113,7 +114,7 @@ export default function SetupForm() {
         <CardHeader className="space-y-1">
           <div className="flex items-center gap-2">
             <ShieldCheck className="text-primary h-6 w-6" />
-            <CardTitle className="text-2xl font-semibold">
+            <CardTitle className="text-title">
               Welcome to Asset Tracker
             </CardTitle>
           </div>
@@ -220,9 +221,11 @@ export default function SetupForm() {
               />
             </div>
             {error && (
-              <div className="bg-destructive/10 text-destructive rounded-md p-3 text-sm">
-                {error}
-              </div>
+              <Alert variant="destructive">
+                <AlertDescription className="text-foreground">
+                  {error}
+                </AlertDescription>
+              </Alert>
             )}
             <Button type="submit" className="w-full" disabled={isLoading}>
               {isLoading ? "Creating admin account…" : "Create Admin Account"}

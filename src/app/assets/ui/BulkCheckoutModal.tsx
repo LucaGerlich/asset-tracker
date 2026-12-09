@@ -197,7 +197,7 @@ export function BulkCheckoutModal({
           </div>
         ) : (
           <div className="space-y-4">
-            <div className="bg-muted/50 rounded-lg border p-4">
+            <div className="bg-muted/50 shadow-border rounded-lg p-4">
               <p className="text-sm font-medium">
                 {result.success.length} asset(s) checked out successfully
               </p>

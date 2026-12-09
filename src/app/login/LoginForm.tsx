@@ -24,6 +24,7 @@ import { Info, Shield, Eye, EyeOff } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
 import { LegalLinks } from "@/components/LegalLinks";
 import type { LegalLinks as LegalLinkTargets } from "@/lib/legal-links";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 
 interface TurnstileWidget {
   render: (container: HTMLElement, options: Record<string, unknown>) => string;
@@ -216,19 +217,17 @@ export default function LoginPage({
     <div className="bg-background flex min-h-screen items-center justify-center p-4">
       <Card className="w-full max-w-md">
         <CardHeader className="space-y-1">
-          <CardTitle className="text-2xl font-semibold">
-            Asset Tracker
-          </CardTitle>
+          <CardTitle className="text-title">Asset Tracker</CardTitle>
           <CardDescription>
             Enter your credentials to access the system
           </CardDescription>
         </CardHeader>
         <CardContent>
           {isDemo && (
-            <div className="mb-4 rounded-md border border-amber-500/20 bg-amber-500/10 p-4">
+            <Alert variant="warning" className="mb-4">
               <div className="flex items-start gap-2">
-                <Info className="mt-0.5 h-5 w-5 flex-shrink-0 text-amber-600 dark:text-amber-400" />
-                <div className="text-sm text-amber-800 dark:text-amber-200">
+                <Info className="text-signal-amber mt-0.5 size-4 shrink-0" />
+                <div className="text-foreground text-sm">
                   <p className="mb-2 font-medium">Demo Mode</p>
                   <p className="mb-2">
                     Data may be reset at any time. Use one of the demo accounts
@@ -266,7 +265,7 @@ export default function LoginPage({
                   </div>
                 </div>
               </div>
-            </div>
+            </Alert>
           )}
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-2">
@@ -331,9 +330,11 @@ export default function LoginPage({
               </div>
             )}
             {error && (
-              <div className="bg-destructive/10 text-destructive rounded-md p-3 text-sm">
-                {error}
-              </div>
+              <Alert variant="destructive">
+                <AlertDescription className="text-foreground">
+                  {error}
+                </AlertDescription>
+              </Alert>
             )}
             {TURNSTILE_SITE_KEY && (
               <div ref={turnstileRef} className="flex justify-center" />

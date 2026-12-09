@@ -825,7 +825,12 @@ export default function App({
           return (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" className="h-8 w-8">
+                <Button
+                  aria-label="More actions"
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8"
+                >
                   <MoreVertical className="h-4 w-4" />
                 </Button>
               </DropdownMenuTrigger>
@@ -1395,7 +1400,7 @@ export default function App({
       {/* Mobile: Card view */}
       <div className="block space-y-3 lg:hidden">
         {sortedItems.length === 0 ? (
-          <div className="rounded-md border p-8 text-center">
+          <div className="shadow-border rounded-md p-8 text-center">
             <p className="text-muted-foreground text-sm">No assets found</p>
           </div>
         ) : (
@@ -1514,7 +1519,12 @@ export default function App({
                   <div className="mt-3 flex items-center justify-end border-t pt-2">
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" className="h-8 w-8">
+                        <Button
+                          aria-label="More actions"
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8"
+                        >
                           <MoreVertical className="h-4 w-4" />
                         </Button>
                       </DropdownMenuTrigger>
@@ -1603,7 +1613,7 @@ export default function App({
       {showAll ? (
         <div
           ref={virtualScrollRef}
-          className="hidden w-full overflow-auto rounded-md border lg:block"
+          className="shadow-border hidden w-full overflow-auto rounded-md lg:block"
           style={{ maxHeight: 600 }}
         >
           <Table>
@@ -1723,7 +1733,7 @@ export default function App({
           </Table>
         </div>
       ) : (
-        <div className="hidden w-full overflow-x-auto rounded-md border lg:block">
+        <div className="shadow-border hidden w-full overflow-x-auto rounded-md lg:block">
           <Table>
             <TableHeader>
               <TableRow>

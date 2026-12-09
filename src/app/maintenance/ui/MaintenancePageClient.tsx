@@ -82,18 +82,18 @@ function getStatusInfo(nextDueDate: string): {
   if (diffDays < 0) {
     return {
       label: "Overdue",
-      className: "bg-red-100 text-red-800 border-red-200",
+      className: "bg-secondary text-secondary-foreground dot-red",
     };
   }
   if (diffDays <= 7) {
     return {
       label: "Due Soon",
-      className: "bg-yellow-100 text-yellow-800 border-yellow-200",
+      className: "bg-secondary text-secondary-foreground dot-amber",
     };
   }
   return {
     label: "Scheduled",
-    className: "bg-green-100 text-green-800 border-green-200",
+    className: "bg-secondary text-secondary-foreground dot-green",
   };
 }
 
@@ -316,6 +316,7 @@ export default function MaintenancePageClient() {
               Mark Complete
             </Button>
             <Button
+              aria-label="Delete"
               variant="ghost"
               size="icon"
               className="text-destructive hover:text-destructive h-8 w-8"
@@ -346,7 +347,7 @@ export default function MaintenancePageClient() {
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Wrench className="text-muted-foreground h-6 w-6" />
-          <h1 className="text-2xl font-semibold">Maintenance Schedules</h1>
+          <h1 className="text-title">Maintenance Schedules</h1>
         </div>
         <Button onClick={() => setCreateOpen(true)}>
           <Plus className="mr-2 h-4 w-4" />

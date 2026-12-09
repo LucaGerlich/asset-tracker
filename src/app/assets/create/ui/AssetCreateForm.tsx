@@ -283,9 +283,7 @@ export default function AssetCreateForm({
       >
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <h1 className="text-xl font-semibold sm:text-2xl md:text-3xl">
-              Create New Asset
-            </h1>
+            <h1 className="text-title">Create New Asset</h1>
             <p className="text-muted-foreground mt-1 text-sm">
               Fill out details below
             </p>
@@ -309,7 +307,7 @@ export default function AssetCreateForm({
             </Button>
             <Button
               variant="default"
-              className="w-full shadow-lg sm:w-auto"
+              className="w-full sm:w-auto"
               disabled={submitting || assettagTaken || serialTaken}
               type="button"
               onClick={() => onSubmit({ preventDefault: () => {} }, true)}
@@ -320,7 +318,7 @@ export default function AssetCreateForm({
         </div>
 
         {templates.length > 0 && (
-          <div className="border-border bg-muted/30 flex items-center gap-3 rounded-lg border p-3">
+          <div className="bg-muted/30 shadow-border flex items-center gap-3 rounded-lg p-3">
             <FileText className="text-muted-foreground h-4 w-4 shrink-0" />
             <Label htmlFor="template" className="shrink-0 text-sm font-medium">
               From Template
@@ -342,7 +340,7 @@ export default function AssetCreateForm({
         )}
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 md:grid-cols-2 lg:grid-cols-3">
-          <section className="border-border col-span-1 rounded-lg border p-4">
+          <section className="bg-card shadow-raised col-span-1 rounded-xl p-4">
             <h2 className="text-muted-foreground mb-3 text-sm font-semibold">
               Summary
             </h2>
@@ -433,7 +431,7 @@ export default function AssetCreateForm({
             </div>
           </section>
 
-          <section className="border-border col-span-1 rounded-lg border p-4">
+          <section className="bg-card shadow-raised col-span-1 rounded-xl p-4">
             <h2 className="text-muted-foreground mb-3 text-sm font-semibold">
               Specifications
             </h2>
@@ -495,7 +493,7 @@ export default function AssetCreateForm({
             </div>
           </section>
 
-          <section className="border-border col-span-1 rounded-lg border p-4">
+          <section className="bg-card shadow-raised col-span-1 rounded-xl p-4">
             <h2 className="text-muted-foreground mb-3 text-sm font-semibold">
               Procurement
             </h2>
@@ -572,7 +570,7 @@ export default function AssetCreateForm({
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 md:grid-cols-2 lg:grid-cols-3">
-          <section className="border-border col-span-1 rounded-lg border p-4">
+          <section className="bg-card shadow-raised col-span-1 rounded-xl p-4">
             <h2 className="text-muted-foreground mb-3 text-sm font-semibold">
               Identifiers
             </h2>
@@ -597,7 +595,7 @@ export default function AssetCreateForm({
                         /* validation fetch failure is non-blocking */
                       }
                     }}
-                    className={assettagTaken ? "border-red-500" : ""}
+                    aria-invalid={assettagTaken}
                     required
                   />
                   <Button
@@ -639,7 +637,7 @@ export default function AssetCreateForm({
                   </Button>
                 </div>
                 {assettagTaken && (
-                  <p className="mt-1 text-sm text-red-500">
+                  <p className="text-destructive mt-1 text-sm">
                     Asset tag already exists
                   </p>
                 )}
@@ -711,11 +709,11 @@ export default function AssetCreateForm({
                       setSerialLookupLoading(false);
                     }
                   }}
-                  className={serialTaken ? "border-red-500" : ""}
+                  aria-invalid={serialTaken}
                   required
                 />
                 {serialTaken && (
-                  <p className="mt-1 text-sm text-red-500">
+                  <p className="text-destructive mt-1 text-sm">
                     Serial number already exists
                   </p>
                 )}
@@ -726,10 +724,10 @@ export default function AssetCreateForm({
                   </div>
                 )}
                 {serialLookupResult?.detected && !serialLookupLoading && (
-                  <div className="mt-1.5 rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs text-blue-800 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-200">
+                  <div className="bg-muted text-foreground mt-1.5 rounded-md px-2.5 py-1.5 text-xs">
                     Detected: <strong>{serialLookupResult.manufacturer}</strong>
                     {serialLookupResult.confidence && (
-                      <span className="ml-1 text-blue-600 dark:text-blue-400">
+                      <span className="text-muted-foreground ml-1">
                         ({serialLookupResult.confidence} confidence)
                       </span>
                     )}
@@ -754,7 +752,7 @@ export default function AssetCreateForm({
         </div>
 
         {error && (
-          <p className="text-sm text-red-500" role="alert">
+          <p className="text-destructive text-sm" role="alert">
             {error}
           </p>
         )}
@@ -785,7 +783,7 @@ export default function AssetCreateForm({
           </Button>
           <Button
             variant="default"
-            className="w-full shadow-lg sm:w-auto"
+            className="w-full sm:w-auto"
             disabled={submitting || assettagTaken || serialTaken}
             type="button"
             onClick={() => onSubmit({ preventDefault: () => {} }, true)}

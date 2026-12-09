@@ -342,6 +342,7 @@ export default function LicencesTable({
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
+                  aria-label="More actions"
                   className="text-muted-foreground h-6 w-6 cursor-pointer text-lg hover:opacity-80"
                   size="icon"
                   variant="ghost"
@@ -373,7 +374,7 @@ export default function LicencesTable({
     <div className="w-full space-y-4">
       <div className="flex flex-col gap-4">
         <div className="flex items-center justify-between">
-          <h1 className="text-2xl font-semibold">Licences</h1>
+          <h1 className="text-title">Licences</h1>
           {isAdmin && (
             <Button asChild>
               <Link href="/licences/create">

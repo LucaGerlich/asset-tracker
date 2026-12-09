@@ -19,6 +19,7 @@ import { Separator } from "@/components/ui/separator";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { X, Eye, EyeOff, Check } from "lucide-react";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 const MIN_PASSWORD_LENGTH = 12;
 
@@ -41,6 +42,7 @@ export default function UserEditForm({
   initialUserRoles?: Array<{ id: string; name: string }>;
   initialDepartments?: Array<{ id: string; name: string }>;
 }) {
+  const confirmAction = useConfirm();
   const router = useRouter();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -299,8 +301,14 @@ export default function UserEditForm({
     }
   };
 
-  const handleCancel = () => {
-    if (!isDirty || confirm("Discard unsaved changes?")) {
+  const handleCancel = async () => {
+    if (
+      !isDirty ||
+      (await confirmAction({
+        title: "Discard unsaved changes?",
+        confirmLabel: "Discard",
+      }))
+    ) {
       router.back();
     }
   };
@@ -310,7 +318,7 @@ export default function UserEditForm({
       <form onSubmit={onSubmit} className="flex flex-col gap-4 sm:gap-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <h1 className="text-xl font-semibold sm:text-2xl md:text-3xl">
+            <h1 className="text-title">
               Edit: {initial.firstname} {initial.lastname}
             </h1>
             <p className="text-muted-foreground mt-1 text-sm">
@@ -339,7 +347,7 @@ export default function UserEditForm({
         <Separator />
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3">
-          <section className="border-border col-span-1 rounded-lg border p-4">
+          <section className="bg-card shadow-raised col-span-1 rounded-xl p-4">
             <h2 className="text-muted-foreground mb-3 text-sm font-semibold">
               Profile
             </h2>
@@ -407,7 +415,7 @@ export default function UserEditForm({
             </div>
           </section>
 
-          <section className="border-border col-span-1 rounded-lg border p-4">
+          <section className="bg-card shadow-raised col-span-1 rounded-xl p-4">
             <h2 className="text-muted-foreground mb-3 text-sm font-semibold">
               Contact
             </h2>
@@ -446,7 +454,7 @@ export default function UserEditForm({
           </section>
 
           {isAdmin && (
-            <section className="border-border col-span-1 rounded-lg border p-4">
+            <section className="bg-card shadow-raised col-span-1 rounded-xl p-4">
               <h2 className="text-muted-foreground mb-3 text-sm font-semibold">
                 Permissions
               </h2>
@@ -564,9 +572,10 @@ export default function UserEditForm({
                         >
                           {role.name}
                           <button
+                            aria-label={`Remove ${role.name}`}
                             type="button"
                             onClick={() => removeRole(role.id)}
-                            className="hover:bg-muted rounded-full p-0.5"
+                            className="focus-ring hover:bg-muted rounded-full p-0.5"
                           >
                             <X className="h-3 w-3" />
                           </button>
@@ -670,7 +679,7 @@ export default function UserEditForm({
 
         {!isSelf && (
           <div className="grid grid-cols-1 gap-4 sm:gap-6">
-            <section className="border-border rounded-lg border p-4">
+            <section className="bg-card shadow-raised rounded-xl p-4">
               <h2 className="text-muted-foreground mb-3 text-sm font-semibold">
                 Security
               </h2>
@@ -715,7 +724,7 @@ export default function UserEditForm({
                       !passwordEntered
                         ? "text-muted-foreground"
                         : form.password.length >= MIN_PASSWORD_LENGTH
-                          ? "text-emerald-600 dark:text-emerald-400"
+                          ? "text-muted-foreground"
                           : "text-destructive"
                     }`}
                   >
@@ -776,7 +785,7 @@ export default function UserEditForm({
                         : passwordEntered &&
                             confirmPassword.length > 0 &&
                             form.password === confirmPassword
-                          ? "text-emerald-600 dark:text-emerald-400"
+                          ? "text-muted-foreground"
                           : "text-muted-foreground"
                     }`}
                   >
@@ -800,7 +809,7 @@ export default function UserEditForm({
         )}
 
         {isAdmin && !isSelf && !initial.isadmin && (
-          <section className="border-destructive/40 rounded-lg border p-4">
+          <section className="rounded-xl p-4 shadow-[inset_2px_0_0_var(--signal-red),0_0_0_1px_var(--border)]">
             <h2 className="text-muted-foreground mb-1 text-sm font-semibold">
               Remove personal data
             </h2>

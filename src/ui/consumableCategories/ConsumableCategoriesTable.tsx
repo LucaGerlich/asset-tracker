@@ -9,10 +9,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ResponsiveTable } from "@/components/ui/responsive-table";
 import { PlusIcon, SearchIcon } from "../Icons";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 const ROWS_PER_PAGE_OPTIONS = ["10", "20", "50", "100"];
 
 export default function ConsumableCategoriesTable({ items }) {
+  const confirmAction = useConfirm();
   const router = useRouter();
   const [searchValue, setSearchValue] = useState("");
   const [rowsPerPage, _setRowsPerPage] = useState(
@@ -41,7 +43,14 @@ export default function ConsumableCategoriesTable({ items }) {
   }, [filteredItems, page, rowsPerPage]);
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Are you sure you want to delete this item?")) return;
+    if (
+      !(await confirmAction({
+        title: "Delete this item?",
+        description: "This cannot be undone.",
+        confirmLabel: "Delete",
+      }))
+    )
+      return;
     try {
       const res = await fetch("/api/consumableCategory", {
         method: "DELETE",
@@ -76,11 +85,12 @@ export default function ConsumableCategoriesTable({ items }) {
             <Link
               href={`/consumableCategories/${item.consumablecategorytypeid}/edit`}
             >
-              <Button variant="ghost" size="sm">
+              <Button aria-label="Edit" variant="ghost" size="sm">
                 <Edit className="h-4 w-4" />
               </Button>
             </Link>
             <Button
+              aria-label="Delete"
               variant="ghost"
               size="sm"
               onClick={() => handleDelete(item.consumablecategorytypeid)}
@@ -98,7 +108,7 @@ export default function ConsumableCategoriesTable({ items }) {
     <div className="w-full space-y-4">
       <div className="flex flex-col gap-4">
         <div className="flex items-center justify-between">
-          <h1 className="text-2xl font-semibold">Consumable Categories</h1>
+          <h1 className="text-title">Consumable Categories</h1>
         </div>
         <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
           <div className="relative w-full lg:max-w-md">

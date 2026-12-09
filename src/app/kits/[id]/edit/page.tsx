@@ -47,7 +47,7 @@ export default async function EditKitPage({ params }: PageProps) {
           { label: "Edit" },
         ]}
       />
-      <h1 className="text-2xl font-semibold">Edit Kit</h1>
+      <h1 className="text-title">Edit Kit</h1>
       <KitCreateForm mode="edit" initialData={initialData} />
     </div>
   );

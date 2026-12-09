@@ -75,25 +75,25 @@ function getPriorityBadge(priority: string) {
   switch (priority) {
     case "low":
       return (
-        <Badge className="bg-gray-100 text-gray-800 hover:bg-gray-100">
+        <Badge className="bg-secondary text-secondary-foreground dot-gray">
           Low
         </Badge>
       );
     case "medium":
       return (
-        <Badge className="bg-blue-100 text-blue-800 hover:bg-blue-100">
+        <Badge className="bg-secondary text-secondary-foreground dot-blue">
           Medium
         </Badge>
       );
     case "high":
       return (
-        <Badge className="bg-orange-100 text-orange-800 hover:bg-orange-100">
+        <Badge className="bg-secondary text-secondary-foreground dot-amber">
           High
         </Badge>
       );
     case "urgent":
       return (
-        <Badge className="bg-red-100 text-red-800 hover:bg-red-100">
+        <Badge className="bg-secondary text-secondary-foreground dot-red">
           Urgent
         </Badge>
       );
@@ -106,37 +106,37 @@ function getStatusBadge(status: string) {
   switch (status) {
     case "draft":
       return (
-        <Badge className="bg-gray-100 text-gray-800 hover:bg-gray-100">
+        <Badge className="bg-secondary text-secondary-foreground dot-gray">
           Draft
         </Badge>
       );
     case "pending_approval":
       return (
-        <Badge className="bg-yellow-100 text-yellow-800 hover:bg-yellow-100">
+        <Badge className="bg-secondary text-secondary-foreground dot-amber">
           Pending Approval
         </Badge>
       );
     case "approved":
       return (
-        <Badge className="bg-green-100 text-green-800 hover:bg-green-100">
+        <Badge className="bg-secondary text-secondary-foreground dot-green">
           Approved
         </Badge>
       );
     case "ordered":
       return (
-        <Badge className="bg-blue-100 text-blue-800 hover:bg-blue-100">
+        <Badge className="bg-secondary text-secondary-foreground dot-blue">
           Ordered
         </Badge>
       );
     case "received":
       return (
-        <Badge className="bg-purple-100 text-purple-800 hover:bg-purple-100">
+        <Badge className="bg-secondary text-secondary-foreground dot-purple">
           Received
         </Badge>
       );
     case "cancelled":
       return (
-        <Badge className="bg-red-100 text-red-800 hover:bg-red-100">
+        <Badge className="bg-secondary text-secondary-foreground dot-red">
           Cancelled
         </Badge>
       );
@@ -196,7 +196,7 @@ export default function ProcurementList() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-semibold">
+          <h1 className="text-title flex items-center gap-2">
             <ShoppingCart className="h-6 w-6" />
             Procurement
           </h1>
@@ -254,7 +254,7 @@ export default function ProcurementList() {
               </Button>
             </div>
           ) : (
-            <div className="rounded-md border">
+            <div className="shadow-border rounded-md">
               <Table>
                 <TableHeader>
                   <TableRow>

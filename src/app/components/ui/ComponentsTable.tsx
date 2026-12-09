@@ -12,6 +12,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 interface ComponentItem {
   id: string;
@@ -38,6 +39,7 @@ export default function ComponentsTable({
   manufacturers: { manufacturerid: string; manufacturername: string }[];
   suppliers: { supplierid: string; suppliername: string }[];
 }) {
+  const confirmAction = useConfirm();
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
 
@@ -55,7 +57,14 @@ export default function ComponentsTable({
   }, [items, search, categoryFilter]);
 
   const handleDelete = async (id: string, name: string) => {
-    if (!confirm(`Delete component "${name}"?`)) return;
+    if (
+      !(await confirmAction({
+        title: `Delete component "${name}"?`,
+        description: "This cannot be undone.",
+        confirmLabel: "Delete",
+      }))
+    )
+      return;
     try {
       const res = await fetch(`/api/components/${id}`, { method: "DELETE" });
       if (!res.ok) throw new Error("Failed to delete");
@@ -71,7 +80,7 @@ export default function ComponentsTable({
     <div>
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold">Components</h1>
+          <h1 className="text-title">Components</h1>
           <p className="text-muted-foreground mt-1 text-sm">
             Track hardware parts like RAM, SSDs, and cables
           </p>
@@ -153,7 +162,9 @@ export default function ComponentsTable({
                     <td className="px-4 py-3">
                       <span
                         className={
-                          isLow ? "font-semibold text-red-600" : "font-medium"
+                          isLow
+                            ? "text-destructive font-semibold"
+                            : "font-medium"
                         }
                       >
                         {item.remainingQuantity}

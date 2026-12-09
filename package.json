@@ -1,6 +1,6 @@
 {
   "name": "asset-tracker",
-  "version": "0.20.5",
+  "version": "0.20.13",
   "private": true,
   "license": "FSL-1.1-MIT",
   "scripts": {
@@ -9,6 +9,7 @@
     "analyze": "ANALYZE=true next build",
     "start": "next start",
     "lint": "eslint src/",
+    "lint:design": "bun scripts/lint-design.ts",
     "db:seed": "prisma db seed",
     "db:demo-seed": "node prisma/demo-seed.js",
     "create-admin": "node scripts/create-admin.mjs",

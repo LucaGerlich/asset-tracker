@@ -12,6 +12,7 @@ import CustomFieldsSection from "@/components/CustomFieldsSection";
 import SelectWithQuickCreate, {
   type QuickCreateOption,
 } from "@/components/SelectWithQuickCreate";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 export default function AssetEditForm({
   initial,
@@ -61,6 +62,7 @@ export default function AssetEditForm({
       })),
   );
 
+  const confirmAction = useConfirm();
   const router = useRouter();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -218,9 +220,7 @@ export default function AssetEditForm({
       <form onSubmit={onSubmit} className="flex flex-col gap-6">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-semibold">
-              Edit: {initial.assetname}
-            </h1>
+            <h1 className="text-title">Edit: {initial.assetname}</h1>
             <p className="text-muted-foreground mt-1 text-sm">
               Asset Tag {initial.assettag} • Serial {initial.serialnumber}
             </p>
@@ -229,8 +229,14 @@ export default function AssetEditForm({
             <Button
               type="button"
               variant="outline"
-              onClick={() => {
-                if (!isDirty || confirm("Discard unsaved changes?"))
+              onClick={async () => {
+                if (
+                  !isDirty ||
+                  (await confirmAction({
+                    title: "Discard unsaved changes?",
+                    confirmLabel: "Discard",
+                  }))
+                )
                   router.back();
               }}
             >
@@ -248,7 +254,7 @@ export default function AssetEditForm({
         <Separator />
 
         <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-          <section className="border-border col-span-1 rounded-lg border p-4">
+          <section className="bg-card shadow-raised col-span-1 rounded-xl p-4">
             <h2 className="text-muted-foreground mb-3 text-sm font-semibold">
               Summary
             </h2>
@@ -339,7 +345,7 @@ export default function AssetEditForm({
             </div>
           </section>
 
-          <section className="border-border col-span-1 rounded-lg border p-4">
+          <section className="bg-card shadow-raised col-span-1 rounded-xl p-4">
             <h2 className="text-muted-foreground mb-3 text-sm font-semibold">
               Specifications
             </h2>
@@ -401,7 +407,7 @@ export default function AssetEditForm({
             </div>
           </section>
 
-          <section className="border-border col-span-1 rounded-lg border p-4">
+          <section className="bg-card shadow-raised col-span-1 rounded-xl p-4">
             <h2 className="text-muted-foreground mb-3 text-sm font-semibold">
               Procurement
             </h2>
@@ -470,7 +476,7 @@ export default function AssetEditForm({
         </div>
 
         <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-          <section className="border-border col-span-1 rounded-lg border p-4">
+          <section className="bg-card shadow-raised col-span-1 rounded-xl p-4">
             <h2 className="text-muted-foreground mb-3 text-sm font-semibold">
               Identifiers
             </h2>
@@ -498,11 +504,11 @@ export default function AssetEditForm({
                       /* validation fetch failure is non-blocking */
                     }
                   }}
-                  className={assettagTaken ? "border-red-500" : ""}
+                  aria-invalid={assettagTaken}
                   required
                 />
                 {assettagTaken && (
-                  <p className="mt-1 text-sm text-red-500">
+                  <p className="text-destructive mt-1 text-sm">
                     Asset tag already exists
                   </p>
                 )}
@@ -530,11 +536,11 @@ export default function AssetEditForm({
                       /* validation fetch failure is non-blocking */
                     }
                   }}
-                  className={serialTaken ? "border-red-500" : ""}
+                  aria-invalid={serialTaken}
                   required
                 />
                 {serialTaken && (
-                  <p className="mt-1 text-sm text-red-500">
+                  <p className="text-destructive mt-1 text-sm">
                     Serial number already exists
                   </p>
                 )}
@@ -552,7 +558,7 @@ export default function AssetEditForm({
         </div>
 
         {error && (
-          <p className="text-sm text-red-500" role="alert">
+          <p className="text-destructive text-sm" role="alert">
             {error}
           </p>
         )}
@@ -560,8 +566,14 @@ export default function AssetEditForm({
           <Button
             type="button"
             variant="outline"
-            onClick={() => {
-              if (!isDirty || confirm("Discard unsaved changes?"))
+            onClick={async () => {
+              if (
+                !isDirty ||
+                (await confirmAction({
+                  title: "Discard unsaved changes?",
+                  confirmLabel: "Discard",
+                }))
+              )
                 router.back();
             }}
           >

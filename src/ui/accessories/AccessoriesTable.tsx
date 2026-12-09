@@ -346,6 +346,7 @@ export default function AccessoriesTable({
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
+                  aria-label="More actions"
                   className="text-muted-foreground h-6 w-6 cursor-pointer text-lg hover:opacity-80"
                   size="icon"
                   variant="ghost"
@@ -408,7 +409,7 @@ export default function AccessoriesTable({
     <div className="w-full space-y-4">
       {/* Header: title + create button */}
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">Accessories</h1>
+        <h1 className="text-title">Accessories</h1>
         {isAdmin && (
           <Button asChild>
             <Link href="/accessories/create">

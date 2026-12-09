@@ -419,7 +419,7 @@ export default function WebhooksTab() {
           No webhooks found. Create your first webhook to get started.
         </div>
       ) : (
-        <div className="overflow-hidden rounded-lg border">
+        <div className="shadow-border overflow-hidden rounded-lg">
           <Table>
             <TableHeader>
               <TableRow className="bg-muted/50">
@@ -644,7 +644,7 @@ export default function WebhooksTab() {
                 return (
                   <div
                     key={category}
-                    className="space-y-3 rounded-lg border p-4"
+                    className="shadow-border space-y-3 rounded-lg p-4"
                   >
                     {/* Category header with select-all */}
                     <div className="flex items-center gap-2">
@@ -793,7 +793,7 @@ export default function WebhooksTab() {
               No deliveries recorded for this webhook yet.
             </div>
           ) : (
-            <div className="overflow-hidden rounded-lg border">
+            <div className="shadow-border overflow-hidden rounded-lg">
               <Table>
                 <TableHeader>
                   <TableRow className="bg-muted/50">
@@ -827,14 +827,14 @@ export default function WebhooksTab() {
                         {delivery.success ? (
                           <Badge
                             variant="outline"
-                            className="border-green-200 bg-green-50 text-xs text-green-700"
+                            className="bg-secondary text-secondary-foreground dot-green text-xs"
                           >
                             {delivery.statusCode ?? "OK"}
                           </Badge>
                         ) : (
                           <Badge
                             variant="outline"
-                            className="border-red-200 bg-red-50 text-xs text-red-700"
+                            className="bg-secondary text-secondary-foreground dot-red text-xs"
                           >
                             {delivery.statusCode ?? "Error"}
                           </Badge>

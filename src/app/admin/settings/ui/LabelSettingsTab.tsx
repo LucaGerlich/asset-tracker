@@ -39,6 +39,7 @@ import {
   LABEL_PLACEHOLDERS,
   DEFAULT_LABEL_LAYOUT as DEFAULT_TEMPLATE_LAYOUT,
 } from "@/lib/label-renderer";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 interface LabelSettingsTabProps {
   templates: Array<{
@@ -79,6 +80,7 @@ const SAMPLE_DATA: Record<string, string> = {
 export default function LabelSettingsTab({
   templates: initialTemplates,
 }: LabelSettingsTabProps) {
+  const confirmAction = useConfirm();
   const [templates, setTemplates] = useState(initialTemplates);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingTemplate, setEditingTemplate] = useState<string | null>(null);
@@ -203,7 +205,14 @@ export default function LabelSettingsTab({
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Are you sure you want to delete this template?")) return;
+    if (
+      !(await confirmAction({
+        title: "Delete this template?",
+        description: "This cannot be undone.",
+        confirmLabel: "Delete",
+      }))
+    )
+      return;
 
     try {
       const response = await fetch(`/api/admin/labels/${id}`, {
@@ -485,7 +494,7 @@ export default function LabelSettingsTab({
                             key={p.key}
                             type="button"
                             onClick={() => insertPlaceholder(p.key)}
-                            className="bg-muted hover:bg-accent hover:text-accent-foreground inline-flex cursor-pointer items-center rounded border px-2 py-0.5 font-mono text-xs transition-colors"
+                            className="focus-ring bg-muted hover:bg-accent hover:text-accent-foreground inline-flex cursor-pointer items-center rounded border px-2 py-0.5 font-mono text-xs transition-colors"
                           >
                             {`{{${p.key}}}`}
                           </button>
@@ -493,7 +502,7 @@ export default function LabelSettingsTab({
                         <button
                           type="button"
                           onClick={() => insertPlaceholder("qrCode")}
-                          className="bg-muted hover:bg-accent hover:text-accent-foreground inline-flex cursor-pointer items-center rounded border px-2 py-0.5 font-mono text-xs transition-colors"
+                          className="focus-ring bg-muted hover:bg-accent hover:text-accent-foreground inline-flex cursor-pointer items-center rounded border px-2 py-0.5 font-mono text-xs transition-colors"
                         >
                           {`{{qrCode}}`}
                         </button>
@@ -510,7 +519,7 @@ export default function LabelSettingsTab({
                     <div className="space-y-2">
                       <Label>Live Preview</Label>
                       <div
-                        className="min-h-[60px] rounded-md border bg-white p-3 font-mono text-xs break-words whitespace-pre-wrap"
+                        className="shadow-border min-h-[60px] rounded-md bg-white p-3 font-mono text-xs break-words whitespace-pre-wrap"
                         style={{ maxWidth: `${formData.width * 96}px` }}
                       >
                         {previewHtml || (
@@ -596,7 +605,7 @@ export default function LabelSettingsTab({
                     </TableCell>
                     <TableCell>
                       {template.includeQR ? (
-                        <QrCode className="h-4 w-4 text-green-600" />
+                        <QrCode className="text-signal-green h-4 w-4" />
                       ) : (
                         <span className="text-muted-foreground">-</span>
                       )}
@@ -618,6 +627,7 @@ export default function LabelSettingsTab({
                           </Button>
                         )}
                         <Button
+                          aria-label="Edit"
                           variant="ghost"
                           size="sm"
                           onClick={() => openEditDialog(template)}
@@ -625,6 +635,7 @@ export default function LabelSettingsTab({
                           <Edit className="h-4 w-4" />
                         </Button>
                         <Button
+                          aria-label="Delete"
                           variant="ghost"
                           size="sm"
                           onClick={() => handleDelete(template.id)}

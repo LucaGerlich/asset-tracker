@@ -202,7 +202,7 @@ export default function AccessoryCreateForm({
       <form onSubmit={onSubmit} className="flex flex-col gap-4 sm:gap-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <h1 className="text-xl font-semibold sm:text-2xl md:text-3xl">
+            <h1 className="text-title">
               {mode === "edit" ? "Edit Accessory" : "Create Accessory"}
             </h1>
             <p className="text-muted-foreground mt-1 text-sm">
@@ -226,7 +226,7 @@ export default function AccessoryCreateForm({
         {error ? <p className="text-destructive text-sm">{error}</p> : null}
 
         <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6">
-          <div className="rounded-lg border p-4">
+          <div className="shadow-border rounded-lg p-4">
             <h2 className="text-muted-foreground mb-3 text-sm font-semibold">
               Basics
             </h2>
@@ -339,7 +339,7 @@ export default function AccessoryCreateForm({
             </div>
           </div>
 
-          <div className="rounded-lg border p-4">
+          <div className="shadow-border rounded-lg p-4">
             <h2 className="text-muted-foreground mb-3 text-sm font-semibold">
               Procurement & Specs
             </h2>

@@ -69,7 +69,7 @@ export default function LicenceCategoriesCreateForm({
       <form onSubmit={onSubmit} className="flex flex-col gap-4 sm:gap-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <h1 className="text-xl font-semibold sm:text-2xl md:text-3xl">
+            <h1 className="text-title">
               {mode === "edit"
                 ? "Edit Licence Category"
                 : "Create Licence Category"}
@@ -94,7 +94,7 @@ export default function LicenceCategoriesCreateForm({
 
         {error ? <p className="text-destructive text-sm">{error}</p> : null}
 
-        <section className="border-border space-y-2 rounded-lg border p-4">
+        <section className="bg-card shadow-raised space-y-2 rounded-xl p-4">
           <Label htmlFor="licencecategorytypename">
             Category Name <span className="text-destructive">*</span>
           </Label>

@@ -6,6 +6,142 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.20.13] - 2026-12-09
+
+### Added
+
+- `bun run lint:design` checks the source for patterns the design language
+  rules out (palette colours, bold weights, large radii and shadows, hover
+  and press transforms, ring-based focus). It runs in CI with the lint job.
+
+### Changed
+
+- Chart tooltips, the search suggestions list and the install prompt use
+  the popover surface and shadow, and the asset form buttons no longer cast
+  a heavy shadow.
+- `docs/DESIGN.md` describes the finished state: tokens, primitives and
+  the design guard.
+
+### Removed
+
+- The old success, warning and info colour tokens and the old small-shadow
+  token, which nothing uses any more.
+
+## [0.20.12] - 2026-12-09
+
+### Changed
+
+- The current page in the sidebar and the mobile menu is marked with a thin
+  blue bar and announced to screen readers as the current page.
+- Sidebar links are a fixed 32px tall.
+
+### Fixed
+
+- Every custom button and link in the app shell, ticket cards, calendar,
+  settings and forms shows the keyboard focus outline, including the skip
+  link and the logo links.
+- Icon-only buttons (edit, delete, more actions, pagination, remove role and
+  others, 41 in all) have accessible names for screen readers.
+- The global search field no longer shows a field ring inside the search
+  dialog, and it keeps a visible keyboard focus outline.
+
+## [0.20.11] - 2026-12-09
+
+### Changed
+
+- Charts in reports, the dashboard and the TCO page use the app's chart
+  colours (blue, green, amber, purple, teal, then red and gray). They switch
+  to brighter variants in dark mode, and their grid lines and axis labels
+  follow the theme.
+- Map markers are neutral dark pins without a glow, and the popups and
+  legend follow the theme.
+- The password strength meter, ticket board columns, health-score bars,
+  notification count and primary-photo marker use the app's status colours.
+- Icons that carry a status use the status colours. Status counts in audits
+  and duplicate confidence levels show a dot, figures and changed values in
+  reports and the audit log are neutral, and error text uses the error
+  colour.
+- Approve buttons use the standard primary button instead of green and blue
+  fills.
+
+### Removed
+
+- An unused health-label colour helper.
+
+## [0.20.10] - 2026-12-09
+
+### Changed
+
+- Sections on detail pages and in create and edit forms are white cards with
+  12px corners and a soft ring, like the rest of the app's cards, instead of
+  outlined boxes on the page background.
+- Boxes inside cards (list rows, table wrappers, setting panels, key and code
+  fields) draw their edge as a hairline ring instead of a border, and
+  clickable ones highlight on hover instead of lifting with a shadow.
+
+## [0.20.9] - 2026-12-09
+
+### Changed
+
+- Page titles look the same on every page: 24px semibold with tight letter
+  spacing. Form pages no longer grow their titles to 30px on wide screens,
+  and the sign-in, registration, setup and password screens use the same
+  title size.
+- Report, compliance, dashboard and TCO figures use one stat style with
+  aligned digits; coloured figures in the warranty and depreciation reports
+  are neutral, with the meaning carried by their labels.
+- The admin audit log, workflows, tickets, GDPR, compliance and team pages
+  and the user tickets page no longer add their own padding on top of the
+  app's page padding, so they line up with the other pages.
+
+## [0.20.8] - 2026-12-09
+
+### Changed
+
+- Deleting categories, models, components, departments, organizations,
+  custom fields, label templates, audit campaigns and attachments, removing
+  the storage configuration, completing an audit campaign, returning a
+  component and discarding unsaved edits ask in the app's confirmation
+  dialog instead of the browser's pop-up. The dialog names the action, starts
+  with focus on Cancel and works the same in every browser and theme.
+
+## [0.20.7] - 2026-12-09
+
+### Changed
+
+- Notices and errors use one alert style: a neutral surface with the status
+  colour as a thin left edge and on the icon. This covers form errors on sign
+  in, registration, setup, password and MFA screens, the billing trial notice,
+  storage status and connection test results, camera-access errors in the
+  scanners, the GDPR warning, help tips, the storage hint on attachments and
+  the demo notice on sign in.
+- The demo and offline banners and the suspended-organization page use
+  neutral surfaces instead of coloured fills.
+- Health labels, Freshdesk ticket states and API method labels show as
+  neutral pills with a status dot.
+
+### Fixed
+
+- Form errors are announced by screen readers (`role="alert"`).
+- Taken asset tags and serial numbers mark the field with `aria-invalid`.
+- Warning, info, success and error alerts show their coloured edge; it was
+  hidden behind the default edge since 0.20.3.
+
+## [0.20.6] - 2026-12-09
+
+### Changed
+
+- Statuses, priorities, audit actions, ticket and procurement states, stock
+  levels and search result types show as neutral pills with a small coloured
+  dot instead of coloured fills, in light and dark mode alike. About 200
+  per-page colour definitions are replaced by seven shared dot styles.
+- The booking calendar legend uses dots, and rejected bookings are struck
+  through in muted text.
+- Approve, reject and cancel buttons on asset reservations are neutral icon
+  buttons.
+- Changed values in the history timeline show the old value struck through
+  in muted text and the new value in full contrast, without red and green.
+
 ## [0.20.5] - 2026-12-08
 
 ### Changed

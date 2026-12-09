@@ -7,6 +7,8 @@ import { toast } from "sonner";
 import { FileDropZone } from "@/components/FileDropZone";
 import AssetPhotoGallery from "@/components/AssetPhotoGallery";
 import Link from "next/link";
+import { Alert } from "@/components/ui/alert";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 type EntityType = "accessory" | "consumable" | "component";
 
@@ -35,6 +37,8 @@ export default function EntityAttachments({
   readOnly = false,
 }: EntityAttachmentsProps) {
   const [attachments, setAttachments] = useState<Attachment[]>([]);
+
+  const confirmAction = useConfirm();
   const [uploading, setUploading] = useState(false);
   const [storageNotConfigured, setStorageNotConfigured] = useState(false);
 
@@ -105,7 +109,14 @@ export default function EntityAttachments({
   );
 
   const handleDelete = async (id: string, name: string) => {
-    if (!confirm(`Delete "${name}"?`)) return;
+    if (
+      !(await confirmAction({
+        title: `Delete "${name}"?`,
+        description: "This cannot be undone.",
+        confirmLabel: "Delete",
+      }))
+    )
+      return;
     try {
       const res = await fetch(
         `/api/attachments/${id}?entityType=${entityType}`,
@@ -134,7 +145,7 @@ export default function EntityAttachments({
   };
 
   return (
-    <section className="border-border rounded-lg border p-4">
+    <section className="bg-card shadow-raised rounded-xl p-4">
       <div className="mb-3 flex items-center justify-between">
         <h2 className="text-muted-foreground text-sm font-semibold">
           Photos {attachments.length > 0 && `(${attachments.length})`}
@@ -145,13 +156,13 @@ export default function EntityAttachments({
       </div>
 
       {storageNotConfigured ? (
-        <div className="flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm dark:border-amber-800 dark:bg-amber-950/30">
-          <HardDrive className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+        <Alert variant="warning">
+          <HardDrive />
           <div>
-            <p className="font-medium text-amber-800 dark:text-amber-200">
+            <p className="text-foreground font-medium">
               Storage not configured
             </p>
-            <p className="text-amber-700 dark:text-amber-300">
+            <p className="text-muted-foreground">
               Configure an object storage bucket in{" "}
               <Link href="/admin/settings?tab=storage" className="underline">
                 Admin → Settings → Storage
@@ -159,7 +170,7 @@ export default function EntityAttachments({
               to enable image uploads.
             </p>
           </div>
-        </div>
+        </Alert>
       ) : (
         !readOnly && (
           <FileDropZone
@@ -196,10 +207,11 @@ export default function EntityAttachments({
                       {att.originalName}
                     </span>
                     {att.isPrimary && (
-                      <Star className="h-3 w-3 shrink-0 fill-yellow-500 text-yellow-500" />
+                      <Star className="fill-signal-amber text-signal-amber h-3 w-3 shrink-0" />
                     )}
                   </div>
                   <Button
+                    aria-label="Delete"
                     size="icon"
                     variant="ghost"
                     className="text-destructive h-6 w-6"

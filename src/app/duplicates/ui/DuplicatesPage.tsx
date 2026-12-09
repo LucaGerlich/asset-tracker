@@ -28,9 +28,9 @@ const REASON_LABELS: Record<string, string> = {
 };
 
 const CONFIDENCE_COLORS: Record<string, string> = {
-  high: "bg-red-100 text-red-800",
-  medium: "bg-yellow-100 text-yellow-800",
-  low: "bg-blue-100 text-blue-800",
+  high: "bg-secondary text-secondary-foreground dot-red",
+  medium: "bg-secondary text-secondary-foreground dot-amber",
+  low: "bg-secondary text-secondary-foreground dot-blue",
 };
 
 const CONFIDENCE_DESCRIPTIONS: Record<string, string> = {
@@ -88,7 +88,7 @@ export default function DuplicatesPage() {
     <div className="space-y-6">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-semibold">Duplicate Detection</h1>
+        <h1 className="text-title">Duplicate Detection</h1>
         <p className="text-muted-foreground mt-1 text-sm">
           Potential duplicate assets identified by serial number similarity,
           name similarity, and matching model + location combinations.
@@ -100,25 +100,31 @@ export default function DuplicatesPage() {
         <Card>
           <CardContent className="pt-4">
             <p className="text-muted-foreground text-xs">Total Groups</p>
-            <p className="text-2xl font-semibold">{totalGroups}</p>
+            <p className="text-stat tabular-nums">{totalGroups}</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="pt-4">
-            <p className="text-xs text-red-600">High Confidence</p>
-            <p className="text-2xl font-semibold">{counts.high}</p>
+            <p className="text-muted-foreground dot-red text-xs">
+              High Confidence
+            </p>
+            <p className="text-stat tabular-nums">{counts.high}</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="pt-4">
-            <p className="text-xs text-yellow-600">Medium Confidence</p>
-            <p className="text-2xl font-semibold">{counts.medium}</p>
+            <p className="text-muted-foreground dot-amber text-xs">
+              Medium Confidence
+            </p>
+            <p className="text-stat tabular-nums">{counts.medium}</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="pt-4">
-            <p className="text-xs text-blue-600">Low Confidence</p>
-            <p className="text-2xl font-semibold">{counts.low}</p>
+            <p className="text-muted-foreground dot-blue text-xs">
+              Low Confidence
+            </p>
+            <p className="text-stat tabular-nums">{counts.low}</p>
           </CardContent>
         </Card>
       </div>
@@ -163,10 +169,10 @@ export default function DuplicatesPage() {
                   <AlertTriangle
                     className={`h-4 w-4 shrink-0 ${
                       group.confidence === "high"
-                        ? "text-red-500"
+                        ? "text-signal-red"
                         : group.confidence === "medium"
-                          ? "text-yellow-500"
-                          : "text-blue-500"
+                          ? "text-signal-amber"
+                          : "text-signal-blue"
                     }`}
                   />
                   <CardTitle className="text-sm">

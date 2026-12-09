@@ -23,6 +23,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 
 const ISSUER = "AssetTracker";
 
@@ -191,13 +192,13 @@ export default function MfaSettings({
       ? PASSWORD_PROMPTS[step]
       : null;
   const errorBox = error ? (
-    <div className="bg-destructive/10 text-destructive rounded-md p-3 text-sm">
-      {error}
-    </div>
+    <Alert variant="destructive">
+      <AlertDescription className="text-foreground">{error}</AlertDescription>
+    </Alert>
   ) : null;
 
   return (
-    <section className="border-border rounded-lg border p-4">
+    <section className="bg-card shadow-raised rounded-xl p-4">
       <h2 className="text-muted-foreground mb-3 flex items-center gap-2 text-sm font-semibold">
         <Shield className="h-4 w-4" />
         Two-Factor Authentication
@@ -207,7 +208,7 @@ export default function MfaSettings({
         <div>
           <p className="text-sm">
             {enabled ? (
-              <span className="flex items-center gap-1.5 font-medium text-green-600 dark:text-green-400">
+              <span className="text-foreground flex items-center gap-1.5 font-medium">
                 <ShieldCheck className="h-4 w-4" />
                 MFA is enabled
               </span>
@@ -323,7 +324,7 @@ export default function MfaSettings({
                 </DialogDescription>
               </DialogHeader>
               <div className="flex flex-col items-center gap-4 py-4">
-                <div className="rounded-lg border bg-white p-2">
+                <div className="shadow-border rounded-lg bg-white p-2">
                   <QRCodeCanvas value={totpUri} size={176} />
                 </div>
                 <div className="w-full">
@@ -435,7 +436,7 @@ export default function MfaSettings({
                         onClick={() => copyBackupCode(value, i)}
                       >
                         {copiedIndex === i ? (
-                          <Check className="h-3 w-3 text-green-500" />
+                          <Check className="text-signal-green h-3 w-3" />
                         ) : (
                           <Copy className="h-3 w-3" />
                         )}

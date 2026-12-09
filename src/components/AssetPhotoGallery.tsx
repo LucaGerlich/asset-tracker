@@ -83,8 +83,8 @@ export default function AssetPhotoGallery({
               sizes="(min-width: 1024px) 200px, 50vw"
             />
             {img.isPrimary && (
-              <div className="absolute top-1 left-1 rounded-full bg-yellow-500 p-0.5 text-white">
-                <Star className="h-3 w-3 fill-white" />
+              <div className="bg-primary text-primary-foreground absolute top-1 left-1 rounded-full p-0.5">
+                <Star className="size-3 fill-current" />
               </div>
             )}
             {!readOnly && onSetPrimary && !img.isPrimary && (
@@ -170,7 +170,7 @@ export default function AssetPhotoGallery({
           {currentImage && (
             <div className="absolute right-0 bottom-0 left-0 flex items-center gap-2 bg-black/70 px-4 py-2 text-sm text-white">
               {currentImage.isPrimary && (
-                <Star className="h-3.5 w-3.5 flex-shrink-0 fill-yellow-500 text-yellow-500" />
+                <Star className="fill-signal-amber text-signal-amber h-3.5 w-3.5 flex-shrink-0" />
               )}
               <span className="truncate">{currentImage.originalName}</span>
               <span className="ml-auto flex-shrink-0 text-white/60">

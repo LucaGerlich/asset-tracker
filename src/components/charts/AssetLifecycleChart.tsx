@@ -35,16 +35,16 @@ export default function AssetLifecycleChart({
             <Area
               type="monotone"
               dataKey="acquisitions"
-              stroke="#3b82f6"
-              fill="#3b82f6"
+              stroke="var(--chart-1)"
+              fill="var(--chart-1)"
               fillOpacity={0.3}
               name="Acquisitions"
             />
             <Area
               type="monotone"
               dataKey="disposals"
-              stroke="#f97316"
-              fill="#f97316"
+              stroke="var(--chart-3)"
+              fill="var(--chart-3)"
               fillOpacity={0.3}
               name="Disposals"
             />

@@ -26,10 +26,8 @@ export default async function InvitePage({ params }: InvitePageProps) {
   if (!invitation) {
     return (
       <div className="bg-background flex min-h-screen items-center justify-center">
-        <div className="bg-card w-full max-w-md rounded-lg border p-8 text-center shadow-sm">
-          <h1 className="text-destructive text-2xl font-semibold">
-            Invitation Not Found
-          </h1>
+        <div className="bg-card shadow-border w-full max-w-md rounded-lg p-8 text-center">
+          <h1 className="text-destructive text-title">Invitation Not Found</h1>
           <p className="text-muted-foreground mt-4">
             This invitation link is invalid or does not exist.
           </p>
@@ -61,8 +59,8 @@ export default async function InvitePage({ params }: InvitePageProps) {
 
     return (
       <div className="bg-background flex min-h-screen items-center justify-center">
-        <div className="bg-card w-full max-w-md rounded-lg border p-8 text-center shadow-sm">
-          <h1 className="text-destructive text-2xl font-semibold">
+        <div className="bg-card shadow-border w-full max-w-md rounded-lg p-8 text-center">
+          <h1 className="text-destructive text-title">
             Invitation Unavailable
           </h1>
           <p className="text-muted-foreground mt-4">{message}</p>
@@ -82,8 +80,8 @@ export default async function InvitePage({ params }: InvitePageProps) {
 
   return (
     <div className="bg-background flex min-h-screen items-center justify-center">
-      <div className="bg-card w-full max-w-md rounded-lg border p-8 shadow-sm">
-        <h1 className="text-2xl font-semibold">Team Invitation</h1>
+      <div className="bg-card shadow-border w-full max-w-md rounded-lg p-8">
+        <h1 className="text-title">Team Invitation</h1>
         <p className="text-muted-foreground mt-2">
           <strong>{inviterName}</strong> has invited you to join{" "}
           <strong>{invitation.organization.name}</strong> on Asset Tracker.

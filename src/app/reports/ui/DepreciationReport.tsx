@@ -65,20 +65,20 @@ function getStatusBadge(asset: DepreciationAsset) {
   }
   if (asset.percentDepreciated > 75) {
     return (
-      <Badge className="border-orange-300 bg-orange-100 text-orange-800 hover:bg-orange-100">
+      <Badge className="bg-secondary text-secondary-foreground dot-amber">
         {asset.percentDepreciated.toFixed(0)}% Depreciated
       </Badge>
     );
   }
   if (asset.percentDepreciated > 50) {
     return (
-      <Badge className="border-yellow-300 bg-yellow-100 text-yellow-800 hover:bg-yellow-100">
+      <Badge className="bg-secondary text-secondary-foreground dot-amber">
         {asset.percentDepreciated.toFixed(0)}% Depreciated
       </Badge>
     );
   }
   return (
-    <Badge className="border-green-300 bg-green-100 text-green-800 hover:bg-green-100">
+    <Badge className="bg-secondary text-secondary-foreground dot-green">
       {asset.percentDepreciated.toFixed(0)}% Depreciated
     </Badge>
   );
@@ -155,7 +155,7 @@ export default function DepreciationReport({
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-semibold">
+            <div className="text-stat tabular-nums">
               {depreciationAssets.length}
             </div>
           </CardContent>
@@ -169,7 +169,7 @@ export default function DepreciationReport({
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-semibold">
+            <div className="text-stat tabular-nums">
               {formatCurrency(totalOriginalValue)}
             </div>
           </CardContent>
@@ -178,12 +178,12 @@ export default function DepreciationReport({
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-muted-foreground flex items-center gap-2 text-sm font-medium">
-              <BarChart3 className="h-4 w-4 text-blue-500" />
+              <BarChart3 className="text-signal-blue h-4 w-4" />
               Total Current Value
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-semibold text-blue-600">
+            <div className="text-stat tabular-nums">
               {formatCurrency(totalCurrentValue)}
             </div>
           </CardContent>
@@ -192,12 +192,12 @@ export default function DepreciationReport({
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-muted-foreground flex items-center gap-2 text-sm font-medium">
-              <TrendingDown className="h-4 w-4 text-orange-500" />
+              <TrendingDown className="text-signal-amber h-4 w-4" />
               Total Depreciation
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-semibold text-orange-600">
+            <div className="text-stat tabular-nums">
               {formatCurrency(totalDepreciation)}
             </div>
           </CardContent>
@@ -206,12 +206,12 @@ export default function DepreciationReport({
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-muted-foreground flex items-center gap-2 text-sm font-medium">
-              <CheckCircle className="h-4 w-4 text-red-500" />
+              <CheckCircle className="text-signal-red h-4 w-4" />
               Fully Depreciated
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-semibold text-red-600">
+            <div className="text-stat tabular-nums">
               {fullyDepreciatedCount}
             </div>
           </CardContent>
@@ -238,17 +238,17 @@ export default function DepreciationReport({
                 <Bar
                   dataKey="originalValue"
                   name="Original Value"
-                  fill="#8884d8"
+                  fill="var(--chart-1)"
                 />
                 <Bar
                   dataKey="currentValue"
                   name="Current Value"
-                  fill="#82ca9d"
+                  fill="var(--chart-2)"
                 />
                 <Bar
                   dataKey="depreciation"
                   name="Depreciation"
-                  fill="#ff8042"
+                  fill="var(--chart-3)"
                 />
               </BarChart>
             </ResponsiveContainer>

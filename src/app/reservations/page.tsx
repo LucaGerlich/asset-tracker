@@ -38,7 +38,7 @@ export default async function ReservationsPage() {
           { label: "Reservations", href: "/reservations" },
         ]}
       />
-      <h1 className="text-2xl font-semibold">Reservations</h1>
+      <h1 className="text-title">Reservations</h1>
       <ReservationsCalendarClient reservations={serialized} />
       {!isAdmin && <MyItemRequestsClient />}
     </div>
