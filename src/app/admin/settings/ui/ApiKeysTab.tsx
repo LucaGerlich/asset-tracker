@@ -681,7 +681,7 @@ export default function ApiKeysTab({ canCreate }: ApiKeysTabProps) {
         <DialogContent>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <AlertTriangle className="h-5 w-5 text-amber-500" />
+              <AlertTriangle className="text-signal-amber h-5 w-5" />
               API Key Created
             </DialogTitle>
             <DialogDescription>

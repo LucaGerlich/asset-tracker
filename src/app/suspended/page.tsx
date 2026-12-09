@@ -82,7 +82,7 @@ export default async function SuspendedPage() {
             <SignOutButton />
           </div>
 
-          <p className="mt-6 text-xs text-gray-500 dark:text-gray-500">
+          <p className="text-muted-foreground mt-6 text-xs">
             If you believe this is an error, please contact support.
           </p>
         </div>

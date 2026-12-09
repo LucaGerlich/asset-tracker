@@ -421,7 +421,7 @@ function FleetValueWidget() {
       </div>
       <div className="flex items-center justify-between text-sm">
         <span className="text-muted-foreground">Current Value</span>
-        <span className="font-medium text-green-600">
+        <span className="font-medium">
           $
           {data.totalCurrentValue.toLocaleString(undefined, {
             minimumFractionDigits: 2,
@@ -785,11 +785,11 @@ function HealthScoreWidget() {
   }
 
   const labelColors: Record<string, string> = {
-    excellent: "bg-green-500",
-    good: "bg-blue-500",
-    fair: "bg-yellow-500",
-    poor: "bg-orange-500",
-    critical: "bg-red-500",
+    excellent: "bg-signal-green",
+    good: "bg-signal-blue",
+    fair: "bg-signal-amber",
+    poor: "bg-signal-red/60",
+    critical: "bg-signal-red",
   };
 
   const labelBadgeColors: Record<string, string> = {
@@ -812,7 +812,7 @@ function HealthScoreWidget() {
           d.count > 0 ? (
             <div
               key={d.label}
-              className={`${labelColors[d.label] ?? "bg-gray-300"}`}
+              className={`${labelColors[d.label] ?? "bg-signal-gray"}`}
               style={{
                 width: `${(d.count / data.totalAssets) * 100}%`,
               }}

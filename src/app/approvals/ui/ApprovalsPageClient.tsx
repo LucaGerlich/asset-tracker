@@ -603,7 +603,6 @@ export default function ApprovalsPageClient({
                               <Button
                                 size="sm"
                                 variant="default"
-                                className="bg-green-600 hover:bg-green-700"
                                 onClick={() =>
                                   openConfirmDialog(approval, "approve")
                                 }
@@ -741,7 +740,6 @@ export default function ApprovalsPageClient({
                             <Button
                               size="sm"
                               variant="default"
-                              className="bg-green-600 hover:bg-green-700"
                               onClick={() =>
                                 openReservationConfirmDialog(
                                   reservation,
@@ -889,7 +887,6 @@ export default function ApprovalsPageClient({
                             <Button
                               size="sm"
                               variant="default"
-                              className="bg-green-600 hover:bg-green-700"
                               onClick={() =>
                                 openItemRequestConfirmDialog(ir, "approve")
                               }
@@ -913,7 +910,6 @@ export default function ApprovalsPageClient({
                           <Button
                             size="sm"
                             variant="default"
-                            className="bg-blue-600 hover:bg-blue-700"
                             onClick={() =>
                               openItemRequestConfirmDialog(ir, "returned")
                             }
@@ -1028,13 +1024,6 @@ export default function ApprovalsPageClient({
               variant={
                 itemRequestDialogAction === "reject" ? "destructive" : "default"
               }
-              className={
-                itemRequestDialogAction === "approve"
-                  ? "bg-green-600 hover:bg-green-700"
-                  : itemRequestDialogAction === "returned"
-                    ? "bg-blue-600 hover:bg-blue-700"
-                    : ""
-              }
               onClick={handleConfirmItemRequestAction}
               disabled={isSubmittingItemRequest}
             >
@@ -1097,11 +1086,6 @@ export default function ApprovalsPageClient({
             </Button>
             <Button
               variant={dialogAction === "approve" ? "default" : "destructive"}
-              className={
-                dialogAction === "approve"
-                  ? "bg-green-600 hover:bg-green-700"
-                  : ""
-              }
               onClick={handleConfirmAction}
               disabled={isSubmitting}
             >
@@ -1172,11 +1156,6 @@ export default function ApprovalsPageClient({
                 reservationDialogAction === "approve"
                   ? "default"
                   : "destructive"
-              }
-              className={
-                reservationDialogAction === "approve"
-                  ? "bg-green-600 hover:bg-green-700"
-                  : ""
               }
               onClick={handleConfirmReservationAction}
               disabled={isSubmittingReservation}

@@ -399,11 +399,7 @@ export default function ProcurementDetail() {
                 <XCircle className="mr-2 h-4 w-4" />
                 Reject
               </Button>
-              <Button
-                className="bg-green-600 hover:bg-green-700"
-                onClick={handleApprove}
-                disabled={isActioning}
-              >
+              <Button onClick={handleApprove} disabled={isActioning}>
                 {isActioning ? (
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                 ) : (

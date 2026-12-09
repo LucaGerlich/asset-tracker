@@ -44,15 +44,15 @@ export default function DepreciationForecastChart({
             <Area
               type="monotone"
               dataKey="value"
-              fill="#93c5fd"
-              stroke="#3b82f6"
+              fill="var(--chart-1)"
+              stroke="var(--chart-1)"
               fillOpacity={0.4}
               name="Projected Value"
             />
             <Line
               type="monotone"
               dataKey="currentReference"
-              stroke="#ef4444"
+              stroke="var(--signal-red)"
               strokeWidth={2}
               strokeDasharray="5 5"
               dot={false}

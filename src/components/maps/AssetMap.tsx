@@ -76,35 +76,29 @@ export default function AssetMap({
       el.style.width = `${size}px`;
       el.style.height = `${size}px`;
       el.style.borderRadius = "50%";
-      el.style.background = "#10b981";
-      el.style.border = isDark
-        ? "2px solid rgba(0,0,0,0.4)"
-        : "2px solid rgba(255,255,255,0.8)";
-      el.style.boxShadow = isDark
-        ? "0 0 12px rgba(16,185,129,0.6)"
-        : "0 0 12px rgba(16,185,129,0.4)";
+      el.style.background = "var(--primary)";
+      el.style.border = "2px solid var(--background)";
+      el.style.boxShadow = "0 0 0 1px var(--border)";
       el.style.display = "flex";
       el.style.alignItems = "center";
       el.style.justifyContent = "center";
-      el.style.color = "white";
-      el.style.fontWeight = "bold";
+      el.style.color = "var(--primary-foreground)";
+      el.style.fontWeight = "600";
       el.style.fontSize = size >= 40 ? "13px" : size >= 32 ? "11px" : "9px";
       el.style.cursor = "pointer";
       el.textContent = String(loc.assetCount);
 
-      const popupBg = isDark ? "#1c1c1c" : "#fff";
-      const popupText = isDark ? "#e5e5e5" : "#111";
-      const popupSub = isDark ? "#a3a3a3" : "#666";
-
       // Built from DOM nodes: the location name is user input and must never
       // be parsed as HTML (maplibre's setHTML sanitizer has known bypasses).
       const content = document.createElement("div");
-      content.style.cssText = `font-family:system-ui,sans-serif;padding:4px 2px;background:${popupBg};color:${popupText};border-radius:6px;`;
+      content.style.cssText =
+        "padding:4px 2px;background:var(--popover);color:var(--popover-foreground);border-radius:6px;";
       const title = document.createElement("strong");
       title.style.fontSize = "14px";
       title.textContent = loc.name ?? "Unknown";
       const count = document.createElement("span");
-      count.style.cssText = `display:block;color:${popupSub};font-size:12px;`;
+      count.style.cssText =
+        "display:block;color:var(--muted-foreground);font-size:12px;";
       count.textContent = `${loc.assetCount} asset${loc.assetCount !== 1 ? "s" : ""} at this location`;
       content.append(title, count);
 
@@ -151,7 +145,7 @@ export default function AssetMap({
               Total Assets
             </p>
             <p className="text-stat tabular-nums">{totalAssets}</p>
-            <p className="mt-0.5 text-[11px] font-medium text-emerald-600">
+            <p className="text-muted-foreground mt-0.5 text-xs">
               {totalLocations ?? locations.length} location
               {(totalLocations ?? locations.length) !== 1 ? "s" : ""}
             </p>
@@ -163,15 +157,15 @@ export default function AssetMap({
       <div className="pointer-events-none absolute bottom-3 left-3 z-10">
         <div className="bg-background/90 shadow-border pointer-events-auto flex items-center gap-3 rounded-md px-3 py-1.5 text-[11px] backdrop-blur-sm">
           <span className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
+            <span className="bg-primary size-2.5 rounded-full" />
             High
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-emerald-500" />
+            <span className="bg-primary size-2 rounded-full" />
             Medium
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+            <span className="bg-primary size-1.5 rounded-full" />
             Low
           </span>
         </div>

@@ -223,7 +223,7 @@ function LastEditedSummary({ entries }: { entries: HistoryEntry[] }) {
     <div className="mb-4 flex flex-wrap gap-4 text-sm">
       {createEntry?.user && (
         <div className="bg-muted/50 shadow-border flex items-center gap-2 rounded-md px-3 py-1.5">
-          <User className="h-3.5 w-3.5 text-green-600" />
+          <User className="text-signal-green h-3.5 w-3.5" />
           <span className="text-muted-foreground">Created by</span>
           <Link
             href={`/user/${createEntry.user.userid}`}
@@ -239,7 +239,7 @@ function LastEditedSummary({ entries }: { entries: HistoryEntry[] }) {
       )}
       {lastEdit?.user && (
         <div className="bg-muted/50 shadow-border flex items-center gap-2 rounded-md px-3 py-1.5">
-          <Clock className="h-3.5 w-3.5 text-blue-600" />
+          <Clock className="text-signal-blue h-3.5 w-3.5" />
           <span className="text-muted-foreground">Last edited by</span>
           <Link
             href={`/user/${lastEdit.user.userid}`}

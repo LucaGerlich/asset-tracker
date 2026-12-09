@@ -134,9 +134,9 @@ export default function WarrantyReport({
     entry: { month: string; count: number },
     index: number,
   ) => {
-    if (index < 1) return "#ef4444";
-    if (index < 3) return "#f59e0b";
-    return "#22c55e";
+    if (index < 1) return "var(--signal-red)";
+    if (index < 3) return "var(--chart-3)";
+    return "var(--chart-2)";
   };
 
   return (
@@ -160,7 +160,7 @@ export default function WarrantyReport({
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-muted-foreground flex items-center gap-2 text-sm font-medium">
-              <ShieldX className="h-4 w-4 text-red-500" />
+              <ShieldX className="text-signal-red h-4 w-4" />
               Expired
             </CardTitle>
           </CardHeader>
@@ -172,7 +172,7 @@ export default function WarrantyReport({
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-muted-foreground flex items-center gap-2 text-sm font-medium">
-              <Clock className="h-4 w-4 text-yellow-500" />
+              <Clock className="text-signal-amber h-4 w-4" />
               Expiring &lt; 30d
             </CardTitle>
           </CardHeader>
@@ -184,7 +184,7 @@ export default function WarrantyReport({
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-muted-foreground flex items-center gap-2 text-sm font-medium">
-              <ShieldAlert className="h-4 w-4 text-orange-500" />
+              <ShieldAlert className="text-signal-amber h-4 w-4" />
               Expiring &lt; 90d
             </CardTitle>
           </CardHeader>
@@ -196,7 +196,7 @@ export default function WarrantyReport({
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-muted-foreground flex items-center gap-2 text-sm font-medium">
-              <ShieldCheck className="h-4 w-4 text-green-500" />
+              <ShieldCheck className="text-signal-green h-4 w-4" />
               Active
             </CardTitle>
           </CardHeader>

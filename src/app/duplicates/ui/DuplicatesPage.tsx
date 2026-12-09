@@ -105,19 +105,25 @@ export default function DuplicatesPage() {
         </Card>
         <Card>
           <CardContent className="pt-4">
-            <p className="text-xs text-red-600">High Confidence</p>
+            <p className="text-muted-foreground dot-red text-xs">
+              High Confidence
+            </p>
             <p className="text-stat tabular-nums">{counts.high}</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="pt-4">
-            <p className="text-xs text-yellow-600">Medium Confidence</p>
+            <p className="text-muted-foreground dot-amber text-xs">
+              Medium Confidence
+            </p>
             <p className="text-stat tabular-nums">{counts.medium}</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="pt-4">
-            <p className="text-xs text-blue-600">Low Confidence</p>
+            <p className="text-muted-foreground dot-blue text-xs">
+              Low Confidence
+            </p>
             <p className="text-stat tabular-nums">{counts.low}</p>
           </CardContent>
         </Card>
@@ -163,10 +169,10 @@ export default function DuplicatesPage() {
                   <AlertTriangle
                     className={`h-4 w-4 shrink-0 ${
                       group.confidence === "high"
-                        ? "text-red-500"
+                        ? "text-signal-red"
                         : group.confidence === "medium"
-                          ? "text-yellow-500"
-                          : "text-blue-500"
+                          ? "text-signal-amber"
+                          : "text-signal-blue"
                     }`}
                   />
                   <CardTitle className="text-sm">

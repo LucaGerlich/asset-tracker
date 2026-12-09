@@ -422,14 +422,12 @@ export default function ImportPageClient() {
       case "totalRows":
         return item.totalRows;
       case "successCount":
-        return (
-          <span className="font-medium text-green-600">
-            {item.successCount}
-          </span>
-        );
+        return <span className="font-medium">{item.successCount}</span>;
       case "errorCount":
         return item.errorCount > 0 ? (
-          <span className="font-medium text-red-600">{item.errorCount}</span>
+          <span className="text-destructive font-medium">
+            {item.errorCount}
+          </span>
         ) : (
           <span className="text-muted-foreground">0</span>
         );
@@ -533,7 +531,7 @@ export default function ImportPageClient() {
                         <span className="text-sm font-medium">
                           {FIELD_LABELS[field] || field}
                           {isRequired && (
-                            <span className="ml-0.5 text-red-500">*</span>
+                            <span className="text-destructive ml-0.5">*</span>
                           )}
                         </span>
                         <Select
@@ -565,7 +563,7 @@ export default function ImportPageClient() {
                 </div>
 
                 {!allRequiredMapped && (
-                  <p className="text-sm text-amber-600">
+                  <p className="text-muted-foreground text-sm">
                     All required fields (*) must be mapped before importing.
                   </p>
                 )}

@@ -211,7 +211,7 @@ export default function AssetLifecycle({
             <React.Fragment key={stage.key}>
               {index > 0 && (
                 <ChevronRight
-                  className={`h-4 w-4 shrink-0 ${isPast ? "text-green-400" : "text-muted-foreground/30"}`}
+                  className={`h-4 w-4 shrink-0 ${isPast ? "text-signal-green" : "text-muted-foreground/30"}`}
                 />
               )}
               <div

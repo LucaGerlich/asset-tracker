@@ -133,9 +133,9 @@ function SortableHeader({
 }
 
 const CHART_COLORS = {
-  purchase: "#3b82f6", // blue-500
-  maintenance: "#f97316", // orange-500
-  depreciation: "#ef4444", // red-500
+  purchase: "var(--chart-1)",
+  maintenance: "var(--chart-3)",
+  depreciation: "var(--signal-red)",
 } as const;
 
 export default function TCODashboard() {

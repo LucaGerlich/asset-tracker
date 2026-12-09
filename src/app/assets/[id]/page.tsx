@@ -487,12 +487,10 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
                   {depreciationSettings.usefulLifeYears} years
                 </KV>
                 <KV label="Current Value">
-                  <span className="text-green-700">
-                    {formatCurrency(depreciationData.currentValue)}
-                  </span>
+                  <span>{formatCurrency(depreciationData.currentValue)}</span>
                 </KV>
                 <KV label="Depreciated">
-                  <span className="text-red-600">
+                  <span className="text-destructive">
                     {formatCurrency(depreciationData.accumulatedDepreciation)} (
                     {depreciationData.percentDepreciated.toFixed(1)}%)
                   </span>

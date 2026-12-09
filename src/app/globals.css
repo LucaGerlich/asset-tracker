@@ -350,6 +350,16 @@
   }
 }
 
+/* Recharts draws grid lines and axis text with fixed library colours;
+   point them at the tokens so charts follow the theme. */
+.recharts-cartesian-grid line {
+  stroke: var(--border);
+}
+.recharts-cartesian-axis-tick text,
+.recharts-legend-item-text {
+  fill: var(--muted-foreground);
+}
+
 /* MapLibre popups can't use Tailwind classes, so they read the tokens. */
 .dark .maplibregl-popup-content {
   background: var(--popover);

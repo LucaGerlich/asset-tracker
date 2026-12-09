@@ -508,7 +508,7 @@ export default function AssetEditForm({
                   required
                 />
                 {assettagTaken && (
-                  <p className="mt-1 text-sm text-red-500">
+                  <p className="text-destructive mt-1 text-sm">
                     Asset tag already exists
                   </p>
                 )}
@@ -540,7 +540,7 @@ export default function AssetEditForm({
                   required
                 />
                 {serialTaken && (
-                  <p className="mt-1 text-sm text-red-500">
+                  <p className="text-destructive mt-1 text-sm">
                     Serial number already exists
                   </p>
                 )}
@@ -558,7 +558,7 @@ export default function AssetEditForm({
         </div>
 
         {error && (
-          <p className="text-sm text-red-500" role="alert">
+          <p className="text-destructive text-sm" role="alert">
             {error}
           </p>
         )}

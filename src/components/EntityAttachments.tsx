@@ -207,7 +207,7 @@ export default function EntityAttachments({
                       {att.originalName}
                     </span>
                     {att.isPrimary && (
-                      <Star className="h-3 w-3 shrink-0 fill-yellow-500 text-yellow-500" />
+                      <Star className="fill-signal-amber text-signal-amber h-3 w-3 shrink-0" />
                     )}
                   </div>
                   <Button

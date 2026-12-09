@@ -295,12 +295,12 @@ export default function BillingTab() {
 
                   <ul className="space-y-1.5 text-sm">
                     <li className="flex items-center gap-1.5">
-                      <Check className="h-3.5 w-3.5 text-green-600" />
+                      <Check className="text-signal-green h-3.5 w-3.5" />
                       Asset Management
                     </li>
                     {Array.from(features).map((f) => (
                       <li key={f} className="flex items-center gap-1.5">
-                        <Check className="h-3.5 w-3.5 text-green-600" />
+                        <Check className="text-signal-green h-3.5 w-3.5" />
                         {FEATURE_LABELS[f]}
                       </li>
                     ))}

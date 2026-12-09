@@ -123,14 +123,13 @@ interface ReportsPageProps {
 }
 
 const COLORS = [
-  "#0088FE",
-  "#00C49F",
-  "#FFBB28",
-  "#FF8042",
-  "#8884d8",
-  "#82ca9d",
-  "#ffc658",
-  "#8dd1e1",
+  "var(--chart-1)",
+  "var(--chart-2)",
+  "var(--chart-3)",
+  "var(--chart-4)",
+  "var(--chart-5)",
+  "var(--signal-red)",
+  "var(--signal-gray)",
 ];
 
 function formatCurrency(value: number): string {
@@ -355,13 +354,13 @@ function TCOReport() {
                 <Bar
                   dataKey="purchase"
                   name="Purchase"
-                  fill="#0088FE"
+                  fill="var(--chart-1)"
                   stackId="a"
                 />
                 <Bar
                   dataKey="maintenance"
                   name="Maintenance"
-                  fill="#FF8042"
+                  fill="var(--chart-3)"
                   stackId="a"
                 />
               </BarChart>
@@ -407,10 +406,10 @@ function TCOReport() {
                       <td className="py-2 text-right">
                         {formatCurrency(cat.maintenanceCost)}
                       </td>
-                      <td className="py-2 text-right text-red-600">
+                      <td className="text-muted-foreground py-2 text-right">
                         {formatCurrency(cat.depreciationLoss)}
                       </td>
-                      <td className="py-2 text-right text-green-600">
+                      <td className="py-2 text-right">
                         {formatCurrency(cat.currentValue)}
                       </td>
                       <td className="py-2 text-right font-medium">
@@ -687,7 +686,7 @@ export default function ReportsPage({
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-muted-foreground flex items-center gap-2 text-sm font-medium">
-              <AlertTriangle className="h-4 w-4 text-yellow-500" />
+              <AlertTriangle className="text-signal-amber h-4 w-4" />
               Expiring Licenses
             </CardTitle>
           </CardHeader>
@@ -702,7 +701,7 @@ export default function ReportsPage({
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-muted-foreground flex items-center gap-2 text-sm font-medium">
-              <AlertTriangle className="h-4 w-4 text-red-500" />
+              <AlertTriangle className="text-signal-red h-4 w-4" />
               Low Stock
             </CardTitle>
           </CardHeader>
@@ -748,7 +747,7 @@ export default function ReportsPage({
                         `${name} (${(percent * 100).toFixed(0)}%)`
                       }
                       outerRadius={100}
-                      fill="#8884d8"
+                      fill="var(--chart-1)"
                       dataKey="value"
                     >
                       {data.charts.assetsByStatus.map((entry, index) => (
@@ -775,7 +774,7 @@ export default function ReportsPage({
                     <XAxis dataKey="name" />
                     <YAxis />
                     <Tooltip />
-                    <Bar dataKey="value" fill="#8884d8" />
+                    <Bar dataKey="value" fill="var(--chart-1)" />
                   </BarChart>
                 </ResponsiveContainer>
               </CardContent>
@@ -802,11 +801,11 @@ export default function ReportsPage({
                         `${name} (${(percent * 100).toFixed(0)}%)`
                       }
                       outerRadius={100}
-                      fill="#8884d8"
+                      fill="var(--chart-1)"
                       dataKey="value"
                     >
-                      <Cell fill="#00C49F" />
-                      <Cell fill="#FFBB28" />
+                      <Cell fill="var(--chart-2)" />
+                      <Cell fill="var(--chart-3)" />
                     </Pie>
                     <Tooltip />
                     <Legend />
@@ -829,7 +828,7 @@ export default function ReportsPage({
                     <XAxis type="number" />
                     <YAxis dataKey="name" type="category" width={100} />
                     <Tooltip />
-                    <Bar dataKey="value" fill="#82ca9d" />
+                    <Bar dataKey="value" fill="var(--chart-2)" />
                   </BarChart>
                 </ResponsiveContainer>
               </CardContent>
@@ -856,7 +855,7 @@ export default function ReportsPage({
                   <Line
                     type="monotone"
                     dataKey="count"
-                    stroke="#8884d8"
+                    stroke="var(--chart-1)"
                     strokeWidth={2}
                     name="Assets Acquired"
                   />
@@ -879,7 +878,7 @@ export default function ReportsPage({
                     <XAxis dataKey="name" />
                     <YAxis />
                     <Tooltip />
-                    <Bar dataKey="value" fill="#ffc658" />
+                    <Bar dataKey="value" fill="var(--chart-3)" />
                   </BarChart>
                 </ResponsiveContainer>
               </CardContent>
@@ -901,7 +900,11 @@ export default function ReportsPage({
                     <Tooltip
                       formatter={(value: number) => formatCurrency(value)}
                     />
-                    <Bar dataKey="total" fill="#8884d8" name="Total Value" />
+                    <Bar
+                      dataKey="total"
+                      fill="var(--chart-1)"
+                      name="Total Value"
+                    />
                   </BarChart>
                 </ResponsiveContainer>
               </CardContent>
@@ -921,7 +924,7 @@ export default function ReportsPage({
                     <XAxis dataKey="year" />
                     <YAxis allowDecimals={false} />
                     <Tooltip />
-                    <Bar dataKey="count" fill="#82ca9d" name="Assets" />
+                    <Bar dataKey="count" fill="var(--chart-2)" name="Assets" />
                   </BarChart>
                 </ResponsiveContainer>
               </CardContent>
