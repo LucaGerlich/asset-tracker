@@ -39,6 +39,7 @@ import {
   LABEL_PLACEHOLDERS,
   DEFAULT_LABEL_LAYOUT as DEFAULT_TEMPLATE_LAYOUT,
 } from "@/lib/label-renderer";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 interface LabelSettingsTabProps {
   templates: Array<{
@@ -79,6 +80,7 @@ const SAMPLE_DATA: Record<string, string> = {
 export default function LabelSettingsTab({
   templates: initialTemplates,
 }: LabelSettingsTabProps) {
+  const confirmAction = useConfirm();
   const [templates, setTemplates] = useState(initialTemplates);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingTemplate, setEditingTemplate] = useState<string | null>(null);
@@ -203,7 +205,14 @@ export default function LabelSettingsTab({
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Are you sure you want to delete this template?")) return;
+    if (
+      !(await confirmAction({
+        title: "Delete this template?",
+        description: "This cannot be undone.",
+        confirmLabel: "Delete",
+      }))
+    )
+      return;
 
     try {
       const response = await fetch(`/api/admin/labels/${id}`, {

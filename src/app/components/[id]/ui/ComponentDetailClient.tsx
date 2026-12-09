@@ -14,6 +14,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 interface Asset {
   assetid: string;
@@ -41,6 +42,7 @@ export default function ComponentDetailClient({
   assets: Asset[];
   checkouts: Checkout[];
 }) {
+  const confirmAction = useConfirm();
   const [showCheckout, setShowCheckout] = useState(false);
   const [checkoutAssetId, setCheckoutAssetId] = useState("");
   const [checkoutQty, setCheckoutQty] = useState("1");
@@ -81,7 +83,14 @@ export default function ComponentDetailClient({
   };
 
   const handleCheckin = async (checkoutId: string) => {
-    if (!confirm("Return this component?")) return;
+    if (
+      !(await confirmAction({
+        title: "Return this component?",
+        confirmLabel: "Return",
+        variant: "default",
+      }))
+    )
+      return;
     try {
       const res = await fetch(`/api/components/checkout/${checkoutId}`, {
         method: "PUT",

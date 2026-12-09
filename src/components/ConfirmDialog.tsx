@@ -1,6 +1,13 @@
 "use client";
 
-import { useRef } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   Dialog,
   DialogContent,
@@ -16,7 +23,7 @@ interface ConfirmDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
-  description: string;
+  description?: string;
   confirmLabel?: string;
   variant?: "default" | "destructive";
   onConfirm: () => void;
@@ -59,7 +66,7 @@ export function ConfirmDialog({
       >
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
+          {description && <DialogDescription>{description}</DialogDescription>}
         </DialogHeader>
         <DialogFooter>
           <Button
@@ -78,4 +85,65 @@ export function ConfirmDialog({
       </DialogContent>
     </Dialog>
   );
+}
+
+export interface ConfirmOptions {
+  title: string;
+  description?: string;
+  confirmLabel?: string;
+  variant?: "default" | "destructive";
+}
+
+type ConfirmFn = (options: ConfirmOptions) => Promise<boolean>;
+
+const ConfirmContext = createContext<ConfirmFn | null>(null);
+
+/** Hosts one ConfirmDialog for the app; useConfirm() opens it. */
+export function ConfirmProvider({ children }: { children: ReactNode }) {
+  const [options, setOptions] = useState<ConfirmOptions | null>(null);
+  const resolveRef = useRef<((confirmed: boolean) => void) | null>(null);
+
+  const settle = useCallback((confirmed: boolean) => {
+    resolveRef.current?.(confirmed);
+    resolveRef.current = null;
+    setOptions(null);
+  }, []);
+
+  const confirm = useCallback<ConfirmFn>((next) => {
+    // A second request while one is open cancels the first.
+    resolveRef.current?.(false);
+    return new Promise<boolean>((resolve) => {
+      resolveRef.current = resolve;
+      setOptions(next);
+    });
+  }, []);
+
+  return (
+    <ConfirmContext.Provider value={confirm}>
+      {children}
+      <ConfirmDialog
+        open={options !== null}
+        onOpenChange={(open) => {
+          if (!open) settle(false);
+        }}
+        title={options?.title ?? ""}
+        description={options?.description}
+        confirmLabel={options?.confirmLabel}
+        variant={options?.variant}
+        onConfirm={() => settle(true)}
+      />
+    </ConfirmContext.Provider>
+  );
+}
+
+/**
+ * Promise-based replacement for window.confirm():
+ * `if (!(await confirmAction({ title: "Delete item?" }))) return;`
+ */
+export function useConfirm(): ConfirmFn {
+  const confirm = useContext(ConfirmContext);
+  if (!confirm) {
+    throw new Error("useConfirm must be used inside <ConfirmProvider>");
+  }
+  return confirm;
 }

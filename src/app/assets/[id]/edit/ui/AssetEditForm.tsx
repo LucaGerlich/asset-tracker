@@ -12,6 +12,7 @@ import CustomFieldsSection from "@/components/CustomFieldsSection";
 import SelectWithQuickCreate, {
   type QuickCreateOption,
 } from "@/components/SelectWithQuickCreate";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 export default function AssetEditForm({
   initial,
@@ -61,6 +62,7 @@ export default function AssetEditForm({
       })),
   );
 
+  const confirmAction = useConfirm();
   const router = useRouter();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -229,8 +231,14 @@ export default function AssetEditForm({
             <Button
               type="button"
               variant="outline"
-              onClick={() => {
-                if (!isDirty || confirm("Discard unsaved changes?"))
+              onClick={async () => {
+                if (
+                  !isDirty ||
+                  (await confirmAction({
+                    title: "Discard unsaved changes?",
+                    confirmLabel: "Discard",
+                  }))
+                )
                   router.back();
               }}
             >
@@ -560,8 +568,14 @@ export default function AssetEditForm({
           <Button
             type="button"
             variant="outline"
-            onClick={() => {
-              if (!isDirty || confirm("Discard unsaved changes?"))
+            onClick={async () => {
+              if (
+                !isDirty ||
+                (await confirmAction({
+                  title: "Discard unsaved changes?",
+                  confirmLabel: "Discard",
+                }))
+              )
                 router.back();
             }}
           >

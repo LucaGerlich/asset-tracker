@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Camera } from "lucide-react";
 import { toast } from "sonner";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 export default function AuditCampaignActions({
   campaignId,
@@ -14,6 +15,7 @@ export default function AuditCampaignActions({
   campaignId: string;
   status: string;
 }) {
+  const confirmAction = useConfirm();
   const router = useRouter();
   const [loading, setLoading] = useState(false);
 
@@ -38,7 +40,14 @@ export default function AuditCampaignActions({
   }
 
   async function handleComplete() {
-    if (!confirm("Complete this audit campaign?")) return;
+    if (
+      !(await confirmAction({
+        title: "Complete this audit campaign?",
+        confirmLabel: "Complete",
+        variant: "default",
+      }))
+    )
+      return;
     setLoading(true);
     try {
       const res = await fetch(`/api/audits/${campaignId}/complete`, {

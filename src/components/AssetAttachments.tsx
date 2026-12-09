@@ -13,6 +13,7 @@ import {
 import { toast } from "sonner";
 import { FileDropZone } from "@/components/FileDropZone";
 import AssetPhotoGallery from "@/components/AssetPhotoGallery";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 interface Attachment {
   id: string;
@@ -44,6 +45,8 @@ export default function AssetAttachments({
   readOnly = false,
 }: AssetAttachmentsProps) {
   const [attachments, setAttachments] = useState<Attachment[]>([]);
+
+  const confirmAction = useConfirm();
   const [uploading, setUploading] = useState(false);
   const [showUpload, setShowUpload] = useState(false);
 
@@ -104,7 +107,14 @@ export default function AssetAttachments({
   );
 
   const handleDelete = async (id: string, name: string) => {
-    if (!confirm(`Delete "${name}"?`)) return;
+    if (
+      !(await confirmAction({
+        title: `Delete "${name}"?`,
+        description: "This cannot be undone.",
+        confirmLabel: "Delete",
+      }))
+    )
+      return;
     try {
       const res = await fetch(`/api/asset/attachments/${id}`, {
         method: "DELETE",
