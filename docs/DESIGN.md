@@ -1,6 +1,6 @@
 # Asset Tracker Design Language
 
-This is the design language for the Asset Tracker app. Use it for every new screen and every UI change. It describes the target. `src/app/globals.css` gets these tokens in phase 1 of the migration, and until then parts of the app still look the old way. The marketing site is a separate project and not covered here.
+This is the design language for the Asset Tracker app. Use it for every new screen and every UI change. The tokens live in `src/app/globals.css`, the primitives in `src/components/ui`, and `bun run lint:design` (run in CI) rejects the patterns listed in §9. The marketing site is a separate project and not covered here.
 
 **In short:** grayscale UI. Near-black for primary actions. One blue for links, focus and the current selection. Signal colours only as small dots and in data (charts). Geist at weights 400, 500 and 600. Borders drawn as 1px shadow rings. Tight letter-spacing on headings. A 4px spacing grid. 6px corners on controls, 12px on cards and overlays.
 
@@ -193,7 +193,7 @@ Every control comes from `src/components/ui`. If a page needs a control that doe
 - Sizes: 16px (`size-4`) in controls, menus, tables and inputs. 20px (`size-5`) in empty states and page-level actions. Nothing bigger in app UI.
 - Stroke: 1.5px at 16px and 20px. Colour is `currentColor`, so icons inherit the text colour. No coloured icons except a signal colour on an alert icon.
 - Icon-only buttons need an `aria-label` and a Tooltip.
-- The icon library is being decided (see the migration plan). Until then: `lucide-react` with `strokeWidth={1.5}`.
+- The icon library is `lucide-react`. `globals.css` sets every `.lucide` icon to a 1.5px stroke, so don't pass `strokeWidth`. For a heavier mark inside a small control (the checkbox tick), use a `stroke-[2.5]` class.
 
 ---
 
@@ -208,6 +208,8 @@ Dark mode is the same system with different token values, toggled by the `.dark`
 ---
 
 ## 9. Do and don't
+
+`bun run lint:design` (`scripts/lint-design.ts`, part of the CI lint job) fails on palette colour classes, `font-bold` and heavier, `rounded-2xl`+, `shadow-lg`+, hover/press transforms, ring-based focus and `hover-lift`. Fix the code, don't loosen the rules; vendored files are listed in the script's skip list.
 
 **Do**
 
@@ -229,7 +231,7 @@ Dark mode is the same system with different token values, toggled by the `.dark`
 
 ## 10. Target tokens (Tailwind 4)
 
-Phase 1 moves `src/app/globals.css` to this shape. It follows the shadcn/ui Tailwind 4 convention (plain CSS variables plus `@theme inline`), so `npx shadcn add` output works without edits:
+`src/app/globals.css` follows this shape. It follows the shadcn/ui Tailwind 4 convention (plain CSS variables plus `@theme inline`), so `npx shadcn add` output works without edits:
 
 ```css
 @import "tailwindcss";
@@ -330,4 +332,4 @@ Phase 1 moves `src/app/globals.css` to this shape. It follows the shadcn/ui Tail
 }
 ```
 
-Every foreground/background pair in this file must pass WCAG AA (4.5:1 for text, 3:1 for the focus outline and signal dots against their surface). Phase 1 checks every pair with a contrast script before the tokens land.
+Every foreground/background pair in this file must pass WCAG AA (4.5:1 for text, 3:1 for the focus outline and signal dots against their surface). The pairs were checked with a contrast script when the tokens landed (0.20.0); check new tokens the same way.
