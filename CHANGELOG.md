@@ -6,6 +6,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.20.13] - 2026-12-09
+
+### Added
+
+- `bun run lint:design` checks the source for patterns the design language
+  rules out (palette colours, bold weights, large radii and shadows, hover
+  and press transforms, ring-based focus). It runs in CI with the lint job.
+
+### Changed
+
+- Chart tooltips, the search suggestions list and the install prompt use
+  the popover surface and shadow, and the asset form buttons no longer cast
+  a heavy shadow.
+- `docs/DESIGN.md` describes the finished state: tokens, primitives and
+  the design guard.
+
+### Removed
+
+- The old success, warning and info colour tokens and the old small-shadow
+  token, which nothing uses any more.
+
 ## [0.20.12] - 2026-12-09
 
 ### Changed
