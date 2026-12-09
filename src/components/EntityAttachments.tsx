@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { FileDropZone } from "@/components/FileDropZone";
 import AssetPhotoGallery from "@/components/AssetPhotoGallery";
 import Link from "next/link";
+import { Alert } from "@/components/ui/alert";
 
 type EntityType = "accessory" | "consumable" | "component";
 
@@ -145,13 +146,13 @@ export default function EntityAttachments({
       </div>
 
       {storageNotConfigured ? (
-        <div className="flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm dark:border-amber-800 dark:bg-amber-950/30">
-          <HardDrive className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+        <Alert variant="warning">
+          <HardDrive />
           <div>
-            <p className="font-medium text-amber-800 dark:text-amber-200">
+            <p className="text-foreground font-medium">
               Storage not configured
             </p>
-            <p className="text-amber-700 dark:text-amber-300">
+            <p className="text-muted-foreground">
               Configure an object storage bucket in{" "}
               <Link href="/admin/settings?tab=storage" className="underline">
                 Admin → Settings → Storage
@@ -159,7 +160,7 @@ export default function EntityAttachments({
               to enable image uploads.
             </p>
           </div>
-        </div>
+        </Alert>
       ) : (
         !readOnly && (
           <FileDropZone

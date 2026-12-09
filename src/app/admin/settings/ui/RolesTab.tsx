@@ -25,6 +25,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Plus, Edit, Trash2, Shield, Lock, Loader2 } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 
 interface Role {
   id: string;
@@ -527,11 +528,13 @@ export default function RolesTab() {
           </DialogHeader>
 
           {deletingRole && deletingRole._count.userRoles > 0 && (
-            <div className="border-destructive/50 bg-destructive/10 text-destructive rounded-md border p-3 text-sm">
-              This role has {deletingRole._count.userRoles} user
-              {deletingRole._count.userRoles === 1 ? "" : "s"} assigned. You
-              must reassign them before deleting.
-            </div>
+            <Alert variant="destructive">
+              <AlertDescription className="text-foreground">
+                This role has {deletingRole._count.userRoles} user
+                {deletingRole._count.userRoles === 1 ? "" : "s"} assigned. You
+                must reassign them before deleting.
+              </AlertDescription>
+            </Alert>
           )}
 
           <DialogFooter>

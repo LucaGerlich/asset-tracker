@@ -56,18 +56,18 @@ interface PathOperation {
 }
 
 const METHOD_COLORS: Record<string, string> = {
-  get: "bg-blue-500/10 text-blue-700 border-blue-500/30",
-  post: "bg-green-500/10 text-green-700 border-green-500/30",
-  put: "bg-amber-500/10 text-amber-700 border-amber-500/30",
-  patch: "bg-orange-500/10 text-orange-700 border-orange-500/30",
-  delete: "bg-red-500/10 text-red-700 border-red-500/30",
-  options: "bg-purple-500/10 text-purple-700 border-purple-500/30",
+  get: "bg-secondary text-secondary-foreground dot-blue",
+  post: "bg-secondary text-secondary-foreground dot-green",
+  put: "bg-secondary text-secondary-foreground dot-amber",
+  patch: "bg-secondary text-secondary-foreground dot-amber",
+  delete: "bg-secondary text-secondary-foreground dot-red",
+  options: "bg-secondary text-secondary-foreground dot-purple",
 };
 
 function MethodBadge({ method }: { method: string }) {
   return (
     <span
-      className={`inline-flex items-center rounded border px-2.5 py-0.5 text-xs font-semibold uppercase ${METHOD_COLORS[method] || "bg-secondary text-secondary-foreground dot-gray"}`}
+      className={`inline-flex items-center rounded-sm px-2 py-0.5 font-mono text-xs font-medium uppercase ${METHOD_COLORS[method] || "bg-secondary text-secondary-foreground dot-gray"}`}
     >
       {method}
     </span>

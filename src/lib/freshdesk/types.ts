@@ -45,7 +45,7 @@ export type FreshdeskTicketType = string;
 /**
  * Ticket types we care about for hardware/IT support
  */
-export const SUPPORTED_TICKET_TYPES = ['Hardware Request', 'Problem'] as const;
+export const SUPPORTED_TICKET_TYPES = ["Hardware Request", "Problem"] as const;
 export type SupportedTicketType = (typeof SUPPORTED_TICKET_TYPES)[number];
 
 /**
@@ -151,59 +151,59 @@ export interface FreshdeskApiResult<T> {
 export function getStatusLabel(status: FreshdeskTicketStatus): string {
   switch (status) {
     case FreshdeskTicketStatus.Open:
-      return 'Open';
+      return "Open";
     case FreshdeskTicketStatus.Pending:
-      return 'Pending';
+      return "Pending";
     case FreshdeskTicketStatus.Resolved:
-      return 'Resolved';
+      return "Resolved";
     case FreshdeskTicketStatus.Closed:
-      return 'Closed';
+      return "Closed";
     default:
-      return 'Unknown';
+      return "Unknown";
   }
 }
 
 export function getPriorityLabel(priority: FreshdeskTicketPriority): string {
   switch (priority) {
     case FreshdeskTicketPriority.Low:
-      return 'Low';
+      return "Low";
     case FreshdeskTicketPriority.Medium:
-      return 'Medium';
+      return "Medium";
     case FreshdeskTicketPriority.High:
-      return 'High';
+      return "High";
     case FreshdeskTicketPriority.Urgent:
-      return 'Urgent';
+      return "Urgent";
     default:
-      return 'Unknown';
+      return "Unknown";
   }
 }
 
 export function getStatusColor(status: FreshdeskTicketStatus): string {
   switch (status) {
     case FreshdeskTicketStatus.Open:
-      return 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-300';
+      return "bg-secondary text-secondary-foreground dot-blue";
     case FreshdeskTicketStatus.Pending:
-      return 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-300';
+      return "bg-secondary text-secondary-foreground dot-amber";
     case FreshdeskTicketStatus.Resolved:
-      return 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300';
+      return "bg-secondary text-secondary-foreground dot-green";
     case FreshdeskTicketStatus.Closed:
-      return 'bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-300';
+      return "bg-secondary text-secondary-foreground dot-gray";
     default:
-      return 'bg-gray-100 text-gray-800';
+      return "bg-secondary text-secondary-foreground dot-gray";
   }
 }
 
 export function getPriorityColor(priority: FreshdeskTicketPriority): string {
   switch (priority) {
     case FreshdeskTicketPriority.Low:
-      return 'bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-300';
+      return "bg-secondary text-secondary-foreground dot-gray";
     case FreshdeskTicketPriority.Medium:
-      return 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-300';
+      return "bg-secondary text-secondary-foreground dot-blue";
     case FreshdeskTicketPriority.High:
-      return 'bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-300';
+      return "bg-secondary text-secondary-foreground dot-amber";
     case FreshdeskTicketPriority.Urgent:
-      return 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300';
+      return "bg-secondary text-secondary-foreground dot-red";
     default:
-      return 'bg-gray-100 text-gray-800';
+      return "bg-secondary text-secondary-foreground dot-gray";
   }
 }

@@ -16,6 +16,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
+import { Alert } from "@/components/ui/alert";
 
 interface User {
   userid: string;
@@ -356,8 +357,8 @@ function DataAnonymizationTab() {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
-            <div className="border-destructive/50 bg-destructive/10 rounded-lg border p-4">
-              <p className="text-destructive text-sm font-medium">
+            <Alert variant="destructive">
+              <p className="text-sm font-medium">
                 Warning: This will permanently anonymize all personal data for:
               </p>
               {selectedUser && (
@@ -375,7 +376,7 @@ function DataAnonymizationTab() {
                 <li>User preferences will be deleted</li>
                 <li>PII in audit logs will be redacted</li>
               </ul>
-            </div>
+            </Alert>
 
             <div>
               <Label htmlFor="confirm-anonymize">

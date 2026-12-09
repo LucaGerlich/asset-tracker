@@ -14,6 +14,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { CheckCircle2 } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 
 export default function ResetPasswordForm() {
   const searchParams = useSearchParams();
@@ -100,8 +101,8 @@ export default function ResetPasswordForm() {
         <CardContent>
           {success ? (
             <div className="space-y-4">
-              <div className="rounded-md bg-green-500/10 p-4 text-center">
-                <CheckCircle2 className="mx-auto mb-2 h-8 w-8 text-green-600" />
+              <div className="bg-muted rounded-md p-4 text-center">
+                <CheckCircle2 className="text-signal-green mx-auto mb-2 size-8" />
                 <p className="text-foreground text-sm">
                   Your password has been reset successfully.
                 </p>
@@ -141,9 +142,11 @@ export default function ResetPasswordForm() {
                 />
               </div>
               {error && (
-                <div className="bg-destructive/10 text-destructive rounded-md p-3 text-sm">
-                  {error}
-                </div>
+                <Alert variant="destructive">
+                  <AlertDescription className="text-foreground">
+                    {error}
+                  </AlertDescription>
+                </Alert>
               )}
               <Button type="submit" className="w-full" disabled={isLoading}>
                 {isLoading ? "Resetting..." : "Reset Password"}

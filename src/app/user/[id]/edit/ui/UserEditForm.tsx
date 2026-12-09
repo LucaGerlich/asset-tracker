@@ -800,7 +800,7 @@ export default function UserEditForm({
         )}
 
         {isAdmin && !isSelf && !initial.isadmin && (
-          <section className="border-destructive/40 rounded-lg border p-4">
+          <section className="rounded-xl p-4 shadow-[inset_2px_0_0_var(--signal-red),0_0_0_1px_var(--border)]">
             <h2 className="text-muted-foreground mb-1 text-sm font-semibold">
               Remove personal data
             </h2>

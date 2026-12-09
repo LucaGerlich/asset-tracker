@@ -23,6 +23,7 @@ import {
   EyeOff,
   RefreshCw,
 } from "lucide-react";
+import { Alert } from "@/components/ui/alert";
 
 interface StorageConfig {
   configured: boolean;
@@ -239,38 +240,27 @@ export default function StorageSettingsTab() {
       </div>
 
       {/* Status banner */}
-      <div
-        className={`flex items-center gap-3 rounded-lg border px-4 py-3 ${isConfigured ? "border-emerald-200 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/30" : "border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/30"}`}
-      >
-        {isConfigured ? (
-          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-        ) : (
-          <AlertCircle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
-        )}
-        <div className="flex-1">
-          <p
-            className={`text-sm font-medium ${isConfigured ? "text-emerald-800 dark:text-emerald-200" : "text-amber-800 dark:text-amber-200"}`}
-          >
-            {isConfigured ? "Storage configured" : "No storage configured"}
-          </p>
-          <p
-            className={`text-xs ${isConfigured ? "text-emerald-700 dark:text-emerald-300" : "text-amber-700 dark:text-amber-300"}`}
-          >
-            {isConfigured
-              ? "Image uploads are enabled for your organization."
-              : "Image uploads are disabled until a storage bucket is connected."}
-          </p>
+      <Alert variant={isConfigured ? "success" : "warning"}>
+        {isConfigured ? <CheckCircle2 /> : <AlertCircle />}
+        <div className="flex items-center gap-3">
+          <div className="flex-1">
+            <p className="text-foreground text-sm font-medium">
+              {isConfigured ? "Storage configured" : "No storage configured"}
+            </p>
+            <p className="text-muted-foreground text-xs">
+              {isConfigured
+                ? "Image uploads are enabled for your organization."
+                : "Image uploads are disabled until a storage bucket is connected."}
+            </p>
+          </div>
+          {isConfigured && (
+            <Badge variant="outline" className="shrink-0">
+              <HardDrive className="size-3" />
+              S3
+            </Badge>
+          )}
         </div>
-        {isConfigured && (
-          <Badge
-            variant="outline"
-            className="shrink-0 border-emerald-300 text-emerald-700 dark:border-emerald-700 dark:text-emerald-300"
-          >
-            <HardDrive className="mr-1 h-3 w-3" />
-            S3
-          </Badge>
-        )}
-      </div>
+      </Alert>
 
       <Card>
         <CardHeader>
@@ -414,18 +404,14 @@ export default function StorageSettingsTab() {
 
       {/* Test result */}
       {testResult && (
-        <div
-          className={`flex items-center gap-2 rounded-lg border px-4 py-3 text-sm ${testResult === "success" ? "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-200" : "border-red-200 bg-red-50 text-red-800 dark:border-red-800 dark:bg-red-950/30 dark:text-red-200"}`}
-        >
-          {testResult === "success" ? (
-            <CheckCircle2 className="h-4 w-4 shrink-0" />
-          ) : (
-            <AlertCircle className="h-4 w-4 shrink-0" />
-          )}
-          {testResult === "success"
-            ? "Connection test passed — bucket is accessible."
-            : (testError ?? "Connection test failed.")}
-        </div>
+        <Alert variant={testResult === "success" ? "success" : "destructive"}>
+          {testResult === "success" ? <CheckCircle2 /> : <AlertCircle />}
+          <span>
+            {testResult === "success"
+              ? "Connection test passed — bucket is accessible."
+              : (testError ?? "Connection test failed.")}
+          </span>
+        </Alert>
       )}
 
       {/* Action buttons */}

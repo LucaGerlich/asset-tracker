@@ -23,6 +23,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 
 const ISSUER = "AssetTracker";
 
@@ -191,9 +192,9 @@ export default function MfaSettings({
       ? PASSWORD_PROMPTS[step]
       : null;
   const errorBox = error ? (
-    <div className="bg-destructive/10 text-destructive rounded-md p-3 text-sm">
-      {error}
-    </div>
+    <Alert variant="destructive">
+      <AlertDescription className="text-foreground">{error}</AlertDescription>
+    </Alert>
   ) : null;
 
   return (
