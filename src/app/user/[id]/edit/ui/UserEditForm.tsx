@@ -572,9 +572,10 @@ export default function UserEditForm({
                         >
                           {role.name}
                           <button
+                            aria-label={`Remove ${role.name}`}
                             type="button"
                             onClick={() => removeRole(role.id)}
-                            className="hover:bg-muted rounded-full p-0.5"
+                            className="focus-ring hover:bg-muted rounded-full p-0.5"
                           >
                             <X className="h-3 w-3" />
                           </button>

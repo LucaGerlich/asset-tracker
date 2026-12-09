@@ -162,6 +162,7 @@ export default function BookingCalendar({
                 }
               }}
               className={cn(
+                "focus-ring",
                 "hover:bg-accent/50 relative min-h-[5rem] cursor-pointer border-r border-b p-1 text-left transition-colors",
                 !isCurrentMonth && "bg-muted/30 text-muted-foreground",
               )}

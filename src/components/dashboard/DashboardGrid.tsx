@@ -1091,7 +1091,7 @@ function SortableWidget({
           <CardTitle className="text-sm font-medium">{title}</CardTitle>
           <div className="flex items-center gap-1">
             <button
-              className="hover:bg-muted cursor-grab rounded p-1"
+              className="focus-ring hover:bg-muted cursor-grab rounded p-1"
               {...attributes}
               {...listeners}
               aria-label="Drag to reorder"

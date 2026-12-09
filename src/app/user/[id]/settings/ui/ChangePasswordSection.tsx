@@ -234,7 +234,7 @@ export default function ChangePasswordSection() {
         <CollapsibleTrigger asChild>
           <button
             type="button"
-            className="flex w-full items-center justify-between text-left"
+            className="focus-ring flex w-full items-center justify-between text-left"
           >
             <div className="flex items-center gap-2">
               <KeyRound className="h-4 w-4" />
@@ -293,7 +293,7 @@ export default function ChangePasswordSection() {
               <button
                 type="button"
                 onClick={handleGenerate}
-                className="text-primary hover:text-primary/80 inline-flex items-center gap-1 text-xs font-medium"
+                className="focus-ring text-primary hover:text-primary/80 inline-flex items-center gap-1 text-xs font-medium"
               >
                 <Sparkles className="h-3 w-3" />
                 Generate strong password

@@ -18,7 +18,7 @@ export default function HelpTooltip({ text, side = "top" }: HelpTooltipProps) {
       <TooltipTrigger asChild>
         <button
           type="button"
-          className="text-muted-foreground hover:text-foreground ml-1 inline-flex items-center transition-colors"
+          className="focus-ring text-muted-foreground hover:text-foreground ml-1 inline-flex items-center transition-colors"
           aria-label="Help"
         >
           <HelpCircle className="h-3.5 w-3.5" />

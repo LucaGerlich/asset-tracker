@@ -246,6 +246,7 @@ export default function StatusWorkflowTab({
                     </TableCell>
                     <TableCell className="text-right">
                       <Button
+                        aria-label="Delete"
                         variant="ghost"
                         size="sm"
                         onClick={() => handleDelete(t.id)}

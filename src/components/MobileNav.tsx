@@ -70,8 +70,9 @@ export default function MobileNav({ permissions, features }: MobileNavProps) {
             <Link
               key={item.href}
               href={item.href}
+              aria-current={active ? "page" : undefined}
               className={cn(
-                "touch-target flex flex-col items-center justify-center gap-0.5 px-2 py-2 text-[10px] font-medium transition-colors",
+                "focus-ring touch-target flex flex-col items-center justify-center gap-0.5 rounded-md px-2 py-2 text-[10px] font-medium transition-colors",
                 active
                   ? "text-primary"
                   : "text-muted-foreground hover:text-foreground",
@@ -87,7 +88,7 @@ export default function MobileNav({ permissions, features }: MobileNavProps) {
         <Link
           href="/scanner"
           className={cn(
-            "touch-target flex flex-col items-center justify-center gap-0.5 px-2 py-2 text-[10px] font-medium transition-colors",
+            "focus-ring touch-target flex flex-col items-center justify-center gap-0.5 rounded-md px-2 py-2 text-[10px] font-medium transition-colors",
             isActivePath(pathname, "/scanner")
               ? "text-primary"
               : "text-muted-foreground hover:text-foreground",
@@ -138,11 +139,12 @@ export default function MobileNav({ permissions, features }: MobileNavProps) {
                         <Link
                           key={item.href}
                           href={item.href}
+                          aria-current={active ? "page" : undefined}
                           onClick={() => setSheetOpen(false)}
                           className={cn(
-                            "touch-target flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+                            "focus-ring touch-target flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors",
                             active
-                              ? "bg-primary/10 text-primary"
+                              ? "bg-accent text-foreground shadow-[inset_2px_0_0_var(--selection)]"
                               : "text-muted-foreground hover:bg-accent hover:text-foreground",
                           )}
                         >
@@ -198,7 +200,7 @@ export default function MobileNav({ permissions, features }: MobileNavProps) {
                         // eslint-disable-next-line @next/next/no-location-assign-relative-destination
                         window.location.assign("/login");
                       }}
-                      className="touch-target text-destructive hover:bg-destructive/10 flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors"
+                      className="focus-ring touch-target text-destructive hover:bg-destructive/10 flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors"
                     >
                       <LogOut className="h-5 w-5 shrink-0" />
                       Sign Out

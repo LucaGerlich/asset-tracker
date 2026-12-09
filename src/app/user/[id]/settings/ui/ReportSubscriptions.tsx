@@ -256,6 +256,7 @@ export default function ReportSubscriptions() {
                     }
                   />
                   <Button
+                    aria-label="Delete"
                     size="icon"
                     variant="ghost"
                     className="h-7 w-7"

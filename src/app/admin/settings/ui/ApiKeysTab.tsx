@@ -436,7 +436,7 @@ export default function ApiKeysTab({ canCreate }: ApiKeysTabProps) {
                     <TableCell className="hidden px-4 py-3 text-center md:table-cell">
                       <Popover>
                         <PopoverTrigger asChild>
-                          <button className="cursor-pointer">
+                          <button className="focus-ring cursor-pointer">
                             <Badge variant="secondary" className="text-xs">
                               {apiKey.scopes.length} scope
                               {apiKey.scopes.length !== 1 ? "s" : ""}
@@ -557,7 +557,7 @@ export default function ApiKeysTab({ canCreate }: ApiKeysTabProps) {
                   <Label className="text-sm font-medium">Read</Label>
                   <button
                     type="button"
-                    className="text-muted-foreground hover:text-foreground text-xs underline"
+                    className="focus-ring text-muted-foreground hover:text-foreground text-xs underline"
                     onClick={() => {
                       const readValues = READ_SCOPES.map((s) => s.value);
                       const allSelected = readValues.every((v) =>
@@ -606,7 +606,7 @@ export default function ApiKeysTab({ canCreate }: ApiKeysTabProps) {
                   <Label className="text-sm font-medium">Write</Label>
                   <button
                     type="button"
-                    className="text-muted-foreground hover:text-foreground text-xs underline"
+                    className="focus-ring text-muted-foreground hover:text-foreground text-xs underline"
                     onClick={() => {
                       const writeValues = WRITE_SCOPES.map((s) => s.value);
                       const allSelected = writeValues.every((v) =>

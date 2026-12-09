@@ -689,6 +689,7 @@ export default function AuditLogViewer() {
               </span>
               <div className="flex items-center gap-1">
                 <Button
+                  aria-label="First page"
                   variant="outline"
                   size="icon"
                   className="h-8 w-8"
@@ -698,6 +699,7 @@ export default function AuditLogViewer() {
                   <ChevronsLeft className="h-4 w-4" />
                 </Button>
                 <Button
+                  aria-label="Previous"
                   variant="outline"
                   size="icon"
                   className="h-8 w-8"
@@ -707,6 +709,7 @@ export default function AuditLogViewer() {
                   <ChevronLeft className="h-4 w-4" />
                 </Button>
                 <Button
+                  aria-label="Next"
                   variant="outline"
                   size="icon"
                   className="h-8 w-8"
@@ -716,6 +719,7 @@ export default function AuditLogViewer() {
                   <ChevronRight className="h-4 w-4" />
                 </Button>
                 <Button
+                  aria-label="Last page"
                   variant="outline"
                   size="icon"
                   className="h-8 w-8"

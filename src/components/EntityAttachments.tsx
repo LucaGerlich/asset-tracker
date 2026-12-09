@@ -211,6 +211,7 @@ export default function EntityAttachments({
                     )}
                   </div>
                   <Button
+                    aria-label="Delete"
                     size="icon"
                     variant="ghost"
                     className="text-destructive h-6 w-6"

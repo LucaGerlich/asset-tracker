@@ -316,6 +316,7 @@ export default function MaintenancePageClient() {
               Mark Complete
             </Button>
             <Button
+              aria-label="Delete"
               variant="ghost"
               size="icon"
               className="text-destructive hover:text-destructive h-8 w-8"

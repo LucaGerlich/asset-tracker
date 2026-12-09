@@ -88,11 +88,12 @@ export default function ComponentCategoriesTable({
         return (
           <div className="flex justify-end gap-1">
             <Link href={`/componentCategories/${item.id}/edit`}>
-              <Button variant="ghost" size="sm">
+              <Button aria-label="Edit" variant="ghost" size="sm">
                 <Edit className="h-4 w-4" />
               </Button>
             </Link>
             <Button
+              aria-label="Delete"
               variant="ghost"
               size="sm"
               onClick={() => handleDelete(item.id)}

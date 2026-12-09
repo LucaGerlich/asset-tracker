@@ -430,6 +430,7 @@ export default function CustomFieldsTab({
                               {field.isActive ? "Disable" : "Enable"}
                             </Button>
                             <Button
+                              aria-label="Edit"
                               variant="ghost"
                               size="sm"
                               onClick={() => openEditDialog(field)}
@@ -437,6 +438,7 @@ export default function CustomFieldsTab({
                               <Edit className="h-4 w-4" />
                             </Button>
                             <Button
+                              aria-label="Delete"
                               variant="ghost"
                               size="sm"
                               onClick={() => handleDelete(field.id)}

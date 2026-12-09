@@ -278,6 +278,7 @@ export default function CreatePurchaseRequest() {
                   Item {index + 1}
                 </span>
                 <Button
+                  aria-label="Delete"
                   variant="ghost"
                   size="sm"
                   onClick={() => handleRemoveItem(item.id)}

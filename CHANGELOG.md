@@ -6,6 +6,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.20.12] - 2026-12-09
+
+### Changed
+
+- The current page in the sidebar and the mobile menu is marked with a thin
+  blue bar and announced to screen readers as the current page.
+- Sidebar links are a fixed 32px tall.
+
+### Fixed
+
+- Every custom button and link in the app shell, ticket cards, calendar,
+  settings and forms shows the keyboard focus outline, including the skip
+  link and the logo links.
+- Icon-only buttons (edit, delete, more actions, pagination, remove role and
+  others, 41 in all) have accessible names for screen readers.
+- The global search field no longer shows a field ring inside the search
+  dialog, and it keeps a visible keyboard focus outline.
+
 ## [0.20.11] - 2026-12-09
 
 ### Changed
