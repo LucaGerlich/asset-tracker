@@ -300,7 +300,7 @@ function TCOReport() {
             <CardDescription>Purchase Costs</CardDescription>
           </CardHeader>
           <CardContent>
-            <p className="text-2xl font-semibold">
+            <p className="text-stat tabular-nums">
               {formatCurrency(data.totalPurchaseCost)}
             </p>
           </CardContent>
@@ -310,7 +310,7 @@ function TCOReport() {
             <CardDescription>Maintenance Costs</CardDescription>
           </CardHeader>
           <CardContent>
-            <p className="text-2xl font-semibold">
+            <p className="text-stat tabular-nums">
               {formatCurrency(data.totalMaintenanceCost)}
             </p>
           </CardContent>
@@ -320,7 +320,7 @@ function TCOReport() {
             <CardDescription>Licence Costs</CardDescription>
           </CardHeader>
           <CardContent>
-            <p className="text-2xl font-semibold">
+            <p className="text-stat tabular-nums">
               {formatCurrency(data.totalLicenceCost)}
             </p>
           </CardContent>
@@ -330,7 +330,7 @@ function TCOReport() {
             <CardDescription>Grand Total TCO</CardDescription>
           </CardHeader>
           <CardContent>
-            <p className="text-2xl font-semibold">
+            <p className="text-stat tabular-nums">
               {formatCurrency(data.grandTotal)}
             </p>
           </CardContent>
@@ -611,7 +611,7 @@ export default function ReportsPage({
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold">Reports & Analytics</h1>
+          <h1 className="text-title">Reports & Analytics</h1>
           <p className="text-muted-foreground mt-1 text-sm">
             View insights and export reports about your assets
           </p>
@@ -644,7 +644,7 @@ export default function ReportsPage({
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-semibold">
+            <div className="text-stat tabular-nums">
               {data.summary.totalAssets}
             </div>
           </CardContent>
@@ -658,7 +658,7 @@ export default function ReportsPage({
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-semibold">
+            <div className="text-stat tabular-nums">
               {formatCurrency(data.summary.totalAssetValue)}
             </div>
           </CardContent>
@@ -672,7 +672,7 @@ export default function ReportsPage({
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-semibold">
+            <div className="text-stat tabular-nums">
               {data.summary.totalAssets > 0
                 ? Math.round(
                     (data.summary.assignedAssets / data.summary.totalAssets) *
@@ -692,7 +692,7 @@ export default function ReportsPage({
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-semibold">
+            <div className="text-stat tabular-nums">
               {data.summary.expiringLicenses}
             </div>
             <p className="text-muted-foreground text-xs">Next 90 days</p>
@@ -707,7 +707,7 @@ export default function ReportsPage({
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-semibold">
+            <div className="text-stat tabular-nums">
               {data.summary.lowStockConsumables}
             </div>
             <p className="text-muted-foreground text-xs">Consumables</p>

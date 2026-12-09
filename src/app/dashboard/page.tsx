@@ -40,9 +40,7 @@ export default async function DashboardPage() {
         <Breadcrumb
           options={[{ label: "Dashboard", href: "/dashboard", current: true }]}
         />
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-          My Dashboard
-        </h1>
+        <h1 className="text-title">My Dashboard</h1>
         <p className="text-muted-foreground mt-1 text-sm">
           Your assets, requests, and tickets at a glance
         </p>
@@ -180,7 +178,7 @@ export default async function DashboardPage() {
           { label: "Dashboard", href: "/dashboard" },
         ]}
       />
-      <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+      <h1 className="text-title">
         {greeting}
         {firstName ? `, ${firstName}` : ""}
       </h1>

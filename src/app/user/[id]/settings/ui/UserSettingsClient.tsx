@@ -103,7 +103,7 @@ export default function UserSettingsClient({
   return (
     <div className="max-w-2xl">
       <div className="mb-6">
-        <h1 className="text-2xl font-semibold">Settings</h1>
+        <h1 className="text-title">Settings</h1>
         <p className="text-muted-foreground mt-1 text-sm">
           Preferences for {user.firstname} {user.lastname}
         </p>

@@ -88,7 +88,7 @@ export default function DuplicatesPage() {
     <div className="space-y-6">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-semibold">Duplicate Detection</h1>
+        <h1 className="text-title">Duplicate Detection</h1>
         <p className="text-muted-foreground mt-1 text-sm">
           Potential duplicate assets identified by serial number similarity,
           name similarity, and matching model + location combinations.
@@ -100,25 +100,25 @@ export default function DuplicatesPage() {
         <Card>
           <CardContent className="pt-4">
             <p className="text-muted-foreground text-xs">Total Groups</p>
-            <p className="text-2xl font-semibold">{totalGroups}</p>
+            <p className="text-stat tabular-nums">{totalGroups}</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="pt-4">
             <p className="text-xs text-red-600">High Confidence</p>
-            <p className="text-2xl font-semibold">{counts.high}</p>
+            <p className="text-stat tabular-nums">{counts.high}</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="pt-4">
             <p className="text-xs text-yellow-600">Medium Confidence</p>
-            <p className="text-2xl font-semibold">{counts.medium}</p>
+            <p className="text-stat tabular-nums">{counts.medium}</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="pt-4">
             <p className="text-xs text-blue-600">Low Confidence</p>
-            <p className="text-2xl font-semibold">{counts.low}</p>
+            <p className="text-stat tabular-nums">{counts.low}</p>
           </CardContent>
         </Card>
       </div>

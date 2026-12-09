@@ -68,7 +68,7 @@ function SummaryCard({ title, value, icon }: SummaryCardProps) {
         {icon}
       </CardHeader>
       <CardContent>
-        <div className="text-2xl font-semibold">{value}</div>
+        <div className="text-stat tabular-nums">{value}</div>
       </CardContent>
     </Card>
   );
@@ -231,9 +231,7 @@ export default function TCODashboard() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-          TCO Analysis
-        </h1>
+        <h1 className="text-title">TCO Analysis</h1>
         <p className="text-muted-foreground mt-1 text-sm">
           Total Cost of Ownership breakdown across asset categories
         </p>

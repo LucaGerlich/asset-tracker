@@ -53,15 +53,15 @@ function StatsWidget({
   return (
     <div className="grid grid-cols-3 gap-2 text-center">
       <div>
-        <p className="text-2xl font-semibold">{serverStats.assets}</p>
+        <p className="text-stat tabular-nums">{serverStats.assets}</p>
         <p className="text-muted-foreground text-xs">Assets</p>
       </div>
       <div>
-        <p className="text-2xl font-semibold">{serverStats.accessories}</p>
+        <p className="text-stat tabular-nums">{serverStats.accessories}</p>
         <p className="text-muted-foreground text-xs">Accessories</p>
       </div>
       <div>
-        <p className="text-2xl font-semibold">{serverStats.users}</p>
+        <p className="text-stat tabular-nums">{serverStats.users}</p>
         <p className="text-muted-foreground text-xs">Users</p>
       </div>
     </div>
@@ -804,7 +804,7 @@ function HealthScoreWidget() {
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <span className="text-muted-foreground text-sm">Average Score</span>
-        <span className="text-2xl font-semibold">{data.averageScore}</span>
+        <span className="text-stat tabular-nums">{data.averageScore}</span>
       </div>
 
       <div className="flex h-2 overflow-hidden rounded-full">
@@ -969,7 +969,7 @@ function DuplicateDetectionWidget() {
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <span className="text-muted-foreground text-sm">Duplicate Groups</span>
-        <span className="text-2xl font-semibold">{data.totalGroups}</span>
+        <span className="text-stat tabular-nums">{data.totalGroups}</span>
       </div>
 
       <ul className="space-y-2">

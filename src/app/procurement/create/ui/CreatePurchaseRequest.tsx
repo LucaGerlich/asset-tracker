@@ -186,7 +186,7 @@ export default function CreatePurchaseRequest() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="flex items-center gap-2 text-2xl font-semibold">
+        <h1 className="text-title flex items-center gap-2">
           <ShoppingCart className="h-6 w-6" />
           New Purchase Request
         </h1>

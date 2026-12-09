@@ -516,7 +516,7 @@ export default function ApprovalsPageClient({
     <div className="space-y-6">
       {/* Header */}
       <div>
-        <h1 className="flex items-center gap-2 text-2xl font-semibold">
+        <h1 className="text-title flex items-center gap-2">
           <ClipboardList className="h-6 w-6" />
           Approval Workflows
         </h1>

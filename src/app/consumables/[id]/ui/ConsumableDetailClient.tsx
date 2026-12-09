@@ -234,7 +234,7 @@ export default function ConsumableDetailClient({
           <div className="text-muted-foreground mb-1 text-xs">
             Available Stock
           </div>
-          <div className="text-2xl font-semibold">{qty}</div>
+          <div className="text-stat tabular-nums">{qty}</div>
         </div>
       </div>
 

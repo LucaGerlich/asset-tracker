@@ -178,9 +178,9 @@
   --text-heading--line-height: 1.75rem;
   --text-heading--letter-spacing: -0.02em;
   --text-heading--font-weight: 600;
-  --text-stat: 2rem;
-  --text-stat--line-height: 2.5rem;
-  --text-stat--letter-spacing: -0.04em;
+  --text-stat: 1.5rem;
+  --text-stat--line-height: 2rem;
+  --text-stat--letter-spacing: -0.03em;
   --text-stat--font-weight: 600;
 }
 

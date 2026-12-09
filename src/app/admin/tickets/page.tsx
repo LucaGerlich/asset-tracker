@@ -30,7 +30,7 @@ export default async function TicketsPage() {
   ]);
 
   return (
-    <div className="container mx-auto px-4 py-8">
+    <div>
       <Breadcrumb
         options={[
           { label: "Home", href: "/" },
@@ -39,7 +39,7 @@ export default async function TicketsPage() {
         ]}
       />
       <div className="mt-6">
-        <h1 className="mb-6 text-3xl font-semibold">Ticket Management</h1>
+        <h1 className="text-title mb-6">Ticket Management</h1>
         <KanbanBoard tickets={tickets} adminUsers={adminUsers} />
       </div>
     </div>

@@ -318,7 +318,7 @@ export default function UserEditForm({
       <form onSubmit={onSubmit} className="flex flex-col gap-4 sm:gap-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <h1 className="text-xl font-semibold sm:text-2xl md:text-3xl">
+            <h1 className="text-title">
               Edit: {initial.firstname} {initial.lastname}
             </h1>
             <p className="text-muted-foreground mt-1 text-sm">

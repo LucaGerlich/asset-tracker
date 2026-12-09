@@ -220,9 +220,7 @@ export default function AssetEditForm({
       <form onSubmit={onSubmit} className="flex flex-col gap-6">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-semibold">
-              Edit: {initial.assetname}
-            </h1>
+            <h1 className="text-title">Edit: {initial.assetname}</h1>
             <p className="text-muted-foreground mt-1 text-sm">
               Asset Tag {initial.assettag} • Serial {initial.serialnumber}
             </p>

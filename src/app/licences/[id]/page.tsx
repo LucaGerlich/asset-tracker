@@ -127,7 +127,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
       <div className="flex h-full w-full flex-col overflow-hidden">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-semibold">
+            <h1 className="text-title">
               {licence.licencekey || "Untitled Licence"}
             </h1>
             {licence.licensedtoemail && (

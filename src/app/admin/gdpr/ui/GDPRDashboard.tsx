@@ -42,7 +42,7 @@ export default function GDPRDashboard({
 }: GDPRDashboardProps) {
   return (
     <div>
-      <h1 className="mb-2 text-2xl font-semibold">GDPR Management</h1>
+      <h1 className="text-title mb-2">GDPR Management</h1>
       <p className="text-muted-foreground mb-6">
         Manage data subject requests, anonymization, and data retention
         policies.

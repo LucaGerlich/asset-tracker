@@ -196,7 +196,7 @@ export default function ProcurementList() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-semibold">
+          <h1 className="text-title flex items-center gap-2">
             <ShoppingCart className="h-6 w-6" />
             Procurement
           </h1>

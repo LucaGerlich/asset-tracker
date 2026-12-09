@@ -271,7 +271,7 @@ export default function ScannerPageClient({
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="text-2xl font-semibold">QR Code Scanner</h1>
+        <h1 className="text-title">QR Code Scanner</h1>
         <p className="text-muted-foreground mt-1 text-sm">
           {isAdmin
             ? "Scan asset QR codes or generate new ones"

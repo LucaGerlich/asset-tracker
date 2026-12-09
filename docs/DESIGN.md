@@ -77,19 +77,19 @@ User-defined status colours (status types in settings) are drawn as the dot colo
 
 **Scale.** Tracking is in `em`, so it scales with size:
 
-| Role                             | Tailwind                 | Size / line | Weight | Tracking                             |
-| -------------------------------- | ------------------------ | ----------- | ------ | ------------------------------------ |
-| Page title (app)                 | `text-2xl`               | 24 / 32     | 600    | `tracking-[-0.03em]`                 |
-| Section heading                  | `text-lg`                | 18 / 28     | 600    | `tracking-[-0.02em]`                 |
-| Card title                       | `text-base`              | 16 / 24     | 600    | `tracking-[-0.01em]`                 |
-| Dialog / sheet title             | `text-heading`           | 18 / 28     | 600    | `tracking-[-0.02em]`                 |
-| Body                             | `text-sm`                | 14 / 20     | 400    | normal                               |
-| Long-form body (docs, help)      | `text-base`              | 16 / 24     | 400    | normal                               |
-| Caption, helper text, table meta | `text-xs`                | 12 / 16     | 400    | normal                               |
-| Stat value                       | `text-[32px] leading-10` | 32 / 40     | 600    | `tracking-[-0.04em]`, `tabular-nums` |
-| Code, tag, serial                | `font-mono text-[13px]`  | 13 / 20     | 500    | normal                               |
+| Role                             | Tailwind                 | Size / line | Weight | Tracking             |
+| -------------------------------- | ------------------------ | ----------- | ------ | -------------------- |
+| Page title (app)                 | `text-2xl`               | 24 / 32     | 600    | `tracking-[-0.03em]` |
+| Section heading                  | `text-lg`                | 18 / 28     | 600    | `tracking-[-0.02em]` |
+| Card title                       | `text-base`              | 16 / 24     | 600    | `tracking-[-0.01em]` |
+| Dialog / sheet title             | `text-heading`           | 18 / 28     | 600    | `tracking-[-0.02em]` |
+| Body                             | `text-sm`                | 14 / 20     | 400    | normal               |
+| Long-form body (docs, help)      | `text-base`              | 16 / 24     | 400    | normal               |
+| Caption, helper text, table meta | `text-xs`                | 12 / 16     | 400    | normal               |
+| Stat value                       | `text-stat tabular-nums` | 24 / 32     | 600    | `tracking-[-0.03em]` |
+| Code, tag, serial                | `font-mono text-[13px]`  | 13 / 20     | 500    | normal               |
 
-Phase 1 adds named utilities for the tracked roles (`text-title`, `text-heading`, `text-stat`) so pages don't repeat arbitrary values. Below 16px, tracking stays normal. App UI text is 14px by default. 16px is for reading, not for controls.
+`globals.css` defines named utilities for the tracked roles (`text-title`, `text-heading`, `text-stat`) so pages don't repeat arbitrary values. Below 16px, tracking stays normal. App UI text is 14px by default. 16px is for reading, not for controls.
 
 ---
 
@@ -141,18 +141,18 @@ Nothing on functional UI goes above 12px (`rounded-2xl` and up are out).
 
 Tailwind's spacing unit is already 4px. Use only these steps: `0.5` (2px, icon nudges), `1`, `1.5` (6px, inside compact controls), `2`, `3`, `4`, `6`, `8`, `10`, `12`, `16`, `24`. No arbitrary spacing values (`p-[13px]`).
 
-| Thing                                       | Value                                                                                                                                                                             |
-| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Control heights                             | `h-8` small (32), `h-10` default (40), `h-12` large (48). Icon buttons are square at the same heights                                                                             |
-| Control padding                             | `px-3` inputs, `px-4` buttons (`px-3` small)                                                                                                                                      |
-| Gap between related controls                | `gap-2` (8)                                                                                                                                                                       |
-| Gap inside a group (form fields, card body) | `gap-3` / `gap-4`                                                                                                                                                                 |
-| Gap between sections and cards              | `gap-6` (24)                                                                                                                                                                      |
-| Card padding                                | `p-6` (24), `p-4` (16) for compact widgets                                                                                                                                        |
-| Page padding                                | `px-4 md:px-6`, `py-6`                                                                                                                                                            |
-| Content width                               | `max-w-[1200px]` for reading pages and forms, `max-w-[1400px]` for tables and dashboards                                                                                          |
-| App header                                  | `h-16` (64)                                                                                                                                                                       |
-| Page header                                 | title (page title style) + optional `text-sm text-muted-foreground` description on the left, actions on the right, `mb-6`. One shared `PageHeader` component, not per-page markup |
+| Thing                                       | Value                                                                                                                                                                                                                                         |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Control heights                             | `h-8` small (32), `h-10` default (40), `h-12` large (48). Icon buttons are square at the same heights                                                                                                                                         |
+| Control padding                             | `px-3` inputs, `px-4` buttons (`px-3` small)                                                                                                                                                                                                  |
+| Gap between related controls                | `gap-2` (8)                                                                                                                                                                                                                                   |
+| Gap inside a group (form fields, card body) | `gap-3` / `gap-4`                                                                                                                                                                                                                             |
+| Gap between sections and cards              | `gap-6` (24)                                                                                                                                                                                                                                  |
+| Card padding                                | `p-6` (24), `p-4` (16) for compact widgets                                                                                                                                                                                                    |
+| Page padding                                | `px-4 md:px-6`, `py-6`                                                                                                                                                                                                                        |
+| Content width                               | `max-w-[1200px]` for reading pages and forms, `max-w-[1400px]` for tables and dashboards                                                                                                                                                      |
+| App header                                  | `h-16` (64)                                                                                                                                                                                                                                   |
+| Page header                                 | `<h1 className="text-title">` plus an optional `text-sm text-muted-foreground` description on the left, actions on the right, `mb-6`. The page sits directly in `<main>` (which already pads `p-4 md:p-8`), with no extra `container` padding |
 
 Use the standard Tailwind breakpoints (`sm` 640, `md` 768, `lg` 1024, `xl` 1280). Tables fall back to the card list (`ResponsiveTable`) below `md`.
 
@@ -211,7 +211,7 @@ Dark mode is the same system with different token values, toggled by the `.dark`
 
 **Do**
 
-- Compose screens from `src/components/ui` primitives and shared components (`PageHeader`, `EmptyState`, `StatusBadge`, `DetailPrimitives`).
+- Compose screens from `src/components/ui` primitives and shared components (`StatusBadge`, `ConfirmDialog`/`useConfirm`, `DetailPrimitives`).
 - Use semantic tokens for every colour, `shadow-border` / `shadow-raised` / `shadow-popover` / `shadow-modal` for edges and depth, `rounded-md` / `rounded-xl` for corners.
 - Show state with a signal dot plus a neutral label.
 - Keep focus visible with the blue outline on everything interactive.

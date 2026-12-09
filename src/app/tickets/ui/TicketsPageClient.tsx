@@ -125,7 +125,7 @@ export default function TicketsPageClient({ isAdmin }: TicketsPageClientProps) {
       <div className="space-y-6">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="flex items-center gap-2 text-2xl font-semibold">
+            <h1 className="text-title flex items-center gap-2">
               <Ticket className="h-6 w-6" />
               IT Tickets
             </h1>
@@ -159,7 +159,7 @@ export default function TicketsPageClient({ isAdmin }: TicketsPageClientProps) {
       {/* Header */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row">
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-semibold">
+          <h1 className="text-title flex items-center gap-2">
             <Ticket className="h-6 w-6" />
             IT Tickets
           </h1>

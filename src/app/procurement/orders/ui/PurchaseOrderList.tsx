@@ -104,7 +104,7 @@ export default function PurchaseOrderList() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-semibold">
+          <h1 className="text-title flex items-center gap-2">
             <FileText className="h-6 w-6" />
             Purchase Orders
           </h1>
