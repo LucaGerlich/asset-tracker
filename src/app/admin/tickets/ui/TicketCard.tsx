@@ -10,10 +10,10 @@ interface TicketCardProps {
 }
 
 const PRIORITY_COLORS = {
-  low: "bg-gray-100 text-gray-800 border-gray-300",
-  medium: "bg-blue-100 text-blue-800 border-blue-300",
-  high: "bg-orange-100 text-orange-800 border-orange-300",
-  urgent: "bg-red-100 text-red-800 border-red-300",
+  low: "bg-secondary text-secondary-foreground dot-gray",
+  medium: "bg-secondary text-secondary-foreground dot-blue",
+  high: "bg-secondary text-secondary-foreground dot-amber",
+  urgent: "bg-secondary text-secondary-foreground dot-red",
 };
 
 export function TicketCard({ ticket, onClick }: TicketCardProps) {

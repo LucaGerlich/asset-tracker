@@ -80,16 +80,11 @@ const TRIGGER_OPTIONS = [
 ] as const;
 
 const TRIGGER_BADGE_COLORS: Record<string, string> = {
-  warranty_expiring:
-    "bg-orange-100 text-orange-800 border-orange-200 dark:bg-orange-900/30 dark:text-orange-400 dark:border-orange-800",
-  maintenance_due:
-    "bg-blue-100 text-blue-800 border-blue-200 dark:bg-blue-900/30 dark:text-blue-400 dark:border-blue-800",
-  asset_status_change:
-    "bg-purple-100 text-purple-800 border-purple-200 dark:bg-purple-900/30 dark:text-purple-400 dark:border-purple-800",
-  license_expiring:
-    "bg-red-100 text-red-800 border-red-200 dark:bg-red-900/30 dark:text-red-400 dark:border-red-800",
-  stock_low:
-    "bg-yellow-100 text-yellow-800 border-yellow-200 dark:bg-yellow-900/30 dark:text-yellow-400 dark:border-yellow-800",
+  warranty_expiring: "bg-secondary text-secondary-foreground dot-amber",
+  maintenance_due: "bg-secondary text-secondary-foreground dot-blue",
+  asset_status_change: "bg-secondary text-secondary-foreground dot-purple",
+  license_expiring: "bg-secondary text-secondary-foreground dot-red",
+  stock_low: "bg-secondary text-secondary-foreground dot-amber",
 };
 
 const ACTION_TYPES = [
@@ -605,7 +600,7 @@ export default function WorkflowsPageClient({
                       variant="outline"
                       className={
                         TRIGGER_BADGE_COLORS[rule.trigger] ??
-                        "border-gray-200 bg-gray-100 text-gray-800"
+                        "bg-secondary text-secondary-foreground dot-gray"
                       }
                     >
                       {getTriggerLabel(rule.trigger)}

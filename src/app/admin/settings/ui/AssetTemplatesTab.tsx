@@ -295,7 +295,7 @@ export default function AssetTemplatesTab() {
                     {template.isActive ? (
                       <Badge
                         variant="outline"
-                        className="border-green-200 bg-green-50 text-xs text-green-700"
+                        className="bg-secondary text-secondary-foreground dot-green text-xs"
                       >
                         Active
                       </Badge>

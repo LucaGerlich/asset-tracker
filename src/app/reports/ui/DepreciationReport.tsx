@@ -65,20 +65,20 @@ function getStatusBadge(asset: DepreciationAsset) {
   }
   if (asset.percentDepreciated > 75) {
     return (
-      <Badge className="border-orange-300 bg-orange-100 text-orange-800 hover:bg-orange-100">
+      <Badge className="bg-secondary text-secondary-foreground dot-amber">
         {asset.percentDepreciated.toFixed(0)}% Depreciated
       </Badge>
     );
   }
   if (asset.percentDepreciated > 50) {
     return (
-      <Badge className="border-yellow-300 bg-yellow-100 text-yellow-800 hover:bg-yellow-100">
+      <Badge className="bg-secondary text-secondary-foreground dot-amber">
         {asset.percentDepreciated.toFixed(0)}% Depreciated
       </Badge>
     );
   }
   return (
-    <Badge className="border-green-300 bg-green-100 text-green-800 hover:bg-green-100">
+    <Badge className="bg-secondary text-secondary-foreground dot-green">
       {asset.percentDepreciated.toFixed(0)}% Depreciated
     </Badge>
   );

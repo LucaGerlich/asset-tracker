@@ -250,11 +250,11 @@ function ExpiringLicencesWidget() {
   return (
     <ul className="space-y-2">
       {licences.map((licence) => {
-        let badgeClass = "bg-blue-100 text-blue-800";
+        let badgeClass = "bg-secondary text-secondary-foreground dot-blue";
         if (licence.daysUntilExpiry < 7) {
-          badgeClass = "bg-red-100 text-red-800";
+          badgeClass = "bg-secondary text-secondary-foreground dot-red";
         } else if (licence.daysUntilExpiry < 30) {
-          badgeClass = "bg-yellow-100 text-yellow-800";
+          badgeClass = "bg-secondary text-secondary-foreground dot-amber";
         }
 
         return (
@@ -498,15 +498,15 @@ function MyAssetsWidget() {
 function entityTypeBadgeClass(entityType: string): string {
   switch (entityType) {
     case "asset":
-      return "bg-blue-100 text-blue-800";
+      return "bg-secondary text-secondary-foreground dot-blue";
     case "accessory":
-      return "bg-purple-100 text-purple-800";
+      return "bg-secondary text-secondary-foreground dot-purple";
     case "consumable":
-      return "bg-orange-100 text-orange-800";
+      return "bg-secondary text-secondary-foreground dot-amber";
     case "licence":
-      return "bg-teal-100 text-teal-800";
+      return "bg-secondary text-secondary-foreground dot-teal";
     default:
-      return "bg-gray-100 text-gray-800";
+      return "bg-secondary text-secondary-foreground dot-gray";
   }
 }
 
@@ -793,11 +793,11 @@ function HealthScoreWidget() {
   };
 
   const labelBadgeColors: Record<string, string> = {
-    excellent: "bg-green-100 text-green-800",
-    good: "bg-blue-100 text-blue-800",
-    fair: "bg-yellow-100 text-yellow-800",
-    poor: "bg-orange-100 text-orange-800",
-    critical: "bg-red-100 text-red-800",
+    excellent: "bg-secondary text-secondary-foreground dot-green",
+    good: "bg-secondary text-secondary-foreground dot-blue",
+    fair: "bg-secondary text-secondary-foreground dot-amber",
+    poor: "bg-secondary text-secondary-foreground dot-amber",
+    critical: "bg-secondary text-secondary-foreground dot-red",
   };
 
   return (
@@ -960,9 +960,9 @@ function DuplicateDetectionWidget() {
   };
 
   const confidenceColor: Record<string, string> = {
-    high: "bg-red-100 text-red-800",
-    medium: "bg-yellow-100 text-yellow-800",
-    low: "bg-blue-100 text-blue-800",
+    high: "bg-secondary text-secondary-foreground dot-red",
+    medium: "bg-secondary text-secondary-foreground dot-amber",
+    low: "bg-secondary text-secondary-foreground dot-blue",
   };
 
   return (

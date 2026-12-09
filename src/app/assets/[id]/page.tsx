@@ -177,16 +177,19 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
       (expires.getTime() - now.getTime()) / (1000 * 60 * 60 * 24),
     );
     if (daysUntilExpiry < 0) {
-      warrantyStatus = { label: "Expired", color: "bg-red-100 text-red-700" };
+      warrantyStatus = {
+        label: "Expired",
+        color: "bg-secondary text-secondary-foreground dot-red",
+      };
     } else if (daysUntilExpiry <= 90) {
       warrantyStatus = {
         label: `Expiring Soon (${daysUntilExpiry}d)`,
-        color: "bg-yellow-100 text-yellow-700",
+        color: "bg-secondary text-secondary-foreground dot-amber",
       };
     } else {
       warrantyStatus = {
         label: "Active",
-        color: "bg-green-100 text-green-700",
+        color: "bg-secondary text-secondary-foreground dot-green",
       };
     }
   }
@@ -527,7 +530,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
                         </p>
                       </div>
                       <span
-                        className={`ml-2 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${isDue ? "bg-red-100 text-red-700" : "bg-blue-100 text-blue-700"}`}
+                        className={`ml-2 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${isDue ? "bg-secondary text-secondary-foreground dot-red" : "bg-secondary text-secondary-foreground dot-blue"}`}
                       >
                         {isDue
                           ? "Due"

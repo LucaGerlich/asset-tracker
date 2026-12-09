@@ -243,7 +243,7 @@ function StatusBadge({ status }: { status: string }) {
   switch (status) {
     case "completed":
       return (
-        <Badge className="bg-green-100 text-green-700 hover:bg-green-100">
+        <Badge className="bg-secondary text-secondary-foreground dot-green">
           Completed
         </Badge>
       );
@@ -251,7 +251,7 @@ function StatusBadge({ status }: { status: string }) {
       return <Badge variant="destructive">Failed</Badge>;
     case "processing":
       return (
-        <Badge className="bg-yellow-100 text-yellow-700 hover:bg-yellow-100">
+        <Badge className="bg-secondary text-secondary-foreground dot-amber">
           Processing
         </Badge>
       );
@@ -587,7 +587,7 @@ export default function ImportPageClient() {
             <Card className="bg-muted/50">
               <CardContent className="space-y-3 pt-4">
                 <div className="flex flex-wrap gap-3">
-                  <Badge className="bg-green-100 text-green-700 hover:bg-green-100">
+                  <Badge className="bg-secondary text-secondary-foreground dot-green">
                     {result.successCount} succeeded
                   </Badge>
                   {result.errorCount > 0 && (

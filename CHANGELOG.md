@@ -6,6 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.20.6] - 2026-12-09
+
+### Changed
+
+- Statuses, priorities, audit actions, ticket and procurement states, stock
+  levels and search result types show as neutral pills with a small coloured
+  dot instead of coloured fills, in light and dark mode alike. About 200
+  per-page colour definitions are replaced by seven shared dot styles.
+- The booking calendar legend uses dots, and rejected bookings are struck
+  through in muted text.
+- Approve, reject and cancel buttons on asset reservations are neutral icon
+  buttons.
+- Changed values in the history timeline show the old value struck through
+  in muted text and the new value in full contrast, without red and green.
+
 ## [0.20.5] - 2026-12-08
 
 ### Changed

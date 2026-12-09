@@ -60,19 +60,19 @@ function getActionIcon(action: string) {
 function getActionColor(action: string) {
   switch (action.toUpperCase()) {
     case "CREATE":
-      return "bg-green-100 text-green-600 border-green-200";
+      return "bg-secondary text-secondary-foreground dot-green";
     case "UPDATE":
-      return "bg-blue-100 text-blue-600 border-blue-200";
+      return "bg-secondary text-secondary-foreground dot-blue";
     case "DELETE":
-      return "bg-red-100 text-red-600 border-red-200";
+      return "bg-secondary text-secondary-foreground dot-red";
     case "ASSIGN":
-      return "bg-purple-100 text-purple-600 border-purple-200";
+      return "bg-secondary text-secondary-foreground dot-purple";
     case "UNASSIGN":
-      return "bg-orange-100 text-orange-600 border-orange-200";
+      return "bg-secondary text-secondary-foreground dot-amber";
     case "REVERT":
-      return "bg-amber-100 text-amber-600 border-amber-200";
+      return "bg-secondary text-secondary-foreground dot-amber";
     default:
-      return "bg-gray-100 text-gray-600 border-gray-200";
+      return "bg-secondary text-secondary-foreground dot-gray";
   }
 }
 
@@ -166,11 +166,11 @@ function ChangesDisplay({ details }: { details: ParsedDetails }) {
                 {formatFieldName(field)}
               </span>
               <div className="flex items-center gap-2">
-                <span className="rounded bg-red-50 px-1.5 py-0.5 font-mono text-xs text-red-700 line-through">
+                <span className="text-muted-foreground bg-muted rounded px-1.5 py-0.5 font-mono text-xs line-through">
                   {formatValue(from)}
                 </span>
                 <span className="text-muted-foreground text-xs">&rarr;</span>
-                <span className="rounded bg-green-50 px-1.5 py-0.5 font-mono text-xs text-green-700">
+                <span className="text-foreground bg-muted rounded px-1.5 py-0.5 font-mono text-xs">
                   {formatValue(to)}
                 </span>
               </div>
@@ -222,7 +222,7 @@ function LastEditedSummary({ entries }: { entries: HistoryEntry[] }) {
   return (
     <div className="mb-4 flex flex-wrap gap-4 text-sm">
       {createEntry?.user && (
-        <div className="flex items-center gap-2 rounded-md border bg-green-50/50 px-3 py-1.5">
+        <div className="bg-muted/50 flex items-center gap-2 rounded-md border px-3 py-1.5">
           <User className="h-3.5 w-3.5 text-green-600" />
           <span className="text-muted-foreground">Created by</span>
           <Link
@@ -238,7 +238,7 @@ function LastEditedSummary({ entries }: { entries: HistoryEntry[] }) {
         </div>
       )}
       {lastEdit?.user && (
-        <div className="flex items-center gap-2 rounded-md border bg-blue-50/50 px-3 py-1.5">
+        <div className="bg-muted/50 flex items-center gap-2 rounded-md border px-3 py-1.5">
           <Clock className="h-3.5 w-3.5 text-blue-600" />
           <span className="text-muted-foreground">Last edited by</span>
           <Link

@@ -286,21 +286,21 @@ export default function ConsumablesTable({
         const min = item.minQuantity ?? 0;
         if (min > 0 && qty <= 0) {
           return (
-            <span className="inline-flex items-center rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-700">
+            <span className="bg-secondary text-secondary-foreground dot-red inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium">
               Out of Stock
             </span>
           );
         }
         if (min > 0 && qty <= min) {
           return (
-            <span className="inline-flex items-center rounded-full bg-yellow-100 px-2 py-0.5 text-xs font-medium text-yellow-700">
+            <span className="bg-secondary text-secondary-foreground dot-amber inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium">
               Low Stock
             </span>
           );
         }
         if (min > 0) {
           return (
-            <span className="inline-flex items-center rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-700">
+            <span className="bg-secondary text-secondary-foreground dot-green inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium">
               In Stock
             </span>
           );

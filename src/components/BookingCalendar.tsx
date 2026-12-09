@@ -23,9 +23,9 @@ export interface BookingCalendarProps {
 const DAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 const STATUS_STYLES: Record<string, string> = {
-  approved: "bg-emerald-100 text-emerald-700",
-  pending: "bg-amber-100 text-amber-700",
-  rejected: "bg-red-50 text-red-400 line-through",
+  approved: "bg-secondary text-secondary-foreground dot-green",
+  pending: "bg-secondary text-secondary-foreground dot-amber",
+  rejected: "bg-muted text-muted-foreground line-through dot-red",
 };
 
 function isSameDay(a: Date, b: Date) {
@@ -204,15 +204,15 @@ export default function BookingCalendar({
       {/* Legend */}
       <div className="mt-4 flex flex-wrap gap-4 text-xs">
         <div className="flex items-center gap-1.5">
-          <span className="inline-block h-3 w-3 rounded bg-emerald-100 ring-1 ring-emerald-300" />
+          <span className="bg-signal-green size-2 rounded-full" />
           Approved
         </div>
         <div className="flex items-center gap-1.5">
-          <span className="inline-block h-3 w-3 rounded bg-amber-100 ring-1 ring-amber-300" />
+          <span className="bg-signal-amber size-2 rounded-full" />
           Pending
         </div>
         <div className="flex items-center gap-1.5">
-          <span className="inline-block h-3 w-3 rounded bg-red-50 ring-1 ring-red-200" />
+          <span className="bg-signal-red size-2 rounded-full" />
           Rejected
         </div>
       </div>

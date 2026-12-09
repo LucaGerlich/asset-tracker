@@ -203,6 +203,107 @@
   }
 }
 
+/* Status dots (docs/DESIGN.md §2.3): a leading 6px signal dot on a neutral
+   pill. `dot-green` … `dot-gray`; colour maps return these instead of fills. */
+@utility dot-green {
+  --dot: var(--signal-green);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  &::before {
+    content: "";
+    width: 0.375rem;
+    height: 0.375rem;
+    flex-shrink: 0;
+    border-radius: 9999px;
+    background: var(--dot);
+  }
+}
+@utility dot-blue {
+  --dot: var(--signal-blue);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  &::before {
+    content: "";
+    width: 0.375rem;
+    height: 0.375rem;
+    flex-shrink: 0;
+    border-radius: 9999px;
+    background: var(--dot);
+  }
+}
+@utility dot-amber {
+  --dot: var(--signal-amber);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  &::before {
+    content: "";
+    width: 0.375rem;
+    height: 0.375rem;
+    flex-shrink: 0;
+    border-radius: 9999px;
+    background: var(--dot);
+  }
+}
+@utility dot-red {
+  --dot: var(--signal-red);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  &::before {
+    content: "";
+    width: 0.375rem;
+    height: 0.375rem;
+    flex-shrink: 0;
+    border-radius: 9999px;
+    background: var(--dot);
+  }
+}
+@utility dot-purple {
+  --dot: var(--signal-purple);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  &::before {
+    content: "";
+    width: 0.375rem;
+    height: 0.375rem;
+    flex-shrink: 0;
+    border-radius: 9999px;
+    background: var(--dot);
+  }
+}
+@utility dot-teal {
+  --dot: var(--signal-teal);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  &::before {
+    content: "";
+    width: 0.375rem;
+    height: 0.375rem;
+    flex-shrink: 0;
+    border-radius: 9999px;
+    background: var(--dot);
+  }
+}
+@utility dot-gray {
+  --dot: var(--signal-gray);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  &::before {
+    content: "";
+    width: 0.375rem;
+    height: 0.375rem;
+    flex-shrink: 0;
+    border-radius: 9999px;
+    background: var(--dot);
+  }
+}
+
 @layer base {
   * {
     @apply border-border;

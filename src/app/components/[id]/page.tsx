@@ -32,9 +32,18 @@ function asCurrency(value: unknown) {
 }
 
 const STOCK_BADGE: Record<string, { label: string; className: string }> = {
-  out_of_stock: { label: "Out of Stock", className: "bg-red-100 text-red-700" },
-  low_stock: { label: "Low Stock", className: "bg-yellow-100 text-yellow-700" },
-  in_stock: { label: "In Stock", className: "bg-green-100 text-green-700" },
+  out_of_stock: {
+    label: "Out of Stock",
+    className: "bg-secondary text-secondary-foreground dot-red",
+  },
+  low_stock: {
+    label: "Low Stock",
+    className: "bg-secondary text-secondary-foreground dot-amber",
+  },
+  in_stock: {
+    label: "In Stock",
+    className: "bg-secondary text-secondary-foreground dot-green",
+  },
   no_tracking: {
     label: "Not Tracked",
     className: "bg-muted text-foreground",
@@ -92,17 +101,17 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
           </div>
           <div className="flex items-center gap-2">
             {stockStatus === "out_of_stock" && (
-              <span className="inline-flex items-center rounded-full bg-red-100 px-2 py-1 text-xs font-medium text-red-700">
+              <span className="bg-secondary text-secondary-foreground dot-red inline-flex items-center rounded-full px-2 py-1 text-xs font-medium">
                 Out of Stock
               </span>
             )}
             {stockStatus === "low_stock" && (
-              <span className="inline-flex items-center rounded-full bg-yellow-100 px-2 py-1 text-xs font-medium text-yellow-700">
+              <span className="bg-secondary text-secondary-foreground dot-amber inline-flex items-center rounded-full px-2 py-1 text-xs font-medium">
                 Low Stock
               </span>
             )}
             {stockStatus === "in_stock" && (
-              <span className="inline-flex items-center rounded-full bg-green-100 px-2 py-1 text-xs font-medium text-green-700">
+              <span className="bg-secondary text-secondary-foreground dot-green inline-flex items-center rounded-full px-2 py-1 text-xs font-medium">
                 In Stock
               </span>
             )}

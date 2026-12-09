@@ -70,37 +70,37 @@ function getStatusBadge(status: string) {
   switch (status) {
     case "draft":
       return (
-        <Badge className="bg-gray-100 text-gray-800 hover:bg-gray-100">
+        <Badge className="bg-secondary text-secondary-foreground dot-gray">
           Draft
         </Badge>
       );
     case "sent":
       return (
-        <Badge className="bg-blue-100 text-blue-800 hover:bg-blue-100">
+        <Badge className="bg-secondary text-secondary-foreground dot-blue">
           Sent
         </Badge>
       );
     case "acknowledged":
       return (
-        <Badge className="bg-yellow-100 text-yellow-800 hover:bg-yellow-100">
+        <Badge className="bg-secondary text-secondary-foreground dot-amber">
           Acknowledged
         </Badge>
       );
     case "partially_received":
       return (
-        <Badge className="bg-orange-100 text-orange-800 hover:bg-orange-100">
+        <Badge className="bg-secondary text-secondary-foreground dot-amber">
           Partially Received
         </Badge>
       );
     case "received":
       return (
-        <Badge className="bg-green-100 text-green-800 hover:bg-green-100">
+        <Badge className="bg-secondary text-secondary-foreground dot-green">
           Received
         </Badge>
       );
     case "cancelled":
       return (
-        <Badge className="bg-red-100 text-red-800 hover:bg-red-100">
+        <Badge className="bg-secondary text-secondary-foreground dot-red">
           Cancelled
         </Badge>
       );

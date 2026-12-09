@@ -59,13 +59,13 @@ interface AssetReservationsProps {
 function statusBadgeClass(status: string): string {
   switch (status) {
     case "pending":
-      return "bg-yellow-100 text-yellow-800 border-yellow-300 hover:bg-yellow-100";
+      return "bg-secondary text-secondary-foreground dot-amber";
     case "approved":
-      return "bg-green-100 text-green-800 border-green-300 hover:bg-green-100";
+      return "bg-secondary text-secondary-foreground dot-green";
     case "rejected":
-      return "bg-red-100 text-red-800 border-red-300 hover:bg-red-100";
+      return "bg-secondary text-secondary-foreground dot-red";
     case "cancelled":
-      return "bg-gray-100 text-gray-800 border-gray-300 hover:bg-gray-100";
+      return "bg-secondary text-secondary-foreground dot-gray";
     default:
       return "";
   }
@@ -281,7 +281,7 @@ export default function AssetReservations({
                             <Button
                               variant="ghost"
                               size="sm"
-                              className="h-7 px-2 text-green-600 hover:bg-green-50 hover:text-green-700"
+                              className="h-7 px-2"
                               onClick={() =>
                                 handleUpdateStatus(reservation.id, "approved")
                               }
@@ -292,7 +292,7 @@ export default function AssetReservations({
                             <Button
                               variant="ghost"
                               size="sm"
-                              className="h-7 px-2 text-red-600 hover:bg-red-50 hover:text-red-700"
+                              className="h-7 px-2"
                               onClick={() =>
                                 handleUpdateStatus(reservation.id, "rejected")
                               }
@@ -309,7 +309,7 @@ export default function AssetReservations({
                             <Button
                               variant="ghost"
                               size="sm"
-                              className="h-7 px-2 text-gray-600 hover:bg-gray-50 hover:text-gray-700"
+                              className="h-7 px-2"
                               onClick={() =>
                                 handleUpdateStatus(reservation.id, "cancelled")
                               }

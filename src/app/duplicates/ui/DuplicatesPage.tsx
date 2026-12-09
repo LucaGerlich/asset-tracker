@@ -28,9 +28,9 @@ const REASON_LABELS: Record<string, string> = {
 };
 
 const CONFIDENCE_COLORS: Record<string, string> = {
-  high: "bg-red-100 text-red-800",
-  medium: "bg-yellow-100 text-yellow-800",
-  low: "bg-blue-100 text-blue-800",
+  high: "bg-secondary text-secondary-foreground dot-red",
+  medium: "bg-secondary text-secondary-foreground dot-amber",
+  low: "bg-secondary text-secondary-foreground dot-blue",
 };
 
 const CONFIDENCE_DESCRIPTIONS: Record<string, string> = {
