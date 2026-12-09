@@ -6,6 +6,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.20.11] - 2026-12-09
+
+### Changed
+
+- Charts in reports, the dashboard and the TCO page use the app's chart
+  colours (blue, green, amber, purple, teal, then red and gray). They switch
+  to brighter variants in dark mode, and their grid lines and axis labels
+  follow the theme.
+- Map markers are neutral dark pins without a glow, and the popups and
+  legend follow the theme.
+- The password strength meter, ticket board columns, health-score bars,
+  notification count and primary-photo marker use the app's status colours.
+- Icons that carry a status use the status colours. Status counts in audits
+  and duplicate confidence levels show a dot, figures and changed values in
+  reports and the audit log are neutral, and error text uses the error
+  colour.
+- Approve buttons use the standard primary button instead of green and blue
+  fills.
+
+### Removed
+
+- An unused health-label colour helper.
+
 ## [0.20.10] - 2026-12-09
 
 ### Changed
