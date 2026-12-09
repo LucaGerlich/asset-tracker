@@ -47,6 +47,13 @@ export const RULES: readonly Rule[] = [
     pattern: /(?<![\w-])focus(?:-visible)?:ring(?:-|(?![\w-]))/,
   },
   { name: "hover-lift utility", pattern: /(?<![\w-])hover-lift(?![\w-])/ },
+  {
+    // Luca, 2026-12-09: no accent stripe on the side of cards, alerts, rows or
+    // nav items, whether drawn with an inset shadow or a thick side border.
+    name: "coloured edge stripe on a side (use a neutral ring and a signal dot or icon)",
+    pattern:
+      /(?<![\w-])(?:shadow-\[inset_-?\d+px_0|border-(?:l|r|s|e|x)-(?:\d|\[))/,
+  },
 ];
 
 /** Files that are vendored or must keep literal styling. */

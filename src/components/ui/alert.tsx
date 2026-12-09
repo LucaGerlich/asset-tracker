@@ -4,17 +4,14 @@ import * as React from "react";
 
 import { cn } from "@/lib/utils";
 
-// Alerts stay neutral (docs/DESIGN.md §7): the signal colour appears only as a
-// 2px left edge and on the icon; text stays in the foreground colour.
+// Alerts stay neutral (docs/DESIGN.md §7): the signal colour appears only on
+// the icon; text stays in the foreground colour. No coloured edge stripe.
 const alertVariants = {
   default: "shadow-border",
-  destructive:
-    "shadow-[inset_2px_0_0_var(--signal-red),0_0_0_1px_var(--border)] [&>svg]:text-signal-red",
-  warning:
-    "shadow-[inset_2px_0_0_var(--signal-amber),0_0_0_1px_var(--border)] [&>svg]:text-signal-amber",
-  info: "shadow-[inset_2px_0_0_var(--signal-blue),0_0_0_1px_var(--border)] [&>svg]:text-signal-blue",
-  success:
-    "shadow-[inset_2px_0_0_var(--signal-green),0_0_0_1px_var(--border)] [&>svg]:text-signal-green",
+  destructive: "shadow-border [&>svg]:text-signal-red",
+  warning: "shadow-border [&>svg]:text-signal-amber",
+  info: "shadow-border [&>svg]:text-signal-blue",
+  success: "shadow-border [&>svg]:text-signal-green",
 } as const;
 
 function Alert({
