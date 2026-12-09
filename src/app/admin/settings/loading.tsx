@@ -1,5 +1,5 @@
-import PageSkeleton from "@/components/PageSkeleton";
+import { SettingsSkeleton } from "@/components/skeletons/SettingsSkeleton";
 
 export default function Loading() {
-  return <PageSkeleton />;
+  return <SettingsSkeleton />;
 }
