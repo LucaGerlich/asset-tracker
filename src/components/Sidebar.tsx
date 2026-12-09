@@ -230,7 +230,7 @@ const Sidebar = ({
                     "focus-ring group flex h-8 items-center gap-3 rounded-md px-2.5 text-sm transition-colors duration-150",
                     collapsed && "justify-center px-2",
                     active
-                      ? "bg-accent text-foreground font-medium shadow-[inset_2px_0_0_var(--selection)]"
+                      ? "bg-accent text-foreground font-medium"
                       : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
                   );
                   const content = (

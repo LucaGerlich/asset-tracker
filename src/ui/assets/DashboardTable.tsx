@@ -61,7 +61,13 @@ import PrintLabelDialog from "@/components/PrintLabelDialog";
 import RequestItemDialog from "@/components/RequestItemDialog";
 import { Undo2 as Undo2Icon } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
-import { matchesAssetSearch } from "@/ui/assets/assetSearch";
+import {
+  filterAssets,
+  hasActiveFilters,
+  resolveStatusIds,
+  type AssetFilters,
+  type AssignmentFilter,
+} from "@/ui/assets/assetFilters";
 import { sortAssets } from "@/ui/assets/sortAssets";
 
 const statusColorMap = {
@@ -72,15 +78,6 @@ const statusColorMap = {
   "Out for Repair": "secondary",
   Archived: "secondary",
 };
-
-const statusOptions = [
-  { name: "Active", uid: "active" },
-  { name: "Available", uid: "available" },
-  { name: "Pending", uid: "pending" },
-  { name: "Lost/Stolen", uid: "lost" },
-  { name: "Out for Repair", uid: "repair" },
-  { name: "Archived", uid: "archived" },
-];
 
 const INITIAL_VISIBLE_COLUMNS = [
   "assetname",
@@ -110,12 +107,16 @@ export default function App({
   currentUserId = null,
 }) {
   // -- URL-synced state for shareable filter / pagination URLs --
-  const allStatusUids = statusOptions.map((s) => s.uid).join(",");
   const [urlState, setUrlState] = useUrlState({
     search: "",
     page: "1",
     pageSize: selectOptions[0].value,
-    status: allStatusUids,
+    status: "",
+    category: "",
+    location: "",
+    manufacturer: "",
+    model: "",
+    assigned: "all",
   });
 
   // -- Client-only sort state (not persisted in URL) --
@@ -131,9 +132,55 @@ export default function App({
   const rowsPerPage = showAll
     ? Infinity
     : Number(urlState.pageSize) || Number(selectOptions[0].value);
+  // Empty means every status. Values are status ids; older bookmarks and
+  // saved views used name fragments, which resolveStatusIds maps.
   const statusFilter = useMemo<Set<string>>(
-    () => new Set(urlState.status ? urlState.status.split(",") : []),
-    [urlState.status],
+    () =>
+      new Set(
+        urlState.status
+          ? resolveStatusIds(urlState.status.split(","), status)
+          : [],
+      ),
+    [urlState.status, status],
+  );
+  const filters = useMemo<AssetFilters>(
+    () => ({
+      search: urlState.search,
+      statusIds: Array.from(statusFilter),
+      categoryId: urlState.category,
+      locationId: urlState.location,
+      manufacturerId: urlState.manufacturer,
+      modelId: urlState.model,
+      assignment: (["assigned", "unassigned"].includes(urlState.assigned)
+        ? urlState.assigned
+        : "all") as AssignmentFilter,
+    }),
+    [urlState, statusFilter],
+  );
+  const setFilter = useCallback(
+    (
+      key: "category" | "location" | "manufacturer" | "model" | "assigned",
+      value: string,
+    ) =>
+      setUrlState(
+        key === "manufacturer"
+          ? { manufacturer: value, model: "", page: "1" }
+          : { [key]: value, page: "1" },
+      ),
+    [setUrlState],
+  );
+  const clearFilters = useCallback(
+    () =>
+      setUrlState({
+        status: "",
+        category: "",
+        location: "",
+        manufacturer: "",
+        model: "",
+        assigned: "all",
+        page: "1",
+      }),
+    [setUrlState],
   );
 
   // Convenience setters that update URL state
@@ -150,8 +197,13 @@ export default function App({
     [setUrlState],
   );
   const setStatusFilter = useCallback(
-    (s: Set<string>) => setUrlState({ status: Array.from(s).join(",") }),
-    [setUrlState],
+    (s: Set<string>) =>
+      setUrlState({
+        // Every status selected is the same as no status filter.
+        status: s.size === status.length ? "" : Array.from(s).join(","),
+        page: "1",
+      }),
+    [setUrlState, status],
   );
 
   // -- Local-only state (not shareable via URL) --
@@ -257,8 +309,6 @@ export default function App({
     },
     [setAssetsData],
   );
-
-  const hasSearchFilter = Boolean(filterValue);
 
   const handleDelete = useCallback(
     async (assetId) => {
@@ -578,28 +628,27 @@ export default function App({
     );
   }, [visibleColumns, columns]);
 
-  const filteredItems = useMemo(() => {
-    let filteredAssets = [...assetsData];
+  const filteredItems = useMemo(
+    () =>
+      filterAssets<(typeof assetsData)[number]>(
+        assetsData,
+        filters,
+        userAssetsData,
+      ),
+    [assetsData, filters, userAssetsData],
+  );
 
-    if (hasSearchFilter) {
-      filteredAssets = filteredAssets.filter((data) =>
-        matchesAssetSearch(data, filterValue),
-      );
-    }
-    if (statusFilter.size !== statusOptions.length) {
-      filteredAssets = filteredAssets.filter((asset) => {
-        const assetStatus = status.find(
-          (stat) => stat.statustypeid === asset.statustypeid,
-        );
-        return (
-          assetStatus &&
-          statusFilter.has(assetStatus.statustypename.toLowerCase())
-        );
-      });
-    }
-
-    return filteredAssets;
-  }, [assetsData, status, filterValue, statusFilter, hasSearchFilter]);
+  // Models in use by the selected manufacturer's assets (models have no
+  // manufacturer of their own).
+  const modelOptions = useMemo(() => {
+    if (!filters.manufacturerId) return models;
+    const used = new Set(
+      assetsData
+        .filter((a) => a.manufacturerid === filters.manufacturerId)
+        .map((a) => a.modelid),
+    );
+    return models.filter((m) => used.has(m.modelid));
+  }, [models, assetsData, filters.manufacturerId]);
 
   const pages = Math.max(1, Math.ceil(filteredItems.length / rowsPerPage));
 
@@ -1066,7 +1115,12 @@ export default function App({
 
   const topContent = useMemo(() => {
     const handleStatusToggle = (statusUid: string) => {
-      const currentFilter = new Set(statusFilter);
+      // No status filter means every status is ticked.
+      const currentFilter = new Set<string>(
+        statusFilter.size > 0
+          ? statusFilter
+          : status.map((s) => s.statustypeid),
+      );
       if (currentFilter.has(statusUid)) {
         currentFilter.delete(statusUid);
       } else {
@@ -1085,8 +1139,49 @@ export default function App({
       setVisibleColumns(currentColumns);
     };
 
-    const currentStatusSet = statusFilter;
     const currentColumnsSet = visibleColumns;
+    const filterSelects = [
+      {
+        key: "category" as const,
+        label: "Category",
+        allLabel: "All categories",
+        value: filters.categoryId,
+        options: categories.map((c) => ({
+          value: c.assetcategorytypeid,
+          label: c.assetcategorytypename,
+        })),
+      },
+      {
+        key: "location" as const,
+        label: "Location",
+        allLabel: "All locations",
+        value: filters.locationId,
+        options: locations.map((l) => ({
+          value: l.locationid,
+          label: l.locationname,
+        })),
+      },
+      {
+        key: "manufacturer" as const,
+        label: "Manufacturer",
+        allLabel: "All manufacturers",
+        value: filters.manufacturerId,
+        options: manufacturers.map((m) => ({
+          value: m.manufacturerid,
+          label: m.manufacturername,
+        })),
+      },
+      {
+        key: "model" as const,
+        label: "Model",
+        allLabel: "All models",
+        value: filters.modelId,
+        options: modelOptions.map((m) => ({
+          value: m.modelid,
+          label: m.modelname,
+        })),
+      },
+    ];
 
     return (
       <div className="flex flex-col gap-4">
@@ -1101,33 +1196,6 @@ export default function App({
             />
           </div>
           <div className="flex flex-wrap gap-2 sm:gap-3">
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild className="hidden sm:flex">
-                <Button variant="outline">
-                  Status
-                  <ChevronDownIcon className="ml-2 h-4 w-4" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-48">
-                {statusOptions.map((status) => (
-                  <DropdownMenuItem
-                    key={status.uid}
-                    className="capitalize"
-                    onSelect={(e) => {
-                      e.preventDefault();
-                      handleStatusToggle(status.uid);
-                    }}
-                  >
-                    <Checkbox
-                      checked={currentStatusSet.has(status.uid)}
-                      onCheckedChange={() => handleStatusToggle(status.uid)}
-                      className="mr-2"
-                    />
-                    {capitalize(status.name)}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
             <Select
               value={`${sortDescriptor.column}:${sortDescriptor.direction}`}
               onValueChange={(v) => {
@@ -1183,16 +1251,36 @@ export default function App({
                 entity="asset"
                 currentFilters={{
                   search: filterValue,
-                  statuses: Array.from(statusFilter),
+                  statuses: filters.statusIds,
+                  category: filters.categoryId,
+                  location: filters.locationId,
+                  manufacturer: filters.manufacturerId,
+                  model: filters.modelId,
+                  assigned: filters.assignment,
                   columns: Array.from(visibleColumns),
                 }}
-                onApplyFilter={(filters: Record<string, unknown>) => {
-                  if (filters.search !== undefined)
-                    setFilterValue(filters.search as string);
-                  if (filters.statuses)
-                    setStatusFilter(new Set(filters.statuses as string[]));
-                  if (filters.columns)
-                    setVisibleColumns(new Set(filters.columns as string[]));
+                onApplyFilter={(saved: Record<string, unknown>) => {
+                  const text = (key: string) =>
+                    typeof saved[key] === "string"
+                      ? (saved[key] as string)
+                      : "";
+                  setUrlState({
+                    search: text("search"),
+                    status: Array.isArray(saved.statuses)
+                      ? resolveStatusIds(
+                          saved.statuses as string[],
+                          status,
+                        ).join(",")
+                      : "",
+                    category: text("category"),
+                    location: text("location"),
+                    manufacturer: text("manufacturer"),
+                    model: text("model"),
+                    assigned: text("assigned") || "all",
+                    page: "1",
+                  });
+                  if (saved.columns)
+                    setVisibleColumns(new Set(saved.columns as string[]));
                 }}
               />
             </div>
@@ -1282,9 +1370,86 @@ export default function App({
             )}
           </div>
         </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="sm">
+                Status
+                {statusFilter.size > 0 && (
+                  <span className="text-muted-foreground ml-1 tabular-nums">
+                    {statusFilter.size}
+                  </span>
+                )}
+                <ChevronDownIcon className="ml-1 h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-52">
+              {status.map((stat) => (
+                <DropdownMenuItem
+                  key={stat.statustypeid}
+                  onSelect={(e) => {
+                    e.preventDefault();
+                    handleStatusToggle(stat.statustypeid);
+                  }}
+                >
+                  <Checkbox
+                    checked={
+                      statusFilter.size === 0 ||
+                      statusFilter.has(stat.statustypeid)
+                    }
+                    onCheckedChange={() =>
+                      handleStatusToggle(stat.statustypeid)
+                    }
+                    className="mr-2"
+                  />
+                  {stat.statustypename}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+          {filterSelects.map((f) => (
+            <Select
+              key={f.key}
+              value={f.value || "all"}
+              onValueChange={(v) => setFilter(f.key, v === "all" ? "" : v)}
+            >
+              <SelectTrigger className="h-8 w-auto min-w-36">
+                <SelectValue placeholder={f.label} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">{f.allLabel}</SelectItem>
+                {f.options.map((o) => (
+                  <SelectItem key={o.value} value={o.value}>
+                    {o.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ))}
+          <Select
+            value={filters.assignment}
+            onValueChange={(v) => setFilter("assigned", v)}
+          >
+            <SelectTrigger className="h-8 w-auto min-w-36">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Assigned or not</SelectItem>
+              <SelectItem value="assigned">Assigned</SelectItem>
+              <SelectItem value="unassigned">Unassigned</SelectItem>
+            </SelectContent>
+          </Select>
+          {hasActiveFilters(filters) && (
+            <Button variant="ghost" size="sm" onClick={clearFilters}>
+              Clear filters
+            </Button>
+          )}
+        </div>
         <div className="flex items-center justify-between">
           <span className="text-muted-foreground text-sm">
-            Total: {assetsData.length} Entries
+            {filteredItems.length === assetsData.length
+              ? `Total: ${assetsData.length} Entries`
+              : `${filteredItems.length} of ${assetsData.length} Entries`}
           </span>
           <span
             className="text-muted-foreground text-sm"
@@ -1321,6 +1486,16 @@ export default function App({
   }, [
     filterValue,
     statusFilter,
+    filters,
+    filteredItems.length,
+    modelOptions,
+    categories,
+    locations,
+    manufacturers,
+    status,
+    setFilter,
+    clearFilters,
+    setUrlState,
     visibleColumns,
     onSearchChange,
     deleteButtonActive,
@@ -1336,7 +1511,6 @@ export default function App({
     lastUpdated,
     formatRelativeTime,
     selectedKeys,
-    setFilterValue,
     setRowsPerPage,
     setStatusFilter,
     setVisibleColumns,
