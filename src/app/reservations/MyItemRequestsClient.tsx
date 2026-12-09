@@ -1,5 +1,6 @@
 "use client";
 
+import { ListSkeleton } from "@/components/skeletons/ListSkeleton";
 import { useEffect, useState, useCallback, useMemo } from "react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
@@ -12,7 +13,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Loader2, PackageOpen, XCircle } from "lucide-react";
+import { PackageOpen, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import ReturnItemButton from "@/components/ReturnItemButton";
 import { canRequestReturn } from "@/lib/return-eligibility";
@@ -190,9 +191,7 @@ export default function MyItemRequestsClient() {
           <PackageOpen className="h-5 w-5" />
           My Item Requests
         </h2>
-        <div className="flex items-center justify-center py-12">
-          <Loader2 className="text-muted-foreground h-8 w-8 animate-spin" />
-        </div>
+        <ListSkeleton rows={3} />
       </div>
     );
   }

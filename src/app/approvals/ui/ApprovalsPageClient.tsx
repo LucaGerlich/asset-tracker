@@ -1,5 +1,7 @@
 "use client";
 
+import { ListSkeleton } from "@/components/skeletons/ListSkeleton";
+import { TableSkeleton } from "@/components/skeletons/TableSkeleton";
 import { useState, useEffect, useCallback, useMemo } from "react";
 import Link from "next/link";
 import { useSession, type SessionUser } from "@/lib/auth-client";
@@ -536,9 +538,7 @@ export default function ApprovalsPageClient({
 
         <TabsContent value={activeTab}>
           {isLoading ? (
-            <div className="flex items-center justify-center py-12">
-              <Loader2 className="text-muted-foreground h-8 w-8 animate-spin" />
-            </div>
+            <TableSkeleton columns={6} rows={5} toolbar={false} />
           ) : approvals.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 text-center">
               <ClipboardList className="text-muted-foreground mb-4 h-12 w-12" />
@@ -681,9 +681,7 @@ export default function ApprovalsPageClient({
         </div>
 
         {isLoadingReservations ? (
-          <div className="flex items-center justify-center py-12">
-            <Loader2 className="text-muted-foreground h-8 w-8 animate-spin" />
-          </div>
+          <ListSkeleton rows={4} />
         ) : reservations.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-12 text-center">
             <CalendarClock className="text-muted-foreground mb-4 h-12 w-12" />
@@ -823,9 +821,7 @@ export default function ApprovalsPageClient({
         </div>
 
         {isLoadingItemRequests ? (
-          <div className="flex items-center justify-center py-12">
-            <Loader2 className="text-muted-foreground h-8 w-8 animate-spin" />
-          </div>
+          <ListSkeleton rows={4} />
         ) : itemRequests.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-12 text-center">
             <PackageOpen className="text-muted-foreground mb-4 h-12 w-12" />

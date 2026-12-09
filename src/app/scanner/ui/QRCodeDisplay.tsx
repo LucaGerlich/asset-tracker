@@ -1,5 +1,7 @@
 "use client";
 
+import { Skeleton } from "@/components/ui/skeleton";
+import { SkeletonRegion } from "@/components/skeletons/SkeletonRegion";
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import { Card, CardContent } from "@/components/ui/card";
@@ -120,9 +122,9 @@ export default function QRCodeDisplay({
     <Card className="mx-auto w-full max-w-sm">
       <CardContent className="flex flex-col items-center gap-4 p-6">
         {loading && (
-          <div className="bg-muted flex h-[300px] w-[300px] animate-pulse items-center justify-center rounded">
-            <span className="text-muted-foreground text-sm">Loading...</span>
-          </div>
+          <SkeletonRegion>
+            <Skeleton className="h-[300px] w-[300px]" />
+          </SkeletonRegion>
         )}
 
         {error && (

@@ -1,5 +1,6 @@
 "use client";
 
+import { Skeleton } from "@/components/ui/skeleton";
 import React, { useState, useCallback, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { Plus, Trash2, Search, Loader2 } from "lucide-react";
@@ -459,11 +460,7 @@ export default function AdvancedSearchClient() {
             </Button>
           </div>
 
-          {loadingCustomFields && (
-            <p className="text-muted-foreground text-xs">
-              Loading custom fields...
-            </p>
-          )}
+          {loadingCustomFields && <Skeleton className="h-4 w-40" />}
         </CardContent>
       </Card>
 

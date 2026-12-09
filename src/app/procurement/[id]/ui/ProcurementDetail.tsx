@@ -1,5 +1,6 @@
 "use client";
 
+import { DetailSkeleton } from "@/components/skeletons/DetailSkeleton";
 import { useState, useEffect, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
@@ -328,11 +329,7 @@ export default function ProcurementDetail() {
   };
 
   if (isLoading) {
-    return (
-      <div className="flex items-center justify-center py-12">
-        <Loader2 className="text-muted-foreground h-8 w-8 animate-spin" />
-      </div>
-    );
+    return <DetailSkeleton header={false} photo={false} />;
   }
 
   if (!request) {

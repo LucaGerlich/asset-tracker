@@ -1,5 +1,6 @@
 "use client";
 
+import { TableSkeleton } from "@/components/skeletons/TableSkeleton";
 import { useEffect, useState, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -621,7 +622,7 @@ export default function ImportPageClient() {
         </CardHeader>
         <CardContent>
           {loadingHistory ? (
-            <p className="text-muted-foreground text-sm">Loading...</p>
+            <TableSkeleton columns={5} rows={3} toolbar={false} />
           ) : (
             <ResponsiveTable
               columns={historyColumns}

@@ -1,5 +1,7 @@
 "use client";
 
+import { Skeleton } from "@/components/ui/skeleton";
+import { ListSkeleton } from "@/components/skeletons/ListSkeleton";
 import { useState, useEffect, useCallback } from "react";
 import { useSession } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
@@ -265,9 +267,7 @@ export default function AssetCheckoutHistory({
               <div className="space-y-2">
                 <Label htmlFor="checkout-user">User</Label>
                 {loadingUsers ? (
-                  <p className="text-muted-foreground text-sm">
-                    Loading users...
-                  </p>
+                  <Skeleton className="h-10 w-full" />
                 ) : (
                   <Select
                     value={selectedUserId}
@@ -331,7 +331,7 @@ export default function AssetCheckoutHistory({
       </div>
 
       {isLoading ? (
-        <p className="text-muted-foreground text-sm">Loading checkouts...</p>
+        <ListSkeleton rows={2} card={false} />
       ) : checkouts.length === 0 ? (
         <p className="text-muted-foreground text-sm">
           No checkouts recorded for this asset.

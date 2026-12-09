@@ -1,5 +1,6 @@
 "use client";
 
+import { TableSkeleton } from "@/components/skeletons/TableSkeleton";
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -14,7 +15,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { toast } from "sonner";
-import { Loader2, ShoppingCart, Plus, Eye, FileText } from "lucide-react";
+import { ShoppingCart, Plus, Eye, FileText } from "lucide-react";
 
 interface PurchaseRequestUser {
   userid: string;
@@ -232,9 +233,7 @@ export default function ProcurementList() {
 
         <TabsContent value={activeTab}>
           {isLoading ? (
-            <div className="flex items-center justify-center py-12">
-              <Loader2 className="text-muted-foreground h-8 w-8 animate-spin" />
-            </div>
+            <TableSkeleton columns={7} rows={5} toolbar={false} />
           ) : requests.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 text-center">
               <ShoppingCart className="text-muted-foreground mb-4 h-12 w-12" />
