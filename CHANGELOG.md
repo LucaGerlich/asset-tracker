@@ -6,6 +6,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.20.7] - 2026-12-09
+
+### Changed
+
+- Notices and errors use one alert style: a neutral surface with the status
+  colour as a thin left edge and on the icon. This covers form errors on sign
+  in, registration, setup, password and MFA screens, the billing trial notice,
+  storage status and connection test results, camera-access errors in the
+  scanners, the GDPR warning, help tips, the storage hint on attachments and
+  the demo notice on sign in.
+- The demo and offline banners and the suspended-organization page use
+  neutral surfaces instead of coloured fills.
+- Health labels, Freshdesk ticket states and API method labels show as
+  neutral pills with a status dot.
+
+### Fixed
+
+- Form errors are announced by screen readers (`role="alert"`).
+- Taken asset tags and serial numbers mark the field with `aria-invalid`.
+- Warning, info, success and error alerts show their coloured edge; it was
+  hidden behind the default edge since 0.20.3.
+
 ## [0.20.6] - 2026-12-09
 
 ### Changed
