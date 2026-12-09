@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ResponsiveTable } from "@/components/ui/responsive-table";
 import { PlusIcon, SearchIcon } from "../Icons";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 const ROWS_PER_PAGE_OPTIONS = ["10", "20", "50", "100"];
 
@@ -24,6 +25,7 @@ interface ComponentCategoriesTableProps {
 export default function ComponentCategoriesTable({
   items,
 }: ComponentCategoriesTableProps) {
+  const confirmAction = useConfirm();
   const router = useRouter();
   const [searchValue, setSearchValue] = useState("");
   const [rowsPerPage, _setRowsPerPage] = useState(
@@ -50,7 +52,14 @@ export default function ComponentCategoriesTable({
   }, [filteredItems, page, rowsPerPage]);
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Are you sure you want to delete this item?")) return;
+    if (
+      !(await confirmAction({
+        title: "Delete this item?",
+        description: "This cannot be undone.",
+        confirmLabel: "Delete",
+      }))
+    )
+      return;
     try {
       const res = await fetch("/api/componentCategory", {
         method: "DELETE",

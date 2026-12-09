@@ -19,6 +19,7 @@ import { Separator } from "@/components/ui/separator";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { X, Eye, EyeOff, Check } from "lucide-react";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 const MIN_PASSWORD_LENGTH = 12;
 
@@ -41,6 +42,7 @@ export default function UserEditForm({
   initialUserRoles?: Array<{ id: string; name: string }>;
   initialDepartments?: Array<{ id: string; name: string }>;
 }) {
+  const confirmAction = useConfirm();
   const router = useRouter();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -299,8 +301,14 @@ export default function UserEditForm({
     }
   };
 
-  const handleCancel = () => {
-    if (!isDirty || confirm("Discard unsaved changes?")) {
+  const handleCancel = async () => {
+    if (
+      !isDirty ||
+      (await confirmAction({
+        title: "Discard unsaved changes?",
+        confirmLabel: "Discard",
+      }))
+    ) {
       router.back();
     }
   };

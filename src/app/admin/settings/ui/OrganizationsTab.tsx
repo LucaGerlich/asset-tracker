@@ -30,6 +30,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { Plus, Edit, Trash2, Building2, Settings } from "lucide-react";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 interface OrgSettings {
   currency?: string;
@@ -61,6 +62,8 @@ function generateSlug(name: string): string {
 
 export default function OrganizationsTab() {
   const [organizations, setOrganizations] = useState<Organization[]>([]);
+
+  const confirmAction = useConfirm();
   const [isLoading, setIsLoading] = useState(true);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -265,9 +268,11 @@ export default function OrganizationsTab() {
 
   const handleDelete = async (id: string) => {
     if (
-      !confirm(
-        "Are you sure you want to delete this organization? This action cannot be undone.",
-      )
+      !(await confirmAction({
+        title: "Delete this organization?",
+        description: "This cannot be undone.",
+        confirmLabel: "Delete",
+      }))
     )
       return;
 

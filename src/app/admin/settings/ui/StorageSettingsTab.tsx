@@ -24,6 +24,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 interface StorageConfig {
   configured: boolean;
@@ -37,6 +38,7 @@ interface StorageConfig {
 }
 
 export default function StorageSettingsTab() {
+  const confirmAction = useConfirm();
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [isTesting, setIsTesting] = useState(false);
@@ -189,9 +191,12 @@ export default function StorageSettingsTab() {
 
   const handleRemove = async () => {
     if (
-      !confirm(
-        "Remove storage configuration? Images uploaded to this bucket will no longer be accessible.",
-      )
+      !(await confirmAction({
+        title: "Remove storage configuration?",
+        description:
+          "Images uploaded to this bucket will no longer be accessible.",
+        confirmLabel: "Remove",
+      }))
     )
       return;
 

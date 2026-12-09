@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.20.8] - 2026-12-09
+
+### Changed
+
+- Deleting categories, models, components, departments, organizations,
+  custom fields, label templates, audit campaigns and attachments, removing
+  the storage configuration, completing an audit campaign, returning a
+  component and discarding unsaved edits ask in the app's confirmation
+  dialog instead of the browser's pop-up. The dialog names the action, starts
+  with focus on Cancel and works the same in every browser and theme.
+
 ## [0.20.7] - 2026-12-09
 
 ### Changed

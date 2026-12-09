@@ -3,6 +3,7 @@
 
 import { ThemeProvider as NextThemesProvider } from "next-themes";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { ConfirmProvider } from "@/components/ConfirmDialog";
 
 interface ProvidersProps {
   children: React.ReactNode;
@@ -18,7 +19,9 @@ export function Providers({ children, nonce }: ProvidersProps) {
       enableSystem={true}
       nonce={nonce}
     >
-      <TooltipProvider>{children}</TooltipProvider>
+      <TooltipProvider>
+        <ConfirmProvider>{children}</ConfirmProvider>
+      </TooltipProvider>
     </NextThemesProvider>
   );
 }

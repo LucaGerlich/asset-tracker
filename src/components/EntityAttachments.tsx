@@ -8,6 +8,7 @@ import { FileDropZone } from "@/components/FileDropZone";
 import AssetPhotoGallery from "@/components/AssetPhotoGallery";
 import Link from "next/link";
 import { Alert } from "@/components/ui/alert";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 type EntityType = "accessory" | "consumable" | "component";
 
@@ -36,6 +37,8 @@ export default function EntityAttachments({
   readOnly = false,
 }: EntityAttachmentsProps) {
   const [attachments, setAttachments] = useState<Attachment[]>([]);
+
+  const confirmAction = useConfirm();
   const [uploading, setUploading] = useState(false);
   const [storageNotConfigured, setStorageNotConfigured] = useState(false);
 
@@ -106,7 +109,14 @@ export default function EntityAttachments({
   );
 
   const handleDelete = async (id: string, name: string) => {
-    if (!confirm(`Delete "${name}"?`)) return;
+    if (
+      !(await confirmAction({
+        title: `Delete "${name}"?`,
+        description: "This cannot be undone.",
+        confirmLabel: "Delete",
+      }))
+    )
+      return;
     try {
       const res = await fetch(
         `/api/attachments/${id}?entityType=${entityType}`,
