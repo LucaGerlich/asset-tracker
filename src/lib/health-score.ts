@@ -98,15 +98,15 @@ export function labelColor(label: HealthLabel): string {
 export function labelBgColor(label: HealthLabel): string {
   switch (label) {
     case "excellent":
-      return "bg-green-100 text-green-800";
+      return "bg-secondary text-secondary-foreground dot-green";
     case "good":
-      return "bg-blue-100 text-blue-800";
+      return "bg-secondary text-secondary-foreground dot-blue";
     case "fair":
-      return "bg-yellow-100 text-yellow-800";
+      return "bg-secondary text-secondary-foreground dot-amber";
     case "poor":
-      return "bg-orange-100 text-orange-800";
+      return "bg-secondary text-secondary-foreground dot-amber";
     case "critical":
-      return "bg-red-100 text-red-800";
+      return "bg-secondary text-secondary-foreground dot-red";
   }
 }
 

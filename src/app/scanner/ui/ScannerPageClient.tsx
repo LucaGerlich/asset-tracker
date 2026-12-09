@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import QRCodeDisplay from "./QRCodeDisplay";
+import { Alert } from "@/components/ui/alert";
 
 interface AssetSearchResult {
   id: string;
@@ -316,13 +317,13 @@ export default function ScannerPageClient({
               )}
 
               {cameraPermission === "denied" && (
-                <div className="rounded-lg border border-red-300 bg-red-50 p-4 text-center text-sm text-red-800 dark:border-red-600 dark:bg-red-950 dark:text-red-200">
+                <Alert variant="destructive">
                   <p className="mb-1 font-medium">Camera access denied</p>
                   <p>
                     Please enable camera permissions in your browser settings
                     and reload the page.
                   </p>
-                </div>
+                </Alert>
               )}
 
               {cameraPermission === "granted" && (

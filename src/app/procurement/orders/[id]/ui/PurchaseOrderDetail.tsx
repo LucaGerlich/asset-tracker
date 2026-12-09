@@ -431,13 +431,12 @@ export default function PurchaseOrderDetail() {
                         </span>
                         <span>Qty: {ri.receivedQty}</span>
                         <Badge
-                          variant="outline"
                           className={
                             ri.condition === "good"
-                              ? "border-green-300 text-green-700"
+                              ? "dot-green"
                               : ri.condition === "damaged"
-                                ? "border-orange-300 text-orange-700"
-                                : "border-red-300 text-red-700"
+                                ? "dot-amber"
+                                : "dot-red"
                           }
                         >
                           {ri.condition}

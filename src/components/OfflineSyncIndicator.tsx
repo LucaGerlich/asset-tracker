@@ -32,12 +32,8 @@ function BlockedChanges({ items, onDiscard }: BlockedChangesProps) {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="bg-warning-bg text-warning-foreground hover:bg-warning-bg/80 gap-1.5 text-xs"
-        >
-          <TriangleAlert className="h-3.5 w-3.5" />
+        <Button variant="ghost" size="sm" className="gap-1.5 text-xs">
+          <TriangleAlert className="text-signal-amber size-3.5" />
           {items.length} need review
         </Button>
       </PopoverTrigger>

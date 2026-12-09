@@ -28,12 +28,12 @@ export default async function SuspendedPage() {
   const billingAction = resolveBillingAction(!!session?.user?.isadmin);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gray-50 px-4 dark:bg-gray-900">
+    <div className="bg-background flex min-h-screen items-center justify-center px-4">
       <div className="w-full max-w-md text-center">
-        <div className="rounded-lg border border-red-200 bg-white p-8 shadow-sm dark:border-red-800 dark:bg-gray-800">
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-red-100 dark:bg-red-900/30">
+        <div className="bg-card shadow-raised rounded-xl p-8">
+          <div className="bg-muted mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full">
             <svg
-              className="h-6 w-6 text-red-600 dark:text-red-400"
+              className="text-signal-red size-6"
               fill="none"
               viewBox="0 0 24 24"
               strokeWidth={1.5}
@@ -48,11 +48,11 @@ export default async function SuspendedPage() {
             </svg>
           </div>
 
-          <h1 className="mb-2 text-xl font-semibold text-gray-900 dark:text-white">
+          <h1 className="text-heading text-foreground mb-2">
             Organization Suspended
           </h1>
 
-          <p className="mb-6 text-sm text-gray-600 dark:text-gray-400">
+          <p className="text-muted-foreground mb-6 text-sm">
             Access to your organization is currently restricted. It stays
             restricted until the subscription is reactivated.
           </p>
@@ -73,7 +73,7 @@ export default async function SuspendedPage() {
               </form>
             )}
             {billingAction === "contact" && (
-              <p className="text-sm text-gray-600 dark:text-gray-400">
+              <p className="text-muted-foreground text-sm">
                 Contact your administrator or support to reactivate this
                 organization.
               </p>

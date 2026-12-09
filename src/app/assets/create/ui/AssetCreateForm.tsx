@@ -597,7 +597,7 @@ export default function AssetCreateForm({
                         /* validation fetch failure is non-blocking */
                       }
                     }}
-                    className={assettagTaken ? "border-red-500" : ""}
+                    aria-invalid={assettagTaken}
                     required
                   />
                   <Button
@@ -711,7 +711,7 @@ export default function AssetCreateForm({
                       setSerialLookupLoading(false);
                     }
                   }}
-                  className={serialTaken ? "border-red-500" : ""}
+                  aria-invalid={serialTaken}
                   required
                 />
                 {serialTaken && (
@@ -726,10 +726,10 @@ export default function AssetCreateForm({
                   </div>
                 )}
                 {serialLookupResult?.detected && !serialLookupLoading && (
-                  <div className="mt-1.5 rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs text-blue-800 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-200">
+                  <div className="bg-muted text-foreground mt-1.5 rounded-md px-2.5 py-1.5 text-xs">
                     Detected: <strong>{serialLookupResult.manufacturer}</strong>
                     {serialLookupResult.confidence && (
-                      <span className="ml-1 text-blue-600 dark:text-blue-400">
+                      <span className="text-muted-foreground ml-1">
                         ({serialLookupResult.confidence} confidence)
                       </span>
                     )}

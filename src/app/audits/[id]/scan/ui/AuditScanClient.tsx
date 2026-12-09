@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Camera, CheckCircle2, Loader2, Search, XCircle } from "lucide-react";
 import { toast } from "sonner";
+import { Alert } from "@/components/ui/alert";
 
 interface AuditScanProps {
   campaignId: string;
@@ -340,13 +341,13 @@ export default function AuditScanClient({
           )}
 
           {cameraPermission === "denied" && (
-            <div className="rounded-lg border border-red-300 bg-red-50 p-4 text-center text-sm text-red-800 dark:border-red-600 dark:bg-red-950 dark:text-red-200">
+            <Alert variant="destructive">
               <p className="mb-1 font-medium">Camera access denied</p>
               <p>
                 Please enable camera permissions in your browser settings and
                 reload the page. You can still use manual entry below.
               </p>
-            </div>
+            </Alert>
           )}
 
           {cameraPermission === "granted" && (

@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { Info, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Alert } from "@/components/ui/alert";
 
 interface DismissibleHelpTipProps {
   id: string;
@@ -50,20 +51,20 @@ export default function DismissibleHelpTip({
   if (!loaded || dismissed) return null;
 
   return (
-    <div className="mb-4 flex items-start gap-3 rounded-lg border border-blue-200 bg-blue-50 p-3 dark:border-blue-900 dark:bg-blue-950/30">
-      <Info className="mt-0.5 h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" />
-      <div className="flex-1 text-sm text-blue-800 dark:text-blue-200">
-        {children}
+    <Alert variant="info" className="mb-4">
+      <Info />
+      <div className="flex items-start gap-3">
+        <div className="text-foreground flex-1 text-sm">{children}</div>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="size-6 shrink-0 p-0"
+          onClick={handleDismiss}
+          aria-label="Dismiss tip"
+        >
+          <X className="size-3.5" />
+        </Button>
       </div>
-      <Button
-        variant="ghost"
-        size="sm"
-        className="h-6 w-6 shrink-0 p-0 text-blue-600 hover:text-blue-800 dark:text-blue-400"
-        onClick={handleDismiss}
-        aria-label="Dismiss tip"
-      >
-        <X className="h-3.5 w-3.5" />
-      </Button>
-    </div>
+    </Alert>
   );
 }

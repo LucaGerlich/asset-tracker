@@ -498,7 +498,7 @@ export default function AssetEditForm({
                       /* validation fetch failure is non-blocking */
                     }
                   }}
-                  className={assettagTaken ? "border-red-500" : ""}
+                  aria-invalid={assettagTaken}
                   required
                 />
                 {assettagTaken && (
@@ -530,7 +530,7 @@ export default function AssetEditForm({
                       /* validation fetch failure is non-blocking */
                     }
                   }}
-                  className={serialTaken ? "border-red-500" : ""}
+                  aria-invalid={serialTaken}
                   required
                 />
                 {serialTaken && (

@@ -35,6 +35,7 @@ import {
   type FilterOperator,
   type SearchFilter,
 } from "@/lib/search-fields";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 
 interface FilterRow {
   id: string;
@@ -468,9 +469,11 @@ export default function AdvancedSearchClient() {
 
       {/* Error */}
       {error && (
-        <div className="border-destructive/50 bg-destructive/10 text-destructive rounded-lg border p-4 text-sm">
-          {error}
-        </div>
+        <Alert variant="destructive">
+          <AlertDescription className="text-foreground">
+            {error}
+          </AlertDescription>
+        </Alert>
       )}
 
       {/* Results */}
