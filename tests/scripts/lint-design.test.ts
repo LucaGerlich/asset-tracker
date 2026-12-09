@@ -17,6 +17,16 @@ describe("lint-design", () => {
     ['className="focus-visible:ring-2"', "ring-based focus"],
     ['className="focus:ring"', "ring-based focus"],
     ['className="hover-lift"', "hover-lift utility"],
+    [
+      'className="shadow-[inset_2px_0_0_var(--selection)]"',
+      "coloured edge stripe",
+    ],
+    [
+      'className="shadow-[inset_3px_0_0_var(--signal-red),0_0_0_1px_var(--border)]"',
+      "coloured edge stripe",
+    ],
+    ['className="border-l-4 border-l-primary"', "coloured edge stripe"],
+    ['className="border-s-2"', "coloured edge stripe"],
   ])("flags %s", (line, rule) => {
     expect(rulesHit(line).some((r) => r.startsWith(rule))).toBe(true);
   });
@@ -27,6 +37,8 @@ describe("lint-design", () => {
     'className="font-semibold rounded-xl shadow-raised shadow-popover"',
     'className="focus-ring focus-ring-inset"',
     'className="-translate-y-1/2 data-[state=checked]:translate-x-4"',
+    'className="border-b-2 border-transparent data-[state=active]:border-selection"',
+    'className="border-l border-border"',
     'const color = "#ffffff"; // QR code background',
   ])("allows %s", (line) => {
     expect(rulesHit(line)).toEqual([]);

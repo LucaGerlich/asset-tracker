@@ -144,7 +144,7 @@ export default function MobileNav({ permissions, features }: MobileNavProps) {
                           className={cn(
                             "focus-ring touch-target flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors",
                             active
-                              ? "bg-accent text-foreground shadow-[inset_2px_0_0_var(--selection)]"
+                              ? "bg-accent text-foreground font-medium"
                               : "text-muted-foreground hover:bg-accent hover:text-foreground",
                           )}
                         >
