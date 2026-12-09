@@ -494,7 +494,7 @@ export default function LabelSettingsTab({
                             key={p.key}
                             type="button"
                             onClick={() => insertPlaceholder(p.key)}
-                            className="bg-muted hover:bg-accent hover:text-accent-foreground inline-flex cursor-pointer items-center rounded border px-2 py-0.5 font-mono text-xs transition-colors"
+                            className="focus-ring bg-muted hover:bg-accent hover:text-accent-foreground inline-flex cursor-pointer items-center rounded border px-2 py-0.5 font-mono text-xs transition-colors"
                           >
                             {`{{${p.key}}}`}
                           </button>
@@ -502,7 +502,7 @@ export default function LabelSettingsTab({
                         <button
                           type="button"
                           onClick={() => insertPlaceholder("qrCode")}
-                          className="bg-muted hover:bg-accent hover:text-accent-foreground inline-flex cursor-pointer items-center rounded border px-2 py-0.5 font-mono text-xs transition-colors"
+                          className="focus-ring bg-muted hover:bg-accent hover:text-accent-foreground inline-flex cursor-pointer items-center rounded border px-2 py-0.5 font-mono text-xs transition-colors"
                         >
                           {`{{qrCode}}`}
                         </button>
@@ -627,6 +627,7 @@ export default function LabelSettingsTab({
                           </Button>
                         )}
                         <Button
+                          aria-label="Edit"
                           variant="ghost"
                           size="sm"
                           onClick={() => openEditDialog(template)}
@@ -634,6 +635,7 @@ export default function LabelSettingsTab({
                           <Edit className="h-4 w-4" />
                         </Button>
                         <Button
+                          aria-label="Delete"
                           variant="ghost"
                           size="sm"
                           onClick={() => handleDelete(template.id)}

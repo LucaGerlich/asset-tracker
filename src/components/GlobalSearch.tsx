@@ -169,7 +169,7 @@ export default function GlobalSearch({
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder="Search assets, users, accessories..."
-            className="h-14 border-0 text-lg focus-visible:ring-0"
+            className="h-14 bg-transparent text-lg shadow-none hover:shadow-none"
 
             autoFocus
           />
@@ -211,7 +211,7 @@ export default function GlobalSearch({
                     <button
                       type="button"
                       key={`${result.type}-${result.id}`}
-                      className={`flex w-full cursor-pointer items-center gap-3 rounded-lg p-3 text-left transition-colors ${
+                      className={`focus-ring flex w-full cursor-pointer items-center gap-3 rounded-lg p-3 text-left transition-colors ${
                         selectedIndex === results.indexOf(result)
                           ? "bg-accent"
                           : "hover:bg-accent"

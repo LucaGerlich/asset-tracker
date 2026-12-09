@@ -336,6 +336,7 @@ export default function CustomFieldsAdminTab({
                       <div className="flex justify-end gap-1">
                         {canEdit && (
                           <Button
+                            aria-label="Edit"
                             variant="ghost"
                             size="sm"
                             onClick={() => openEditDialog(field)}
@@ -344,6 +345,7 @@ export default function CustomFieldsAdminTab({
                           </Button>
                         )}
                         <Button
+                          aria-label="Delete"
                           variant="ghost"
                           size="sm"
                           onClick={() => openDeleteDialog(field)}

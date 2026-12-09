@@ -173,6 +173,7 @@ export default function DepreciationSettingsTab({
                   <TableCell>{Number(setting.salvagePercent)}%</TableCell>
                   <TableCell className="text-right">
                     <Button
+                      aria-label="Edit"
                       variant="ghost"
                       size="sm"
                       onClick={() => openEditDialog(setting)}

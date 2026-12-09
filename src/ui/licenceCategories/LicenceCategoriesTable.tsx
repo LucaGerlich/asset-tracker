@@ -85,11 +85,12 @@ export default function LicenceCategoriesTable({ items }) {
             <Link
               href={`/licenceCategories/${item.licencecategorytypeid}/edit`}
             >
-              <Button variant="ghost" size="sm">
+              <Button aria-label="Edit" variant="ghost" size="sm">
                 <Edit className="h-4 w-4" />
               </Button>
             </Link>
             <Button
+              aria-label="Delete"
               variant="ghost"
               size="sm"
               onClick={() => handleDelete(item.licencecategorytypeid)}

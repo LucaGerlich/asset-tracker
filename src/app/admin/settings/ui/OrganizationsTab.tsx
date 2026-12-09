@@ -385,6 +385,7 @@ export default function OrganizationsTab() {
                             <Settings className="h-4 w-4" />
                           </Button>
                           <Button
+                            aria-label="Edit"
                             variant="ghost"
                             size="sm"
                             onClick={() => openEditDialog(org)}
@@ -392,6 +393,7 @@ export default function OrganizationsTab() {
                             <Edit className="h-4 w-4" />
                           </Button>
                           <Button
+                            aria-label="Delete"
                             variant="ghost"
                             size="sm"
                             onClick={() => handleDelete(org.id)}

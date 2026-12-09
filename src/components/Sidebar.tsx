@@ -156,7 +156,7 @@ const Sidebar = ({
                         "sidebar_collapsed=false; path=/; max-age=31536000";
                     }
                   }}
-                  className="bg-primary text-primary-foreground flex h-8 w-8 items-center justify-center rounded-lg transition-opacity hover:opacity-80"
+                  className="focus-ring bg-primary text-primary-foreground flex h-8 w-8 items-center justify-center rounded-lg transition-opacity hover:opacity-80"
                   aria-label="Expand sidebar"
                 >
                   <Boxes className="h-4 w-4" />
@@ -171,7 +171,10 @@ const Sidebar = ({
               <Boxes className="h-4 w-4" />
             </div>
             <div className="flex flex-1 items-center justify-between">
-              <Link href="/dashboard" className="flex flex-col leading-tight">
+              <Link
+                href="/dashboard"
+                className="focus-ring flex flex-col rounded-sm leading-tight"
+              >
                 <span className="text-sm font-semibold">Asset Tracker</span>
                 <span className="text-muted-foreground text-[10px]">
                   {isAdmin ? "Admin" : "Workspace"}
@@ -224,14 +227,18 @@ const Sidebar = ({
                   const Icon = item.icon;
                   const active = activeMap.get(item.href);
                   const linkClasses = cn(
-                    "group flex items-center gap-3 rounded-md px-2.5 py-1.5 text-sm transition-colors",
+                    "focus-ring group flex h-8 items-center gap-3 rounded-md px-2.5 text-sm transition-colors duration-150",
                     collapsed && "justify-center px-2",
                     active
-                      ? "bg-accent text-accent-foreground font-medium"
-                      : "text-muted-foreground hover:bg-accent/50 hover:text-accent-foreground",
+                      ? "bg-accent text-foreground font-medium shadow-[inset_2px_0_0_var(--selection)]"
+                      : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
                   );
                   const content = (
-                    <Link href={item.href} className={linkClasses}>
+                    <Link
+                      href={item.href}
+                      className={linkClasses}
+                      aria-current={active ? "page" : undefined}
+                    >
                       <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                       {!collapsed && (
                         <span className="truncate">{item.label}</span>
@@ -329,6 +336,7 @@ const Sidebar = ({
             <DropdownMenuTrigger asChild>
               <button
                 className={cn(
+                  "focus-ring",
                   "hover:bg-accent flex w-full items-center gap-2 rounded-md p-2 text-left transition-colors",
                   collapsed && "justify-center",
                 )}

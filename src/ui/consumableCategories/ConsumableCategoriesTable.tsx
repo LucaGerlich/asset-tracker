@@ -85,11 +85,12 @@ export default function ConsumableCategoriesTable({ items }) {
             <Link
               href={`/consumableCategories/${item.consumablecategorytypeid}/edit`}
             >
-              <Button variant="ghost" size="sm">
+              <Button aria-label="Edit" variant="ghost" size="sm">
                 <Edit className="h-4 w-4" />
               </Button>
             </Link>
             <Button
+              aria-label="Delete"
               variant="ghost"
               size="sm"
               onClick={() => handleDelete(item.consumablecategorytypeid)}

@@ -40,7 +40,7 @@ export function TicketCard({ ticket, onClick }: TicketCardProps) {
       {...listeners}
       {...attributes}
       onClick={onClick}
-      className={`bg-card cursor-pointer rounded-lg border p-4 text-left shadow-sm transition-all hover:shadow-md ${
+      className={`focus-ring bg-card cursor-pointer rounded-lg border p-4 text-left shadow-sm transition-all hover:shadow-md ${
         isDragging ? "opacity-50" : ""
       }`}
     >

@@ -317,7 +317,10 @@ function Navigation() {
     <nav className="border-border/60 bg-background/95 border-b backdrop-blur-sm">
       <div className="flex h-16 items-center px-4 md:px-6">
         <div className="flex flex-1 items-center gap-4">
-          <Link href="/dashboard" className="text-lg font-semibold">
+          <Link
+            href="/dashboard"
+            className="focus-ring rounded-sm text-lg font-semibold"
+          >
             Asset Tracker
           </Link>
         </div>
@@ -336,6 +339,7 @@ function Navigation() {
             </kbd>
           </Button>
           <Button
+            aria-label="Search"
             variant="ghost"
             size="icon"
             className="md:hidden"
