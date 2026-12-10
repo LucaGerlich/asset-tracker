@@ -27,6 +27,8 @@ interface FormSkeletonProps {
   fieldsPerCard?: number;
   /** Include the page header (breadcrumb, title, action buttons). */
   header?: boolean;
+  /** Action buttons next to the title. */
+  actions?: number;
   region?: boolean;
   className?: string;
 }
@@ -39,12 +41,13 @@ export function FormSkeleton({
   cards = 3,
   fieldsPerCard = 4,
   header = true,
+  actions = 2,
   region = true,
   className,
 }: FormSkeletonProps) {
   const content = (
     <div className={cn("max-w-5xl", className)}>
-      {header && <PageHeaderSkeleton actions={2} description />}
+      {header && <PageHeaderSkeleton actions={actions} description />}
       <div
         className={cn(
           "grid grid-cols-1 gap-4 sm:gap-6",

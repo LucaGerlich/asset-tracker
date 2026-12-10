@@ -11,6 +11,8 @@ interface DetailSkeletonProps {
   /** Metric tiles in the hero. */
   stats?: number;
   header?: boolean;
+  /** Action buttons next to the title. */
+  actions?: number;
   region?: boolean;
   className?: string;
 }
@@ -40,12 +42,13 @@ export function DetailSkeleton({
   photo = true,
   stats = 4,
   header = true,
+  actions = 2,
   region = true,
   className,
 }: DetailSkeletonProps) {
   const content = (
     <div className={cn("w-full", className)}>
-      {header && <PageHeaderSkeleton actions={2} description />}
+      {header && <PageHeaderSkeleton actions={actions} description />}
       <div className="shadow-border flex flex-col gap-5 rounded-xl p-5 lg:flex-row">
         {photo && (
           <Skeleton className="h-44 w-full shrink-0 rounded-lg lg:w-60" />

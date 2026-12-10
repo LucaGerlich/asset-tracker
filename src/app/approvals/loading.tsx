@@ -1,5 +1,5 @@
 import PageSkeleton from "@/components/PageSkeleton";
 
 export default function Loading() {
-  return <PageSkeleton columns={6} />;
+  return <PageSkeleton title columns={8} />;
 }
