@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.21.1] - 2026-12-10
+
+### Fixed
+
+- Loading skeletons match their pages more closely: the dashboard goes
+  straight to the charts, the settings page shows the user figures and table
+  of its first tab, the asset detail and create pages show their real number
+  of buttons, the approvals, procurement and import tables use their real
+  column count, and pages with a title show one while loading.
+
 ## [0.21.0] - 2026-12-10
 
 ### Added

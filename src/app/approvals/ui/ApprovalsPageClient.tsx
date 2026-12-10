@@ -538,7 +538,7 @@ export default function ApprovalsPageClient({
 
         <TabsContent value={activeTab}>
           {isLoading ? (
-            <TableSkeleton columns={6} rows={5} toolbar={false} />
+            <TableSkeleton columns={8} rows={5} toolbar={false} />
           ) : approvals.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 text-center">
               <ClipboardList className="text-muted-foreground mb-4 h-12 w-12" />

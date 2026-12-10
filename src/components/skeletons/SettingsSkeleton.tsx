@@ -1,6 +1,8 @@
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { PageHeaderSkeleton } from "./PageHeaderSkeleton";
+import { StatCardSkeleton } from "./StatCardSkeleton";
+import { TableSkeleton } from "./TableSkeleton";
 import { SkeletonRegion, lineWidth } from "./SkeletonRegion";
 import { Card } from "@/components/ui/card";
 
@@ -44,19 +46,27 @@ export function SettingsSkeleton({
             </div>
           ))}
         </div>
-        <Card className="min-w-0 flex-1 space-y-6 p-6">
-          <div className="space-y-2">
-            <Skeleton className="h-5 w-40" />
-            <Skeleton className="h-3.5 w-72 max-w-full" />
+        {/* The default tab (Users) opens with three figures and a table. */}
+        <div className="min-w-0 flex-1 space-y-6">
+          <div className="grid gap-4 sm:grid-cols-3">
+            {Array.from({ length: 3 }, (_, index) => (
+              <StatCardSkeleton key={index} />
+            ))}
           </div>
-          {Array.from({ length: 4 }, (_, row) => (
-            <div key={row} className="space-y-2">
-              <Skeleton className={cn("h-3.5", lineWidth(row))} />
-              <Skeleton className="h-10 w-full" />
+          <Card className="space-y-4 p-6">
+            <div className="space-y-2">
+              <Skeleton className="h-5 w-40" />
+              <Skeleton className="h-3.5 w-64 max-w-full" />
             </div>
-          ))}
-          <Skeleton className="h-10 w-28" />
-        </Card>
+            <Skeleton className="h-10 w-full sm:max-w-sm" />
+            <TableSkeleton
+              columns={4}
+              rows={6}
+              toolbar={false}
+              region={false}
+            />
+          </Card>
+        </div>
       </div>
     </div>
   );
