@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-10
+
+### Added
+
+- Every page that loads data shows a skeleton in the shape of the page while
+  it loads: lists with their toolbar, filters and table, detail pages, forms,
+  the dashboard and the settings. Panels inside pages (settings tabs, audit
+  log, approvals, tickets, reports, procurement, workflows, reservations)
+  show skeletons instead of "Loading..." text. Spinners remain only on
+  buttons whose action is running. A test makes sure every new data page
+  gets a skeleton.
+
 ## [0.20.15] - 2026-12-09
 
 ### Added

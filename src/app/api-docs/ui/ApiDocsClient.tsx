@@ -1,5 +1,6 @@
 "use client";
 
+import { ListSkeleton } from "@/components/skeletons/ListSkeleton";
 import { useState, useEffect } from "react";
 import {
   Card,
@@ -205,11 +206,7 @@ export default function ApiDocsClient() {
   }, []);
 
   if (loading) {
-    return (
-      <div className="text-muted-foreground p-8 text-center">
-        Loading API documentation...
-      </div>
-    );
+    return <ListSkeleton rows={6} />;
   }
 
   if (!spec) {

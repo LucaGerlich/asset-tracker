@@ -1,5 +1,6 @@
 "use client";
 
+import { ListSkeleton } from "@/components/skeletons/ListSkeleton";
 import { useState, useEffect } from "react";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -107,7 +108,7 @@ export default function NotificationPreferences() {
           <Bell className="h-4 w-4" />
           Notifications
         </h2>
-        <p className="text-muted-foreground text-sm">Loading...</p>
+        <ListSkeleton rows={3} card={false} />
       </section>
     );
   }

@@ -1,10 +1,11 @@
 "use client";
 
+import { ListSkeleton } from "@/components/skeletons/ListSkeleton";
 import { useEffect, useState, useMemo } from "react";
 import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Loader2, Copy, AlertTriangle, ExternalLink } from "lucide-react";
+import { Copy, AlertTriangle, ExternalLink } from "lucide-react";
 
 interface DuplicateAsset {
   assetId: string;
@@ -74,14 +75,7 @@ export default function DuplicatesPage() {
   }, [groups]);
 
   if (loading) {
-    return (
-      <div className="flex flex-col items-center justify-center py-20">
-        <Loader2 className="text-muted-foreground h-8 w-8 animate-spin" />
-        <p className="text-muted-foreground mt-3 text-sm">
-          Scanning for duplicate assets...
-        </p>
-      </div>
-    );
+    return <ListSkeleton rows={4} />;
   }
 
   return (

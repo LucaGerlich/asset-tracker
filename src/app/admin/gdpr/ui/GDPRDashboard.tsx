@@ -1,5 +1,6 @@
 "use client";
 
+import { ListSkeleton } from "@/components/skeletons/ListSkeleton";
 import { useState, useEffect, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -471,9 +472,7 @@ function RetentionPolicyTab({ canEdit }: { canEdit: boolean }) {
     return (
       <Card>
         <CardContent className="py-8">
-          <p className="text-muted-foreground text-center">
-            Loading retention settings...
-          </p>
+          <ListSkeleton rows={3} card={false} />
         </CardContent>
       </Card>
     );

@@ -1,5 +1,7 @@
 "use client";
 
+import { Skeleton } from "@/components/ui/skeleton";
+import { SkeletonRegion } from "@/components/skeletons/SkeletonRegion";
 import { useState, useEffect } from "react";
 import {
   Card,
@@ -98,10 +100,10 @@ export default function BillingTab() {
 
   if (isLoading) {
     return (
-      <div className="space-y-4">
-        <div className="bg-muted h-32 animate-pulse rounded-lg" />
-        <div className="bg-muted h-48 animate-pulse rounded-lg" />
-      </div>
+      <SkeletonRegion className="space-y-4">
+        <Skeleton className="h-32 rounded-lg" />
+        <Skeleton className="h-48 rounded-lg" />
+      </SkeletonRegion>
     );
   }
 

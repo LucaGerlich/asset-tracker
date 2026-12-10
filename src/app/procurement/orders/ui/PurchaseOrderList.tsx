@@ -1,5 +1,6 @@
 "use client";
 
+import { TableSkeleton } from "@/components/skeletons/TableSkeleton";
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -18,7 +19,7 @@ import {
   type ApiPurchaseOrderListItem,
   type OrderListRow,
 } from "../orderViews";
-import { Loader2, FileText, Eye, Download, ArrowLeft } from "lucide-react";
+import { FileText, Eye, Download, ArrowLeft } from "lucide-react";
 
 const formatCurrency = (amount: number): string =>
   new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(
@@ -122,9 +123,7 @@ export default function PurchaseOrderList() {
 
       {/* Content */}
       {isLoading ? (
-        <div className="flex items-center justify-center py-12">
-          <Loader2 className="text-muted-foreground h-8 w-8 animate-spin" />
-        </div>
+        <TableSkeleton columns={7} rows={5} toolbar={false} />
       ) : orders.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-12 text-center">
           <FileText className="text-muted-foreground mb-4 h-12 w-12" />

@@ -1,5 +1,7 @@
 "use client";
 
+import { Skeleton } from "@/components/ui/skeleton";
+import { ListSkeleton } from "@/components/skeletons/ListSkeleton";
 import { useState, useEffect, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -281,9 +283,7 @@ export default function AssetTransfers({
     if (!transferType) return null;
 
     if (loadingOptions) {
-      return (
-        <p className="text-muted-foreground text-sm">Loading options...</p>
-      );
+      return <Skeleton className="h-10 w-full" />;
     }
 
     if (transferType === "user") {
@@ -401,7 +401,7 @@ export default function AssetTransfers({
       </div>
 
       {isLoading ? (
-        <p className="text-muted-foreground text-sm">Loading transfers...</p>
+        <ListSkeleton rows={2} card={false} />
       ) : transfers.length === 0 ? (
         <p className="text-muted-foreground text-sm">
           No transfers recorded for this asset.
