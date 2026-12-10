@@ -5,6 +5,8 @@ interface PageHeaderSkeletonProps {
   actions?: number;
   /** Show the muted line under the title. */
   description?: boolean;
+  /** List pages show only the breadcrumb above their toolbar. */
+  title?: boolean;
 }
 
 /**
@@ -14,6 +16,7 @@ interface PageHeaderSkeletonProps {
 export function PageHeaderSkeleton({
   actions = 0,
   description = false,
+  title = true,
 }: PageHeaderSkeletonProps) {
   return (
     <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -21,9 +24,11 @@ export function PageHeaderSkeleton({
         <div className="flex h-5 items-center">
           <Skeleton className="h-3.5 w-40" />
         </div>
-        <div className="mt-1 flex h-8 items-center">
-          <Skeleton className="h-6 w-56" />
-        </div>
+        {title && (
+          <div className="mt-1 flex h-8 items-center">
+            <Skeleton className="h-6 w-56" />
+          </div>
+        )}
         {description && (
           <div className="mt-1 flex h-5 items-center">
             <Skeleton className="h-3.5 w-72 max-w-full" />

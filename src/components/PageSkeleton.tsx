@@ -7,6 +7,8 @@ interface PageSkeletonProps {
   rows?: number;
   filters?: number;
   selectable?: boolean;
+  /** Most list pages show only a breadcrumb; set for pages with a title. */
+  title?: boolean;
 }
 
 /** The most common page: header plus a table. */
@@ -15,10 +17,11 @@ export default function PageSkeleton({
   rows = 8,
   filters = 0,
   selectable = false,
+  title = false,
 }: PageSkeletonProps) {
   return (
     <SkeletonRegion>
-      <PageHeaderSkeleton />
+      <PageHeaderSkeleton title={title} />
       <TableSkeleton
         columns={columns}
         rows={rows}

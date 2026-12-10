@@ -43,12 +43,19 @@ export function TableSkeleton({
             </div>
           </div>
           {filters > 0 && (
-            <div className="flex flex-wrap gap-2 sm:gap-3">
+            <div className="flex flex-wrap items-center gap-2">
               {Array.from({ length: filters }, (_, index) => (
-                <Skeleton key={index} className="h-10 w-40" />
+                <Skeleton key={index} className="h-8 w-36" />
               ))}
             </div>
           )}
+          <div className="flex items-center justify-between">
+            <Skeleton className="h-4 w-32" />
+            <div className="flex items-center gap-2">
+              <Skeleton className="h-4 w-24" />
+              <Skeleton className="h-10 w-20" />
+            </div>
+          </div>
         </div>
       )}
 
