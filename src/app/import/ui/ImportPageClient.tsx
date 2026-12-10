@@ -622,7 +622,11 @@ export default function ImportPageClient() {
         </CardHeader>
         <CardContent>
           {loadingHistory ? (
-            <TableSkeleton columns={5} rows={3} toolbar={false} />
+            <TableSkeleton
+              columns={historyColumns.length}
+              rows={3}
+              toolbar={false}
+            />
           ) : (
             <ResponsiveTable
               columns={historyColumns}
