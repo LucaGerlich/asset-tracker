@@ -1,5 +1,6 @@
 "use client";
 
+import { ListSkeleton } from "@/components/skeletons/ListSkeleton";
 import { useState, useEffect, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -382,14 +383,7 @@ export default function WebhooksTab() {
   const eventGroups = groupEventsByCategory(availableEvents);
 
   if (isLoading) {
-    return (
-      <div className="flex items-center justify-center py-12">
-        <Loader2 className="text-muted-foreground h-6 w-6 animate-spin" />
-        <span className="text-muted-foreground ml-2 text-sm">
-          Loading webhooks...
-        </span>
-      </div>
-    );
+    return <ListSkeleton rows={4} />;
   }
 
   return (
@@ -782,12 +776,7 @@ export default function WebhooksTab() {
           </DialogHeader>
 
           {isLoadingDeliveries ? (
-            <div className="flex items-center justify-center py-12">
-              <Loader2 className="text-muted-foreground h-6 w-6 animate-spin" />
-              <span className="text-muted-foreground ml-2 text-sm">
-                Loading deliveries...
-              </span>
-            </div>
+            <ListSkeleton rows={4} card={false} />
           ) : deliveryWebhook?.deliveries.length === 0 ? (
             <div className="text-muted-foreground py-12 text-center text-sm">
               No deliveries recorded for this webhook yet.

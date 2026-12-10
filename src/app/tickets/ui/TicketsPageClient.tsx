@@ -1,5 +1,6 @@
 "use client";
 
+import { ListSkeleton } from "@/components/skeletons/ListSkeleton";
 import { useState, useEffect, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -277,9 +278,7 @@ export default function TicketsPageClient({ isAdmin }: TicketsPageClientProps) {
 
       {/* Tickets List */}
       {isLoading ? (
-        <div className="flex items-center justify-center py-12">
-          <Loader2 className="text-muted-foreground h-8 w-8 animate-spin" />
-        </div>
+        <ListSkeleton rows={4} />
       ) : filteredTickets.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-12">

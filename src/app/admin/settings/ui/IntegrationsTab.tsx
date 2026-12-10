@@ -1,5 +1,6 @@
 "use client";
 
+import { FormSkeleton } from "@/components/skeletons/FormSkeleton";
 import React, { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -193,11 +194,7 @@ export default function IntegrationsTab() {
   };
 
   if (isLoading) {
-    return (
-      <div className="flex items-center justify-center py-12">
-        <Loader2 className="text-muted-foreground h-6 w-6 animate-spin" />
-      </div>
-    );
+    return <FormSkeleton header={false} cards={1} fieldsPerCard={5} />;
   }
 
   return (

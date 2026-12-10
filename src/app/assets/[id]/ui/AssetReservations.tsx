@@ -1,5 +1,6 @@
 "use client";
 
+import { ListSkeleton } from "@/components/skeletons/ListSkeleton";
 import { useState, useEffect, useCallback } from "react";
 import { useSearchParams } from "next/navigation";
 import { useSession, type SessionUser } from "@/lib/auth-client";
@@ -230,9 +231,7 @@ export default function AssetReservations({
 
       {/* Reservations Table */}
       {loading ? (
-        <div className="flex items-center justify-center py-8">
-          <Loader2 className="text-muted-foreground h-6 w-6 animate-spin" />
-        </div>
+        <ListSkeleton rows={3} card={false} />
       ) : reservations.length === 0 ? (
         <div className="text-muted-foreground py-8 text-center">
           No reservations found for this asset.

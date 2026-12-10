@@ -1,5 +1,6 @@
 "use client";
 
+import { Skeleton } from "@/components/ui/skeleton";
 import React, { useState, useEffect, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -583,11 +584,22 @@ export default function AuditLogViewer() {
             </TableHeader>
             <TableBody>
               {loading ? (
-                <TableRow>
-                  <TableCell colSpan={7} className="py-8 text-center">
-                    <Loader2 className="mx-auto h-6 w-6 animate-spin" />
-                  </TableCell>
-                </TableRow>
+                <>
+                  <TableRow className="sr-only">
+                    <TableCell colSpan={7} aria-busy="true">
+                      Loading
+                    </TableCell>
+                  </TableRow>
+                  {Array.from({ length: 8 }, (_, row) => (
+                    <TableRow key={row} aria-hidden="true">
+                      {Array.from({ length: 7 }, (_, column) => (
+                        <TableCell key={column}>
+                          <Skeleton className="h-4 w-full max-w-32" />
+                        </TableCell>
+                      ))}
+                    </TableRow>
+                  ))}
+                </>
               ) : logs.length === 0 ? (
                 <TableRow>
                   <TableCell

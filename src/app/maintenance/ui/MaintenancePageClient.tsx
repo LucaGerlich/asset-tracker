@@ -1,5 +1,6 @@
 "use client";
 
+import { TableSkeleton } from "@/components/skeletons/TableSkeleton";
 import { useState, useEffect, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,7 +24,7 @@ import {
 } from "@/components/ui/dialog";
 import { ResponsiveTable } from "@/components/ui/responsive-table";
 import { toast } from "sonner";
-import { Plus, CheckCircle, Trash2, Loader2, Wrench } from "lucide-react";
+import { Plus, CheckCircle, Trash2, Wrench } from "lucide-react";
 
 interface Asset {
   assetid: string;
@@ -335,11 +336,7 @@ export default function MaintenancePageClient() {
   };
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center py-12">
-        <Loader2 className="text-muted-foreground h-8 w-8 animate-spin" />
-      </div>
-    );
+    return <TableSkeleton columns={6} rows={5} toolbar={false} />;
   }
 
   return (

@@ -1,5 +1,9 @@
 "use client";
 
+import { ListSkeleton } from "@/components/skeletons/ListSkeleton";
+import { SkeletonRegion } from "@/components/skeletons/SkeletonRegion";
+import { StatCardSkeleton } from "@/components/skeletons/StatCardSkeleton";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useEffect, useState, useCallback, lazy, Suspense } from "react";
 import {
   DndContext,
@@ -102,7 +106,7 @@ function RecentActivityWidget() {
   }, []);
 
   if (loading) {
-    return <p className="text-muted-foreground text-sm">Loading activity...</p>;
+    return <ListSkeleton rows={3} card={false} region />;
   }
 
   if (logs.length === 0) {
@@ -150,11 +154,7 @@ function UpcomingMaintenanceWidget() {
   }, []);
 
   if (loading) {
-    return (
-      <p className="text-muted-foreground text-sm">
-        Loading maintenance tasks...
-      </p>
-    );
+    return <ListSkeleton rows={3} card={false} />;
   }
 
   if (tasks.length === 0) {
@@ -238,7 +238,7 @@ function ExpiringLicencesWidget() {
   }, []);
 
   if (loading) {
-    return <p className="text-muted-foreground text-sm">Loading licences...</p>;
+    return <ListSkeleton rows={3} card={false} region />;
   }
 
   if (licences.length === 0) {
@@ -321,9 +321,7 @@ function CostOverviewWidget() {
   }, []);
 
   if (loading) {
-    return (
-      <p className="text-muted-foreground text-sm">Loading cost data...</p>
-    );
+    return <ListSkeleton rows={3} card={false} />;
   }
 
   if (!costData) {
@@ -391,9 +389,7 @@ function FleetValueWidget() {
   }, []);
 
   if (loading) {
-    return (
-      <p className="text-muted-foreground text-sm">Loading fleet value...</p>
-    );
+    return <ListSkeleton rows={3} card={false} />;
   }
 
   if (!data) {
@@ -467,7 +463,7 @@ function MyAssetsWidget() {
       .finally(() => setLoading(false));
   }, []);
 
-  if (loading) return <p className="text-muted-foreground text-sm">Loading…</p>;
+  if (loading) return <ListSkeleton rows={3} card={false} />;
   if (assets.length === 0)
     return (
       <p className="text-muted-foreground text-sm">No assets assigned to you</p>
@@ -530,7 +526,7 @@ function MyRequestsWidget() {
       .finally(() => setLoading(false));
   }, []);
 
-  if (loading) return <p className="text-muted-foreground text-sm">Loading…</p>;
+  if (loading) return <ListSkeleton rows={3} card={false} />;
   if (items.length === 0)
     return <p className="text-muted-foreground text-sm">No pending requests</p>;
 
@@ -580,7 +576,7 @@ function MyTicketsWidget() {
       .finally(() => setLoading(false));
   }, []);
 
-  if (loading) return <p className="text-muted-foreground text-sm">Loading…</p>;
+  if (loading) return <ListSkeleton rows={3} card={false} />;
   if (items.length === 0)
     return <p className="text-muted-foreground text-sm">No tickets</p>;
 
@@ -650,9 +646,7 @@ function LastEditedWidget() {
   }, []);
 
   if (loading) {
-    return (
-      <p className="text-muted-foreground text-sm">Loading recent edits...</p>
-    );
+    return <ListSkeleton rows={3} card={false} />;
   }
 
   if (assets.length === 0) {
@@ -737,13 +731,11 @@ function AssetMapWidget() {
   }, []);
 
   if (loading) {
-    return <p className="text-muted-foreground text-sm">Loading map...</p>;
+    return <ListSkeleton rows={3} card={false} region />;
   }
 
   return (
-    <Suspense
-      fallback={<p className="text-muted-foreground text-sm">Loading map...</p>}
-    >
+    <Suspense fallback={<Skeleton className="h-[300px] w-full rounded-lg" />}>
       <AssetMap locations={locations} />
     </Suspense>
   );
@@ -773,9 +765,7 @@ function HealthScoreWidget() {
   }, []);
 
   if (loading) {
-    return (
-      <p className="text-muted-foreground text-sm">Loading health scores...</p>
-    );
+    return <ListSkeleton rows={3} card={false} />;
   }
 
   if (!data || data.totalAssets === 0) {
@@ -878,7 +868,7 @@ function TCOWidget() {
   }, []);
 
   if (loading) {
-    return <p className="text-muted-foreground text-sm">Loading TCO data...</p>;
+    return <ListSkeleton rows={3} card={false} region />;
   }
 
   if (!data) {
@@ -1225,18 +1215,11 @@ export default function DashboardGrid({
 
   if (loading) {
     return (
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+      <SkeletonRegion className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
         {[1, 2, 3].map((i) => (
-          <Card key={i} className="animate-pulse">
-            <CardHeader>
-              <div className="bg-muted h-4 w-1/2 rounded" />
-            </CardHeader>
-            <CardContent>
-              <div className="bg-muted h-20 rounded" />
-            </CardContent>
-          </Card>
+          <StatCardSkeleton key={i} />
         ))}
-      </div>
+      </SkeletonRegion>
     );
   }
 

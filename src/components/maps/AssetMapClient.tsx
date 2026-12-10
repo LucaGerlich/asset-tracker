@@ -1,14 +1,11 @@
 "use client";
 
+import { Skeleton } from "@/components/ui/skeleton";
 import dynamic from "next/dynamic";
 
 const AssetMap = dynamic(() => import("./AssetMap"), {
   ssr: false,
-  loading: () => (
-    <div className="text-muted-foreground shadow-border flex h-[300px] items-center justify-center rounded-lg text-sm">
-      Loading map...
-    </div>
-  ),
+  loading: () => <Skeleton className="h-[300px] w-full rounded-lg" />,
 });
 
 interface AssetMapClientProps {

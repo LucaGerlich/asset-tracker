@@ -1,5 +1,6 @@
 "use client";
 
+import { ListSkeleton } from "@/components/skeletons/ListSkeleton";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import jsQR from "jsqr";
@@ -8,15 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  QrCode,
-  Camera,
-  Search,
-  Loader2,
-  Eye,
-  LogOut,
-  RotateCcw,
-} from "lucide-react";
+import { QrCode, Camera, Search, Eye, LogOut, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import QRCodeDisplay from "./QRCodeDisplay";
 import { Alert } from "@/components/ui/alert";
@@ -368,11 +361,8 @@ export default function ScannerPageClient({
           {/* ============ ACTION PANEL ============ */}
           {isLoadingAsset && (
             <Card className="mt-4">
-              <CardContent className="flex items-center justify-center gap-3 p-6">
-                <Loader2 className="text-muted-foreground h-5 w-5 animate-spin" />
-                <p className="text-muted-foreground text-sm">
-                  Loading asset details...
-                </p>
+              <CardContent className="p-2">
+                <ListSkeleton rows={3} card={false} />
               </CardContent>
             </Card>
           )}

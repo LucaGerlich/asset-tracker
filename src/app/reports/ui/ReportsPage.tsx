@@ -1,5 +1,8 @@
 "use client";
 
+import { ChartSkeleton } from "@/components/skeletons/ChartSkeleton";
+import { DashboardSkeleton } from "@/components/skeletons/DashboardSkeleton";
+import { SkeletonRegion } from "@/components/skeletons/SkeletonRegion";
 import { useState, useEffect, useMemo } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
@@ -35,7 +38,6 @@ import {
   Users,
   AlertTriangle,
   DollarSign,
-  Loader2,
 } from "lucide-react";
 import WarrantyReport from "./WarrantyReport";
 import DepreciationReport from "./DepreciationReport";
@@ -187,12 +189,10 @@ function AdvancedCharts() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-20">
-        <Loader2 className="text-muted-foreground h-8 w-8 animate-spin" />
-        <span className="text-muted-foreground ml-3">
-          Loading advanced reports...
-        </span>
-      </div>
+      <SkeletonRegion className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <ChartSkeleton />
+        <ChartSkeleton />
+      </SkeletonRegion>
     );
   }
 
@@ -264,11 +264,7 @@ function TCOReport() {
   }, []);
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center py-12">
-        <Loader2 className="text-muted-foreground h-8 w-8 animate-spin" />
-      </div>
-    );
+    return <DashboardSkeleton header={false} stats={3} charts={1} />;
   }
 
   if (!data) {

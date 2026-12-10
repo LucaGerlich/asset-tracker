@@ -1,5 +1,6 @@
 "use client";
 
+import { ListSkeleton } from "@/components/skeletons/ListSkeleton";
 import { useState, useEffect, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -163,9 +164,7 @@ export default function SessionManagement() {
       </CardHeader>
       <CardContent>
         {loading && sessions.length === 0 ? (
-          <div className="text-muted-foreground flex items-center justify-center py-8">
-            Loading sessions...
-          </div>
+          <ListSkeleton rows={3} card={false} />
         ) : sessions.length === 0 ? (
           <div className="text-muted-foreground flex items-center justify-center py-8">
             No active sessions found.

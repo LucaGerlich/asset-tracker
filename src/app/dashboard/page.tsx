@@ -1,3 +1,4 @@
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   getAssetCount,
   getUserCount,
@@ -196,11 +197,7 @@ export default async function DashboardPage() {
       </div>
       <div className="mt-4 sm:mt-6">
         <Suspense
-          fallback={
-            <div className="text-muted-foreground shadow-border flex h-[420px] items-center justify-center rounded-lg text-sm">
-              Loading map...
-            </div>
-          }
+          fallback={<Skeleton className="h-[420px] w-full rounded-lg" />}
         >
           <AssetMapClient
             locations={mapLocations}

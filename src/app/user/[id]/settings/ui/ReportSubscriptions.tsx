@@ -1,5 +1,6 @@
 "use client";
 
+import { ListSkeleton } from "@/components/skeletons/ListSkeleton";
 import { useEffect, useState, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -137,14 +138,7 @@ export default function ReportSubscriptions() {
   };
 
   if (loading) {
-    return (
-      <div className="flex items-center gap-2 py-4">
-        <Loader2 className="text-muted-foreground h-4 w-4 animate-spin" />
-        <span className="text-muted-foreground text-sm">
-          Loading report subscriptions...
-        </span>
-      </div>
-    );
+    return <ListSkeleton rows={3} />;
   }
 
   return (
