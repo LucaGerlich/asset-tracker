@@ -9,7 +9,7 @@ import { apiErrorResponse, UnauthorizedError } from "@/lib/errors";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { getClientIp } from "@/lib/client-ip";
 import { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITIES } from "@/lib/audit-log";
-import { queueEmail } from "@/lib/email";
+import { queueEmail, notifyAfterResponse } from "@/lib/email";
 import { logger } from "@/lib/logger";
 
 const changePasswordSchema = z
@@ -157,14 +157,22 @@ export async function POST(req: NextRequest) {
         </ul>
         <p>If this was you, you can ignore this email. If you did not change your password, please reset it immediately and contact your administrator.</p>
       `;
-      queueEmail(userId, "password_change", user.email, subject, html).catch(
-        (err) => {
-          logger.warn("Failed to queue password change notification email", {
+      try {
+        notifyAfterResponse([
+          await queueEmail(
             userId,
-            error: err,
-          });
-        },
-      );
+            "password_change",
+            user.email,
+            subject,
+            html,
+          ),
+        ]);
+      } catch (err) {
+        logger.warn("Failed to queue password change notification email", {
+          userId,
+          error: err,
+        });
+      }
     }
 
     await createAuditLog({

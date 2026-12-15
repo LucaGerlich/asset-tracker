@@ -7,8 +7,8 @@ vi.mock("@/lib/logger");
 vi.mock("@/lib/freshdesk", () => ({ createFreshdeskClient: vi.fn() }));
 vi.mock("@/lib/encryption", () => ({ decrypt: (value: string) => value }));
 vi.mock("@/lib/notifications", () => ({
-  notifyTicketAssigned: vi.fn().mockResolvedValue(undefined),
-  notifyTicketStatusChanged: vi.fn().mockResolvedValue(undefined),
+  notifyTicketAssigned: vi.fn().mockResolvedValue([]),
+  notifyTicketStatusChanged: vi.fn().mockResolvedValue([]),
 }));
 
 import { GET, PATCH } from "@/app/api/tickets/[id]/route";

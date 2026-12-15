@@ -12,6 +12,7 @@ import {
   renderTextTemplate,
 } from "./email";
 import { escapeHtml } from "@/lib/html-escape";
+import { DEFAULT_ROLES, type Permission } from "./rbac";
 
 interface AssetNotificationData {
   assetId: string;
@@ -55,6 +56,48 @@ function orgAdminResolver(): (
     }
     return cache.get(organizationId)!;
   };
+}
+
+export interface OrgRecipient {
+  userid: string;
+  email: string;
+  firstname: string;
+  lastname: string;
+}
+
+/**
+ * Active users of one organisation who should hear about something that needs
+ * a given permission: admins always (they hold every permission), plus users
+ * whose roles grant it. Users without any role fall back to the default user
+ * role, as in getUserPermissions. Fails closed without an organisation.
+ */
+export async function getOrgRecipients(
+  organizationId: string | null | undefined,
+  permission: Permission | "admin",
+): Promise<OrgRecipient[]> {
+  if (!organizationId) return [];
+
+  const audience: Record<string, unknown>[] = [{ isadmin: true }];
+  if (permission !== "admin") {
+    audience.push({
+      roles: { some: { role: { permissions: { has: permission } } } },
+    });
+    if ((DEFAULT_ROLES.user.permissions as Permission[]).includes(permission)) {
+      audience.push({ roles: { none: {} } });
+    }
+  }
+
+  const users = await prisma.user.findMany({
+    where: {
+      organizationId,
+      isActive: true,
+      email: { not: null },
+      OR: audience,
+    },
+    select: { userid: true, email: true, firstname: true, lastname: true },
+  });
+
+  return users.flatMap((u) => (u.email ? [{ ...u, email: u.email }] : []));
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -113,9 +156,9 @@ async function wasAlreadyQueued(key: QueuedEmailKey): Promise<boolean> {
 export async function notifyAssetAssignment(
   asset: AssetNotificationData,
   user: UserNotificationData,
-): Promise<void> {
+): Promise<string[]> {
   const prefs = await getUserNotificationPrefs(user.userId);
-  if (!prefs?.emailAssignments) return;
+  if (!prefs?.emailAssignments) return [];
 
   const template = emailTemplates.assetAssignment;
   const html = renderTemplate(template.html, {
@@ -130,7 +173,14 @@ export async function notifyAssetAssignment(
     assetName: asset.assetName,
   });
 
-  await queueEmail(user.userId, "assignment", user.userEmail, subject, html);
+  const id = await queueEmail(
+    user.userId,
+    "assignment",
+    user.userEmail,
+    subject,
+    html,
+  );
+  return [id];
 }
 
 /**
@@ -139,9 +189,9 @@ export async function notifyAssetAssignment(
 export async function notifyAssetUnassignment(
   asset: AssetNotificationData,
   user: UserNotificationData,
-): Promise<void> {
+): Promise<string[]> {
   const prefs = await getUserNotificationPrefs(user.userId);
-  if (!prefs?.emailUnassignments) return;
+  if (!prefs?.emailUnassignments) return [];
 
   const template = emailTemplates.assetUnassignment;
   const html = renderTemplate(template.html, {
@@ -155,12 +205,20 @@ export async function notifyAssetUnassignment(
     assetName: asset.assetName,
   });
 
-  await queueEmail(user.userId, "unassignment", user.userEmail, subject, html);
+  const id = await queueEmail(
+    user.userId,
+    "unassignment",
+    user.userEmail,
+    subject,
+    html,
+  );
+  return [id];
 }
 
 /**
- * Notify the admins of a single organization about a new reservation request.
- * Scoped by organizationId so tenants never receive other orgs' requests.
+ * Notify the people of a single organization who can approve reservations
+ * about a new request. Scoped by organizationId so tenants never receive other
+ * orgs' requests.
  */
 export async function notifyReservationRequest(reservation: {
   assetName: string;
@@ -170,13 +228,11 @@ export async function notifyReservationRequest(reservation: {
   endDate: string;
   notes: string | null;
   organizationId: string | null;
-}): Promise<void> {
-  const admins = await prisma.user.findMany({
-    where: {
-      isadmin: true,
-      organizationId: reservation.organizationId ?? null,
-    },
-  });
+}): Promise<string[]> {
+  const approvers = await getOrgRecipients(
+    reservation.organizationId,
+    "reservation:approve",
+  );
 
   const template = emailTemplates.reservationRequest;
   const subject = renderTextTemplate(template.subject, {
@@ -191,16 +247,19 @@ export async function notifyReservationRequest(reservation: {
     notes: reservation.notes || "None",
   });
 
-  for (const admin of admins) {
-    if (!admin.email) continue;
-    await queueEmail(
-      admin.userid,
-      "reservation_request",
-      admin.email,
-      subject,
-      html,
+  const ids: string[] = [];
+  for (const approver of approvers) {
+    ids.push(
+      await queueEmail(
+        approver.userid,
+        "reservation_request",
+        approver.email,
+        subject,
+        html,
+      ),
     );
   }
+  return ids;
 }
 
 /**
@@ -217,7 +276,7 @@ export async function notifyReservationDecision(decision: {
   status: "approved" | "rejected";
   approverName: string;
   notes: string | null;
-}): Promise<void> {
+}): Promise<string[]> {
   const template =
     decision.status === "approved"
       ? emailTemplates.reservationApproved
@@ -236,13 +295,14 @@ export async function notifyReservationDecision(decision: {
     notes: decision.notes || "No reason provided",
   });
 
-  await queueEmail(
+  const id = await queueEmail(
     decision.userId,
     `reservation_${decision.status}`,
     decision.userEmail,
     subject,
     html,
   );
+  return [id];
 }
 
 /**
@@ -551,7 +611,7 @@ export async function notifyTicketAssigned(
   assigneeEmail: string,
   assigneeUserId: string,
   assigneeName: string,
-): Promise<void> {
+): Promise<string[]> {
   const template = emailTemplates.ticketAssigned;
   const subject = renderTextTemplate(template.subject, { ticketTitle });
   const html = renderTemplate(template.html, {
@@ -561,13 +621,14 @@ export async function notifyTicketAssigned(
     descriptionPreview: "",
   });
 
-  await queueEmail(
+  const id = await queueEmail(
     assigneeUserId,
     "ticket_assigned",
     assigneeEmail,
     subject,
     html,
   );
+  return [id];
 }
 
 /**
@@ -581,7 +642,7 @@ export async function notifyTicketComment(
   recipientName: string,
   commenterName: string,
   commentText: string,
-): Promise<void> {
+): Promise<string[]> {
   const template = emailTemplates.ticketComment;
   const subject = renderTextTemplate(template.subject, { ticketTitle });
   const html = renderTemplate(template.html, {
@@ -591,13 +652,14 @@ export async function notifyTicketComment(
     commentText,
   });
 
-  await queueEmail(
+  const id = await queueEmail(
     recipientUserId,
     "ticket_comment",
     recipientEmail,
     subject,
     html,
   );
+  return [id];
 }
 
 /**
@@ -611,7 +673,7 @@ export async function notifyTicketStatusChanged(
   creatorName: string,
   oldStatus: string,
   newStatus: string,
-): Promise<void> {
+): Promise<string[]> {
   const template = emailTemplates.ticketStatusChanged;
   const subject = renderTextTemplate(template.subject, { ticketTitle });
   const html = renderTemplate(template.html, {
@@ -621,13 +683,14 @@ export async function notifyTicketStatusChanged(
     newStatus,
   });
 
-  await queueEmail(
+  const id = await queueEmail(
     creatorUserId,
     "ticket_status_changed",
     creatorEmail,
     subject,
     html,
   );
+  return [id];
 }
 
 /**

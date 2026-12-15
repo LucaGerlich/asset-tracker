@@ -9,6 +9,7 @@ import {
 import { apiErrorResponse } from "@/lib/errors";
 import { createFreshdeskClient } from "@/lib/freshdesk";
 import { logger } from "@/lib/logger";
+import { notifyAfterResponse } from "@/lib/email";
 import { decrypt } from "@/lib/encryption";
 import { z } from "zod";
 import {
@@ -190,34 +191,42 @@ export async function PATCH(req: Request, { params }: RouteParams) {
       ticket.assignee?.email
     ) {
       const assigneeName = `${ticket.assignee.firstname} ${ticket.assignee.lastname}`;
-      notifyTicketAssigned(
-        existingTicket.title,
-        id,
-        ticket.assignee.email,
-        ticket.assignee.userid,
-        assigneeName,
-      ).catch((e) =>
+      try {
+        notifyAfterResponse(
+          await notifyTicketAssigned(
+            existingTicket.title,
+            id,
+            ticket.assignee.email,
+            ticket.assignee.userid,
+            assigneeName,
+          ),
+        );
+      } catch (e) {
         logger.error("Failed to send ticket assignment notification", {
           error: e,
-        }),
-      );
+        });
+      }
     }
 
     if (status && status !== existingTicket.status && ticket.creator?.email) {
       const creatorName = `${ticket.creator.firstname} ${ticket.creator.lastname}`;
-      notifyTicketStatusChanged(
-        existingTicket.title,
-        id,
-        ticket.creator.email,
-        ticket.creator.userid,
-        creatorName,
-        existingTicket.status,
-        status,
-      ).catch((e) =>
+      try {
+        notifyAfterResponse(
+          await notifyTicketStatusChanged(
+            existingTicket.title,
+            id,
+            ticket.creator.email,
+            ticket.creator.userid,
+            creatorName,
+            existingTicket.status,
+            status,
+          ),
+        );
+      } catch (e) {
         logger.error("Failed to send ticket status change notification", {
           error: e,
-        }),
-      );
+        });
+      }
     }
 
     return NextResponse.json(ticket, { status: 200 });
