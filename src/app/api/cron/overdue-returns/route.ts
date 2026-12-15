@@ -3,6 +3,7 @@ import { isValidCronAuth } from "@/lib/cron-auth";
 import prisma from "@/lib/prisma";
 import { logger } from "@/lib/logger";
 import { presentLicenceKey } from "@/lib/licence-key";
+import { notifyOverdueCheckouts } from "@/lib/overdue-checkouts";
 
 export const dynamic = "force-dynamic";
 
@@ -35,15 +36,25 @@ export async function GET(req: NextRequest) {
       }
     }
 
+    // A failing checkout scan must not hide the result of the request scan.
+    let overdueCheckoutMails = 0;
+    try {
+      overdueCheckoutMails = await notifyOverdueCheckouts();
+    } catch (error) {
+      logger.error("Overdue returns: checkout scan failed", { error });
+    }
+
     logger.info("Overdue returns cron completed", {
       overdueCount: overdueRequests.length,
       notified,
+      overdueCheckoutMails,
     });
 
     return NextResponse.json({
       success: true,
       overdueCount: overdueRequests.length,
       notified,
+      overdueCheckoutMails,
     });
   } catch (error) {
     logger.error("Overdue returns cron error", { error });

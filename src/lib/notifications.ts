@@ -136,7 +136,7 @@ export function withMarker(html: string, marker: string): string {
  * The queue has no entity column, so the reminder is identified by subject
  * plus a marker (see reminderMarker) that the queued body contains.
  */
-async function wasAlreadyQueued(key: QueuedEmailKey): Promise<boolean> {
+export async function wasAlreadyQueued(key: QueuedEmailKey): Promise<boolean> {
   const existing = await prisma.notification_queue.findFirst({
     where: {
       recipient: key.recipient,
@@ -148,6 +148,63 @@ async function wasAlreadyQueued(key: QueuedEmailKey): Promise<boolean> {
     select: { id: true },
   });
   return existing !== null;
+}
+
+/** Memoized admin lookup per organisation, for checks that visit many items. */
+function orgAdminRecipientResolver(): (
+  organizationId: string | null | undefined,
+) => Promise<OrgRecipient[]> {
+  const cache = new Map<string, OrgRecipient[]>();
+  return async (organizationId) => {
+    if (!organizationId) return [];
+    const cached = cache.get(organizationId);
+    if (cached) return cached;
+    const admins = await getOrgRecipients(organizationId, "admin");
+    cache.set(organizationId, admins);
+    return admins;
+  };
+}
+
+/**
+ * The assignee of an item, if they may be told about it: active, with an
+ * email address, and in the item's organisation.
+ */
+function assigneeRecipient(
+  user:
+    | {
+        userid: string;
+        email: string | null;
+        firstname: string;
+        lastname: string;
+        isActive?: boolean;
+        organizationId?: string | null;
+      }
+    | null
+    | undefined,
+  organizationId: string | null | undefined,
+): OrgRecipient | null {
+  if (!user?.email || user.isActive === false) return null;
+  if ((user.organizationId ?? null) !== (organizationId ?? null)) return null;
+  return {
+    userid: user.userid,
+    email: user.email,
+    firstname: user.firstname,
+    lastname: user.lastname,
+  };
+}
+
+/** Assignee first, then the admins; one entry per person. */
+function mergeRecipients(
+  ...groups: (OrgRecipient | null | readonly OrgRecipient[])[]
+): OrgRecipient[] {
+  const merged = new Map<string, OrgRecipient>();
+  for (const group of groups) {
+    if (!group) continue;
+    for (const r of Array.isArray(group) ? group : [group as OrgRecipient]) {
+      if (!merged.has(r.userid)) merged.set(r.userid, r);
+    }
+  }
+  return [...merged.values()];
 }
 
 /**
@@ -306,7 +363,8 @@ export async function notifyReservationDecision(decision: {
 }
 
 /**
- * Check and notify about expiring licenses
+ * Check and notify about expiring licenses: the holder of an assigned licence,
+ * and the admins of the licence's organisation for one nobody holds.
  */
 export async function checkExpiringLicenses(): Promise<number> {
   const defaultDays = 30;
@@ -321,7 +379,6 @@ export async function checkExpiringLicenses(): Promise<number> {
         gte: now,
         lte: maxDate,
       },
-      licenceduserid: { not: null },
     },
     include: {
       user: true,
@@ -329,60 +386,70 @@ export async function checkExpiringLicenses(): Promise<number> {
     },
   });
 
+  const getAdmins = orgAdminRecipientResolver();
   let notified = 0;
 
   for (const license of expiringLicenses) {
-    if (!license.user?.email) continue;
-
-    const prefs = await getUserNotificationPrefs(license.user.userid);
-    if (!prefs.emailLicenseExpiry) continue;
+    const holder = assigneeRecipient(license.user, license.organizationId);
+    // A licence with a holder only concerns the holder; an unassigned one
+    // would otherwise expire unnoticed, so the admins hear about it.
+    const assigned = Boolean(license.licenceduserid || license.user);
+    const recipients = assigned
+      ? mergeRecipients(holder)
+      : await getAdmins(license.organizationId);
 
     const daysRemaining = Math.ceil(
       (new Date(license.expirationdate!).getTime() - now.getTime()) /
         (1000 * 60 * 60 * 24),
     );
-
-    const template = emailTemplates.licenseExpiring;
-    const html = renderTemplate(template.html, {
-      userName: `${license.user.firstname} ${license.user.lastname}`,
-      licenseName: license.licenceCategoryType.licencecategorytypename,
-      licenseKey: presentLicenceKey(license.licencekey, false) || "N/A",
-      expirationDate: new Date(license.expirationdate!).toLocaleDateString(),
-      daysRemaining: daysRemaining.toString(),
-    });
-
-    const subject = renderTextTemplate(template.subject, {
-      licenseName: license.licenceCategoryType.licencecategorytypename,
-    });
-
+    const template = assigned
+      ? emailTemplates.licenseExpiring
+      : emailTemplates.licenseExpiringUnassigned;
+    const licenseName = license.licenceCategoryType.licencecategorytypename;
+    const subject = renderTextTemplate(template.subject, { licenseName });
     const marker = reminderMarker(license.licenceid, license.expirationdate!);
-    if (
-      await wasAlreadyQueued({
-        recipient: license.user.email,
-        type: "license_expiry",
-        subject,
-        marker,
-        windowDays: defaultDays,
-      })
-    ) {
-      continue;
-    }
 
-    await queueEmail(
-      license.user.userid,
-      "license_expiry",
-      license.user.email,
-      subject,
-      withMarker(html, marker),
-    );
-    notified++;
+    for (const recipient of recipients) {
+      const prefs = await getUserNotificationPrefs(recipient.userid);
+      if (!prefs.emailLicenseExpiry) continue;
+
+      if (
+        await wasAlreadyQueued({
+          recipient: recipient.email,
+          type: "license_expiry",
+          subject,
+          marker,
+          windowDays: defaultDays,
+        })
+      ) {
+        continue;
+      }
+
+      const html = renderTemplate(template.html, {
+        userName: `${recipient.firstname} ${recipient.lastname}`,
+        licenseName,
+        licenseKey: presentLicenceKey(license.licencekey, false) || "N/A",
+        expirationDate: new Date(license.expirationdate!).toLocaleDateString(),
+        daysRemaining: daysRemaining.toString(),
+      });
+
+      await queueEmail(
+        recipient.userid,
+        "license_expiry",
+        recipient.email,
+        subject,
+        withMarker(html, marker),
+      );
+      notified++;
+    }
   }
 
   return notified;
 }
 
 /**
- * Check and notify about maintenance due
+ * Check and notify about maintenance due: the assignee and the admins of the
+ * asset's organisation.
  */
 export async function checkMaintenanceDue(): Promise<number> {
   const defaultDays = 7;
@@ -405,50 +472,56 @@ export async function checkMaintenanceDue(): Promise<number> {
     },
   });
 
+  const getAdmins = orgAdminRecipientResolver();
   let notified = 0;
 
   for (const maintenance of dueMaintenance) {
-    const user = maintenance.user;
-    if (!user?.email) continue;
-
-    const prefs = await getUserNotificationPrefs(user.userid);
-    if (!prefs.emailMaintenanceDue) continue;
+    const organizationId = maintenance.asset.organizationId;
+    const recipients = mergeRecipients(
+      assigneeRecipient(maintenance.user, organizationId),
+      await getAdmins(organizationId),
+    );
 
     const template = emailTemplates.maintenanceDue;
-    const html = renderTemplate(template.html, {
-      userName: `${user.firstname} ${user.lastname}`,
-      assetName: maintenance.asset.assetname,
-      assetTag: maintenance.asset.assettag,
-      maintenanceTitle: maintenance.title,
-      maintenanceDescription: maintenance.description || "",
-      dueDate: new Date(maintenance.nextDueDate).toLocaleDateString(),
-    });
-
     const subject = renderTextTemplate(template.subject, {
       assetName: maintenance.asset.assetname,
     });
-
     const marker = reminderMarker(maintenance.id, maintenance.nextDueDate);
-    if (
-      await wasAlreadyQueued({
-        recipient: user.email,
-        type: "maintenance",
-        subject,
-        marker,
-        windowDays: defaultDays,
-      })
-    ) {
-      continue;
-    }
 
-    await queueEmail(
-      user.userid,
-      "maintenance",
-      user.email,
-      subject,
-      withMarker(html, marker),
-    );
-    notified++;
+    for (const recipient of recipients) {
+      const prefs = await getUserNotificationPrefs(recipient.userid);
+      if (!prefs.emailMaintenanceDue) continue;
+
+      if (
+        await wasAlreadyQueued({
+          recipient: recipient.email,
+          type: "maintenance",
+          subject,
+          marker,
+          windowDays: defaultDays,
+        })
+      ) {
+        continue;
+      }
+
+      const html = renderTemplate(template.html, {
+        userName: `${recipient.firstname} ${recipient.lastname}`,
+        assetName: maintenance.asset.assetname,
+        assetTag: maintenance.asset.assettag,
+        maintenanceTitle: maintenance.title,
+        maintenanceDescription: maintenance.description || "",
+        dueDate: new Date(maintenance.nextDueDate).toLocaleDateString(),
+      });
+
+      await queueEmail(
+        recipient.userid,
+        "maintenance",
+        recipient.email,
+        subject,
+        withMarker(html, marker),
+      );
+      notified++;
+    }
   }
 
   return notified;
@@ -969,7 +1042,7 @@ const DEFAULT_NOTIFICATION_PREFS = {
   emailUnassignments: true,
   emailLicenseExpiry: true,
   emailMaintenanceDue: true,
-  emailLowStock: false,
+  emailLowStock: true,
   licenseExpiryDays: 30,
   maintenanceReminderDays: 7,
   lowStockThreshold: 10,

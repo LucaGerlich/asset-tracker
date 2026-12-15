@@ -9,7 +9,12 @@ import prisma from "@/lib/prisma";
 import { queueEmail } from "@/lib/email";
 import { renderTemplate, emailTemplates } from "@/lib/email/templates";
 import { logger } from "@/lib/logger";
-import { reminderMarker, withMarker } from "@/lib/notifications";
+import {
+  getOrgRecipients,
+  reminderMarker,
+  withMarker,
+} from "@/lib/notifications";
+import { escapeHtml } from "@/lib/html-escape";
 
 interface ExpiryResult {
   expired: number;
@@ -96,6 +101,7 @@ export async function processAccessExpiry(): Promise<ExpiryResult> {
       firstname: true,
       lastname: true,
       email: true,
+      organizationId: true,
       accessExpiresAt: true,
     },
   });
@@ -126,6 +132,10 @@ export async function processAccessExpiry(): Promise<ExpiryResult> {
         withMarker(html, marker),
       );
     }
+    await notifyAdminsOfWarning(user, "access_expiry_admin_1d", marker, {
+      windowMs: ONE_DAY_WARNING_WINDOW_MS,
+      label: "within a day",
+    });
     notified1d++;
   }
 
@@ -140,6 +150,7 @@ export async function processAccessExpiry(): Promise<ExpiryResult> {
       firstname: true,
       lastname: true,
       email: true,
+      organizationId: true,
       accessExpiresAt: true,
     },
   });
@@ -170,6 +181,10 @@ export async function processAccessExpiry(): Promise<ExpiryResult> {
         withMarker(html, marker),
       );
     }
+    await notifyAdminsOfWarning(user, "access_expiry_admin_7d", marker, {
+      windowMs: SEVEN_DAY_WARNING_WINDOW_MS,
+      label: "within 7 days",
+    });
     notified7d++;
   }
 
@@ -210,6 +225,47 @@ async function hasRecentNotification(
     select: { id: true },
   });
   return existing !== null;
+}
+
+interface ExpiringUser {
+  userid: string;
+  firstname: string;
+  lastname: string;
+  organizationId: string | null;
+  accessExpiresAt: Date | null;
+}
+
+/**
+ * Copy the admins of the user's organisation on an expiry warning, once per
+ * admin and expiry date. Never mails the expiring user a copy about themself.
+ */
+async function notifyAdminsOfWarning(
+  user: ExpiringUser,
+  type: "access_expiry_admin_1d" | "access_expiry_admin_7d",
+  marker: string,
+  options: { windowMs: number; label: string },
+): Promise<void> {
+  const admins = await getOrgRecipients(user.organizationId, "admin");
+  const userName = `${user.firstname} ${user.lastname}`;
+  const expiryDate = user.accessExpiresAt?.toLocaleDateString() ?? "";
+  const subject = `User Access Expiring: ${userName}`;
+  const body = `<p>The temporary access for <strong>${escapeHtml(userName)}</strong> expires ${options.label} (${escapeHtml(expiryDate)}). Their account will be deactivated then.</p>`;
+
+  for (const admin of admins) {
+    if (admin.userid === user.userid) continue;
+    if (
+      await hasRecentNotification(admin.userid, type, marker, options.windowMs)
+    ) {
+      continue;
+    }
+    await queueEmail(
+      admin.userid,
+      type,
+      admin.email,
+      subject,
+      withMarker(body, marker),
+    );
+  }
 }
 
 /**
