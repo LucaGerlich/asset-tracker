@@ -25,3 +25,19 @@ export function notifyAfterResponse(ids: readonly string[]): void {
     void send();
   }
 }
+
+/**
+ * Queue the notifications of an event and send them after the response. A
+ * failure is logged and never reaches the caller: the change that triggered the
+ * notification has already been saved and must not fail because of it.
+ */
+export async function notifyEvent(
+  label: string,
+  queue: () => Promise<readonly string[]>,
+): Promise<void> {
+  try {
+    notifyAfterResponse(await queue());
+  } catch (error) {
+    logger.error(`Failed to queue ${label} notification`, { error });
+  }
+}
