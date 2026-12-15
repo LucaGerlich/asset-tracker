@@ -179,7 +179,8 @@ export async function testEmailConnection(): Promise<{
 }
 
 /**
- * Queue an email for sending
+ * Queue an email for sending. Returns the id of the queued row so the caller
+ * can send exactly that mail right away (see processEmailQueue `ids`).
  */
 export async function queueEmail(
   userId: string | null,
@@ -188,8 +189,9 @@ export async function queueEmail(
   subject: string,
   body: string,
   scheduledAt?: Date,
-): Promise<void> {
-  await prisma.notification_queue.create({
+): Promise<string> {
+  const row = await prisma.notification_queue.create({
+    select: { id: true },
     data: {
       userId,
       type,
@@ -200,6 +202,7 @@ export async function queueEmail(
       scheduledAt: scheduledAt || new Date(),
     },
   });
+  return row.id;
 }
 
 const DEFAULT_QUEUE_BATCH_SIZE = 25;
@@ -209,6 +212,8 @@ const DEFAULT_QUEUE_TIME_BUDGET_MS = 45_000;
 
 interface ProcessEmailQueueOptions {
   batchSize?: number;
+  /** Only process these queued rows (e.g. the ones an event just created). */
+  ids?: string[];
   /**
    * Epoch milliseconds after which no further email is started. Callers that
    * run under a hard function timeout derive it from when the function
@@ -218,7 +223,9 @@ interface ProcessEmailQueueOptions {
 }
 
 /**
- * Process pending emails in the queue. Drains the queue in batches until it is
+ * Process pending emails in the queue. Every row is claimed with a conditional
+ * pending -> sending update before it is sent, so two runs at the same time
+ * never send the same mail. Drains the queue in batches until it is
  * empty or the deadline passes; the deadline is checked before EACH email so a
  * run is never killed between the provider accepting a mail and the row being
  * marked sent (which would send it twice on the next run). An email is
@@ -237,6 +244,11 @@ export async function processEmailQueue(
     options.deadline ?? Date.now() + DEFAULT_QUEUE_TIME_BUDGET_MS;
   const attemptedIds: string[] = [];
 
+  if (options.ids && options.ids.length === 0) {
+    return { processed: 0, succeeded: 0, failed: 0 };
+  }
+
+  let processed = 0;
   let succeeded = 0;
   let failed = 0;
   let outOfTime = false;
@@ -247,7 +259,14 @@ export async function processEmailQueue(
         status: "pending",
         scheduledAt: { lte: new Date() },
         attempts: { lt: 3 }, // Max 3 attempts
-        ...(attemptedIds.length > 0 ? { id: { notIn: attemptedIds } } : {}),
+        ...(options.ids || attemptedIds.length > 0
+          ? {
+              id: {
+                ...(options.ids ? { in: options.ids } : {}),
+                ...(attemptedIds.length > 0 ? { notIn: attemptedIds } : {}),
+              },
+            }
+          : {}),
       },
       take: batchSize,
       orderBy: { scheduledAt: "asc" },
@@ -259,6 +278,13 @@ export async function processEmailQueue(
         break;
       }
       attemptedIds.push(email.id);
+      // Claim the row; another processor that got there first wins.
+      const claim = await prisma.notification_queue.updateMany({
+        where: { id: email.id, status: "pending" },
+        data: { status: "sending" },
+      });
+      if (claim.count === 0) continue;
+      processed++;
       if (await deliverQueuedEmail(email)) {
         succeeded++;
       } else {
@@ -270,7 +296,7 @@ export async function processEmailQueue(
   }
 
   return {
-    processed: attemptedIds.length,
+    processed,
     succeeded,
     failed,
   };

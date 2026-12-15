@@ -29,6 +29,9 @@ beforeEach(() => {
   vi.stubEnv("EMAIL_PROVIDER", "brevo");
   vi.stubEnv("EMAIL_FROM", "noreply@example.com");
   send.mockResolvedValue({ success: true });
+  mockPrisma.notification_queue.updateMany.mockResolvedValue({
+    count: 1,
+  } as never);
 });
 
 afterEach(() => {
@@ -114,5 +117,117 @@ describe("processEmailQueue", () => {
     expect(mockPrisma.notification_queue.findMany.mock.calls[0][0]?.take).toBe(
       25,
     );
+  });
+});
+
+describe("processEmailQueue claiming", () => {
+  it("claims a row with a conditional pending -> sending update before sending", async () => {
+    mockPrisma.notification_queue.findMany
+      .mockResolvedValueOnce([queued("a")] as never)
+      .mockResolvedValueOnce([] as never);
+
+    await processEmailQueue({ batchSize: 1 });
+
+    expect(mockPrisma.notification_queue.updateMany).toHaveBeenCalledWith({
+      where: { id: "a", status: "pending" },
+      data: { status: "sending" },
+    });
+    expect(
+      mockPrisma.notification_queue.updateMany.mock.invocationCallOrder[0],
+    ).toBeLessThan(send.mock.invocationCallOrder[0]);
+  });
+
+  it("sends a row once even when two processors run at the same time", async () => {
+    // Both processors read the same pending row; only one claim can win.
+    mockPrisma.notification_queue.findMany.mockResolvedValue([
+      queued("a"),
+    ] as never);
+    mockPrisma.notification_queue.updateMany
+      .mockResolvedValueOnce({ count: 1 } as never)
+      .mockResolvedValueOnce({ count: 0 } as never);
+
+    const [first, second] = await Promise.all([
+      processEmailQueue({ batchSize: 5 }),
+      processEmailQueue({ batchSize: 5 }),
+    ]);
+
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(first.succeeded + second.succeeded).toBe(1);
+    expect(first.processed + second.processed).toBe(1);
+  });
+
+  it("marks the claimed row sent on success", async () => {
+    mockPrisma.notification_queue.findMany
+      .mockResolvedValueOnce([queued("a")] as never)
+      .mockResolvedValueOnce([] as never);
+
+    await processEmailQueue({ batchSize: 1 });
+
+    expect(mockPrisma.notification_queue.update).toHaveBeenCalledWith({
+      where: { id: "a" },
+      data: expect.objectContaining({ status: "sent" }),
+    });
+  });
+
+  it("puts a failed row back to pending with one more attempt", async () => {
+    send.mockResolvedValue({ success: false, error: "boom" });
+    mockPrisma.notification_queue.findMany
+      .mockResolvedValueOnce([{ ...queued("a"), attempts: 1 }] as never)
+      .mockResolvedValueOnce([] as never);
+
+    const result = await processEmailQueue({ batchSize: 1 });
+
+    expect(result.failed).toBe(1);
+    expect(mockPrisma.notification_queue.update).toHaveBeenCalledWith({
+      where: { id: "a" },
+      data: { attempts: 2, lastError: "boom", status: "pending" },
+    });
+  });
+
+  it("marks a row failed after the third attempt", async () => {
+    send.mockResolvedValue({ success: false, error: "boom" });
+    mockPrisma.notification_queue.findMany
+      .mockResolvedValueOnce([{ ...queued("a"), attempts: 2 }] as never)
+      .mockResolvedValueOnce([] as never);
+
+    await processEmailQueue({ batchSize: 1 });
+
+    expect(mockPrisma.notification_queue.update).toHaveBeenCalledWith({
+      where: { id: "a" },
+      data: { attempts: 3, lastError: "boom", status: "failed" },
+    });
+  });
+});
+
+describe("processEmailQueue ids filter", () => {
+  it("only looks at the given ids", async () => {
+    mockPrisma.notification_queue.findMany.mockResolvedValue([] as never);
+
+    await processEmailQueue({ ids: ["a", "b"] });
+
+    const where = mockPrisma.notification_queue.findMany.mock.calls[0][0]
+      ?.where as Record<string, unknown>;
+    expect(where.id).toEqual({ in: ["a", "b"] });
+    expect(where.status).toBe("pending");
+  });
+
+  it("keeps the ids filter while excluding already attempted rows", async () => {
+    mockPrisma.notification_queue.findMany
+      .mockResolvedValueOnce([queued("a"), queued("b")] as never)
+      .mockResolvedValueOnce([] as never);
+
+    await processEmailQueue({ ids: ["a", "b", "c"], batchSize: 2 });
+
+    const second = mockPrisma.notification_queue.findMany.mock.calls[1][0]
+      ?.where as { id: { in: string[]; notIn: string[] } };
+    expect(second.id.in).toEqual(["a", "b", "c"]);
+    expect(second.id.notIn).toEqual(["a", "b"]);
+  });
+
+  it("does nothing for an empty list", async () => {
+    const result = await processEmailQueue({ ids: [] });
+
+    expect(result).toEqual({ processed: 0, succeeded: 0, failed: 0 });
+    expect(mockPrisma.notification_queue.findMany).not.toHaveBeenCalled();
   });
 });
