@@ -2,6 +2,10 @@ import { z } from "zod";
 import { NextResponse } from "next/server";
 import { getEntitiesWithCustomFields } from "@/lib/entity-registry";
 import { usernameSchema } from "@/lib/username";
+import {
+  workflowActionsField,
+  workflowConditionsField,
+} from "@/lib/workflow-rule-schema";
 
 /**
  * Validate request body against a Zod schema.
@@ -354,16 +358,8 @@ export const createAutomationRuleSchema = z.object({
     "license_expiring",
     "stock_low",
   ]),
-  conditions: z
-    .union([z.string(), z.record(z.string(), z.unknown())])
-    .optional(),
-  actions: z
-    .union([
-      z.string(),
-      z.array(z.unknown()),
-      z.record(z.string(), z.unknown()),
-    ])
-    .optional(),
+  conditions: workflowConditionsField.optional(),
+  actions: workflowActionsField.optional(),
   isActive: z.boolean().optional(),
 });
 

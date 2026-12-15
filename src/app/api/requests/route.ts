@@ -17,6 +17,8 @@ import {
 import type { Permission } from "@/lib/rbac";
 import { createAuditLog, AUDIT_ACTIONS } from "@/lib/audit-log";
 import { logger, logCatchError } from "@/lib/logger";
+import { notifyAfterResponse } from "@/lib/email";
+import { getOrgRecipients } from "@/lib/notifications";
 import {
   getOrganizationContext,
   verifyEntityOrgOwnership,
@@ -391,27 +393,28 @@ export async function POST(req: NextRequest) {
 
     // Notify this org's admins (in-app via notification_queue)
     try {
-      const admins = await prisma.user.findMany({
-        where: {
-          isadmin: true,
-          isActive: true,
-          organizationId: user.organizationId ?? null,
-        },
-        select: { userid: true, email: true },
-      });
+      const approvers = await getOrgRecipients(
+        user.organizationId,
+        "reservation:approve",
+      );
       const entityName = await getEntityName(entityType, entityId);
-      for (const admin of admins) {
-        await prisma.notification_queue.create({
+      const queuedIds: string[] = [];
+      for (const admin of approvers) {
+        if (admin.userid === user.id) continue;
+        const row = await prisma.notification_queue.create({
+          select: { id: true },
           data: {
             userId: admin.userid,
             type: "request",
-            recipient: admin.email || "",
+            recipient: admin.email,
             subject: `New ${entityType} request`,
             body: `${user.name || user.email || "A user"} requested ${entityName}`,
             status: "pending",
           },
         });
+        queuedIds.push(row.id);
       }
+      notifyAfterResponse(queuedIds);
     } catch {
       // notification failures shouldn't block the request
     }
@@ -656,7 +659,8 @@ export async function PUT(req: NextRequest) {
           existing.entityType,
           existing.entityId,
         );
-        await prisma.notification_queue.create({
+        const row = await prisma.notification_queue.create({
+          select: { id: true },
           data: {
             userId: requester.userid,
             type: "request_decision",
@@ -666,6 +670,7 @@ export async function PUT(req: NextRequest) {
             status: "pending",
           },
         });
+        if (requester.email) notifyAfterResponse([row.id]);
       }
     } catch {
       // notification failures shouldn't block

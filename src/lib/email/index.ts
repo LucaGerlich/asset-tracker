@@ -9,6 +9,7 @@ export {
   testEmailConnection,
   isEmailConfigured,
 } from "./service";
+export { notifyAfterResponse, notifyEvent } from "./after-response";
 export { createEmailProvider } from "./providers";
 export {
   emailTemplates,

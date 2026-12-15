@@ -22,6 +22,8 @@ import {
   type CheckOutRefusal,
 } from "@/lib/asset-assignment";
 import { invalidateCacheByPrefix } from "@/lib/cache";
+import { notifyAssetHandOver } from "@/lib/notifications";
+import { notifyEvent } from "@/lib/email";
 
 // Each asset costs several queries; the default 5 s limit is too tight for 100.
 const BULK_TRANSACTION_OPTIONS = { timeout: 20_000, maxWait: 10_000 };
@@ -222,6 +224,20 @@ export async function POST(req: Request) {
         targetLabel,
         checkedOutToType,
       }).catch(logCatchError("Integration notification failed"));
+
+      if (checkedOutToType === "user" && checkedOutTo) {
+        for (const checkout of fresh) {
+          await notifyEvent("asset check-out", () =>
+            notifyAssetHandOver({
+              kind: "assigned",
+              assetId: checkout.assetId,
+              userId: checkedOutTo,
+              actorId: user.id as string,
+              organizationId: orgId ?? null,
+            }),
+          );
+        }
+      }
     }
 
     return NextResponse.json({ success: checkouts, failed }, { status: 201 });

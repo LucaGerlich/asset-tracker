@@ -6,6 +6,73 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.21.4] - 2026-12-15
+
+### Changed
+
+- Low-stock alerts are on by default; administrators who never changed their
+  notification settings now receive them. Anyone who switched them off keeps
+  that choice.
+- Administrators are told about maintenance that is due, access that is about
+  to expire, and expiring licences that are not assigned to anyone.
+- Assets checked out past their expected return date are reported to the
+  holder and the administrators, once a week until they are returned.
+- The automation rule form no longer offers conditions. They were saved in a
+  form the rules never read, and rules created in the form failed when they
+  ran; rules now fire on every event of their trigger.
+
+### Fixed
+
+- Automation rules with an invalid stored shape are skipped with a warning
+  instead of stopping the scheduled run, and the rules API refuses that shape.
+
+### Database
+
+- Migration `20261216_low_stock_default` makes low-stock alerts the default
+  and switches them on for preferences that were never edited.
+
+## [0.21.3] - 2026-12-15
+
+### Added
+
+- New tickets notify the administrators. Ticket comments reach the creator
+  and the assignee (never the commenter), or the administrators when nobody
+  is assigned.
+- Submitted purchase requests notify everyone who may approve them, and the
+  requester hears about the approval or rejection.
+- Approval requests notify everyone who may decide them, and the requester
+  hears the decision.
+- Users are told when an asset is assigned to them or taken back, including
+  the previous holder on a reassignment.
+
+### Fixed
+
+- Users who never saved their notification preferences get the notifications
+  that are on by default; before, they got none of them.
+- Asset requests notify everyone who may approve them, and approving a request
+  sends the requester one notification instead of two.
+
+## [0.21.2] - 2026-12-15
+
+### Fixed
+
+- The notification bell keeps unread notifications until they are read.
+  Before, reading a notification stopped its email from being sent, and a
+  delivered email removed the notification from the bell.
+- Notification emails are sent right after the event instead of with the
+  nightly run; the nightly run retries anything that failed, and a mail
+  interrupted mid-send is retried instead of lost. The queue never sends the
+  same mail twice.
+- Reservation requests notify everyone in the organization who may approve
+  them (administrators and users whose role allows approving), and no longer
+  deactivated administrators.
+
+### Database
+
+- Migration `20261215_notification_read_state` adds `readAt` and `claimedAt`
+  to `notification_queue`; existing notifications that already left the queue
+  count as read.
+
 ## [0.21.1] - 2026-12-10
 
 ### Fixed

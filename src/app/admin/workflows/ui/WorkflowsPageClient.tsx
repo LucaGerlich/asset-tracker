@@ -57,14 +57,6 @@ interface AutomationRule {
   updatedAt: string;
 }
 
-interface ConditionsState {
-  daysBeforeExpiry?: number;
-  daysBeforeDue?: number;
-  fromStatus?: string;
-  toStatus?: string;
-  threshold?: number;
-}
-
 interface ActionConfig {
   type: string;
   recipients?: string;
@@ -103,22 +95,48 @@ function getTriggerLabel(trigger: string): string {
   );
 }
 
-function parseConditions(raw: string): ConditionsState {
-  try {
-    return JSON.parse(raw) as ConditionsState;
-  } catch {
-    return {};
-  }
-}
+/** The form's action type for a stored action type. */
+const FORM_ACTION_TYPE: Record<string, string> = {
+  trigger_webhook: "webhook",
+};
 
 function parseActions(raw: string): ActionConfig[] {
   try {
     const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed)) return parsed as ActionConfig[];
-    return [];
+    if (!Array.isArray(parsed)) return [];
+    // Stored actions are { type, config }; the form edits them flat.
+    return parsed.flatMap((item): ActionConfig[] => {
+      if (!item || typeof item !== "object" || typeof item.type !== "string") {
+        return [];
+      }
+      const { type, config, ...flat } = item as ActionConfig & {
+        config?: Record<string, unknown>;
+      };
+      return [
+        {
+          ...flat,
+          ...(config as Partial<ActionConfig> | undefined),
+          type: FORM_ACTION_TYPE[type] ?? type,
+        },
+      ];
+    });
   } catch {
     return [];
   }
+}
+
+/** The { type, config } shape the API stores and the engine reads. */
+function toStoredActions(actions: ActionConfig[]) {
+  return actions.map(({ type, ...config }) => ({
+    type: type === "webhook" ? "trigger_webhook" : type,
+    config: {
+      ...config,
+      // The engine reads the recipient of an email from `to`.
+      ...(type === "send_email" && config.recipients
+        ? { to: config.recipients }
+        : {}),
+    },
+  }));
 }
 
 interface WorkflowsPageClientProps {
@@ -139,7 +157,6 @@ export default function WorkflowsPageClient({
   const [formName, setFormName] = useState("");
   const [formDescription, setFormDescription] = useState("");
   const [formTrigger, setFormTrigger] = useState("");
-  const [formConditions, setFormConditions] = useState<ConditionsState>({});
   const [formActions, setFormActions] = useState<ActionConfig[]>([]);
   const [formIsActive, setFormIsActive] = useState(true);
 
@@ -174,7 +191,6 @@ export default function WorkflowsPageClient({
     setFormName("");
     setFormDescription("");
     setFormTrigger("");
-    setFormConditions({});
     setFormActions([]);
     setFormIsActive(true);
   }
@@ -190,7 +206,6 @@ export default function WorkflowsPageClient({
     setFormName(rule.name);
     setFormDescription(rule.description || "");
     setFormTrigger(rule.trigger);
-    setFormConditions(parseConditions(rule.conditions));
     setFormActions(parseActions(rule.actions));
     setFormIsActive(rule.isActive);
     setDialogOpen(true);
@@ -268,8 +283,10 @@ export default function WorkflowsPageClient({
         name: formName.trim(),
         description: formDescription.trim() || null,
         trigger: formTrigger,
-        conditions: formConditions,
-        actions: formActions,
+        // The form offers no conditions: a new rule matches every record, and
+        // an edit leaves the stored conditions untouched.
+        ...(!isEditing && { conditions: [] }),
+        actions: toStoredActions(formActions),
         ...(isEditing && { isActive: formIsActive }),
         ...(!isEditing && { isActive: formIsActive }),
       };
@@ -329,131 +346,6 @@ export default function WorkflowsPageClient({
       toast.error("Failed to delete automation rule");
     } finally {
       setIsDeleting(false);
-    }
-  }
-
-  function renderConditionsBuilder() {
-    switch (formTrigger) {
-      case "warranty_expiring":
-        return (
-          <div className="space-y-2">
-            <Label htmlFor="cond-days">Days before expiry</Label>
-            <Input
-              id="cond-days"
-              type="number"
-              min={1}
-              value={formConditions.daysBeforeExpiry ?? ""}
-              onChange={(e) =>
-                setFormConditions((prev) => ({
-                  ...prev,
-                  daysBeforeExpiry: parseInt(e.target.value) || undefined,
-                }))
-              }
-              placeholder="e.g. 30"
-            />
-          </div>
-        );
-
-      case "maintenance_due":
-        return (
-          <div className="space-y-2">
-            <Label htmlFor="cond-days-due">Days before due</Label>
-            <Input
-              id="cond-days-due"
-              type="number"
-              min={1}
-              value={formConditions.daysBeforeDue ?? ""}
-              onChange={(e) =>
-                setFormConditions((prev) => ({
-                  ...prev,
-                  daysBeforeDue: parseInt(e.target.value) || undefined,
-                }))
-              }
-              placeholder="e.g. 7"
-            />
-          </div>
-        );
-
-      case "asset_status_change":
-        return (
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="cond-from">From status</Label>
-              <Input
-                id="cond-from"
-                value={formConditions.fromStatus ?? ""}
-                onChange={(e) =>
-                  setFormConditions((prev) => ({
-                    ...prev,
-                    fromStatus: e.target.value,
-                  }))
-                }
-                placeholder="e.g. Active"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="cond-to">To status</Label>
-              <Input
-                id="cond-to"
-                value={formConditions.toStatus ?? ""}
-                onChange={(e) =>
-                  setFormConditions((prev) => ({
-                    ...prev,
-                    toStatus: e.target.value,
-                  }))
-                }
-                placeholder="e.g. Retired"
-              />
-            </div>
-          </div>
-        );
-
-      case "license_expiring":
-        return (
-          <div className="space-y-2">
-            <Label htmlFor="cond-license-days">Days before expiry</Label>
-            <Input
-              id="cond-license-days"
-              type="number"
-              min={1}
-              value={formConditions.daysBeforeExpiry ?? ""}
-              onChange={(e) =>
-                setFormConditions((prev) => ({
-                  ...prev,
-                  daysBeforeExpiry: parseInt(e.target.value) || undefined,
-                }))
-              }
-              placeholder="e.g. 30"
-            />
-          </div>
-        );
-
-      case "stock_low":
-        return (
-          <div className="space-y-2">
-            <Label htmlFor="cond-threshold">Threshold</Label>
-            <Input
-              id="cond-threshold"
-              type="number"
-              min={1}
-              value={formConditions.threshold ?? ""}
-              onChange={(e) =>
-                setFormConditions((prev) => ({
-                  ...prev,
-                  threshold: parseInt(e.target.value) || undefined,
-                }))
-              }
-              placeholder="e.g. 10"
-            />
-          </div>
-        );
-
-      default:
-        return (
-          <p className="text-muted-foreground text-sm">
-            Select a trigger to configure conditions.
-          </p>
-        );
     }
   }
 
@@ -657,7 +549,7 @@ export default function WorkflowsPageClient({
             <DialogDescription>
               {editingRule
                 ? "Update the automation rule configuration."
-                : "Configure a new automation rule with trigger, conditions, and actions."}
+                : "Configure a new automation rule with a trigger and actions."}
             </DialogDescription>
           </DialogHeader>
 
@@ -705,17 +597,6 @@ export default function WorkflowsPageClient({
                 </SelectContent>
               </Select>
             </div>
-
-            {/* Conditions */}
-            {formTrigger && (
-              <>
-                <Separator />
-                <div className="space-y-4">
-                  <Label className="text-base">Conditions</Label>
-                  {renderConditionsBuilder()}
-                </div>
-              </>
-            )}
 
             <Separator />
 

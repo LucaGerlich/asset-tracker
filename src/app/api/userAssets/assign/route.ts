@@ -14,6 +14,8 @@ import {
   refusalStatus,
 } from "@/lib/asset-assignment";
 import { isRequestRefusal, refuse } from "@/lib/request-items";
+import { notifyAssetHandOver } from "@/lib/notifications";
+import { notifyEvent } from "@/lib/email";
 
 export async function POST(req: NextRequest) {
   try {
@@ -59,9 +61,17 @@ export async function POST(req: NextRequest) {
         target: { type: "user", userId } as const,
       };
       let outcome = await checkOutAsset(tx, checkOutInput);
+      let previousHolderId: string | null = null;
 
       // Assigning is also how an asset moves to another user: release the
       // current holder first, then hand it out again in the same transaction.
+      if (outcome.ok === false && outcome.reason === "already_assigned") {
+        const holder = await tx.userAssets.findFirst({
+          where: { assetid: assetId },
+          select: { userid: true },
+        });
+        previousHolderId = holder?.userid ?? null;
+      }
       if (
         outcome.ok === false &&
         outcome.reason === "already_assigned" &&
@@ -74,7 +84,10 @@ export async function POST(req: NextRequest) {
           throw refuse(refusalStatus(outcome.reason), outcome.message);
         }
       }
-      return outcome;
+      return {
+        ...outcome,
+        previousHolderId: outcome.ok ? previousHolderId : null,
+      };
     });
 
     if (result.ok === false) {
@@ -86,6 +99,30 @@ export async function POST(req: NextRequest) {
     await invalidateCacheByPrefix("user_assets_all").catch(() => {});
     // The asset's status changed too; assets_all caches the asset rows.
     await invalidateCacheByPrefix("assets_all").catch(() => {});
+
+    if (!result.idempotent) {
+      if (result.previousHolderId && result.previousHolderId !== userId) {
+        const previousHolderId = result.previousHolderId;
+        await notifyEvent("asset unassignment", () =>
+          notifyAssetHandOver({
+            kind: "unassigned",
+            assetId,
+            userId: previousHolderId,
+            actorId: admin.id as string,
+            organizationId: orgId,
+          }),
+        );
+      }
+      await notifyEvent("asset assignment", () =>
+        notifyAssetHandOver({
+          kind: "assigned",
+          assetId,
+          userId,
+          actorId: admin.id as string,
+          organizationId: orgId,
+        }),
+      );
+    }
 
     return new Response(
       JSON.stringify({

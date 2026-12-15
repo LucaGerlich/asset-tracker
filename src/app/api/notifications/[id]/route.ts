@@ -21,13 +21,17 @@ export async function PATCH(
     await requireWritableOrg(user);
 
     const { id } = await params;
-    const body = await request.json();
-    const { status } = body;
+    const body: { read?: unknown } = await request.json().catch(() => ({}));
 
-    const VALID_STATUSES = ["sent", "pending", "read"];
-    if (status && !VALID_STATUSES.includes(status)) {
-      return NextResponse.json({ error: "Invalid status" }, { status: 400 });
+    // Reading never changes the email status; only readAt moves. Without a
+    // `read` field the request means "mark as read".
+    if (body.read !== undefined && typeof body.read !== "boolean") {
+      return NextResponse.json(
+        { error: "Invalid read value" },
+        { status: 400 },
+      );
     }
+    const read = body.read ?? true;
 
     // Verify the notification belongs to the user
     const notification = await prisma.notification_queue.findFirst({
@@ -46,10 +50,7 @@ export async function PATCH(
 
     const updated = await prisma.notification_queue.update({
       where: { id },
-      data: {
-        status: status || "sent",
-        sentAt: status === "sent" ? new Date() : undefined,
-      },
+      data: { readAt: read ? new Date() : null },
     });
 
     return NextResponse.json(updated);

@@ -24,8 +24,8 @@ vi.mock("@/lib/webhooks", () => ({
   triggerWebhook: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("@/lib/notifications", () => ({
-  notifyReservationRequest: vi.fn().mockResolvedValue(undefined),
-  notifyReservationDecision: vi.fn().mockResolvedValue(undefined),
+  notifyReservationRequest: vi.fn().mockResolvedValue([]),
+  notifyReservationDecision: vi.fn().mockResolvedValue([]),
 }));
 
 import { GET, POST, PUT } from "@/app/api/asset/reservations/route";

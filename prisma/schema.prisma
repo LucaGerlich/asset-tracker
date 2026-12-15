@@ -889,7 +889,7 @@ model notification_preferences {
   emailUnassignments      Boolean  @default(true)
   emailLicenseExpiry      Boolean  @default(true)
   emailMaintenanceDue     Boolean  @default(true)
-  emailLowStock           Boolean  @default(false)
+  emailLowStock           Boolean  @default(true)
   licenseExpiryDays       Int      @default(30)
   maintenanceReminderDays Int      @default(7)
   lowStockThreshold       Int      @default(10)
@@ -912,10 +912,15 @@ model notification_queue {
   lastError   String?
   scheduledAt DateTime  @default(now()) @db.Timestamp(6)
   sentAt      DateTime? @db.Timestamp(6)
+  // Bell state, independent of the email status above.
+  readAt      DateTime? @db.Timestamp(6)
+  // Set when a processor claims the row (pending -> sending).
+  claimedAt   DateTime? @db.Timestamp(6)
   createdAt   DateTime  @default(now()) @db.Timestamp(6)
   user        user?     @relation(fields: [userId], references: [userid])
 
   @@index([userId])
+  @@index([userId, readAt])
   @@index([status])
   @@index([status, scheduledAt])
   @@schema("public")

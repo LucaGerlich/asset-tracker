@@ -23,6 +23,8 @@ import {
   toCheckoutTarget,
 } from "@/lib/asset-assignment";
 import { invalidateCacheByPrefix } from "@/lib/cache";
+import { notifyAssetHandOver } from "@/lib/notifications";
+import { notifyEvent } from "@/lib/email";
 
 // GET /api/asset/checkout?assetId=<uuid>
 export async function GET(req: Request) {
@@ -223,6 +225,18 @@ export async function POST(req: Request) {
         checkedOutToType,
         targetLabel,
       }).catch(logCatchError("Integration notification failed"));
+
+      if (checkedOutToType === "user" && checkedOutTo) {
+        await notifyEvent("asset check-out", () =>
+          notifyAssetHandOver({
+            kind: "assigned",
+            assetId,
+            userId: checkedOutTo,
+            actorId: user.id as string,
+            organizationId: orgId ?? null,
+          }),
+        );
+      }
     }
 
     return NextResponse.json(checkout, { status: 201 });

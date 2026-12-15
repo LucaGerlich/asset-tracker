@@ -19,6 +19,7 @@ import { logger, logCatchError } from "@/lib/logger";
 import { createAuditLog, AUDIT_ACTIONS } from "@/lib/audit-log";
 import { triggerWebhook } from "@/lib/webhooks";
 import { lockItem } from "@/lib/item-lock";
+import { notifyAfterResponse } from "@/lib/email";
 import {
   notifyReservationRequest,
   notifyReservationDecision,
@@ -237,17 +238,21 @@ export async function POST(req: NextRequest) {
     ).catch(logCatchError("Webhook failed"));
 
     // Notify admins about the new request (fire-and-forget)
-    notifyReservationRequest({
-      assetName: reservation.asset.assetname,
-      assetTag: reservation.asset.assettag,
-      requesterName: `${reservation.user.firstname} ${reservation.user.lastname}`,
-      startDate: start.toLocaleDateString(),
-      endDate: end.toLocaleDateString(),
-      notes: notes || null,
-      organizationId: user.organizationId ?? null,
-    }).catch((e) =>
-      logger.error("Failed to send reservation notification", { error: e }),
-    );
+    try {
+      notifyAfterResponse(
+        await notifyReservationRequest({
+          assetName: reservation.asset.assetname,
+          assetTag: reservation.asset.assettag,
+          requesterName: `${reservation.user.firstname} ${reservation.user.lastname}`,
+          startDate: start.toLocaleDateString(),
+          endDate: end.toLocaleDateString(),
+          notes: notes || null,
+          organizationId: user.organizationId ?? null,
+        }),
+      );
+    } catch (e) {
+      logger.error("Failed to send reservation notification", { error: e });
+    }
 
     return NextResponse.json(reservation, { status: 201 });
   } catch (error) {
@@ -428,22 +433,26 @@ export async function PUT(req: NextRequest) {
     // Notify the requester about approval/rejection (fire-and-forget)
     if (status === "approved" || status === "rejected") {
       const approverName = user.name || user.email || "Admin";
-      notifyReservationDecision({
-        assetName: reservation.asset.assetname,
-        assetTag: reservation.asset.assettag,
-        userName: `${reservation.user.firstname} ${reservation.user.lastname}`,
-        userEmail: reservation.user.email || "",
-        userId: reservation.user.userid,
-        startDate: new Date(existing.startDate).toLocaleDateString(),
-        endDate: new Date(existing.endDate).toLocaleDateString(),
-        status,
-        approverName,
-        notes: notes || null,
-      }).catch((e) =>
+      try {
+        notifyAfterResponse(
+          await notifyReservationDecision({
+            assetName: reservation.asset.assetname,
+            assetTag: reservation.asset.assettag,
+            userName: `${reservation.user.firstname} ${reservation.user.lastname}`,
+            userEmail: reservation.user.email || "",
+            userId: reservation.user.userid,
+            startDate: new Date(existing.startDate).toLocaleDateString(),
+            endDate: new Date(existing.endDate).toLocaleDateString(),
+            status,
+            approverName,
+            notes: notes || null,
+          }),
+        );
+      } catch (e) {
         logger.error("Failed to send reservation decision notification", {
           error: e,
-        }),
-      );
+        });
+      }
     }
 
     return NextResponse.json(reservation);

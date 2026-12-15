@@ -43,6 +43,7 @@ beforeEach(() => {
   mockPrisma.asset.findUnique.mockResolvedValue({
     assetname: "Laptop",
   } as never);
+  mockPrisma.assetCheckout.findMany.mockResolvedValue([]);
   mockPrisma.user.findMany.mockResolvedValue([
     { userid: "admin-1", email: "admin@example.com" },
   ] as never);
@@ -123,6 +124,29 @@ describe("GET /api/cron/overdue-returns", () => {
     expect(logger.error).toHaveBeenCalledWith(
       "Overdue returns: item failed",
       expect.objectContaining({ requestId: "1" }),
+    );
+  });
+
+  it("also scans checked-out assets and reports the mails queued", async () => {
+    mockPrisma.itemRequest.findMany.mockResolvedValue([]);
+    mockPrisma.assetCheckout.findMany.mockResolvedValue([]);
+
+    const res = await GET(cronRequest());
+
+    expect(mockPrisma.assetCheckout.findMany).toHaveBeenCalledTimes(1);
+    expect(await res.json()).toMatchObject({ overdueCheckoutMails: 0 });
+  });
+
+  it("still answers when the checkout scan fails", async () => {
+    mockPrisma.itemRequest.findMany.mockResolvedValue([]);
+    mockPrisma.assetCheckout.findMany.mockRejectedValue(new Error("db down"));
+
+    const res = await GET(cronRequest());
+
+    expect(res.status).toBe(200);
+    expect(logger.error).toHaveBeenCalledWith(
+      "Overdue returns: checkout scan failed",
+      expect.anything(),
     );
   });
 });

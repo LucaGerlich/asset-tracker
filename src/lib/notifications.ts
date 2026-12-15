@@ -12,6 +12,7 @@ import {
   renderTextTemplate,
 } from "./email";
 import { escapeHtml } from "@/lib/html-escape";
+import { DEFAULT_ROLES, type Permission } from "./rbac";
 
 interface AssetNotificationData {
   assetId: string;
@@ -57,6 +58,48 @@ function orgAdminResolver(): (
   };
 }
 
+export interface OrgRecipient {
+  userid: string;
+  email: string;
+  firstname: string;
+  lastname: string;
+}
+
+/**
+ * Active users of one organisation who should hear about something that needs
+ * a given permission: admins always (they hold every permission), plus users
+ * whose roles grant it. Users without any role fall back to the default user
+ * role, as in getUserPermissions. Fails closed without an organisation.
+ */
+export async function getOrgRecipients(
+  organizationId: string | null | undefined,
+  permission: Permission | "admin",
+): Promise<OrgRecipient[]> {
+  if (!organizationId) return [];
+
+  const audience: Record<string, unknown>[] = [{ isadmin: true }];
+  if (permission !== "admin") {
+    audience.push({
+      roles: { some: { role: { permissions: { has: permission } } } },
+    });
+    if ((DEFAULT_ROLES.user.permissions as Permission[]).includes(permission)) {
+      audience.push({ roles: { none: {} } });
+    }
+  }
+
+  const users = await prisma.user.findMany({
+    where: {
+      organizationId,
+      isActive: true,
+      email: { not: null },
+      OR: audience,
+    },
+    select: { userid: true, email: true, firstname: true, lastname: true },
+  });
+
+  return users.flatMap((u) => (u.email ? [{ ...u, email: u.email }] : []));
+}
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** How long a low-stock alert for an unchanged item stays suppressed. */
@@ -93,7 +136,7 @@ export function withMarker(html: string, marker: string): string {
  * The queue has no entity column, so the reminder is identified by subject
  * plus a marker (see reminderMarker) that the queued body contains.
  */
-async function wasAlreadyQueued(key: QueuedEmailKey): Promise<boolean> {
+export async function wasAlreadyQueued(key: QueuedEmailKey): Promise<boolean> {
   const existing = await prisma.notification_queue.findFirst({
     where: {
       recipient: key.recipient,
@@ -107,15 +150,72 @@ async function wasAlreadyQueued(key: QueuedEmailKey): Promise<boolean> {
   return existing !== null;
 }
 
+/** Memoized admin lookup per organisation, for checks that visit many items. */
+function orgAdminRecipientResolver(): (
+  organizationId: string | null | undefined,
+) => Promise<OrgRecipient[]> {
+  const cache = new Map<string, OrgRecipient[]>();
+  return async (organizationId) => {
+    if (!organizationId) return [];
+    const cached = cache.get(organizationId);
+    if (cached) return cached;
+    const admins = await getOrgRecipients(organizationId, "admin");
+    cache.set(organizationId, admins);
+    return admins;
+  };
+}
+
+/**
+ * The assignee of an item, if they may be told about it: active, with an
+ * email address, and in the item's organisation.
+ */
+function assigneeRecipient(
+  user:
+    | {
+        userid: string;
+        email: string | null;
+        firstname: string;
+        lastname: string;
+        isActive?: boolean;
+        organizationId?: string | null;
+      }
+    | null
+    | undefined,
+  organizationId: string | null | undefined,
+): OrgRecipient | null {
+  if (!user?.email || user.isActive === false) return null;
+  if ((user.organizationId ?? null) !== (organizationId ?? null)) return null;
+  return {
+    userid: user.userid,
+    email: user.email,
+    firstname: user.firstname,
+    lastname: user.lastname,
+  };
+}
+
+/** Assignee first, then the admins; one entry per person. */
+function mergeRecipients(
+  ...groups: (OrgRecipient | null | readonly OrgRecipient[])[]
+): OrgRecipient[] {
+  const merged = new Map<string, OrgRecipient>();
+  for (const group of groups) {
+    if (!group) continue;
+    for (const r of Array.isArray(group) ? group : [group as OrgRecipient]) {
+      if (!merged.has(r.userid)) merged.set(r.userid, r);
+    }
+  }
+  return [...merged.values()];
+}
+
 /**
  * Send asset assignment notification
  */
 export async function notifyAssetAssignment(
   asset: AssetNotificationData,
   user: UserNotificationData,
-): Promise<void> {
+): Promise<string[]> {
   const prefs = await getUserNotificationPrefs(user.userId);
-  if (!prefs?.emailAssignments) return;
+  if (!prefs.emailAssignments) return [];
 
   const template = emailTemplates.assetAssignment;
   const html = renderTemplate(template.html, {
@@ -130,7 +230,14 @@ export async function notifyAssetAssignment(
     assetName: asset.assetName,
   });
 
-  await queueEmail(user.userId, "assignment", user.userEmail, subject, html);
+  const id = await queueEmail(
+    user.userId,
+    "assignment",
+    user.userEmail,
+    subject,
+    html,
+  );
+  return [id];
 }
 
 /**
@@ -139,9 +246,9 @@ export async function notifyAssetAssignment(
 export async function notifyAssetUnassignment(
   asset: AssetNotificationData,
   user: UserNotificationData,
-): Promise<void> {
+): Promise<string[]> {
   const prefs = await getUserNotificationPrefs(user.userId);
-  if (!prefs?.emailUnassignments) return;
+  if (!prefs.emailUnassignments) return [];
 
   const template = emailTemplates.assetUnassignment;
   const html = renderTemplate(template.html, {
@@ -155,12 +262,20 @@ export async function notifyAssetUnassignment(
     assetName: asset.assetName,
   });
 
-  await queueEmail(user.userId, "unassignment", user.userEmail, subject, html);
+  const id = await queueEmail(
+    user.userId,
+    "unassignment",
+    user.userEmail,
+    subject,
+    html,
+  );
+  return [id];
 }
 
 /**
- * Notify the admins of a single organization about a new reservation request.
- * Scoped by organizationId so tenants never receive other orgs' requests.
+ * Notify the people of a single organization who can approve reservations
+ * about a new request. Scoped by organizationId so tenants never receive other
+ * orgs' requests.
  */
 export async function notifyReservationRequest(reservation: {
   assetName: string;
@@ -170,13 +285,11 @@ export async function notifyReservationRequest(reservation: {
   endDate: string;
   notes: string | null;
   organizationId: string | null;
-}): Promise<void> {
-  const admins = await prisma.user.findMany({
-    where: {
-      isadmin: true,
-      organizationId: reservation.organizationId ?? null,
-    },
-  });
+}): Promise<string[]> {
+  const approvers = await getOrgRecipients(
+    reservation.organizationId,
+    "reservation:approve",
+  );
 
   const template = emailTemplates.reservationRequest;
   const subject = renderTextTemplate(template.subject, {
@@ -191,16 +304,19 @@ export async function notifyReservationRequest(reservation: {
     notes: reservation.notes || "None",
   });
 
-  for (const admin of admins) {
-    if (!admin.email) continue;
-    await queueEmail(
-      admin.userid,
-      "reservation_request",
-      admin.email,
-      subject,
-      html,
+  const ids: string[] = [];
+  for (const approver of approvers) {
+    ids.push(
+      await queueEmail(
+        approver.userid,
+        "reservation_request",
+        approver.email,
+        subject,
+        html,
+      ),
     );
   }
+  return ids;
 }
 
 /**
@@ -217,7 +333,7 @@ export async function notifyReservationDecision(decision: {
   status: "approved" | "rejected";
   approverName: string;
   notes: string | null;
-}): Promise<void> {
+}): Promise<string[]> {
   const template =
     decision.status === "approved"
       ? emailTemplates.reservationApproved
@@ -236,17 +352,19 @@ export async function notifyReservationDecision(decision: {
     notes: decision.notes || "No reason provided",
   });
 
-  await queueEmail(
+  const id = await queueEmail(
     decision.userId,
     `reservation_${decision.status}`,
     decision.userEmail,
     subject,
     html,
   );
+  return [id];
 }
 
 /**
- * Check and notify about expiring licenses
+ * Check and notify about expiring licenses: the holder of an assigned licence,
+ * and the admins of the licence's organisation for one nobody holds.
  */
 export async function checkExpiringLicenses(): Promise<number> {
   const defaultDays = 30;
@@ -261,7 +379,6 @@ export async function checkExpiringLicenses(): Promise<number> {
         gte: now,
         lte: maxDate,
       },
-      licenceduserid: { not: null },
     },
     include: {
       user: true,
@@ -269,60 +386,70 @@ export async function checkExpiringLicenses(): Promise<number> {
     },
   });
 
+  const getAdmins = orgAdminRecipientResolver();
   let notified = 0;
 
   for (const license of expiringLicenses) {
-    if (!license.user?.email) continue;
-
-    const prefs = await getUserNotificationPrefs(license.user.userid);
-    if (!prefs?.emailLicenseExpiry) continue;
+    const holder = assigneeRecipient(license.user, license.organizationId);
+    // A licence with a holder only concerns the holder; an unassigned one
+    // would otherwise expire unnoticed, so the admins hear about it.
+    const assigned = Boolean(license.licenceduserid || license.user);
+    const recipients = assigned
+      ? mergeRecipients(holder)
+      : await getAdmins(license.organizationId);
 
     const daysRemaining = Math.ceil(
       (new Date(license.expirationdate!).getTime() - now.getTime()) /
         (1000 * 60 * 60 * 24),
     );
-
-    const template = emailTemplates.licenseExpiring;
-    const html = renderTemplate(template.html, {
-      userName: `${license.user.firstname} ${license.user.lastname}`,
-      licenseName: license.licenceCategoryType.licencecategorytypename,
-      licenseKey: presentLicenceKey(license.licencekey, false) || "N/A",
-      expirationDate: new Date(license.expirationdate!).toLocaleDateString(),
-      daysRemaining: daysRemaining.toString(),
-    });
-
-    const subject = renderTextTemplate(template.subject, {
-      licenseName: license.licenceCategoryType.licencecategorytypename,
-    });
-
+    const template = assigned
+      ? emailTemplates.licenseExpiring
+      : emailTemplates.licenseExpiringUnassigned;
+    const licenseName = license.licenceCategoryType.licencecategorytypename;
+    const subject = renderTextTemplate(template.subject, { licenseName });
     const marker = reminderMarker(license.licenceid, license.expirationdate!);
-    if (
-      await wasAlreadyQueued({
-        recipient: license.user.email,
-        type: "license_expiry",
-        subject,
-        marker,
-        windowDays: defaultDays,
-      })
-    ) {
-      continue;
-    }
 
-    await queueEmail(
-      license.user.userid,
-      "license_expiry",
-      license.user.email,
-      subject,
-      withMarker(html, marker),
-    );
-    notified++;
+    for (const recipient of recipients) {
+      const prefs = await getUserNotificationPrefs(recipient.userid);
+      if (!prefs.emailLicenseExpiry) continue;
+
+      if (
+        await wasAlreadyQueued({
+          recipient: recipient.email,
+          type: "license_expiry",
+          subject,
+          marker,
+          windowDays: defaultDays,
+        })
+      ) {
+        continue;
+      }
+
+      const html = renderTemplate(template.html, {
+        userName: `${recipient.firstname} ${recipient.lastname}`,
+        licenseName,
+        licenseKey: presentLicenceKey(license.licencekey, false) || "N/A",
+        expirationDate: new Date(license.expirationdate!).toLocaleDateString(),
+        daysRemaining: daysRemaining.toString(),
+      });
+
+      await queueEmail(
+        recipient.userid,
+        "license_expiry",
+        recipient.email,
+        subject,
+        withMarker(html, marker),
+      );
+      notified++;
+    }
   }
 
   return notified;
 }
 
 /**
- * Check and notify about maintenance due
+ * Check and notify about maintenance due: the assignee and the admins of the
+ * asset's organisation.
  */
 export async function checkMaintenanceDue(): Promise<number> {
   const defaultDays = 7;
@@ -345,50 +472,56 @@ export async function checkMaintenanceDue(): Promise<number> {
     },
   });
 
+  const getAdmins = orgAdminRecipientResolver();
   let notified = 0;
 
   for (const maintenance of dueMaintenance) {
-    const user = maintenance.user;
-    if (!user?.email) continue;
-
-    const prefs = await getUserNotificationPrefs(user.userid);
-    if (!prefs?.emailMaintenanceDue) continue;
+    const organizationId = maintenance.asset.organizationId;
+    const recipients = mergeRecipients(
+      assigneeRecipient(maintenance.user, organizationId),
+      await getAdmins(organizationId),
+    );
 
     const template = emailTemplates.maintenanceDue;
-    const html = renderTemplate(template.html, {
-      userName: `${user.firstname} ${user.lastname}`,
-      assetName: maintenance.asset.assetname,
-      assetTag: maintenance.asset.assettag,
-      maintenanceTitle: maintenance.title,
-      maintenanceDescription: maintenance.description || "",
-      dueDate: new Date(maintenance.nextDueDate).toLocaleDateString(),
-    });
-
     const subject = renderTextTemplate(template.subject, {
       assetName: maintenance.asset.assetname,
     });
-
     const marker = reminderMarker(maintenance.id, maintenance.nextDueDate);
-    if (
-      await wasAlreadyQueued({
-        recipient: user.email,
-        type: "maintenance",
-        subject,
-        marker,
-        windowDays: defaultDays,
-      })
-    ) {
-      continue;
-    }
 
-    await queueEmail(
-      user.userid,
-      "maintenance",
-      user.email,
-      subject,
-      withMarker(html, marker),
-    );
-    notified++;
+    for (const recipient of recipients) {
+      const prefs = await getUserNotificationPrefs(recipient.userid);
+      if (!prefs.emailMaintenanceDue) continue;
+
+      if (
+        await wasAlreadyQueued({
+          recipient: recipient.email,
+          type: "maintenance",
+          subject,
+          marker,
+          windowDays: defaultDays,
+        })
+      ) {
+        continue;
+      }
+
+      const html = renderTemplate(template.html, {
+        userName: `${recipient.firstname} ${recipient.lastname}`,
+        assetName: maintenance.asset.assetname,
+        assetTag: maintenance.asset.assettag,
+        maintenanceTitle: maintenance.title,
+        maintenanceDescription: maintenance.description || "",
+        dueDate: new Date(maintenance.nextDueDate).toLocaleDateString(),
+      });
+
+      await queueEmail(
+        recipient.userid,
+        "maintenance",
+        recipient.email,
+        subject,
+        withMarker(html, marker),
+      );
+      notified++;
+    }
   }
 
   return notified;
@@ -423,7 +556,7 @@ export async function checkLowStock(): Promise<number> {
       if (!admin.email) continue;
 
       const prefs = await getUserNotificationPrefs(admin.userid);
-      if (!prefs?.emailLowStock) continue;
+      if (!prefs.emailLowStock) continue;
 
       const template = emailTemplates.lowStockAlert;
       const html = renderTemplate(template.html, {
@@ -551,7 +684,7 @@ export async function notifyTicketAssigned(
   assigneeEmail: string,
   assigneeUserId: string,
   assigneeName: string,
-): Promise<void> {
+): Promise<string[]> {
   const template = emailTemplates.ticketAssigned;
   const subject = renderTextTemplate(template.subject, { ticketTitle });
   const html = renderTemplate(template.html, {
@@ -561,13 +694,14 @@ export async function notifyTicketAssigned(
     descriptionPreview: "",
   });
 
-  await queueEmail(
+  const id = await queueEmail(
     assigneeUserId,
     "ticket_assigned",
     assigneeEmail,
     subject,
     html,
   );
+  return [id];
 }
 
 /**
@@ -581,7 +715,7 @@ export async function notifyTicketComment(
   recipientName: string,
   commenterName: string,
   commentText: string,
-): Promise<void> {
+): Promise<string[]> {
   const template = emailTemplates.ticketComment;
   const subject = renderTextTemplate(template.subject, { ticketTitle });
   const html = renderTemplate(template.html, {
@@ -591,13 +725,14 @@ export async function notifyTicketComment(
     commentText,
   });
 
-  await queueEmail(
+  const id = await queueEmail(
     recipientUserId,
     "ticket_comment",
     recipientEmail,
     subject,
     html,
   );
+  return [id];
 }
 
 /**
@@ -611,7 +746,7 @@ export async function notifyTicketStatusChanged(
   creatorName: string,
   oldStatus: string,
   newStatus: string,
-): Promise<void> {
+): Promise<string[]> {
   const template = emailTemplates.ticketStatusChanged;
   const subject = renderTextTemplate(template.subject, { ticketTitle });
   const html = renderTemplate(template.html, {
@@ -621,22 +756,307 @@ export async function notifyTicketStatusChanged(
     newStatus,
   });
 
-  await queueEmail(
+  const id = await queueEmail(
     creatorUserId,
     "ticket_status_changed",
     creatorEmail,
     subject,
     html,
   );
+  return [id];
+}
+
+/** Active user of one organisation with an email address, or null. */
+async function getOrgUser(
+  organizationId: string | null | undefined,
+  userId: string,
+): Promise<OrgRecipient | null> {
+  if (!organizationId) return null;
+  const user = await prisma.user.findFirst({
+    where: {
+      userid: userId,
+      organizationId,
+      isActive: true,
+      email: { not: null },
+    },
+    select: { userid: true, email: true, firstname: true, lastname: true },
+  });
+  return user?.email ? { ...user, email: user.email } : null;
 }
 
 /**
- * Get user notification preferences
+ * Queue one mail per recipient, never one for the person who caused the event.
+ * The body is rendered per recipient so the greeting carries their name.
+ */
+async function queueForRecipients(
+  recipients: readonly OrgRecipient[],
+  actorId: string | null | undefined,
+  type: string,
+  template: { subject: string; html: string },
+  variables: Record<string, string | number>,
+): Promise<string[]> {
+  const subject = renderTextTemplate(template.subject, variables);
+  const ids: string[] = [];
+  const seen = new Set<string>();
+  for (const recipient of recipients) {
+    if (recipient.userid === actorId || seen.has(recipient.userid)) continue;
+    seen.add(recipient.userid);
+    const html = renderTemplate(template.html, {
+      ...variables,
+      recipientName: `${recipient.firstname} ${recipient.lastname}`.trim(),
+    });
+    ids.push(
+      await queueEmail(recipient.userid, type, recipient.email, subject, html),
+    );
+  }
+  return ids;
+}
+
+const PREVIEW_LENGTH = 200;
+
+function preview(text: string | null | undefined): string {
+  if (!text) return "None";
+  return text.length > PREVIEW_LENGTH
+    ? `${text.slice(0, PREVIEW_LENGTH)}...`
+    : text;
+}
+
+/** A new ticket reaches the admins of the organisation. */
+export async function notifyTicketCreated(ticket: {
+  title: string;
+  description: string | null;
+  priority: string;
+  creatorId: string;
+  creatorName: string;
+  organizationId: string | null;
+}): Promise<string[]> {
+  const admins = await getOrgRecipients(ticket.organizationId, "admin");
+  return queueForRecipients(
+    admins,
+    ticket.creatorId,
+    "ticket_created",
+    emailTemplates.ticketCreated,
+    {
+      ticketTitle: ticket.title,
+      creatorName: ticket.creatorName,
+      priority: ticket.priority,
+      descriptionPreview: preview(ticket.description),
+    },
+  );
+}
+
+/**
+ * A comment by the ticket's creator reaches the assignee, or the admins while
+ * nobody is assigned.
+ */
+export async function notifyTicketCommentToStaff(comment: {
+  ticketTitle: string;
+  assigneeId: string | null;
+  commenterId: string;
+  commenterName: string;
+  commentText: string;
+  organizationId: string | null;
+}): Promise<string[]> {
+  const assignee = comment.assigneeId
+    ? await getOrgUser(comment.organizationId, comment.assigneeId)
+    : null;
+  const recipients = assignee
+    ? [assignee]
+    : await getOrgRecipients(comment.organizationId, "admin");
+  return queueForRecipients(
+    recipients,
+    comment.commenterId,
+    "ticket_comment",
+    emailTemplates.ticketCommentStaff,
+    {
+      ticketTitle: comment.ticketTitle,
+      commenterName: comment.commenterName,
+      commentText: comment.commentText,
+    },
+  );
+}
+
+/** A submitted purchase request reaches everyone who may approve it. */
+export async function notifyProcurementSubmitted(request: {
+  title: string;
+  priority: string;
+  itemCount: number;
+  requesterId: string;
+  requesterName: string;
+  organizationId: string | null;
+}): Promise<string[]> {
+  const approvers = await getOrgRecipients(
+    request.organizationId,
+    "procurement:approve",
+  );
+  return queueForRecipients(
+    approvers,
+    request.requesterId,
+    "procurement_submitted",
+    emailTemplates.procurementSubmitted,
+    {
+      requestTitle: request.title,
+      requesterName: request.requesterName,
+      itemCount: request.itemCount,
+      priority: request.priority,
+    },
+  );
+}
+
+/** The decision on a purchase request reaches the requester. */
+export async function notifyProcurementDecision(decision: {
+  title: string;
+  status: "approved" | "rejected";
+  note: string | null;
+  requesterId: string;
+  deciderId: string;
+  deciderName: string;
+  organizationId: string | null;
+}): Promise<string[]> {
+  const requester = await getOrgUser(
+    decision.organizationId,
+    decision.requesterId,
+  );
+  if (!requester) return [];
+  return queueForRecipients(
+    [requester],
+    decision.deciderId,
+    `procurement_${decision.status}`,
+    emailTemplates.procurementDecision,
+    {
+      requestTitle: decision.title,
+      decision: decision.status === "approved" ? "Approved" : "Rejected",
+      deciderName: decision.deciderName,
+      note: decision.note || "None",
+    },
+  );
+}
+
+const APPROVAL_LABELS: Record<string, string> = {
+  reservation: "Reservation",
+  asset_request: "Asset request",
+  transfer: "Asset transfer",
+};
+
+function approvalLabel(entityType: string): string {
+  return APPROVAL_LABELS[entityType] ?? "Request";
+}
+
+/** A new approval request reaches everyone who may approve reservations. */
+export async function notifyApprovalRequested(approval: {
+  entityType: string;
+  note: string | null;
+  requesterId: string;
+  requesterName: string;
+  organizationId: string | null;
+}): Promise<string[]> {
+  const approvers = await getOrgRecipients(
+    approval.organizationId,
+    "reservation:approve",
+  );
+  return queueForRecipients(
+    approvers,
+    approval.requesterId,
+    "approval_requested",
+    emailTemplates.approvalRequested,
+    {
+      entityLabel: approvalLabel(approval.entityType),
+      requesterName: approval.requesterName,
+      note: approval.note || "None",
+    },
+  );
+}
+
+/** The decision on an approval request reaches the requester. */
+export async function notifyApprovalDecision(decision: {
+  entityType: string;
+  status: "approved" | "rejected";
+  note: string | null;
+  requesterId: string;
+  deciderId: string;
+  deciderName: string;
+  organizationId: string | null;
+}): Promise<string[]> {
+  const requester = await getOrgUser(
+    decision.organizationId,
+    decision.requesterId,
+  );
+  if (!requester) return [];
+  return queueForRecipients(
+    [requester],
+    decision.deciderId,
+    `approval_${decision.status}`,
+    emailTemplates.approvalDecision,
+    {
+      entityLabel: approvalLabel(decision.entityType),
+      decision: decision.status === "approved" ? "Approved" : "Rejected",
+      deciderName: decision.deciderName,
+      note: decision.note || "None",
+    },
+  );
+}
+
+/**
+ * Tell a user an asset was handed to them or taken back. Call it after the
+ * check-out / check-in transaction has committed. Nothing is sent to the person
+ * who did it, to users of another organisation or to deactivated users.
+ */
+export async function notifyAssetHandOver(handOver: {
+  kind: "assigned" | "unassigned";
+  assetId: string;
+  userId: string;
+  actorId: string | null;
+  organizationId: string | null;
+}): Promise<string[]> {
+  if (handOver.userId === handOver.actorId) return [];
+  const user = await getOrgUser(handOver.organizationId, handOver.userId);
+  if (!user) return [];
+  const asset = await prisma.asset.findFirst({
+    where: {
+      assetid: handOver.assetId,
+      organizationId: handOver.organizationId,
+    },
+    select: { assetname: true, assettag: true, serialnumber: true },
+  });
+  if (!asset) return [];
+
+  const data = {
+    assetId: handOver.assetId,
+    assetName: asset.assetname,
+    assetTag: asset.assettag,
+    serialNumber: asset.serialnumber,
+  };
+  const target = {
+    userId: user.userid,
+    userName: `${user.firstname} ${user.lastname}`.trim(),
+    userEmail: user.email,
+  };
+  return handOver.kind === "assigned"
+    ? notifyAssetAssignment(data, target)
+    : notifyAssetUnassignment(data, target);
+}
+
+/** What the notification_preferences columns default to. */
+const DEFAULT_NOTIFICATION_PREFS = {
+  emailAssignments: true,
+  emailUnassignments: true,
+  emailLicenseExpiry: true,
+  emailMaintenanceDue: true,
+  emailLowStock: true,
+  licenseExpiryDays: 30,
+  maintenanceReminderDays: 7,
+  lowStockThreshold: 10,
+};
+
+/**
+ * Get user notification preferences. A user who never saved any gets the
+ * column defaults; an explicit "off" in a saved row still wins.
  */
 async function getUserNotificationPrefs(userId: string) {
-  return await prisma.notification_preferences.findUnique({
+  const saved = await prisma.notification_preferences.findUnique({
     where: { userId },
   });
+  return saved ?? DEFAULT_NOTIFICATION_PREFS;
 }
 
 /**

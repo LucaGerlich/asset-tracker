@@ -74,12 +74,8 @@ export async function POST(req: Request) {
         name,
         description: description || null,
         trigger,
-        conditions:
-          typeof conditions === "string"
-            ? conditions
-            : JSON.stringify(conditions || {}),
-        actions:
-          typeof actions === "string" ? actions : JSON.stringify(actions || []),
+        conditions: JSON.stringify(conditions ?? []),
+        actions: JSON.stringify(actions ?? []),
         isActive,
         createdBy: user.id!,
         organizationId: orgId,

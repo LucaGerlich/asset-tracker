@@ -26,6 +26,7 @@ vi.mock("@/lib/webhooks", async (importOriginal) => ({
 }));
 
 import prisma from "@/lib/prisma";
+import { logger } from "@/lib/logger";
 import { queueEmail } from "@/lib/email";
 import {
   getOrgAccess,
@@ -215,13 +216,73 @@ describe("processWorkflowTrigger rule selection", () => {
     });
   });
 
-  it("keeps recording a rule whose conditions cannot be evaluated", async () => {
-    givenRules(rule([], { conditions: "{}" }));
+  it("skips a rule whose stored conditions have the wrong shape and warns", async () => {
+    givenRules(rule([], { id: "rule-odd", conditions: "{}" }));
 
     const result = await processWorkflowTrigger("warranty_expiring", {}, ORG_A);
 
     expect(result.executed).toBe(0);
-    expect(result.errors).toHaveLength(1);
+    expect(result.errors).toEqual([]);
+    expect(mockPrisma.automationRule.update).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledWith(
+      "Workflow rule skipped: stored shape is invalid",
+      expect.objectContaining({ ruleId: "rule-odd" }),
+    );
+  });
+
+  it("skips a rule with unreadable JSON or unknown action types", async () => {
+    givenRules(
+      rule([], { id: "rule-json", conditions: "not json" }),
+      rule([{ type: "format_disk", config: {} }], { id: "rule-type" }),
+      rule([{ type: "send_email" }], { id: "rule-config" }),
+    );
+
+    const result = await processWorkflowTrigger("warranty_expiring", {}, ORG_A);
+
+    expect(result.executed).toBe(0);
+    expect(result.errors).toEqual([]);
+    expect(logger.warn).toHaveBeenCalledTimes(3);
+  });
+
+  it("still runs the valid rules next to a malformed one", async () => {
+    givenRules(
+      rule([], { id: "rule-odd", conditions: "{}" }),
+      rule([], { id: "rule-good", name: "Good rule" }),
+    );
+
+    const result = await processWorkflowTrigger("warranty_expiring", {}, ORG_A);
+
+    expect(result.executed).toBe(1);
+    expect(mockPrisma.automationRule.update.mock.calls[0][0].where).toEqual({
+      id: "rule-good",
+    });
+  });
+
+  it("warns once per rule and run, however many records match", async () => {
+    givenRules(rule([], { id: "rule-odd", conditions: "{}" }));
+    mockPrisma.asset.findMany.mockResolvedValue([
+      {
+        assetid: "a1",
+        assetname: "A",
+        assettag: "1",
+        warrantyExpires: new Date(),
+        organizationId: ORG_A,
+      },
+      {
+        assetid: "a2",
+        assetname: "B",
+        assettag: "2",
+        warrantyExpires: new Date(),
+        organizationId: ORG_A,
+      },
+    ] as never);
+
+    await runScheduledWorkflows();
+
+    const warned = vi
+      .mocked(logger.warn)
+      .mock.calls.filter(([message]) => /skipped: stored shape/.test(message));
+    expect(warned).toHaveLength(1);
   });
 });
 

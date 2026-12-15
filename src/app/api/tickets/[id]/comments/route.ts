@@ -7,7 +7,11 @@ import {
 } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import { logger } from "@/lib/logger";
-import { notifyTicketComment } from "@/lib/notifications";
+import {
+  notifyTicketComment,
+  notifyTicketCommentToStaff,
+} from "@/lib/notifications";
+import { notifyAfterResponse, notifyEvent } from "@/lib/email";
 
 // POST /api/tickets/[id]/comments
 // Add a comment to a ticket
@@ -96,17 +100,43 @@ export async function POST(
         ? `${ticketComment.user.firstname} ${ticketComment.user.lastname}`
         : "Someone";
       const creatorName = `${creator.firstname} ${creator.lastname}`;
-      notifyTicketComment(
-        ticket.title,
-        id,
-        creator.email,
-        creator.userid,
-        creatorName,
-        commenterName,
-        comment,
-      ).catch((e) =>
+      try {
+        notifyAfterResponse(
+          await notifyTicketComment(
+            ticket.title,
+            id,
+            creator.email,
+            creator.userid,
+            creatorName,
+            commenterName,
+            comment,
+          ),
+        );
+      } catch (e) {
         logger.error("Failed to send ticket comment notification", {
           error: e,
+        });
+      }
+    }
+
+    // The assignee hears about every comment but their own (the creator has
+    // the mail above); admins only when the creator writes to an unassigned
+    // ticket.
+    const assigneeId = ticket.assignedTo;
+    const staffToNotify = assigneeId
+      ? assigneeId !== user.id && assigneeId !== ticket.createdBy
+      : ticket.createdBy === user.id;
+    if (staffToNotify) {
+      await notifyEvent("ticket comment", () =>
+        notifyTicketCommentToStaff({
+          ticketTitle: ticket.title,
+          assigneeId,
+          commenterId: user.id!,
+          commenterName: ticketComment.user
+            ? `${ticketComment.user.firstname} ${ticketComment.user.lastname}`
+            : "Someone",
+          commentText: comment,
+          organizationId: orgId,
         }),
       );
     }

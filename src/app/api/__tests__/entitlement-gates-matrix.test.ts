@@ -143,7 +143,7 @@ const probes: Probe[] = [
         post("/api/admin/workflows", {
           name: "Warranty alert",
           trigger: "warranty_expiring",
-          conditions: {},
+          conditions: [],
           actions: [],
           isActive: true,
         }),

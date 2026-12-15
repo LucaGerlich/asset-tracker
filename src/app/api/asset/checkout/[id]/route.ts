@@ -13,6 +13,8 @@ import { logger, logCatchError } from "@/lib/logger";
 import { ACTIVE_CHECKOUT_STATUSES } from "@/lib/asset-checkout";
 import { checkInAsset } from "@/lib/asset-assignment";
 import { invalidateCacheByPrefix } from "@/lib/cache";
+import { notifyAssetHandOver } from "@/lib/notifications";
+import { notifyEvent } from "@/lib/email";
 import { getOrganizationContext } from "@/lib/organization-context";
 
 // GET /api/asset/checkout/[id]
@@ -173,6 +175,19 @@ export async function PUT(
       assetTag: existing.asset?.assettag,
       checkedOutToType: existing.checkedOutToType,
     }).catch(logCatchError("Integration notification failed"));
+
+    if (existing.checkedOutToType === "user" && existing.checkedOutTo) {
+      const holderId = existing.checkedOutTo;
+      await notifyEvent("asset check-in", () =>
+        notifyAssetHandOver({
+          kind: "unassigned",
+          assetId: existing.assetId,
+          userId: holderId,
+          actorId: user.id as string,
+          organizationId: existing.asset?.organizationId ?? null,
+        }),
+      );
+    }
 
     return NextResponse.json(updated, { status: 200 });
   } catch (error: unknown) {

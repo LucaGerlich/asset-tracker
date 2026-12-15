@@ -39,6 +39,45 @@ export function renderTextTemplate(
   });
 }
 
+interface DetailRow {
+  label: string;
+  value: string;
+}
+
+/**
+ * Build the HTML of a notification with a heading, a short intro and a table of
+ * details, in the same layout as the other templates. Placeholders such as
+ * {{name}} stay in the output and are escaped when the template is rendered.
+ */
+function detailMail(options: {
+  color: string;
+  heading: string;
+  intro: string;
+  rows: DetailRow[];
+  outro: string;
+}): string {
+  const rows = options.rows
+    .map(
+      (row, index) => `
+          <tr>
+            <td style="padding: 10px; border: 1px solid #ddd; background: #f5f5f5;${index === 0 ? " width: 30%;" : ""}"><strong>${row.label}</strong></td>
+            <td style="padding: 10px; border: 1px solid #ddd;">${row.value}</td>
+          </tr>`,
+    )
+    .join("");
+  return `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+        <h2 style="color: ${options.color};">${options.heading}</h2>
+        <p>Hello {{recipientName}},</p>
+        <p>${options.intro}</p>
+        <table style="width: 100%; border-collapse: collapse; margin: 20px 0;">${rows}
+        </table>
+        <p>${options.outro}</p>
+        <p>Best regards,<br>Asset Tracker System</p>
+      </div>
+    `;
+}
+
 export const emailTemplates = {
   assetAssignment: {
     subject: "Asset Assigned: {{assetName}}",
@@ -105,6 +144,37 @@ export const emailTemplates = {
         <h2 style="color: #d97706;">License Expiration Warning</h2>
         <p>Hello {{userName}},</p>
         <p>A license assigned to you is expiring soon:</p>
+        <table style="width: 100%; border-collapse: collapse; margin: 20px 0;">
+          <tr>
+            <td style="padding: 10px; border: 1px solid #ddd; background: #f5f5f5; width: 30%;"><strong>License</strong></td>
+            <td style="padding: 10px; border: 1px solid #ddd;">{{licenseName}}</td>
+          </tr>
+          <tr>
+            <td style="padding: 10px; border: 1px solid #ddd; background: #f5f5f5;"><strong>License Key</strong></td>
+            <td style="padding: 10px; border: 1px solid #ddd;">{{licenseKey}}</td>
+          </tr>
+          <tr>
+            <td style="padding: 10px; border: 1px solid #ddd; background: #fef3c7;"><strong>Expires On</strong></td>
+            <td style="padding: 10px; border: 1px solid #ddd; background: #fef3c7;">{{expirationDate}}</td>
+          </tr>
+          <tr>
+            <td style="padding: 10px; border: 1px solid #ddd; background: #f5f5f5;"><strong>Days Remaining</strong></td>
+            <td style="padding: 10px; border: 1px solid #ddd;">{{daysRemaining}}</td>
+          </tr>
+        </table>
+        <p>Please contact your administrator if you need this license to be renewed.</p>
+        <p>Best regards,<br>Asset Tracker System</p>
+      </div>
+    `,
+  },
+
+  licenseExpiringUnassigned: {
+    subject: "Unassigned License Expiring Soon: {{licenseName}}",
+    html: `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+        <h2 style="color: #d97706;">License Expiration Warning</h2>
+        <p>Hello {{userName}},</p>
+        <p>A license that is not assigned to anyone is expiring soon:</p>
         <table style="width: 100%; border-collapse: collapse; margin: 20px 0;">
           <tr>
             <td style="padding: 10px; border: 1px solid #ddd; background: #f5f5f5; width: 30%;"><strong>License</strong></td>
@@ -400,6 +470,94 @@ export const emailTemplates = {
         <p>Best regards,<br>Asset Tracker System</p>
       </div>
     `,
+  },
+
+  ticketCreated: {
+    subject: "New Ticket: {{ticketTitle}}",
+    html: detailMail({
+      color: "#2563eb",
+      heading: "New Ticket",
+      intro: "{{creatorName}} opened a new ticket:",
+      rows: [
+        { label: "Title", value: "{{ticketTitle}}" },
+        { label: "Priority", value: "{{priority}}" },
+        { label: "Description", value: "{{descriptionPreview}}" },
+      ],
+      outro: "Please log in to the Asset Tracker to take a look and assign it.",
+    }),
+  },
+
+  ticketCommentStaff: {
+    subject: "New Comment on: {{ticketTitle}}",
+    html: detailMail({
+      color: "#333",
+      heading: "New Comment on a Ticket",
+      intro: "{{commenterName}} commented on a ticket:",
+      rows: [
+        { label: "Ticket", value: "{{ticketTitle}}" },
+        { label: "Comment", value: "{{commentText}}" },
+      ],
+      outro: "Please log in to the Asset Tracker to reply.",
+    }),
+  },
+
+  procurementSubmitted: {
+    subject: "Purchase Request to Approve: {{requestTitle}}",
+    html: detailMail({
+      color: "#2563eb",
+      heading: "Purchase Request Waiting for Approval",
+      intro: "{{requesterName}} submitted a purchase request:",
+      rows: [
+        { label: "Request", value: "{{requestTitle}}" },
+        { label: "Items", value: "{{itemCount}}" },
+        { label: "Priority", value: "{{priority}}" },
+      ],
+      outro: "Please log in to the Asset Tracker to approve or reject it.",
+    }),
+  },
+
+  procurementDecision: {
+    subject: "Purchase Request {{decision}}: {{requestTitle}}",
+    html: detailMail({
+      color: "#d97706",
+      heading: "Purchase Request {{decision}}",
+      intro: "{{deciderName}} decided on your purchase request:",
+      rows: [
+        { label: "Request", value: "{{requestTitle}}" },
+        { label: "Decision", value: "{{decision}}" },
+        { label: "Note", value: "{{note}}" },
+      ],
+      outro: "Please log in to the Asset Tracker to see the details.",
+    }),
+  },
+
+  approvalRequested: {
+    subject: "Approval Needed: {{entityLabel}}",
+    html: detailMail({
+      color: "#2563eb",
+      heading: "Approval Needed",
+      intro: "{{requesterName}} asked for your approval:",
+      rows: [
+        { label: "Type", value: "{{entityLabel}}" },
+        { label: "Note", value: "{{note}}" },
+      ],
+      outro: "Please log in to the Asset Tracker to approve or reject it.",
+    }),
+  },
+
+  approvalDecision: {
+    subject: "Approval {{decision}}: {{entityLabel}}",
+    html: detailMail({
+      color: "#d97706",
+      heading: "Approval {{decision}}",
+      intro: "{{deciderName}} decided on your approval request:",
+      rows: [
+        { label: "Type", value: "{{entityLabel}}" },
+        { label: "Decision", value: "{{decision}}" },
+        { label: "Note", value: "{{note}}" },
+      ],
+      outro: "Please log in to the Asset Tracker to see the details.",
+    }),
   },
 
   maintenanceCompleted: {
