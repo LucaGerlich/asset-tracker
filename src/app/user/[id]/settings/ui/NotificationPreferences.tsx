@@ -54,7 +54,7 @@ export default function NotificationPreferences() {
     emailUnassignments: true,
     emailLicenseExpiry: true,
     emailMaintenanceDue: true,
-    emailLowStock: false,
+    emailLowStock: true,
   });
   const [loaded, setLoaded] = useState(false);
 

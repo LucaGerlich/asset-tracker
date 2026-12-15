@@ -9,7 +9,7 @@ const DEFAULTS = {
   emailUnassignments: true,
   emailLicenseExpiry: true,
   emailMaintenanceDue: true,
-  emailLowStock: false,
+  emailLowStock: true,
   licenseExpiryDays: 30,
   maintenanceReminderDays: 7,
   lowStockThreshold: 10,

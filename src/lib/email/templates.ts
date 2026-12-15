@@ -168,6 +168,37 @@ export const emailTemplates = {
     `,
   },
 
+  licenseExpiringUnassigned: {
+    subject: "Unassigned License Expiring Soon: {{licenseName}}",
+    html: `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+        <h2 style="color: #d97706;">License Expiration Warning</h2>
+        <p>Hello {{userName}},</p>
+        <p>A license that is not assigned to anyone is expiring soon:</p>
+        <table style="width: 100%; border-collapse: collapse; margin: 20px 0;">
+          <tr>
+            <td style="padding: 10px; border: 1px solid #ddd; background: #f5f5f5; width: 30%;"><strong>License</strong></td>
+            <td style="padding: 10px; border: 1px solid #ddd;">{{licenseName}}</td>
+          </tr>
+          <tr>
+            <td style="padding: 10px; border: 1px solid #ddd; background: #f5f5f5;"><strong>License Key</strong></td>
+            <td style="padding: 10px; border: 1px solid #ddd;">{{licenseKey}}</td>
+          </tr>
+          <tr>
+            <td style="padding: 10px; border: 1px solid #ddd; background: #fef3c7;"><strong>Expires On</strong></td>
+            <td style="padding: 10px; border: 1px solid #ddd; background: #fef3c7;">{{expirationDate}}</td>
+          </tr>
+          <tr>
+            <td style="padding: 10px; border: 1px solid #ddd; background: #f5f5f5;"><strong>Days Remaining</strong></td>
+            <td style="padding: 10px; border: 1px solid #ddd;">{{daysRemaining}}</td>
+          </tr>
+        </table>
+        <p>Please contact your administrator if you need this license to be renewed.</p>
+        <p>Best regards,<br>Asset Tracker System</p>
+      </div>
+    `,
+  },
+
   maintenanceDue: {
     subject: "Maintenance Due: {{assetName}}",
     html: `
