@@ -51,6 +51,14 @@ the behaviour behind it.
 Global settings live in the shared `system_settings` table (super-admin routes under
 `src/app/api/admin/settings/`).
 
+- **Automation rule conditions** (hidden in 0.21.4; `src/app/admin/workflows`). The rule
+  form offered thresholds (days before expiry, days before due, stock threshold) and
+  from/to status fields; they were saved in a shape the engine never read, and every rule
+  made in the form crashed the workflow run. The form now saves rules without conditions,
+  so a rule fires on every event of its trigger. Building it: a condition editor that
+  writes `{ field, operator, value }` entries the engine evaluates
+  (`src/lib/workflow-engine.ts`), with the thresholds expressed as conditions.
+
 - **Maintenance mode** (`maintenance_mode`; route `settings/general`). Promised: only
   admins can reach the app. Building it: a check in `proxy.ts` that answers 503 for
   non-admins, with an allow-list for sign-in and health.

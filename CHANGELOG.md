@@ -6,6 +6,31 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.21.4] - 2026-12-15
+
+### Changed
+
+- Low-stock alerts are on by default; administrators who never changed their
+  notification settings now receive them. Anyone who switched them off keeps
+  that choice.
+- Administrators are told about maintenance that is due, access that is about
+  to expire, and expiring licences that are not assigned to anyone.
+- Assets checked out past their expected return date are reported to the
+  holder and the administrators, once a week until they are returned.
+- The automation rule form no longer offers conditions. They were saved in a
+  form the rules never read, and rules created in the form failed when they
+  ran; rules now fire on every event of their trigger.
+
+### Fixed
+
+- Automation rules with an invalid stored shape are skipped with a warning
+  instead of stopping the scheduled run, and the rules API refuses that shape.
+
+### Database
+
+- Migration `20261216_low_stock_default` makes low-stock alerts the default
+  and switches them on for preferences that were never edited.
+
 ## [0.21.3] - 2026-12-15
 
 ### Added
