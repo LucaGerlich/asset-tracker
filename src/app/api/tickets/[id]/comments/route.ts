@@ -7,8 +7,11 @@ import {
 } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import { logger } from "@/lib/logger";
-import { notifyTicketComment } from "@/lib/notifications";
-import { notifyAfterResponse } from "@/lib/email";
+import {
+  notifyTicketComment,
+  notifyTicketCommentToStaff,
+} from "@/lib/notifications";
+import { notifyAfterResponse, notifyEvent } from "@/lib/email";
 
 // POST /api/tickets/[id]/comments
 // Add a comment to a ticket
@@ -114,6 +117,22 @@ export async function POST(
           error: e,
         });
       }
+    }
+
+    // The creator commenting reaches whoever works on the ticket.
+    if (ticket.createdBy === user.id) {
+      await notifyEvent("ticket comment", () =>
+        notifyTicketCommentToStaff({
+          ticketTitle: ticket.title,
+          assigneeId: ticket.assignedTo,
+          commenterId: user.id!,
+          commenterName: ticketComment.user
+            ? `${ticketComment.user.firstname} ${ticketComment.user.lastname}`
+            : "Someone",
+          commentText: comment,
+          organizationId: orgId,
+        }),
+      );
     }
 
     return NextResponse.json(ticketComment, { status: 201 });

@@ -10,6 +10,8 @@ import { hasPermission } from "@/lib/rbac";
 import { createAuditLog, AUDIT_ACTIONS } from "@/lib/audit-log";
 import { validateBody, createApprovalSchema } from "@/lib/validation";
 import { logger } from "@/lib/logger";
+import { notifyApprovalRequested } from "@/lib/notifications";
+import { notifyEvent } from "@/lib/email";
 import {
   parsePaginationParams,
   buildPrismaArgs,
@@ -174,6 +176,17 @@ export async function POST(req: NextRequest) {
       entityId: approval.id,
       details: { entityType, entityId },
     });
+
+    await notifyEvent("approval request", () =>
+      notifyApprovalRequested({
+        entityType,
+        note: notes || null,
+        requesterId: user.id!,
+        requesterName:
+          `${approval.requester.firstname} ${approval.requester.lastname}`.trim(),
+        organizationId: user.organizationId ?? null,
+      }),
+    );
 
     return NextResponse.json(approval, { status: 201 });
   } catch (e: unknown) {

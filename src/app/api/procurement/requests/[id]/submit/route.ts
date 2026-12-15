@@ -13,6 +13,8 @@ import {
   scopeToOrganization,
 } from "@/lib/organization-context";
 import { logger } from "@/lib/logger";
+import { notifyProcurementSubmitted } from "@/lib/notifications";
+import { notifyEvent } from "@/lib/email";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -91,6 +93,18 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
         title: existing.title,
       },
     });
+
+    await notifyEvent("purchase request submitted", () =>
+      notifyProcurementSubmitted({
+        title: existing.title,
+        priority: existing.priority,
+        itemCount: existing._count.items,
+        requesterId: user.id!,
+        requesterName:
+          `${updatedRequest.requester.firstname} ${updatedRequest.requester.lastname}`.trim(),
+        organizationId: existing.organizationId,
+      }),
+    );
 
     return NextResponse.json(updatedRequest);
   } catch (error) {

@@ -17,7 +17,8 @@ import {
 import type { Permission } from "@/lib/rbac";
 import { createAuditLog, AUDIT_ACTIONS } from "@/lib/audit-log";
 import { logger, logCatchError } from "@/lib/logger";
-import { notifyAfterResponse } from "@/lib/email";
+import { notifyAfterResponse, notifyEvent } from "@/lib/email";
+import { notifyAssetHandOver } from "@/lib/notifications";
 import {
   getOrganizationContext,
   verifyEntityOrgOwnership,
@@ -650,6 +651,22 @@ export async function PUT(req: NextRequest) {
         notes: notes || null,
       },
     }).catch(logCatchError("Audit log failed"));
+
+    // Approving hands the asset to the requester, returning takes it back.
+    if (
+      existing.entityType === "asset" &&
+      (status === "approved" || status === "returned")
+    ) {
+      await notifyEvent("asset request hand-over", () =>
+        notifyAssetHandOver({
+          kind: status === "approved" ? "assigned" : "unassigned",
+          assetId: existing.entityId,
+          userId: existing.userId,
+          actorId: user.id,
+          organizationId,
+        }),
+      );
+    }
 
     try {
       const requester = await prisma.user.findUnique({

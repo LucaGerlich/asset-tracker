@@ -10,6 +10,8 @@ import { hasPermission } from "@/lib/rbac";
 import { createAuditLog, AUDIT_ACTIONS } from "@/lib/audit-log";
 import { validateBody, resolveApprovalSchema } from "@/lib/validation";
 import { logger } from "@/lib/logger";
+import { notifyApprovalDecision } from "@/lib/notifications";
+import { notifyEvent } from "@/lib/email";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -157,6 +159,18 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
         notes: notes || null,
       },
     });
+
+    await notifyEvent("approval decision", () =>
+      notifyApprovalDecision({
+        entityType: approval.entityType,
+        status: newStatus,
+        note: notes || null,
+        requesterId: approval.requesterId,
+        deciderId: admin.id!,
+        deciderName: admin.name || "An approver",
+        organizationId: admin.organizationId ?? null,
+      }),
+    );
 
     return NextResponse.json(approval);
   } catch (e: unknown) {

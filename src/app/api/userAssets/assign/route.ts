@@ -14,6 +14,8 @@ import {
   refusalStatus,
 } from "@/lib/asset-assignment";
 import { isRequestRefusal, refuse } from "@/lib/request-items";
+import { notifyAssetHandOver } from "@/lib/notifications";
+import { notifyEvent } from "@/lib/email";
 
 export async function POST(req: NextRequest) {
   try {
@@ -86,6 +88,18 @@ export async function POST(req: NextRequest) {
     await invalidateCacheByPrefix("user_assets_all").catch(() => {});
     // The asset's status changed too; assets_all caches the asset rows.
     await invalidateCacheByPrefix("assets_all").catch(() => {});
+
+    if (!result.idempotent) {
+      await notifyEvent("asset assignment", () =>
+        notifyAssetHandOver({
+          kind: "assigned",
+          assetId,
+          userId,
+          actorId: admin.id as string,
+          organizationId: orgId,
+        }),
+      );
+    }
 
     return new Response(
       JSON.stringify({
