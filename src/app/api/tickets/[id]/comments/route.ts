@@ -7,8 +7,11 @@ import {
 } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import { logger } from "@/lib/logger";
-import { notifyTicketComment } from "@/lib/notifications";
-import { notifyAfterResponse } from "@/lib/email";
+import {
+  notifyTicketComment,
+  notifyTicketCommentToStaff,
+} from "@/lib/notifications";
+import { notifyAfterResponse, notifyEvent } from "@/lib/email";
 
 // POST /api/tickets/[id]/comments
 // Add a comment to a ticket
@@ -114,6 +117,28 @@ export async function POST(
           error: e,
         });
       }
+    }
+
+    // The assignee hears about every comment but their own (the creator has
+    // the mail above); admins only when the creator writes to an unassigned
+    // ticket.
+    const assigneeId = ticket.assignedTo;
+    const staffToNotify = assigneeId
+      ? assigneeId !== user.id && assigneeId !== ticket.createdBy
+      : ticket.createdBy === user.id;
+    if (staffToNotify) {
+      await notifyEvent("ticket comment", () =>
+        notifyTicketCommentToStaff({
+          ticketTitle: ticket.title,
+          assigneeId,
+          commenterId: user.id!,
+          commenterName: ticketComment.user
+            ? `${ticketComment.user.firstname} ${ticketComment.user.lastname}`
+            : "Someone",
+          commentText: comment,
+          organizationId: orgId,
+        }),
+      );
     }
 
     return NextResponse.json(ticketComment, { status: 201 });

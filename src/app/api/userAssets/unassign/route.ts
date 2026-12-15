@@ -9,6 +9,8 @@ import { apiErrorResponse } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import { invalidateCacheByPrefix } from "@/lib/cache";
 import { checkInAsset } from "@/lib/asset-assignment";
+import { notifyAssetHandOver } from "@/lib/notifications";
+import { notifyEvent } from "@/lib/email";
 
 export async function DELETE(req: NextRequest) {
   try {
@@ -53,6 +55,18 @@ export async function DELETE(req: NextRequest) {
     await invalidateCacheByPrefix("user_assets_all").catch(() => {});
     // The asset's status changed too; assets_all caches the asset rows.
     await invalidateCacheByPrefix("assets_all").catch(() => {});
+
+    if (outcome.removedAssignments > 0) {
+      await notifyEvent("asset unassignment", () =>
+        notifyAssetHandOver({
+          kind: "unassigned",
+          assetId,
+          userId,
+          actorId: admin.id as string,
+          organizationId: orgId,
+        }),
+      );
+    }
 
     return new Response(
       JSON.stringify({

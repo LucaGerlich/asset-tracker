@@ -15,6 +15,8 @@ import {
   buildPaginatedResponse,
 } from "@/lib/pagination";
 import { logger } from "@/lib/logger";
+import { notifyTicketCreated } from "@/lib/notifications";
+import { notifyEvent } from "@/lib/email";
 
 const TICKET_SORT_FIELDS = [
   "title",
@@ -271,6 +273,18 @@ export async function POST(req: Request) {
       assignee: null,
       comments: [],
     };
+
+    await notifyEvent("new ticket", () =>
+      notifyTicketCreated({
+        title: rawTicket.title,
+        description: rawTicket.description,
+        priority: rawTicket.priority,
+        creatorId: user.id!,
+        creatorName:
+          `${rawTicket.user_tickets_createdByTouser.firstname} ${rawTicket.user_tickets_createdByTouser.lastname}`.trim(),
+        organizationId: user.organizationId ?? null,
+      }),
+    );
 
     return NextResponse.json(ticket, { status: 201 });
   } catch (error) {

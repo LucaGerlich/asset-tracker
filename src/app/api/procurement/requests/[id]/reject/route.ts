@@ -13,6 +13,8 @@ import {
   scopeToOrganization,
 } from "@/lib/organization-context";
 import { logger } from "@/lib/logger";
+import { notifyProcurementDecision } from "@/lib/notifications";
+import { notifyEvent } from "@/lib/email";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -90,6 +92,18 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
         reason,
       },
     });
+
+    await notifyEvent("purchase request decision", () =>
+      notifyProcurementDecision({
+        title: existing.title,
+        status: "rejected",
+        note: reason,
+        requesterId: existing.requesterId,
+        deciderId: user.id!,
+        deciderName: user.name || "An approver",
+        organizationId: existing.organizationId,
+      }),
+    );
 
     return NextResponse.json(updatedRequest);
   } catch (error) {

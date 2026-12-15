@@ -624,3 +624,57 @@ describe("POST /api/requests/self-return", () => {
     expect(res.status).toBe(409);
   });
 });
+
+describe("POST /api/requests: who is told", () => {
+  it("queues a row for each active approver of the organisation, not the requester", async () => {
+    mockPrisma.user.findMany.mockResolvedValue([
+      { userid: "approver-1", email: "a@x", firstname: "A", lastname: "B" },
+      { userid: "user-1", email: "u@x", firstname: "U", lastname: "V" },
+    ] as never);
+    mockPrisma.notification_queue.create.mockResolvedValue({
+      id: "row-1",
+    } as never);
+
+    await post({});
+
+    const where = mockPrisma.user.findMany.mock.calls[0][0]?.where as {
+      organizationId: string;
+      isActive: boolean;
+      OR: unknown[];
+    };
+    expect(where.organizationId).toBe(ORG);
+    expect(where.isActive).toBe(true);
+    expect(where.OR).toContainEqual({
+      roles: {
+        some: { role: { permissions: { has: "reservation:approve" } } },
+      },
+    });
+    const recipients = mockPrisma.notification_queue.create.mock.calls.map(
+      (call) => call[0].data.userId,
+    );
+    expect(recipients).toEqual(["approver-1"]);
+  });
+});
+
+describe("PUT /api/requests: decision notification", () => {
+  it("sends the requester one entry, not an extra assignment mail", async () => {
+    vi.mocked(requireApiAuth).mockResolvedValue(admin as never);
+    mockPrisma.itemRequest.findUnique.mockResolvedValue(
+      stored("pending") as never,
+    );
+    mockPrisma.user.findUnique.mockResolvedValue({
+      userid: "user-1",
+      email: "u@x",
+    } as never);
+    mockPrisma.notification_queue.create.mockResolvedValue({
+      id: "row-1",
+    } as never);
+
+    await put({ status: "approved" });
+
+    const types = mockPrisma.notification_queue.create.mock.calls.map(
+      (call) => call[0].data.type,
+    );
+    expect(types).toEqual(["request_decision"]);
+  });
+});
