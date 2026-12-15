@@ -6,6 +6,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.21.2] - 2026-12-15
+
+### Fixed
+
+- The notification bell keeps unread notifications until they are read.
+  Before, reading a notification stopped its email from being sent, and a
+  delivered email removed the notification from the bell.
+- Notification emails are sent right after the event instead of with the
+  nightly run; the nightly run retries anything that failed, and a mail
+  interrupted mid-send is retried instead of lost. The queue never sends the
+  same mail twice.
+- Reservation requests notify everyone in the organization who may approve
+  them (administrators and users whose role allows approving), and no longer
+  deactivated administrators.
+
+### Database
+
+- Migration `20261215_notification_read_state` adds `readAt` and `claimedAt`
+  to `notification_queue`; existing notifications that already left the queue
+  count as read.
+
 ## [0.21.1] - 2026-12-10
 
 ### Fixed
