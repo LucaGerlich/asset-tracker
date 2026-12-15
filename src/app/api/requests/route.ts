@@ -17,6 +17,7 @@ import {
 import type { Permission } from "@/lib/rbac";
 import { createAuditLog, AUDIT_ACTIONS } from "@/lib/audit-log";
 import { logger, logCatchError } from "@/lib/logger";
+import { notifyAfterResponse } from "@/lib/email";
 import {
   getOrganizationContext,
   verifyEntityOrgOwnership,
@@ -400,8 +401,10 @@ export async function POST(req: NextRequest) {
         select: { userid: true, email: true },
       });
       const entityName = await getEntityName(entityType, entityId);
+      const queuedIds: string[] = [];
       for (const admin of admins) {
-        await prisma.notification_queue.create({
+        const row = await prisma.notification_queue.create({
+          select: { id: true },
           data: {
             userId: admin.userid,
             type: "request",
@@ -411,7 +414,9 @@ export async function POST(req: NextRequest) {
             status: "pending",
           },
         });
+        if (admin.email) queuedIds.push(row.id);
       }
+      notifyAfterResponse(queuedIds);
     } catch {
       // notification failures shouldn't block the request
     }
@@ -656,7 +661,8 @@ export async function PUT(req: NextRequest) {
           existing.entityType,
           existing.entityId,
         );
-        await prisma.notification_queue.create({
+        const row = await prisma.notification_queue.create({
+          select: { id: true },
           data: {
             userId: requester.userid,
             type: "request_decision",
@@ -666,6 +672,7 @@ export async function PUT(req: NextRequest) {
             status: "pending",
           },
         });
+        if (requester.email) notifyAfterResponse([row.id]);
       }
     } catch {
       // notification failures shouldn't block

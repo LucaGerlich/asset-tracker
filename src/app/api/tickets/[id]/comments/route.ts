@@ -8,6 +8,7 @@ import {
 import { apiErrorResponse } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import { notifyTicketComment } from "@/lib/notifications";
+import { notifyAfterResponse } from "@/lib/email";
 
 // POST /api/tickets/[id]/comments
 // Add a comment to a ticket
@@ -96,19 +97,23 @@ export async function POST(
         ? `${ticketComment.user.firstname} ${ticketComment.user.lastname}`
         : "Someone";
       const creatorName = `${creator.firstname} ${creator.lastname}`;
-      notifyTicketComment(
-        ticket.title,
-        id,
-        creator.email,
-        creator.userid,
-        creatorName,
-        commenterName,
-        comment,
-      ).catch((e) =>
+      try {
+        notifyAfterResponse(
+          await notifyTicketComment(
+            ticket.title,
+            id,
+            creator.email,
+            creator.userid,
+            creatorName,
+            commenterName,
+            comment,
+          ),
+        );
+      } catch (e) {
         logger.error("Failed to send ticket comment notification", {
           error: e,
-        }),
-      );
+        });
+      }
     }
 
     return NextResponse.json(ticketComment, { status: 201 });

@@ -31,6 +31,7 @@ interface Notification {
   subject: string;
   body: string;
   status: string;
+  readAt: string | null;
   createdAt: string;
 }
 
@@ -82,10 +83,10 @@ function Navigation() {
     switch (action.type) {
       case "markRead": {
         const target = current.notifications.find((n) => n.id === action.id);
-        const wasUnread = target?.status === "pending";
+        const wasUnread = target?.readAt == null;
         return {
           notifications: current.notifications.map((n) =>
-            n.id === action.id ? { ...n, status: "sent" } : n,
+            n.id === action.id ? { ...n, readAt: new Date().toISOString() } : n,
           ),
           unreadCount: wasUnread
             ? Math.max(0, current.unreadCount - 1)
@@ -94,18 +95,18 @@ function Navigation() {
       }
       case "markAllReadDisplayed": {
         const displayedPending = current.notifications.filter(
-          (n) => n.status === "pending",
+          (n) => n.readAt == null,
         ).length;
         return {
           notifications: current.notifications.map((n) =>
-            n.status === "pending" ? { ...n, status: "sent" } : n,
+            n.readAt == null ? { ...n, readAt: new Date().toISOString() } : n,
           ),
           unreadCount: Math.max(0, current.unreadCount - displayedPending),
         };
       }
       case "delete": {
         const target = current.notifications.find((n) => n.id === action.id);
-        const wasUnread = target?.status === "pending";
+        const wasUnread = target?.readAt == null;
         return {
           notifications: current.notifications.filter(
             (n) => n.id !== action.id,
@@ -149,15 +150,15 @@ function Navigation() {
         const response = await fetch(`/api/notifications/${id}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ status: "sent" }),
+          body: JSON.stringify({ read: true }),
         });
         if (!response.ok) throw new Error("Request failed");
         setState((prev) => {
           const target = prev.notifications.find((n) => n.id === id);
-          const wasUnread = target?.status === "pending";
+          const wasUnread = target?.readAt == null;
           return {
             notifications: prev.notifications.map((n) =>
-              n.id === id ? { ...n, status: "sent" } : n,
+              n.id === id ? { ...n, readAt: new Date().toISOString() } : n,
             ),
             unreadCount: wasUnread
               ? Math.max(0, prev.unreadCount - 1)
@@ -177,7 +178,7 @@ function Navigation() {
   // pending count (not to 0) since there may be more unread beyond limit=10.
   const markAllReadDisplayed = () => {
     const pendingIds = state.notifications
-      .filter((n) => n.status === "pending")
+      .filter((n) => n.readAt == null)
       .map((n) => n.id);
     if (pendingIds.length === 0) return;
 
@@ -188,7 +189,7 @@ function Navigation() {
           fetch(`/api/notifications/${id}`, {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ status: "sent" }),
+            body: JSON.stringify({ read: true }),
           }),
         ),
       );
@@ -207,11 +208,11 @@ function Navigation() {
       } else {
         setState((prev) => {
           const displayedPending = prev.notifications.filter(
-            (n) => n.status === "pending",
+            (n) => n.readAt == null,
           ).length;
           return {
             notifications: prev.notifications.map((n) =>
-              n.status === "pending" ? { ...n, status: "sent" } : n,
+              n.readAt == null ? { ...n, readAt: new Date().toISOString() } : n,
             ),
             unreadCount: Math.max(0, prev.unreadCount - displayedPending),
           };
@@ -230,7 +231,7 @@ function Navigation() {
         if (!response.ok) throw new Error("Request failed");
         setState((prev) => {
           const target = prev.notifications.find((n) => n.id === id);
-          const wasUnread = target?.status === "pending";
+          const wasUnread = target?.readAt == null;
           return {
             notifications: prev.notifications.filter((n) => n.id !== id),
             unreadCount: wasUnread
@@ -396,7 +397,7 @@ function Navigation() {
               ) : (
                 <div className="max-h-96 overflow-y-auto">
                   {optimisticState.notifications.map((notification) => {
-                    const isUnread = notification.status === "pending";
+                    const isUnread = notification.readAt == null;
                     const timeAgo = formatTimeAgo(notification.createdAt);
                     return (
                       <div
