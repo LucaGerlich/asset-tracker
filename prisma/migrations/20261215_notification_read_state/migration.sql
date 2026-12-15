@@ -7,6 +7,10 @@
 ALTER TABLE "public"."notification_queue"
   ADD COLUMN IF NOT EXISTS "readAt" TIMESTAMP(6);
 
+-- When a processor claimed the row for sending; lets a mail interrupted by a killed run be retried.
+ALTER TABLE "public"."notification_queue"
+  ADD COLUMN IF NOT EXISTS "claimedAt" TIMESTAMP(6);
+
 CREATE INDEX IF NOT EXISTS "notification_queue_userId_readAt_idx"
   ON "public"."notification_queue"("userId", "readAt");
 

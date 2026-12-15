@@ -222,6 +222,29 @@ interface ProcessEmailQueueOptions {
   deadline?: number;
 }
 
+const STALE_CLAIM_MS = 10 * 60 * 1000;
+const MAX_ATTEMPTS = 3;
+
+/**
+ * Put rows whose run died after claiming them (still "sending" long past any
+ * normal send) back in the queue. The interrupted attempt counts, so a mail
+ * that keeps killing its run ends up "failed" instead of looping.
+ */
+async function releaseStaleClaims(): Promise<void> {
+  const stale = {
+    status: "sending",
+    claimedAt: { lt: new Date(Date.now() - STALE_CLAIM_MS) },
+  };
+  await prisma.notification_queue.updateMany({
+    where: { ...stale, attempts: { gte: MAX_ATTEMPTS - 1 } },
+    data: { status: "failed", attempts: { increment: 1 } },
+  });
+  await prisma.notification_queue.updateMany({
+    where: { ...stale, attempts: { lt: MAX_ATTEMPTS - 1 } },
+    data: { status: "pending", attempts: { increment: 1 } },
+  });
+}
+
 /**
  * Process pending emails in the queue. Every row is claimed with a conditional
  * pending -> sending update before it is sent, so two runs at the same time
@@ -247,6 +270,8 @@ export async function processEmailQueue(
   if (options.ids && options.ids.length === 0) {
     return { processed: 0, succeeded: 0, failed: 0 };
   }
+
+  await releaseStaleClaims();
 
   let processed = 0;
   let succeeded = 0;
@@ -281,7 +306,7 @@ export async function processEmailQueue(
       // Claim the row; another processor that got there first wins.
       const claim = await prisma.notification_queue.updateMany({
         where: { id: email.id, status: "pending" },
-        data: { status: "sending" },
+        data: { status: "sending", claimedAt: new Date() },
       });
       if (claim.count === 0) continue;
       processed++;

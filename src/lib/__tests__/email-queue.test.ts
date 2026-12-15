@@ -130,11 +130,11 @@ describe("processEmailQueue claiming", () => {
 
     expect(mockPrisma.notification_queue.updateMany).toHaveBeenCalledWith({
       where: { id: "a", status: "pending" },
-      data: { status: "sending" },
+      data: { status: "sending", claimedAt: expect.any(Date) },
     });
-    expect(
-      mockPrisma.notification_queue.updateMany.mock.invocationCallOrder[0],
-    ).toBeLessThan(send.mock.invocationCallOrder[0]);
+    const claimOrder =
+      mockPrisma.notification_queue.updateMany.mock.invocationCallOrder.at(-1)!;
+    expect(claimOrder).toBeLessThan(send.mock.invocationCallOrder[0]);
   });
 
   it("sends a row once even when two processors run at the same time", async () => {
@@ -142,9 +142,13 @@ describe("processEmailQueue claiming", () => {
     mockPrisma.notification_queue.findMany.mockResolvedValue([
       queued("a"),
     ] as never);
-    mockPrisma.notification_queue.updateMany
-      .mockResolvedValueOnce({ count: 1 } as never)
-      .mockResolvedValueOnce({ count: 0 } as never);
+    let claims = 0;
+    mockPrisma.notification_queue.updateMany.mockImplementation((async (args: {
+      where: { status: string };
+    }) =>
+      args.where.status === "pending"
+        ? { count: claims++ === 0 ? 1 : 0 }
+        : { count: 0 }) as never);
 
     const [first, second] = await Promise.all([
       processEmailQueue({ batchSize: 5 }),
@@ -229,5 +233,58 @@ describe("processEmailQueue ids filter", () => {
 
     expect(result).toEqual({ processed: 0, succeeded: 0, failed: 0 });
     expect(mockPrisma.notification_queue.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("processEmailQueue stale claims", () => {
+  it("retries rows stuck in sending for more than 10 minutes", async () => {
+    mockPrisma.notification_queue.findMany.mockResolvedValue([] as never);
+    const before = Date.now();
+
+    await processEmailQueue();
+
+    const calls = mockPrisma.notification_queue.updateMany.mock.calls.map(
+      (c) => c[0],
+    );
+    const failing = calls[0] as {
+      where: { status: string; claimedAt: { lt: Date }; attempts?: unknown };
+      data: Record<string, unknown>;
+    };
+    const retrying = calls[1] as typeof failing;
+
+    expect(failing.where.status).toBe("sending");
+    expect(failing.where.attempts).toEqual({ gte: 2 });
+    expect(failing.data).toMatchObject({
+      status: "failed",
+      attempts: { increment: 1 },
+    });
+    expect(retrying.where.status).toBe("sending");
+    expect(retrying.where.attempts).toEqual({ lt: 2 });
+    expect(retrying.data).toMatchObject({
+      status: "pending",
+      attempts: { increment: 1 },
+    });
+
+    // Only claims older than 10 minutes are touched, never fresh ones.
+    const cutoff = retrying.where.claimedAt.lt.getTime();
+    expect(cutoff).toBeLessThanOrEqual(before - 10 * 60 * 1000);
+    expect(cutoff).toBeGreaterThan(before - 10 * 60 * 1000 - 5000);
+    expect(failing.where.claimedAt.lt.getTime()).toBe(cutoff);
+  });
+
+  it("records when a row is claimed", async () => {
+    mockPrisma.notification_queue.findMany
+      .mockResolvedValueOnce([queued("a")] as never)
+      .mockResolvedValueOnce([] as never);
+
+    await processEmailQueue({ batchSize: 1 });
+
+    const claim = mockPrisma.notification_queue.updateMany.mock.calls.find(
+      (c) => c[0]?.where?.status === "pending",
+    )?.[0];
+    expect(claim?.data).toEqual({
+      status: "sending",
+      claimedAt: expect.any(Date),
+    });
   });
 });
