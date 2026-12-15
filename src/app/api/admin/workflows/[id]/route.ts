@@ -108,15 +108,9 @@ export async function PUT(req: Request, { params }: RouteParams) {
         ...(description !== undefined && { description }),
         ...(trigger !== undefined && { trigger }),
         ...(conditions !== undefined && {
-          conditions:
-            typeof conditions === "string"
-              ? conditions
-              : JSON.stringify(conditions),
+          conditions: JSON.stringify(conditions),
         }),
-        ...(actions !== undefined && {
-          actions:
-            typeof actions === "string" ? actions : JSON.stringify(actions),
-        }),
+        ...(actions !== undefined && { actions: JSON.stringify(actions) }),
         ...(isActive !== undefined && { isActive }),
       },
       include: {

@@ -14,6 +14,11 @@ import { presentLicenceKey } from "./licence-key";
 import { queueEmail } from "./email";
 import { triggerWebhook, WEBHOOK_EVENTS, WebhookEvent } from "./webhooks";
 import { logger } from "@/lib/logger";
+import {
+  parseStoredWorkflowRule,
+  type WorkflowAction,
+  type WorkflowCondition,
+} from "@/lib/workflow-rule-schema";
 import { allowsFeature } from "@/lib/entitlements-shared";
 import { getCachedOrgAccess, type OrgAccessCache } from "@/lib/org-access";
 
@@ -24,25 +29,6 @@ type WorkflowTrigger =
   | "asset_status_change"
   | "license_expiring"
   | "stock_low";
-
-// Condition structure (stored as JSON in AutomationRule.conditions)
-interface WorkflowCondition {
-  field: string;
-  operator:
-    "equals" | "not_equals" | "contains" | "greater_than" | "less_than" | "in";
-  value: unknown;
-}
-
-// Action structure (stored as JSON in AutomationRule.actions)
-interface WorkflowAction {
-  type:
-    | "send_email"
-    | "send_notification"
-    | "trigger_webhook"
-    | "update_status"
-    | "create_ticket";
-  config: Record<string, unknown>;
-}
 
 /**
  * Get a nested value from an object using dot notation.
@@ -302,6 +288,7 @@ export async function processWorkflowTrigger(
   data: Record<string, unknown>,
   organizationId: string,
   accessCache: OrgAccessCache = new Map(),
+  warnedRuleIds: Set<string> = new Set(),
 ): Promise<{ executed: number; errors: string[] }> {
   // Prisma drops an undefined filter, which would load every organization's rules.
   if (!organizationId) {
@@ -326,11 +313,23 @@ export async function processWorkflowTrigger(
   const errors: string[] = [];
 
   for (const rule of rules) {
+    // A rule with a malformed shape is skipped (and reported once per run), so
+    // it cannot break the other rules or fill the log on every matching record.
+    const parsed = parseStoredWorkflowRule(rule);
+    if (parsed.ok === false) {
+      if (!warnedRuleIds.has(rule.id)) {
+        warnedRuleIds.add(rule.id);
+        logger.warn("Workflow rule skipped: stored shape is invalid", {
+          ruleId: rule.id,
+          trigger,
+          reason: parsed.reason,
+        });
+      }
+      continue;
+    }
+
     try {
-      const conditions: WorkflowCondition[] = JSON.parse(
-        rule.conditions || "[]",
-      );
-      const actions: WorkflowAction[] = JSON.parse(rule.actions || "[]");
+      const { conditions, actions } = parsed;
 
       if (!evaluateConditions(conditions, data)) continue;
 
@@ -366,6 +365,7 @@ export async function runScheduledWorkflows(): Promise<
 > {
   const results: { trigger: string; executed: number; errors: string[] }[] = [];
   const accessCache: OrgAccessCache = new Map();
+  const warnedRuleIds = new Set<string>();
   let skippedWithoutOrganization = 0;
 
   const runForOrganization = async (
@@ -382,6 +382,7 @@ export async function runScheduledWorkflows(): Promise<
       data,
       organizationId,
       accessCache,
+      warnedRuleIds,
     );
     results.push({ trigger, ...r });
   };

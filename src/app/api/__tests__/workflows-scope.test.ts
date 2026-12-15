@@ -174,14 +174,14 @@ describe("GET /api/admin/workflows/[id]", () => {
 });
 
 describe("POST /api/admin/workflows", () => {
-  // The shape WorkflowsPageClient sends: conditions as an object, actions as
-  // an array, description null when empty.
+  // The shape WorkflowsPageClient sends: conditions and actions as lists,
+  // description null when empty.
   const uiBody = {
     name: "  Warranty alert  ",
     description: null,
     trigger: "warranty_expiring",
-    conditions: { daysBeforeExpiry: 30 },
-    actions: [{ type: "send_email", recipients: "ops@example.com" }],
+    conditions: [{ field: "daysRemaining", operator: "less_than", value: 30 }],
+    actions: [{ type: "send_email", config: { to: "ops@example.com" } }],
     isActive: true,
   };
 
@@ -199,7 +199,7 @@ describe("POST /api/admin/workflows", () => {
           createdBy: "admin-uuid-001",
           name: "Warranty alert",
           trigger: "warranty_expiring",
-          conditions: JSON.stringify({ daysBeforeExpiry: 30 }),
+          conditions: JSON.stringify(uiBody.conditions),
           actions: JSON.stringify(uiBody.actions),
         }),
       }),
@@ -221,6 +221,59 @@ describe("POST /api/admin/workflows", () => {
 
     expect(res.status).toBe(400);
     expect(mockPrisma.automationRule.create).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["conditions as an object", { conditions: { daysBeforeExpiry: 30 } }],
+    [
+      "conditions with an unknown operator",
+      { conditions: [{ field: "a", operator: "like", value: 1 }] },
+    ],
+    ["conditions as unparsable text", { conditions: "not json" }],
+    ["actions without a config", { actions: [{ type: "send_email" }] }],
+    [
+      "actions with an unknown type",
+      { actions: [{ type: "format_disk", config: {} }] },
+    ],
+    ["actions as an object", { actions: { type: "send_email", config: {} } }],
+  ])("rejects %s with 400 and a clear message", async (_label, override) => {
+    const res = await post({ ...uiBody, ...override });
+
+    expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(JSON.stringify(body.fields)).toMatch(
+      /conditions|actions|operator|type/,
+    );
+    expect(mockPrisma.automationRule.create).not.toHaveBeenCalled();
+  });
+
+  it("stores rules sent as JSON text after validating them", async () => {
+    const res = await post({
+      ...uiBody,
+      conditions: JSON.stringify(uiBody.conditions),
+      actions: JSON.stringify(uiBody.actions),
+    });
+
+    expect(res.status).toBe(201);
+    expect(mockPrisma.automationRule.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          conditions: JSON.stringify(uiBody.conditions),
+          actions: JSON.stringify(uiBody.actions),
+        }),
+      }),
+    );
+  });
+
+  it("stores an empty list when no conditions are sent", async () => {
+    const { conditions: _conditions, ...withoutConditions } = uiBody;
+    await post(withoutConditions);
+
+    expect(mockPrisma.automationRule.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ conditions: "[]" }),
+      }),
+    );
   });
 
   it("rejects a missing name with 400", async () => {
@@ -361,7 +414,7 @@ describe("workflow_automation entitlement", () => {
         body: {
           name: "Warranty alert",
           trigger: "warranty_expiring",
-          conditions: {},
+          conditions: [],
           actions: [],
           isActive: true,
         },

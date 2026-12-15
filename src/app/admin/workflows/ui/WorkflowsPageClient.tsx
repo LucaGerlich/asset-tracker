@@ -111,14 +111,48 @@ function parseConditions(raw: string): ConditionsState {
   }
 }
 
+/** The form's action type for a stored action type. */
+const FORM_ACTION_TYPE: Record<string, string> = {
+  trigger_webhook: "webhook",
+};
+
 function parseActions(raw: string): ActionConfig[] {
   try {
     const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed)) return parsed as ActionConfig[];
-    return [];
+    if (!Array.isArray(parsed)) return [];
+    // Stored actions are { type, config }; the form edits them flat.
+    return parsed.flatMap((item): ActionConfig[] => {
+      if (!item || typeof item !== "object" || typeof item.type !== "string") {
+        return [];
+      }
+      const { type, config, ...flat } = item as ActionConfig & {
+        config?: Record<string, unknown>;
+      };
+      return [
+        {
+          ...flat,
+          ...(config as Partial<ActionConfig> | undefined),
+          type: FORM_ACTION_TYPE[type] ?? type,
+        },
+      ];
+    });
   } catch {
     return [];
   }
+}
+
+/** The { type, config } shape the API stores and the engine reads. */
+function toStoredActions(actions: ActionConfig[]) {
+  return actions.map(({ type, ...config }) => ({
+    type: type === "webhook" ? "trigger_webhook" : type,
+    config: {
+      ...config,
+      // The engine reads the recipient of an email from `to`.
+      ...(type === "send_email" && config.recipients
+        ? { to: config.recipients }
+        : {}),
+    },
+  }));
 }
 
 interface WorkflowsPageClientProps {
@@ -268,8 +302,10 @@ export default function WorkflowsPageClient({
         name: formName.trim(),
         description: formDescription.trim() || null,
         trigger: formTrigger,
-        conditions: formConditions,
-        actions: formActions,
+        // The engine matches on { field, operator, value } conditions; the
+        // threshold fields above are not part of that shape.
+        conditions: [],
+        actions: toStoredActions(formActions),
         ...(isEditing && { isActive: formIsActive }),
         ...(!isEditing && { isActive: formIsActive }),
       };
