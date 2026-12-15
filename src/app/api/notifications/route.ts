@@ -21,7 +21,9 @@ export async function GET(request: NextRequest) {
     const user = await requireApiAuth();
 
     const { searchParams } = new URL(request.url);
-    const status = searchParams.get("status"); // 'pending', 'sent', 'all'
+    // Email delivery status ('pending', 'sent', 'failed', 'all').
+    const status = searchParams.get("status");
+    const unreadOnly = searchParams.get("unread") === "true";
 
     const where: Record<string, unknown> = {
       userId: user.id!,
@@ -31,10 +33,15 @@ export async function GET(request: NextRequest) {
       where.status = status;
     }
 
+    // The bell's unread state is readAt, independent of the email status.
+    if (unreadOnly) {
+      where.readAt = null;
+    }
+
     const unreadCount = await prisma.notification_queue.count({
       where: {
         userId: user.id!,
-        status: "pending",
+        readAt: null,
       },
     });
 
