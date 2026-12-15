@@ -119,12 +119,18 @@ export async function POST(
       }
     }
 
-    // The creator commenting reaches whoever works on the ticket.
-    if (ticket.createdBy === user.id) {
+    // The assignee hears about every comment but their own (the creator has
+    // the mail above); admins only when the creator writes to an unassigned
+    // ticket.
+    const assigneeId = ticket.assignedTo;
+    const staffToNotify = assigneeId
+      ? assigneeId !== user.id && assigneeId !== ticket.createdBy
+      : ticket.createdBy === user.id;
+    if (staffToNotify) {
       await notifyEvent("ticket comment", () =>
         notifyTicketCommentToStaff({
           ticketTitle: ticket.title,
-          assigneeId: ticket.assignedTo,
+          assigneeId,
           commenterId: user.id!,
           commenterName: ticketComment.user
             ? `${ticketComment.user.firstname} ${ticketComment.user.lastname}`

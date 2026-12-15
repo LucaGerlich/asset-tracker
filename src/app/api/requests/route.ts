@@ -17,8 +17,8 @@ import {
 import type { Permission } from "@/lib/rbac";
 import { createAuditLog, AUDIT_ACTIONS } from "@/lib/audit-log";
 import { logger, logCatchError } from "@/lib/logger";
-import { notifyAfterResponse, notifyEvent } from "@/lib/email";
-import { notifyAssetHandOver } from "@/lib/notifications";
+import { notifyAfterResponse } from "@/lib/email";
+import { getOrgRecipients } from "@/lib/notifications";
 import {
   getOrganizationContext,
   verifyEntityOrgOwnership,
@@ -393,29 +393,26 @@ export async function POST(req: NextRequest) {
 
     // Notify this org's admins (in-app via notification_queue)
     try {
-      const admins = await prisma.user.findMany({
-        where: {
-          isadmin: true,
-          isActive: true,
-          organizationId: user.organizationId ?? null,
-        },
-        select: { userid: true, email: true },
-      });
+      const approvers = await getOrgRecipients(
+        user.organizationId,
+        "reservation:approve",
+      );
       const entityName = await getEntityName(entityType, entityId);
       const queuedIds: string[] = [];
-      for (const admin of admins) {
+      for (const admin of approvers) {
+        if (admin.userid === user.id) continue;
         const row = await prisma.notification_queue.create({
           select: { id: true },
           data: {
             userId: admin.userid,
             type: "request",
-            recipient: admin.email || "",
+            recipient: admin.email,
             subject: `New ${entityType} request`,
             body: `${user.name || user.email || "A user"} requested ${entityName}`,
             status: "pending",
           },
         });
-        if (admin.email) queuedIds.push(row.id);
+        queuedIds.push(row.id);
       }
       notifyAfterResponse(queuedIds);
     } catch {
@@ -651,22 +648,6 @@ export async function PUT(req: NextRequest) {
         notes: notes || null,
       },
     }).catch(logCatchError("Audit log failed"));
-
-    // Approving hands the asset to the requester, returning takes it back.
-    if (
-      existing.entityType === "asset" &&
-      (status === "approved" || status === "returned")
-    ) {
-      await notifyEvent("asset request hand-over", () =>
-        notifyAssetHandOver({
-          kind: status === "approved" ? "assigned" : "unassigned",
-          assetId: existing.entityId,
-          userId: existing.userId,
-          actorId: user.id,
-          organizationId,
-        }),
-      );
-    }
 
     try {
       const requester = await prisma.user.findUnique({

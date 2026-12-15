@@ -8,6 +8,8 @@ vi.mock("@/lib/email", async (importOriginal) => ({
 }));
 
 import {
+  notifyAssetAssignment,
+  notifyAssetUnassignment,
   notifyApprovalDecision,
   notifyApprovalRequested,
   notifyAssetHandOver,
@@ -314,5 +316,27 @@ describe("notifyAssetHandOver", () => {
     await notifyAssetHandOver({ ...base, kind: "assigned" });
 
     expect(mockQueueEmail).not.toHaveBeenCalled();
+  });
+});
+
+describe("missing notification preferences", () => {
+  const user = { userId: "holder", userName: "Pat", userEmail: "p@x" };
+  const asset = { assetId: "a", assetName: "Laptop", assetTag: "A-1" };
+
+  it("count as the column defaults (assignment mails on)", async () => {
+    mockPrisma.notification_preferences.findUnique.mockResolvedValue(null);
+
+    expect(await notifyAssetAssignment(asset, user)).toHaveLength(1);
+    expect(await notifyAssetUnassignment(asset, user)).toHaveLength(1);
+  });
+
+  it("do not override an explicit off", async () => {
+    mockPrisma.notification_preferences.findUnique.mockResolvedValue({
+      emailAssignments: false,
+      emailUnassignments: false,
+    } as never);
+
+    expect(await notifyAssetAssignment(asset, user)).toEqual([]);
+    expect(await notifyAssetUnassignment(asset, user)).toEqual([]);
   });
 });

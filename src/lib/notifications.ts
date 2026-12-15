@@ -158,7 +158,7 @@ export async function notifyAssetAssignment(
   user: UserNotificationData,
 ): Promise<string[]> {
   const prefs = await getUserNotificationPrefs(user.userId);
-  if (!prefs?.emailAssignments) return [];
+  if (!prefs.emailAssignments) return [];
 
   const template = emailTemplates.assetAssignment;
   const html = renderTemplate(template.html, {
@@ -191,7 +191,7 @@ export async function notifyAssetUnassignment(
   user: UserNotificationData,
 ): Promise<string[]> {
   const prefs = await getUserNotificationPrefs(user.userId);
-  if (!prefs?.emailUnassignments) return [];
+  if (!prefs.emailUnassignments) return [];
 
   const template = emailTemplates.assetUnassignment;
   const html = renderTemplate(template.html, {
@@ -335,7 +335,7 @@ export async function checkExpiringLicenses(): Promise<number> {
     if (!license.user?.email) continue;
 
     const prefs = await getUserNotificationPrefs(license.user.userid);
-    if (!prefs?.emailLicenseExpiry) continue;
+    if (!prefs.emailLicenseExpiry) continue;
 
     const daysRemaining = Math.ceil(
       (new Date(license.expirationdate!).getTime() - now.getTime()) /
@@ -412,7 +412,7 @@ export async function checkMaintenanceDue(): Promise<number> {
     if (!user?.email) continue;
 
     const prefs = await getUserNotificationPrefs(user.userid);
-    if (!prefs?.emailMaintenanceDue) continue;
+    if (!prefs.emailMaintenanceDue) continue;
 
     const template = emailTemplates.maintenanceDue;
     const html = renderTemplate(template.html, {
@@ -483,7 +483,7 @@ export async function checkLowStock(): Promise<number> {
       if (!admin.email) continue;
 
       const prefs = await getUserNotificationPrefs(admin.userid);
-      if (!prefs?.emailLowStock) continue;
+      if (!prefs.emailLowStock) continue;
 
       const template = emailTemplates.lowStockAlert;
       const html = renderTemplate(template.html, {
@@ -963,13 +963,27 @@ export async function notifyAssetHandOver(handOver: {
     : notifyAssetUnassignment(data, target);
 }
 
+/** What the notification_preferences columns default to. */
+const DEFAULT_NOTIFICATION_PREFS = {
+  emailAssignments: true,
+  emailUnassignments: true,
+  emailLicenseExpiry: true,
+  emailMaintenanceDue: true,
+  emailLowStock: false,
+  licenseExpiryDays: 30,
+  maintenanceReminderDays: 7,
+  lowStockThreshold: 10,
+};
+
 /**
- * Get user notification preferences
+ * Get user notification preferences. A user who never saved any gets the
+ * column defaults; an explicit "off" in a saved row still wins.
  */
 async function getUserNotificationPrefs(userId: string) {
-  return await prisma.notification_preferences.findUnique({
+  const saved = await prisma.notification_preferences.findUnique({
     where: { userId },
   });
+  return saved ?? DEFAULT_NOTIFICATION_PREFS;
 }
 
 /**

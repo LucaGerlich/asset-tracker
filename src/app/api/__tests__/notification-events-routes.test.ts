@@ -293,4 +293,79 @@ describe("a failing notification never fails the request", () => {
 
     expect(notifications.notifyAssetHandOver).not.toHaveBeenCalled();
   });
+
+  it("a reassignment also tells the previous holder", async () => {
+    mockPrisma.asset.findFirst.mockResolvedValue({ assetid: "a" } as never);
+    mockPrisma.user.findFirst.mockResolvedValue({ userid: "u" } as never);
+    mockPrisma.userAssets.findFirst.mockResolvedValue({
+      userid: "old",
+    } as never);
+    vi.mocked(checkOutAsset)
+      .mockResolvedValueOnce({
+        ok: false,
+        reason: "already_assigned",
+        message: "x",
+      } as never)
+      .mockResolvedValueOnce({
+        ok: true,
+        idempotent: false,
+        assignment: null,
+      } as never);
+    vi.mocked(checkInAsset).mockResolvedValue({ ok: true } as never);
+
+    const res = await assign(req({ assetId: "a", userId: "u" }));
+
+    expect(res.status).toBe(200);
+    expect(notifications.notifyAssetHandOver).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: "unassigned", userId: "old" }),
+    );
+    expect(notifications.notifyAssetHandOver).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: "assigned", userId: "u" }),
+    );
+  });
+
+  describe("ticket comments", () => {
+    const ticket = (createdBy: string, assignedTo: string | null) =>
+      mockPrisma.tickets.findFirst.mockResolvedValue({
+        title: "T",
+        createdBy,
+        assignedTo,
+        user_tickets_createdByTouser: { ...person, userid: createdBy },
+      } as never);
+
+    beforeEach(() => {
+      mockPrisma.ticket_comments.create.mockResolvedValue({
+        user: person,
+      } as never);
+    });
+
+    it("an admin commenting reaches the assignee", async () => {
+      ticket("creator", "assignee");
+
+      await addComment(req({ comment: "hi" }), params);
+
+      expect(notifications.notifyTicketComment).toHaveBeenCalledTimes(1);
+      expect(notifications.notifyTicketCommentToStaff).toHaveBeenCalledWith(
+        expect.objectContaining({ assigneeId: "assignee" }),
+      );
+    });
+
+    it("the assignee commenting does not notify themselves", async () => {
+      ticket("creator", "admin-uuid-001");
+
+      await addComment(req({ comment: "hi" }), params);
+
+      expect(notifications.notifyTicketComment).toHaveBeenCalledTimes(1);
+      expect(notifications.notifyTicketCommentToStaff).not.toHaveBeenCalled();
+    });
+
+    it("an assignee who is also the creator gets one mail", async () => {
+      ticket("creator", "creator");
+
+      await addComment(req({ comment: "hi" }), params);
+
+      expect(notifications.notifyTicketComment).toHaveBeenCalledTimes(1);
+      expect(notifications.notifyTicketCommentToStaff).not.toHaveBeenCalled();
+    });
+  });
 });
