@@ -889,7 +889,7 @@ model notification_preferences {
   emailUnassignments      Boolean  @default(true)
   emailLicenseExpiry      Boolean  @default(true)
   emailMaintenanceDue     Boolean  @default(true)
-  emailLowStock           Boolean  @default(false)
+  emailLowStock           Boolean  @default(true)
   licenseExpiryDays       Int      @default(30)
   maintenanceReminderDays Int      @default(7)
   lowStockThreshold       Int      @default(10)
