@@ -6,6 +6,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.21.3] - 2026-12-15
+
+### Added
+
+- New tickets notify the administrators. Ticket comments reach the creator
+  and the assignee (never the commenter), or the administrators when nobody
+  is assigned.
+- Submitted purchase requests notify everyone who may approve them, and the
+  requester hears about the approval or rejection.
+- Approval requests notify everyone who may decide them, and the requester
+  hears the decision.
+- Users are told when an asset is assigned to them or taken back, including
+  the previous holder on a reassignment.
+
+### Fixed
+
+- Users who never saved their notification preferences get the notifications
+  that are on by default; before, they got none of them.
+- Asset requests notify everyone who may approve them, and approving a request
+  sends the requester one notification instead of two.
+
 ## [0.21.2] - 2026-12-15
 
 ### Fixed
