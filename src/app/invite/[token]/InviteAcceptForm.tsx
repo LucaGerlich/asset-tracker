@@ -2,6 +2,10 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import {
+  MIN_PASSWORD_LENGTH,
+  MIN_PASSWORD_MESSAGE,
+} from "@/lib/password-policy";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -33,8 +37,8 @@ export default function InviteAcceptForm({
       return;
     }
 
-    if (password.length < 8) {
-      setError("Password must be at least 8 characters");
+    if (password.length < MIN_PASSWORD_LENGTH) {
+      setError(MIN_PASSWORD_MESSAGE);
       return;
     }
 
@@ -54,9 +58,7 @@ export default function InviteAcceptForm({
         return;
       }
 
-      router.push(
-        "/login?message=Invitation accepted successfully. Please sign in.",
-      );
+      router.push("/login?invited=1");
     } catch {
       setError("An unexpected error occurred. Please try again.");
     } finally {
@@ -108,8 +110,8 @@ export default function InviteAcceptForm({
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           required
-          minLength={8}
-          placeholder="At least 8 characters"
+          minLength={MIN_PASSWORD_LENGTH}
+          placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`}
           className="mt-1"
         />
       </div>
@@ -121,7 +123,7 @@ export default function InviteAcceptForm({
           value={confirmPassword}
           onChange={(e) => setConfirmPassword(e.target.value)}
           required
-          minLength={8}
+          minLength={MIN_PASSWORD_LENGTH}
           placeholder="Confirm your password"
           className="mt-1"
         />

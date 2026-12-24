@@ -131,6 +131,11 @@ export default function LoginPage({
     () => new URLSearchParams(window.location.search).get("reason") === "idle",
     () => false,
   );
+  const invited = useSyncExternalStore(
+    () => () => {},
+    () => new URLSearchParams(window.location.search).get("invited") === "1",
+    () => false,
+  );
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [ssoStatus, setSsoStatus] = useState<SsoStatus | null>(null);
@@ -327,6 +332,14 @@ export default function LoginPage({
                 className="bg-muted text-muted-foreground rounded-md p-3 text-sm"
               >
                 You were signed out because of inactivity. Please sign in again.
+              </div>
+            )}
+            {invited && !error && (
+              <div
+                role="status"
+                className="bg-muted text-muted-foreground rounded-md p-3 text-sm"
+              >
+                Your invitation is accepted. Please sign in.
               </div>
             )}
             {error && (

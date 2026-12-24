@@ -20,8 +20,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { X, Eye, EyeOff, Check } from "lucide-react";
 import { useConfirm } from "@/components/ConfirmDialog";
-
-const MIN_PASSWORD_LENGTH = 12;
+import { MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
 
 export default function UserEditForm({
   initial,

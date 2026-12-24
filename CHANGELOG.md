@@ -127,6 +127,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Choosing a username that is already taken now says so instead of failing with
   a server error.
 - The description of a role can be removed.
+- The invitation and password reset forms ask for at least 12 characters, as the
+  server does.
+- The sign-in page confirms that an invitation was accepted.
 
 ### Removed
 
