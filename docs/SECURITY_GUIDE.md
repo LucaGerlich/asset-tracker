@@ -76,8 +76,8 @@ audit log retention value. Settings updates accept a list of known keys, and a m
 placeholder is never stored.
 
 New code that writes `user.email` must call `assertEmailAssignable`
-(`src/lib/email-ownership.ts`). It normalizes the address, refuses one that another user holds, and refuses a super-admin
-address unless the caller is a super-admin.
+(`src/lib/email-ownership.ts`). It normalizes the address, refuses one that another user
+holds, and refuses a super-admin address unless the caller is a super-admin.
 
 ## Sign-up and invites
 
