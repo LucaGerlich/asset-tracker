@@ -107,11 +107,17 @@ describe("the expiry job", () => {
     organizationId: "org-1",
     accessExpiresAt: new Date(Date.now() - 1000),
   };
-  /** Only this row, with the expiry date that was read, is written. */
+  /**
+   * Only this row, with the expiry date that was read, is written. The range
+   * of a millisecond covers the microseconds the database keeps.
+   */
   const asRead = {
     userid: OTHER,
     isActive: true,
-    accessExpiresAt: expired.accessExpiresAt,
+    accessExpiresAt: {
+      gt: new Date(expired.accessExpiresAt.getTime() - 1),
+      lt: new Date(expired.accessExpiresAt.getTime() + 1),
+    },
   };
 
   beforeEach(() => {

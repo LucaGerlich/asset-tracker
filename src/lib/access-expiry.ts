@@ -46,7 +46,13 @@ async function endExpiredAccess(
   now: Date,
 ): Promise<"ended" | "kept" | "skipped"> {
   const { userid, organizationId, accessExpiresAt, isadmin } = user;
-  const where = { userid, isActive: true, accessExpiresAt };
+  // The column keeps microseconds, a Date only milliseconds.
+  const read = accessExpiresAt!.getTime();
+  const where = {
+    userid,
+    isActive: true,
+    accessExpiresAt: { gt: new Date(read - 1), lt: new Date(read + 1) },
+  };
   try {
     return await prisma.$transaction(
       async (tx) => {
