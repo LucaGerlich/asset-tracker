@@ -1621,6 +1621,7 @@ model AuditEntry {
 // Phase 4A: LDAP Sync Log
 model LdapSyncLog {
   id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId   String?  @db.Uuid
   status           String   @db.VarChar(20) // success, failed, partial
   usersCreated     Int      @default(0)
   usersUpdated     Int      @default(0)

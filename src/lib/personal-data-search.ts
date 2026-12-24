@@ -27,6 +27,8 @@ export interface Mention {
   where: Row;
   /** The text columns that name the person. */
   columns: string[];
+  /** What the row was searched with. */
+  matcher: PersonMatcher;
 }
 
 /** Every row of one table whose free text names the person. */
@@ -76,7 +78,8 @@ export async function findMentions(
       });
       for (const row of rows) {
         const columns = text.filter((column) => match.mentions(row[column]));
-        if (columns.length > 0) found.push({ row, where, columns });
+        if (columns.length > 0)
+          found.push({ row, where, columns, matcher: match });
       }
       if (rows.length < BATCH) break;
       after = rows[rows.length - 1][id];

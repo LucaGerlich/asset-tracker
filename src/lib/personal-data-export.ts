@@ -84,13 +84,22 @@ export async function collectPersonalData(subject: ExportSubject) {
       matcher,
       addressOnly,
     );
-    for (const { row, columns } of found) {
+    for (const { row, columns, matcher: match } of found) {
       const id = row[idOf(table)];
       if (listed.has(id)) continue;
       mentions.push({
         in: table.key,
         id,
-        text: Object.fromEntries(columns.map((c) => [c, row[c]])),
+        // A list, such as the errors of a sync run, has lines about others.
+        text: Object.fromEntries(
+          columns.map((c) => {
+            const value = row[c];
+            return [
+              c,
+              Array.isArray(value) ? value.filter(match.mentions) : value,
+            ];
+          }),
+        ),
       });
     }
   }

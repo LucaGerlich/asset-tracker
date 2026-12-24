@@ -124,7 +124,7 @@ export async function erasePersonalData(
   const addressOnly = personMatcher(target, { includeName: false });
   for (const table of PERSONAL_TABLES) {
     const mentions = await findMentions(tx, table, scope, matcher, addressOnly);
-    for (const { row, where, columns } of mentions) {
+    for (const { row, where, columns, matcher } of mentions) {
       await delegateOf(tx, table).updateMany({
         where: { AND: [where, { [idOf(table)]: row[idOf(table)] }] },
         data: Object.fromEntries(

@@ -443,6 +443,7 @@ export async function syncUsers(
     const durationMs = Date.now() - startTime;
     await prisma.ldapSyncLog.create({
       data: {
+        organizationId,
         status: errors.length > 0 ? "partial" : "success",
         usersCreated: created,
         usersUpdated: updated,
@@ -464,6 +465,7 @@ export async function syncUsers(
     const durationMs = Date.now() - startTime;
     await prisma.ldapSyncLog.create({
       data: {
+        organizationId,
         status: "failed",
         usersCreated: created,
         usersUpdated: updated,

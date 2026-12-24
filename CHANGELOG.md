@@ -73,6 +73,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   and continues only after you confirm it.
 - A signed-in browser whose account can no longer be used now reaches the
   sign-in page.
+- The personal data export and removal read the directory sync logs of your own
+  organization, and the export lists only the lines about the person.
 
 ## [0.21.9] - 2026-12-24
 

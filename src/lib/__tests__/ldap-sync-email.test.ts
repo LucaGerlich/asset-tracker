@@ -335,4 +335,12 @@ describe("syncUsers organizations", () => {
       expect.objectContaining({ dn: "CN=erin,DC=example" }),
     );
   });
+
+  it("records the organization on the sync log", async () => {
+    await syncUsers("org-1");
+
+    expect(mockPrisma.ldapSyncLog.create.mock.calls[0][0].data).toEqual(
+      expect.objectContaining({ organizationId: "org-1" }),
+    );
+  });
 });

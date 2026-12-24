@@ -504,7 +504,8 @@ export const PERSONAL_TABLES: PersonalTable[] = [
     key: "directorySyncLogs",
     text: ["errors", "triggeredBy"],
     json: ["errors"],
-    scope: () => ({}),
+    scope: byOrganization,
+    unowned: () => ({ organizationId: null }),
   },
 ];
 
