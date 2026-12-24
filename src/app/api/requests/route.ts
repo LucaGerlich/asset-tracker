@@ -14,7 +14,6 @@ import {
   createItemRequestSchema,
   updateItemRequestSchema,
 } from "@/lib/validation";
-import type { Permission } from "@/lib/rbac";
 import { createAuditLog, AUDIT_ACTIONS } from "@/lib/audit-log";
 import { logger, logCatchError } from "@/lib/logger";
 import { notifyAfterResponse } from "@/lib/email";
@@ -24,6 +23,7 @@ import {
   verifyEntityOrgOwnership,
 } from "@/lib/organization-context";
 import {
+  HAND_OUT_PERMISSIONS,
   assertCanBeRequested,
   handOutItem,
   invalidateItemCaches,
@@ -48,18 +48,6 @@ const REQUEST_TRANSITIONS: Record<string, readonly string[]> = {
   // Cancelling a return request puts the row back to approved: the requester
   // still holds the item.
   return_pending: ["returned", "cancelled"],
-};
-
-/**
- * Permission that hands out an item of each type, on top of the approval
- * permission. Accessories and consumables have no assign permission, so their
- * edit permission stands in for it.
- */
-const HAND_OUT_PERMISSIONS: Record<string, Permission> = {
-  asset: "asset:assign",
-  licence: "license:assign",
-  accessory: "accessory:edit",
-  consumable: "consumable:edit",
 };
 
 /** Thrown inside the PUT transaction when another writer changed the status. */

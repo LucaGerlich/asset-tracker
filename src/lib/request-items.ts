@@ -7,6 +7,7 @@ import {
 import { findStatusId, isBlockingStatus, STATUS } from "@/lib/asset-status";
 import { invalidateCacheByPrefix } from "@/lib/cache";
 import { lockItem, type LockableEntity } from "@/lib/item-lock";
+import type { Permission } from "@/lib/rbac";
 
 type Tx = Prisma.TransactionClient;
 
@@ -34,6 +35,18 @@ export function isRequestRefusal(error: unknown): error is RequestRefusal {
     (error as Partial<RequestRefusal>).requestRefusal === true
   );
 }
+
+/**
+ * Permission that hands out an item of each type, on top of the approval
+ * permission. Accessories and consumables have no assign permission, so their
+ * edit permission stands in for it.
+ */
+export const HAND_OUT_PERMISSIONS: Record<string, Permission> = {
+  asset: "asset:assign",
+  licence: "license:assign",
+  accessory: "accessory:edit",
+  consumable: "consumable:edit",
+};
 
 /** Cached lists (src/lib/data.ts) that a request flow changes, per entity type. */
 const ITEM_CACHE_KEYS: Record<string, readonly string[]> = {

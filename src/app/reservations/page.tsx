@@ -12,11 +12,10 @@ export const metadata = {
 export default async function ReservationsPage() {
   const ctx = await requirePageAccess({ permission: "reservation:view" });
 
-  // Self-service restriction: non-admins only see their own reservations
-  const isAdmin = ctx.isAdmin;
+  // Without reservation:approve a viewer only sees their own reservations
   const reservations = await getReservations({
     userId: ctx.userId,
-    isAdmin,
+    canApprove: ctx.permissions.has("reservation:approve"),
     organizationId: ctx.organization?.id ?? null,
   });
 
@@ -40,7 +39,7 @@ export default async function ReservationsPage() {
       />
       <h1 className="text-title">Reservations</h1>
       <ReservationsCalendarClient reservations={serialized} />
-      {!isAdmin && <MyItemRequestsClient />}
+      {!ctx.isAdmin && <MyItemRequestsClient />}
     </div>
   );
 }
