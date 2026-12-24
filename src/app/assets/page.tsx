@@ -3,7 +3,7 @@ import AssetsTableClient from "./ui/AssetsTableClient";
 import {
   getAssets,
   getLocation,
-  getUsers,
+  getUserOptions,
   getStatus,
   getManufacturers,
   getModel,
@@ -66,7 +66,7 @@ export default async function Page() {
   ] = await Promise.all([
     getAssets(),
     getLocation(),
-    getUsers(),
+    getUserOptions(),
     getStatus(),
     getManufacturers(),
     getModel(),
@@ -125,6 +125,15 @@ export default async function Page() {
     );
   }
 
+  // Only the assignments of the rows shown. A member sees who holds those; an
+  // administrator gets every name, to assign an asset.
+  const shownAssetIds = new Set(displayAssets.map((a) => a.assetid));
+  const shownUserAssets = userAssets.filter((ua) =>
+    shownAssetIds.has(ua.assetid),
+  );
+  const holderIds = new Set(shownUserAssets.map((ua) => ua.userid));
+  const people = isAdmin ? user : user.filter((u) => holderIds.has(u.userid));
+
   return (
     <div>
       <Breadcrumb
@@ -136,14 +145,14 @@ export default async function Page() {
       <AssetsTableClient
         data={displayAssets}
         locations={location}
-        user={user}
+        user={people}
         status={status}
         manufacturers={manufacturer}
         models={model}
         categories={categories}
         columns={columns}
         selectOptions={selectOptions}
-        userAssets={userAssets}
+        userAssets={shownUserAssets}
         isAdmin={isAdmin}
         canCreate={ctx?.permissions.has("asset:create") ?? false}
         canEdit={ctx?.permissions.has("asset:edit") ?? false}

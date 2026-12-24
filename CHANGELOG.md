@@ -52,6 +52,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   accepted.
 - Accepting an invitation allows at most 100 characters for the first and last
   name, like the user forms.
+- Asset and licence pages receive only the names they show or offer, and a
+  member's asset pages only the people who hold what is on them.
 
 ## [0.21.9] - 2026-12-24
 

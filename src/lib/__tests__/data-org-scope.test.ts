@@ -131,14 +131,19 @@ describe("data.ts getUserById — no secrets in the returned row", () => {
 });
 
 describe("data.ts picker options — scoped to the caller's organization", () => {
-  it("getUserOptions offers the organization's active users", async () => {
+  it("getUserOptions reads names only, of the organization", async () => {
     await getUserOptions();
 
-    expect(mockPrisma.user.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { organizationId: ORG_ID, isActive: true },
-      }),
-    );
+    expect(mockPrisma.user.findMany).toHaveBeenCalledWith({
+      where: { organizationId: ORG_ID },
+      select: {
+        userid: true,
+        firstname: true,
+        lastname: true,
+        isActive: true,
+      },
+      orderBy: { firstname: "asc" },
+    });
   });
 
   it("getAssetOptions filters assets by organization", async () => {

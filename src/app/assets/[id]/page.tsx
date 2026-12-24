@@ -15,7 +15,7 @@ import HistoryTimeline from "@/components/HistoryTimeline";
 import {
   getAssetById,
   getLocationById,
-  getUsers,
+  getUserOptions,
   getStatus,
   getManufacturers,
   getModel,
@@ -99,7 +99,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
     primaryPhoto,
   ] = await Promise.all([
     asset?.locationid ? getLocationById(asset.locationid) : null,
-    getUsers(),
+    getUserOptions(),
     getStatus(),
     getManufacturers(),
     getModel(),
@@ -242,6 +242,10 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
   const assignedUser = userByAsset
     ? users.find((u) => u.userid === userByAsset.userid)
     : null;
+  // The header gets this asset's assignment only, and every name just for the
+  // administrator who can change it.
+  const assetLinks = userByAsset ? [userByAsset] : [];
+  const headerUsers = isAdmin ? users : assignedUser ? [assignedUser] : [];
 
   const statusName = asset.statustypeid
     ? status.find((s) => s.statustypeid === asset.statustypeid)?.statustypename
@@ -275,8 +279,8 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
         <AssetDetailHeader
           asset={asset}
           statuses={status}
-          users={users}
-          userAssets={userAssets}
+          users={headerUsers}
+          userAssets={assetLinks}
           isAdmin={isAdmin}
           canEdit={canEdit}
           canCreate={ctx.permissions.has("asset:create")}

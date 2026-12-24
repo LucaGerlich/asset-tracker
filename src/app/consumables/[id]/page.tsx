@@ -23,6 +23,7 @@ import {
 import HistoryTimeline from "@/components/HistoryTimeline";
 import EntityAttachments from "@/components/EntityAttachments";
 import ConsumableDetailClient from "./ui/ConsumableDetailClient";
+import { assignableUsers } from "@/lib/user-status";
 
 export const metadata = {
   title: "Asset Tracker - Consumable Details",
@@ -96,7 +97,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
     },
   });
 
-  const users = canEdit ? await getUserOptions() : [];
+  const users = canEdit ? assignableUsers(await getUserOptions()) : [];
 
   const stockStatus = (() => {
     const qty = consumable.quantity ?? 0;
