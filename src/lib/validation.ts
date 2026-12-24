@@ -192,7 +192,19 @@ export const updateReportScheduleSchema = z.object({
   format: createReportScheduleSchema.shape.format.optional(),
 });
 
+/**
+ * Values of custom fields by field id, sent with the record they belong to.
+ * Types, lengths and required fields are checked against the organization's
+ * definitions in lib/custom-fields.
+ */
+const customFieldInput = z
+  .record(z.string(), z.string().nullable(), {
+    message: "customFields must be an object keyed by field id",
+  })
+  .optional();
+
 export const createAssetSchema = z.object({
+  customFields: customFieldInput,
   assetname: trimmedString.max(255),
   assettag: trimmedString.max(50),
   serialnumber: trimmedString.max(100),
@@ -217,6 +229,7 @@ export const createAssetSchema = z.object({
 });
 
 export const updateAssetSchema = z.object({
+  customFields: customFieldInput,
   assetid: uuidField,
   assetname: trimmedString.max(255).optional(),
   assettag: trimmedString.max(50).optional(),
@@ -241,6 +254,7 @@ export const updateAssetSchema = z.object({
 });
 
 export const createAccessorySchema = z.object({
+  customFields: customFieldInput,
   accessoriename: z.string().min(1).max(255),
   accessorietag: z.string().min(1).max(50),
   purchaseprice: numberValue(z.number().nonnegative()).nullable().optional(),
@@ -259,6 +273,7 @@ export const updateAccessorySchema = createAccessorySchema.partial();
 const SEAT_COUNT_MESSAGE = "Seat count must be a whole number of 1 or more";
 
 export const createLicenseSchema = z.object({
+  customFields: customFieldInput,
   licencekey: z.string().max(255).nullable().optional(),
   licenceduserid: z.guid().nullable().optional(),
   licensedtoemail: z.string().email().nullable().optional(),
@@ -303,6 +318,7 @@ export const licenceUnassignSchema = z.object({
 });
 
 export const createConsumableSchema = z.object({
+  customFields: customFieldInput,
   consumablename: z.string().min(1).max(255),
   consumablecategorytypeid: z.guid(),
   manufacturerid: z.guid(),
@@ -539,6 +555,7 @@ export function isGuid(value: unknown): value is string {
  * otherwise renaming a component would reset its stock levels to 0.
  */
 const componentFields = z.object({
+  customFields: customFieldInput,
   name: trimmedString,
   serialNumber: optionalString,
   categoryId: uuidField,

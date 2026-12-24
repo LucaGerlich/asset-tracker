@@ -18,6 +18,7 @@ import {
 } from "@/lib/licence-key";
 import { licenceKeyExists } from "@/lib/licence-key-duplicate";
 import { apiErrorResponse } from "@/lib/errors";
+import { customFieldsToSave, saveCustomFields } from "@/lib/custom-fields";
 import {
   findForeignReference,
   foreignReferenceError,
@@ -254,6 +255,11 @@ export async function POST(req: NextRequest) {
     }
     const sealed = trimmedKey ? sealLicenceKey(trimmedKey) : null;
 
+    const customFields = await customFieldsToSave(
+      admin,
+      validationResult.data.customFields,
+    );
+
     const created = await prisma.$transaction(async (tx) => {
       if (licenceduserid) {
         const refusal = await checkRecipient(tx, licenceduserid, orgId);
@@ -261,7 +267,7 @@ export async function POST(req: NextRequest) {
           throw refuse(refusalStatus(refusal), REFUSAL_MESSAGES[refusal]);
         }
       }
-      return tx.licence.create({
+      const licence = await tx.licence.create({
         data: {
           licencekey: sealed?.licencekey ?? null,
           licencekeyHash: sealed?.licencekeyHash ?? null,
@@ -280,6 +286,14 @@ export async function POST(req: NextRequest) {
           organizationId: orgId,
         } as Prisma.licenceUncheckedCreateInput,
       });
+      await saveCustomFields(tx, {
+        orgId,
+        entityType: "licence",
+        entityId: licence.licenceid,
+        values: customFields,
+        requireAll: true,
+      });
+      return licence;
     });
 
     await createAuditLog({
@@ -416,6 +430,11 @@ export async function PUT(req: NextRequest) {
     }
     const sealed = trimmedKey ? sealLicenceKey(trimmedKey) : null;
 
+    const customFields = await customFieldsToSave(
+      admin,
+      parsed.data.customFields,
+    );
+
     // Seat writers queue on the licence row, so a seat taken meanwhile cannot
     // slip under a lower count.
     const result = await prisma.$transaction(async (tx) => {
@@ -473,6 +492,13 @@ export async function PUT(req: NextRequest) {
           ...(seatCount !== undefined && { seatCount }),
           change_date: new Date(),
         },
+      });
+      await saveCustomFields(tx, {
+        orgId: putOrgId,
+        entityType: "licence",
+        entityId: existingLicence.licenceid,
+        values: customFields,
+        requireAll: true,
       });
       // A replaced or removed holder no longer has the licence on request.
       if (licenceduserid !== undefined) {
@@ -577,6 +603,9 @@ export async function DELETE(req: NextRequest) {
     // The item first: a request filed at the same moment waits for its lock.
     await prisma.$transaction([
       prisma.licence.delete({ where: { licenceid: licence.licenceid } }),
+      prisma.custom_field_values.deleteMany({
+        where: { entityId: licence.licenceid },
+      }),
       prisma.itemRequest.deleteMany({
         where: { entityType: "licence", entityId: licence.licenceid },
       }),

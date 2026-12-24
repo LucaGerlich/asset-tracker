@@ -197,6 +197,7 @@ export default function AssetCreateForm({
     try {
       const payload = {
         ...form,
+        customFields: customFieldValues,
         modelid: form.modelid || null,
         specs: form.specs || null,
         notes: form.notes || null,
@@ -221,22 +222,6 @@ export default function AssetCreateForm({
         throw new Error(err?.error || "Failed to create asset");
       }
       const created = await res.json();
-      if (Object.keys(customFieldValues).length > 0) {
-        const cfRes = await fetch("/api/custom-fields/values", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            entityId: created.assetid,
-            entityType: "asset",
-            values: customFieldValues,
-          }),
-        });
-        if (!cfRes.ok) {
-          toast.warning("Saved, but custom fields could not be saved", {
-            description: "Open the item to re-enter them.",
-          });
-        }
-      }
       toast.success("Asset created", { description: created.assettag });
       if (assignAfter) {
         setCreatedAsset(created);

@@ -6,6 +6,7 @@ import {
   requireWritableOrg,
 } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
+import { customFieldsToSave, saveCustomFields } from "@/lib/custom-fields";
 import { conflictResponse } from "@/lib/concurrency";
 import {
   findForeignReference,
@@ -149,14 +150,27 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
     if (validated.locationId !== undefined)
       updateData.locationId = validated.locationId;
 
+    const customFields = await customFieldsToSave(
+      authUser,
+      validated.customFields,
+    );
+
     const updated = await prisma.$transaction(async (tx) => {
       const stock = await componentStock(tx, id, orgId ?? null, {
         totalQuantity: validated.totalQuantity,
       });
-      return tx.component.update({
+      const saved = await tx.component.update({
         where: { id },
         data: { ...updateData, ...stock },
       });
+      await saveCustomFields(tx, {
+        orgId,
+        entityType: "component",
+        entityId: existingComponent.id,
+        values: customFields,
+        requireAll: true,
+      });
+      return saved;
     });
 
     await createAuditLogWithDiff({
@@ -218,9 +232,14 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
       );
     }
 
-    await prisma.component.delete({
-      where: { id },
-    });
+    await prisma.$transaction([
+      prisma.component.delete({
+        where: { id },
+      }),
+      prisma.custom_field_values.deleteMany({
+        where: { entityId: component.id },
+      }),
+    ]);
 
     await createAuditLog({
       userId: authUser.id,

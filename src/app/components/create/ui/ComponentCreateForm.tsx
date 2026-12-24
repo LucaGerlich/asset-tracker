@@ -102,6 +102,7 @@ export default function ComponentCreateForm({
 
     try {
       const payload: Record<string, unknown> = {
+        customFields: customFieldValues,
         name: form.name,
         serialNumber: form.serialNumber || null,
         categoryId: form.categoryId,
@@ -146,22 +147,6 @@ export default function ComponentCreateForm({
       }
 
       const created = await res.json();
-      if (mode === "create" && Object.keys(customFieldValues).length > 0) {
-        const cfRes = await fetch("/api/custom-fields/values", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            entityId: created.id,
-            entityType: "component",
-            values: customFieldValues,
-          }),
-        });
-        if (!cfRes.ok) {
-          toast.warning("Saved, but custom fields could not be saved", {
-            description: "Open the item to re-enter them.",
-          });
-        }
-      }
       toast.success(
         mode === "edit" ? "Component updated" : "Component created",
         {

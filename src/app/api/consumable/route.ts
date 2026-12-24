@@ -8,6 +8,7 @@ import {
   requireWritableOrg,
 } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
+import { customFieldsToSave, saveCustomFields } from "@/lib/custom-fields";
 import {
   findForeignReference,
   foreignReferenceError,
@@ -162,19 +163,34 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const created = await prisma.consumable.create({
-      data: {
-        consumablename,
-        consumablecategorytypeid,
-        manufacturerid,
-        supplierid,
-        purchaseprice: purchaseprice ?? null,
-        purchasedate: purchasedate ? new Date(purchasedate) : null,
-        minQuantity: minQuantity ?? 0,
-        quantity: quantity ?? 0,
-        organizationId: orgId || null,
-        creation_date: new Date(),
-      } as Prisma.consumableUncheckedCreateInput,
+    const customFields = await customFieldsToSave(
+      admin,
+      validationResult.data.customFields,
+    );
+
+    const created = await prisma.$transaction(async (tx) => {
+      const consumable = await tx.consumable.create({
+        data: {
+          consumablename,
+          consumablecategorytypeid,
+          manufacturerid,
+          supplierid,
+          purchaseprice: purchaseprice ?? null,
+          purchasedate: purchasedate ? new Date(purchasedate) : null,
+          minQuantity: minQuantity ?? 0,
+          quantity: quantity ?? 0,
+          organizationId: orgId || null,
+          creation_date: new Date(),
+        } as Prisma.consumableUncheckedCreateInput,
+      });
+      await saveCustomFields(tx, {
+        orgId,
+        entityType: "consumable",
+        entityId: consumable.consumableid,
+        values: customFields,
+        requireAll: true,
+      });
+      return consumable;
     });
 
     await createAuditLog({
@@ -260,28 +276,40 @@ export async function PUT(req: NextRequest) {
       });
     }
 
-    const updated = await prisma.consumable.update({
-      where: scopeToOrganization(
-        { consumableid: existingConsumable.consumableid },
+    const customFields = await customFieldsToSave(admin, data.customFields);
+
+    const updated = await prisma.$transaction(async (tx) => {
+      const saved = await tx.consumable.update({
+        where: scopeToOrganization(
+          { consumableid: existingConsumable.consumableid },
+          orgId,
+        ),
+        data: {
+          ...(consumablename !== undefined && { consumablename }),
+          ...(consumablecategorytypeid !== undefined && {
+            consumablecategorytypeid,
+          }),
+          ...(manufacturerid !== undefined && { manufacturerid }),
+          ...(supplierid !== undefined && { supplierid }),
+          ...(purchaseprice !== undefined && {
+            purchaseprice: purchaseprice ?? null,
+          }),
+          ...(purchasedate !== undefined && {
+            purchasedate: purchasedate ? new Date(purchasedate) : null,
+          }),
+          ...(minQuantity !== undefined && { minQuantity }),
+          ...(quantity !== undefined && { quantity }),
+          change_date: new Date(),
+        },
+      });
+      await saveCustomFields(tx, {
         orgId,
-      ),
-      data: {
-        ...(consumablename !== undefined && { consumablename }),
-        ...(consumablecategorytypeid !== undefined && {
-          consumablecategorytypeid,
-        }),
-        ...(manufacturerid !== undefined && { manufacturerid }),
-        ...(supplierid !== undefined && { supplierid }),
-        ...(purchaseprice !== undefined && {
-          purchaseprice: purchaseprice ?? null,
-        }),
-        ...(purchasedate !== undefined && {
-          purchasedate: purchasedate ? new Date(purchasedate) : null,
-        }),
-        ...(minQuantity !== undefined && { minQuantity }),
-        ...(quantity !== undefined && { quantity }),
-        change_date: new Date(),
-      },
+        entityType: "consumable",
+        entityId: existingConsumable.consumableid,
+        values: customFields,
+        requireAll: true,
+      });
+      return saved;
     });
 
     await createAuditLogWithDiff({
@@ -353,6 +381,9 @@ export async function DELETE(req: NextRequest) {
     // The item first: a request filed at the same moment waits for its lock.
     await prisma.$transaction([
       prisma.consumable.delete({ where: { consumableid } }),
+      prisma.custom_field_values.deleteMany({
+        where: { entityId: consumableid },
+      }),
       prisma.itemRequest.deleteMany({
         where: { entityType: "consumable", entityId: consumableid },
       }),

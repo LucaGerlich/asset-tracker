@@ -12,6 +12,7 @@ import {
   isUniqueViolation,
 } from "@/lib/asset-duplicate";
 import { apiErrorResponse } from "@/lib/errors";
+import { customFieldsToSave, saveCustomFields } from "@/lib/custom-fields";
 import {
   assetReferences,
   findForeignReference,
@@ -197,9 +198,11 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    const customFields = await customFieldsToSave(user, d.customFields);
+
     // The limit is counted and the asset written under one organization lock.
-    const created = await withCapacity(orgId ?? null, "assets", (tx) =>
-      tx.asset.create({
+    const created = await withCapacity(orgId ?? null, "assets", async (tx) => {
+      const asset = await tx.asset.create({
         data: {
           assetname: d.assetname,
           assettag: d.assettag,
@@ -223,8 +226,16 @@ export async function POST(req: NextRequest) {
           organizationId: orgId || null,
           creation_date: new Date(),
         } as Prisma.assetUncheckedCreateInput,
-      }),
-    );
+      });
+      await saveCustomFields(tx, {
+        orgId,
+        entityType: "asset",
+        entityId: asset.assetid,
+        values: customFields,
+        requireAll: true,
+      });
+      return asset;
+    });
 
     invalidateCacheByPrefix("assets_all").catch(() => {});
     invalidateCacheByPrefix("asset_count").catch(() => {});
@@ -283,7 +294,12 @@ export async function PUT(req: NextRequest) {
     const validated = validateBody(updateAssetSchema, body);
     if (validated instanceof NextResponse) return validated;
 
-    const { assetid, _expectedVersion, ...data } = validated;
+    const {
+      assetid,
+      _expectedVersion,
+      customFields: sentFields,
+      ...data
+    } = validated;
 
     const orgCtx = await getOrganizationContext();
     const orgId = orgCtx?.organization?.id;
@@ -304,6 +320,8 @@ export async function PUT(req: NextRequest) {
         status: 400,
       });
     }
+
+    const customFields = await customFieldsToSave(user, sentFields);
 
     // Normalize date types
     const updateData: Record<string, unknown> = { ...data };
@@ -333,13 +351,21 @@ export async function PUT(req: NextRequest) {
         );
         if (!allowed) return null;
       }
-      return tx.asset.update({
+      const saved = await tx.asset.update({
         where: { assetid: existing.assetid },
         data: {
           ...updateData,
           change_date: new Date(),
         },
       });
+      await saveCustomFields(tx, {
+        orgId,
+        entityType: "asset",
+        entityId: existing.assetid,
+        values: customFields,
+        requireAll: true,
+      });
+      return saved;
     });
     if (!updated) {
       return NextResponse.json(
