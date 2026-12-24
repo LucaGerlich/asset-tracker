@@ -63,7 +63,8 @@ export async function processScheduledReports(): Promise<ProcessResult> {
       data: {
         nextRunAt: computeNextRunAt(
           schedule.frequency,
-          schedule.nextRunAt,
+          // The day it started on, so that a short month does not move it.
+          schedule.anchorDate ?? schedule.nextRunAt,
           now,
         ),
       },

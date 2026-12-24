@@ -1204,6 +1204,7 @@ model ReportSchedule {
   isActive       Boolean   @default(true)
   lastSentAt     DateTime? @db.Timestamp(6)
   nextRunAt      DateTime  @db.Timestamp(6)
+  anchorDate     DateTime? @db.Timestamp(6)
   createdAt      DateTime  @default(now()) @db.Timestamp(6)
   updatedAt      DateTime  @updatedAt @db.Timestamp(6)
 

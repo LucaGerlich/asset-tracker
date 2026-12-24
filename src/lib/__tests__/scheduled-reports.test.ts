@@ -125,6 +125,7 @@ describe("subscriptions run on calendar days (UTC)", () => {
   interface Row {
     frequency: string;
     nextRunAt: Date;
+    anchorDate?: Date;
   }
 
   /** Runs the job once a time and returns the days it sent the report on. */
@@ -215,5 +216,21 @@ describe("subscriptions run on calendar days (UTC)", () => {
         "2026-03-28T07:00:00Z",
       ]),
     ).toEqual(["2026-01-31", "2026-02-28", "2026-03-28"]);
+  });
+
+  it("returns a monthly report to its own day after a short month", async () => {
+    const row = {
+      frequency: "monthly",
+      nextRunAt: new Date("2026-11-30"),
+      anchorDate: new Date("2026-10-31T15:00:00Z"),
+    };
+
+    expect(
+      await sendsOn(row, [
+        "2026-11-30T07:00:00Z",
+        "2026-12-30T07:00:00Z",
+        "2026-12-31T07:00:00Z",
+      ]),
+    ).toEqual(["2026-11-30", "2026-12-31"]);
   });
 });

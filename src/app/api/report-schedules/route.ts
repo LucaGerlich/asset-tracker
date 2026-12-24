@@ -86,6 +86,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const now = new Date();
     const schedule = await prisma.reportSchedule.create({
       data: {
         userId,
@@ -93,7 +94,8 @@ export async function POST(req: NextRequest) {
         reportType,
         frequency,
         format,
-        nextRunAt: computeNextRunAt(frequency, new Date()),
+        anchorDate: now,
+        nextRunAt: computeNextRunAt(frequency, now),
       },
     });
 
@@ -150,7 +152,9 @@ export async function PUT(req: NextRequest) {
     if (isActive !== undefined) updateData.isActive = isActive;
     if (frequency) {
       updateData.frequency = frequency;
-      updateData.nextRunAt = computeNextRunAt(frequency, new Date());
+      const now = new Date();
+      updateData.anchorDate = now;
+      updateData.nextRunAt = computeNextRunAt(frequency, now);
     }
     if (format) updateData.format = format;
 

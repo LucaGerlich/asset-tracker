@@ -3,8 +3,10 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 vi.mock("@/lib/prisma");
 vi.mock("@/lib/logger");
 vi.mock("@/lib/webhooks", () => ({ triggerWebhook: vi.fn() }));
+vi.mock("@/lib/org-access", () => ({ getCachedOrgAccess: vi.fn() }));
 
 import prisma from "@/lib/prisma";
+import { getCachedOrgAccess } from "@/lib/org-access";
 import { triggerWebhook } from "@/lib/webhooks";
 import { dispatchAssetEvents } from "@/lib/asset-events";
 import { announceExpiringLicences } from "@/lib/licence-expiry-events";
@@ -73,6 +75,21 @@ describe("announceExpiringLicences", () => {
   beforeEach(() => {
     mockPrisma.webhook.findFirst.mockResolvedValue({ id: "w1" } as never);
     mockPrisma.licence.updateMany.mockResolvedValue({ count: 1 });
+    vi.mocked(getCachedOrgAccess).mockResolvedValue({
+      status: "active",
+    } as never);
+  });
+
+  it("keeps quiet and marks nothing for a locked-out organization", async () => {
+    vi.mocked(getCachedOrgAccess).mockResolvedValue({
+      status: "locked_out",
+    } as never);
+    mockPrisma.licence.findMany.mockResolvedValue([licence(null)] as never);
+
+    await announceExpiringLicences();
+
+    expect(sent).not.toHaveBeenCalled();
+    expect(mockPrisma.licence.updateMany).not.toHaveBeenCalled();
   });
 
   it("sends once per licence and expiry date, without the key", async () => {

@@ -3,6 +3,7 @@
  * licences that run out within 30 days.
  */
 
+import { getCachedOrgAccess, type OrgAccessCache } from "@/lib/org-access";
 import prisma from "@/lib/prisma";
 import { triggerWebhook } from "@/lib/webhooks";
 
@@ -25,11 +26,19 @@ export async function announceExpiringLicences(): Promise<void> {
     },
   });
 
+  const access: OrgAccessCache = new Map();
   for (const licence of licences) {
     const { licenceid, expirationdate, organizationId } = licence;
     if (
       !expirationdate ||
       licence.expiringNotifiedFor?.getTime() === expirationdate.getTime()
+    ) {
+      continue;
+    }
+    // A locked-out organization gets no events, as its rules do not run.
+    if (
+      organizationId &&
+      (await getCachedOrgAccess(organizationId, access)).status === "locked_out"
     ) {
       continue;
     }
