@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import {
   actionFits,
+  actionsFromDraft,
+  draftFromStored,
   parseAutomationActions,
   parseRecipients,
   automationActionsInput,
@@ -120,5 +122,38 @@ describe("automationActionsInput", () => {
 describe("parseRecipients", () => {
   it("splits at commas and ignores empty parts", () => {
     expect(parseRecipients(" a@x.de , b@x.de,")).toEqual(["a@x.de", "b@x.de"]);
+  });
+});
+
+describe("the actions in the form", () => {
+  const stored = [
+    {
+      type: "send_email",
+      config: { to: "first@example.com", subject: "S", body: "B" },
+    },
+    { type: "trigger_webhook", config: { webhookId: ID } },
+    {
+      type: "send_email",
+      config: { to: "second@example.com", subject: "S", body: "B" },
+    },
+  ];
+
+  it("keeps every stored action in its order", () => {
+    const draft = draftFromStored(JSON.stringify(stored));
+
+    expect(actionsFromDraft(draft, "warranty_expiring")).toEqual(stored);
+  });
+
+  it("drops what does not fit the trigger", () => {
+    const draft = draftFromStored(
+      JSON.stringify([{ type: "update_status", config: { statusId: ID } }]),
+    );
+
+    expect(actionsFromDraft(draft, "stock_low")).toEqual([]);
+  });
+
+  it("is empty for actions that cannot be read", () => {
+    expect(draftFromStored("not json")).toEqual([]);
+    expect(draftFromStored('[{"type":"format_disk"}, null]')).toEqual([]);
   });
 });

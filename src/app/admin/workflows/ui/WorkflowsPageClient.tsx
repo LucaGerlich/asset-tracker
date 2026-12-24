@@ -36,17 +36,13 @@ import {
 import { Plus, Edit, Trash2, Loader2, Zap } from "lucide-react";
 import { featureUnavailableMessage } from "@/components/FeatureUnavailable";
 import {
-  ACTION_LABELS,
   AUTOMATION_TRIGGERS,
-  actionFits,
+  actionsFromDraft,
+  draftFromStored,
   parseAutomationActions,
-  type ActionType,
-} from "@/lib/automation-actions";
-import {
-  ActionFields,
   type ActionDraft,
-  type ActionOptions,
-} from "./ActionFields";
+} from "@/lib/automation-actions";
+import { ActionFields, type ActionOptions } from "./ActionFields";
 
 interface AutomationRule {
   id: string;
@@ -86,35 +82,6 @@ function getTriggerLabel(trigger: string): string {
   );
 }
 
-/** The stored { type, config } list as the form edits it. */
-function toDraft(raw: string): ActionDraft {
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return {};
-    return Object.fromEntries(
-      parsed
-        .filter((item) => Object.hasOwn(ACTION_LABELS, item?.type))
-        .map((item) => [
-          item.type,
-          Object.fromEntries(
-            Object.entries(item.config ?? {}).filter(
-              ([, value]) => typeof value === "string",
-            ),
-          ),
-        ]),
-    );
-  } catch {
-    return {};
-  }
-}
-
-/** The { type, config } list the API stores, for the actions that fit. */
-function toActions(draft: ActionDraft, trigger: string) {
-  return Object.entries(draft)
-    .filter(([type]) => actionFits(type as ActionType, trigger))
-    .map(([type, config]) => ({ type, config }));
-}
-
 interface WorkflowsPageClientProps {
   /** False when the organization lacks workflow_automation: rules stay listed, deactivatable and deletable. */
   canEdit: boolean;
@@ -135,7 +102,7 @@ export default function WorkflowsPageClient({
   const [formName, setFormName] = useState("");
   const [formDescription, setFormDescription] = useState("");
   const [formTrigger, setFormTrigger] = useState("");
-  const [formActions, setFormActions] = useState<ActionDraft>({});
+  const [formActions, setFormActions] = useState<ActionDraft>([]);
   const [formIsActive, setFormIsActive] = useState(true);
 
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -169,7 +136,7 @@ export default function WorkflowsPageClient({
     setFormName("");
     setFormDescription("");
     setFormTrigger("");
-    setFormActions({});
+    setFormActions([]);
     setFormIsActive(true);
   }
 
@@ -184,7 +151,7 @@ export default function WorkflowsPageClient({
     setFormName(rule.name);
     setFormDescription(rule.description || "");
     setFormTrigger(rule.trigger);
-    setFormActions(toDraft(rule.actions));
+    setFormActions(draftFromStored(rule.actions));
     setFormIsActive(rule.isActive);
     setDialogOpen(true);
   }
@@ -231,7 +198,7 @@ export default function WorkflowsPageClient({
       return;
     }
 
-    const actions = toActions(formActions, formTrigger);
+    const actions = actionsFromDraft(formActions, formTrigger);
     const checked = parseAutomationActions(formTrigger, actions);
     if (checked.ok === false) {
       toast.error(checked.reason);

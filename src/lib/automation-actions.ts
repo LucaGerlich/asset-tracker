@@ -229,3 +229,32 @@ export function parseAutomationActions(
   }
   return { ok: true, actions };
 }
+
+/**
+ * The actions as the form edits them: a list, because a rule may hold several
+ * of one type.
+ */
+export type ActionDraft = {
+  type: ActionType;
+  config: Record<string, string>;
+}[];
+
+export function draftFromStored(stored: string): ActionDraft {
+  const list = parseJson(stored);
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter((item) => Object.hasOwn(ACTION_LABELS, item?.type))
+    .map((item) => ({
+      type: item.type,
+      config: Object.fromEntries(
+        Object.entries(item.config ?? {}).filter(
+          (entry): entry is [string, string] => typeof entry[1] === "string",
+        ),
+      ),
+    }));
+}
+
+/** What is saved: the actions of the draft that fit the trigger. */
+export function actionsFromDraft(draft: ActionDraft, trigger: string) {
+  return draft.filter((action) => actionFits(action.type, trigger));
+}

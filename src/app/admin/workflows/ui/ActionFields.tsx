@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -16,6 +17,7 @@ import {
   ACTION_LABELS,
   PLACEHOLDERS,
   actionFits,
+  type ActionDraft,
   type ActionType,
   type AutomationTrigger,
 } from "@/lib/automation-actions";
@@ -33,9 +35,6 @@ export interface ActionOptions {
   /** The administrator using the form, the default creator of tickets. */
   currentUserId: string;
 }
-
-/** The chosen actions and what is typed into their fields. */
-export type ActionDraft = Partial<Record<ActionType, Record<string, string>>>;
 
 const ACTION_ORDER: ActionType[] = [
   "send_email",
@@ -61,22 +60,31 @@ export function ActionFields({
   const placeholders = PLACEHOLDERS[trigger as AutomationTrigger];
 
   function toggle(type: ActionType) {
-    const { [type]: chosen, ...rest } = draft;
-    if (chosen) return onChange(rest);
-    const initial: Record<string, string> =
+    if (draft.some((action) => action.type === type)) {
+      return onChange(draft.filter((action) => action.type !== type));
+    }
+    const config: Record<string, string> =
       type === "create_ticket"
         ? { createdBy: options.currentUserId, priority: "medium" }
         : {};
-    onChange({ ...draft, [type]: initial });
+    onChange([...draft, { type, config }]);
   }
 
-  function field(type: ActionType, key: string, label: string) {
+  /** One field of the action at this place in the draft. */
+  function field(index: number, key: string, label: string) {
+    const { type, config } = draft[index];
     return {
-      id: `action-${type}-${key}`,
+      id: `action-${index}-${key}`,
       label,
-      value: draft[type]?.[key] ?? "",
+      value: config[key] ?? "",
       set: (value: string) =>
-        onChange({ ...draft, [type]: { ...draft[type], [key]: value } }),
+        onChange(
+          draft.map((action, i) =>
+            i === index
+              ? { type, config: { ...config, [key]: value } }
+              : action,
+          ),
+        ),
     };
   }
 
@@ -122,43 +130,43 @@ export function ActionFields({
     </div>
   );
 
-  function fields(type: ActionType) {
+  function fields(type: ActionType, index: number) {
     switch (type) {
       case "send_email":
         return (
           <>
             {textField(
-              field(type, "to", "Recipients (comma-separated emails)"),
+              field(index, "to", "Recipients (comma-separated emails)"),
               false,
               "admin@example.com, ops@example.com",
             )}
-            {textField(field(type, "subject", "Subject"))}
-            {textField(field(type, "body", "Text"), true)}
+            {textField(field(index, "subject", "Subject"))}
+            {textField(field(index, "body", "Text"), true)}
           </>
         );
       case "send_notification":
         return (
           <>
             {choice(
-              field(type, "userId", "Person"),
+              field(index, "userId", "Person"),
               options.people,
               "Select a person...",
             )}
-            {textField(field(type, "message", "Text"), true)}
+            {textField(field(index, "message", "Text"), true)}
           </>
         );
       case "create_ticket":
         return (
           <>
-            {textField(field(type, "title", "Title"))}
-            {textField(field(type, "description", "Text"), true)}
+            {textField(field(index, "title", "Title"))}
+            {textField(field(index, "description", "Text"), true)}
             {choice(
-              field(type, "priority", "Priority"),
+              field(index, "priority", "Priority"),
               TICKET_PRIORITIES,
               "Select a priority...",
             )}
             {choice(
-              field(type, "createdBy", "Created for"),
+              field(index, "createdBy", "Created for"),
               options.people,
               "Select a person...",
             )}
@@ -166,7 +174,7 @@ export function ActionFields({
         );
       case "update_status":
         return choice(
-          field(type, "statusId", "New status"),
+          field(index, "statusId", "New status"),
           options.statuses,
           "Select a status...",
         );
@@ -181,7 +189,7 @@ export function ActionFields({
           </p>
         ) : (
           choice(
-            field(type, "webhookId", "Webhook"),
+            field(index, "webhookId", "Webhook"),
             options.webhooks,
             "Select a webhook...",
           )
@@ -205,26 +213,50 @@ export function ActionFields({
       )}
 
       {placeholders &&
-        ACTION_ORDER.filter((type) => actionFits(type, trigger)).map((type) => (
-          <div key={type}>
-            <div className="flex items-center gap-2">
-              <Checkbox
-                id={`action-${type}`}
-                checked={Boolean(draft[type])}
-                onCheckedChange={() => toggle(type)}
-              />
-              <Label
-                htmlFor={`action-${type}`}
-                className="cursor-pointer text-sm font-normal"
-              >
-                {ACTION_LABELS[type]}
-              </Label>
+        ACTION_ORDER.filter((type) => actionFits(type, trigger)).map((type) => {
+          const chosen = draft.flatMap((action, index) =>
+            action.type === type ? [index] : [],
+          );
+          return (
+            <div key={type}>
+              <div className="flex items-center gap-2">
+                <Checkbox
+                  id={`action-${type}`}
+                  checked={chosen.length > 0}
+                  onCheckedChange={() => toggle(type)}
+                />
+                <Label
+                  htmlFor={`action-${type}`}
+                  className="cursor-pointer text-sm font-normal"
+                >
+                  {ACTION_LABELS[type]}
+                </Label>
+              </div>
+              {chosen.map((index, position) => (
+                <div key={index} className="mt-2 ml-6 space-y-3">
+                  {chosen.length > 1 && (
+                    <div className="flex items-center justify-between">
+                      <p className="text-sm font-medium">
+                        {ACTION_LABELS[type]} {position + 1}
+                      </p>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() =>
+                          onChange(draft.filter((_, i) => i !== index))
+                        }
+                      >
+                        Remove
+                      </Button>
+                    </div>
+                  )}
+                  {fields(type, index)}
+                </div>
+              ))}
             </div>
-            {draft[type] && (
-              <div className="mt-2 ml-6 space-y-3">{fields(type)}</div>
-            )}
-          </div>
-        ))}
+          );
+        })}
     </div>
   );
 }
