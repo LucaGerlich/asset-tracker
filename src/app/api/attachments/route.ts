@@ -13,6 +13,7 @@ import crypto from "crypto";
 import { getOrgStorage } from "@/lib/storage";
 import { ATTACHMENT_EDIT_PERMISSION } from "@/lib/attachment-permissions";
 import { isImageMimeType, generateThumbnails } from "@/lib/storage/thumbnails";
+import { validateBody, entityIdSchema } from "@/lib/validation";
 
 type EntityType = "accessory" | "consumable" | "component";
 
@@ -184,7 +185,7 @@ export async function POST(req: NextRequest) {
     const formData = await req.formData();
     const file = formData.get("file") as File | null;
     const entityType = formData.get("entityType") as EntityType | null;
-    const entityId = formData.get("entityId") as string | null;
+    const rawEntityId = formData.get("entityId");
     const isPrimary = formData.get("isPrimary") === "true";
 
     if (!file) {
@@ -197,12 +198,15 @@ export async function POST(req: NextRequest) {
       );
     }
     await requirePermission(ATTACHMENT_EDIT_PERMISSION[entityType]);
-    if (!entityId) {
+    if (!rawEntityId) {
       return NextResponse.json(
         { error: "entityId is required" },
         { status: 400 },
       );
     }
+    const target = validateBody(entityIdSchema, { entityId: rawEntityId });
+    if (target instanceof NextResponse) return target;
+    const { entityId } = target;
 
     const exists = await verifyEntityOwnership(entityType, entityId, orgId);
     if (!exists) {

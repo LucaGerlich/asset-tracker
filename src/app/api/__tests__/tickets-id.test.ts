@@ -84,14 +84,14 @@ beforeEach(() => {
 
 describe("PATCH /api/tickets/[id]", () => {
   it("updates a ticket of the caller's org", async () => {
-    const res = await patch("ticket-own", { status: "open" });
+    const res = await patch("ticket-own", { status: "in_progress" });
 
     expect(res.status).toBe(200);
     expect(mockPrisma.tickets.update).toHaveBeenCalledTimes(1);
   });
 
   it("answers 404 and updates nothing for a ticket of another org", async () => {
-    const res = await patch("ticket-foreign", { status: "open" });
+    const res = await patch("ticket-foreign", { status: "in_progress" });
 
     expect(res.status).toBe(404);
     expect(mockPrisma.tickets.update).not.toHaveBeenCalled();
@@ -103,7 +103,7 @@ describe("PATCH /api/tickets/[id]", () => {
       organizationId: undefined,
     } as never);
 
-    const res = await patch("ticket-own", { status: "open" });
+    const res = await patch("ticket-own", { status: "in_progress" });
 
     expect(res.status).toBe(404);
     expect(mockPrisma.tickets.update).not.toHaveBeenCalled();
@@ -180,7 +180,7 @@ describe("PATCH /api/tickets/[id]", () => {
       new ForbiddenError("org_read_only", "Organization is in read-only mode"),
     );
 
-    const res = await patch("ticket-own", { status: "open" });
+    const res = await patch("ticket-own", { status: "in_progress" });
 
     expect(res.status).toBe(403);
     expect(mockPrisma.tickets.update).not.toHaveBeenCalled();
@@ -189,7 +189,7 @@ describe("PATCH /api/tickets/[id]", () => {
   it("maps an unauthenticated caller to 401", async () => {
     vi.mocked(requireApiAdmin).mockRejectedValue(new UnauthorizedError());
 
-    const res = await patch("ticket-own", { status: "open" });
+    const res = await patch("ticket-own", { status: "in_progress" });
 
     expect(res.status).toBe(401);
   });

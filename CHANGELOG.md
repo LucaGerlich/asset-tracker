@@ -27,8 +27,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A department can no longer be placed under one of its own sub-departments, and
   its parent can be removed again.
 - API keys with the Users read scope can list users.
+
+## [0.21.8] - 2026-12-24
+
+### Security
+
+- Every API route validates the values of a request before they reach the
+  database. Updating is recommended, above all for installations with more than
+  one organization.
+
+### Changed
+
 - The help answer about depreciation says which categories can be set up today.
+
+### Fixed
+
 - The project page on GitHub Pages builds again.
+- A request with a value of the wrong type, such as an ID that is not a UUID or
+  a date that cannot be read, is answered with 400 and changes nothing. This
+  includes an empty (`null`) body, notification preferences, SCIM patches and
+  the text of workflow actions.
+- SCIM reads "True" and "False" sent as text for a user's active flag.
 
 ### Removed
 

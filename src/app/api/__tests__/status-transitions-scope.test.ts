@@ -36,11 +36,13 @@ const mockPrisma = vi.mocked(prisma, true);
 const ORG_A = "org-a";
 const ORG_B = "org-b";
 
-const A_NEW = "status-a-new";
-const A_USED = "status-a-in-use";
-const A_DONE = "status-a-done";
-const B_NEW = "status-b-new";
-const B_USED = "status-b-in-use";
+const T_A = "cccccccc-0000-4000-8000-000000000001";
+const T_B = "cccccccc-0000-4000-8000-000000000002";
+const A_NEW = "bbbbbbbb-0000-4000-8000-000000000001";
+const A_USED = "bbbbbbbb-0000-4000-8000-000000000002";
+const A_DONE = "bbbbbbbb-0000-4000-8000-000000000003";
+const B_NEW = "bbbbbbbb-0000-4000-8000-000000000004";
+const B_USED = "bbbbbbbb-0000-4000-8000-000000000005";
 
 const statuses = [
   { statustypeid: A_NEW, statustypename: "New", organizationId: ORG_A },
@@ -103,7 +105,7 @@ const actAs = (organizationId: string | undefined) => {
 beforeEach(() => {
   vi.clearAllMocks();
   actAs(ORG_A);
-  transitions = [{ id: "t-a-1", fromStatusId: A_NEW, toStatusId: A_USED }];
+  transitions = [{ id: T_A, fromStatusId: A_NEW, toStatusId: A_USED }];
 
   mockPrisma.status_transitions.findMany.mockImplementation((async (
     args: { where?: TransitionWhere } = {},
@@ -170,7 +172,7 @@ beforeEach(() => {
 describe("GET /api/admin/status-workflow", () => {
   it("lists only transitions between statuses of the caller's organization", async () => {
     transitions.push({
-      id: "t-b-1",
+      id: T_B,
       fromStatusId: B_NEW,
       toStatusId: B_USED,
     });
@@ -179,7 +181,7 @@ describe("GET /api/admin/status-workflow", () => {
     const { status, body } = await parseResponse<Array<{ id: string }>>(res);
 
     expect(status).toBe(200);
-    expect(body.map((t) => t.id)).toEqual(["t-a-1"]);
+    expect(body.map((t) => t.id)).toEqual([T_A]);
     expect(mockPrisma.status_transitions.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
@@ -269,12 +271,12 @@ describe("DELETE /api/admin/status-workflow", () => {
     );
 
   it("deletes a transition of the caller's organization", async () => {
-    const res = await remove({ id: "t-a-1" });
+    const res = await remove({ id: T_A });
 
     expect(res.status).toBe(200);
     expect(mockPrisma.status_transitions.deleteMany).toHaveBeenCalledWith({
       where: {
-        id: "t-a-1",
+        id: T_A,
         fromStatus: { organizationId: ORG_A },
         toStatus: { organizationId: ORG_A },
       },
@@ -283,23 +285,23 @@ describe("DELETE /api/admin/status-workflow", () => {
 
   it("answers 404 for a transition of another organization", async () => {
     transitions.push({
-      id: "t-b-1",
+      id: T_B,
       fromStatusId: B_NEW,
       toStatusId: B_USED,
     });
 
-    const res = await remove({ id: "t-b-1" });
+    const res = await remove({ id: T_B });
 
     expect(res.status).toBe(404);
     // The row must survive: the delete is scoped, never by id alone.
     expect(mockPrisma.status_transitions.delete).not.toHaveBeenCalled();
-    expect(transitions.map((t) => t.id)).toContain("t-b-1");
+    expect(transitions.map((t) => t.id)).toContain(T_B);
   });
 
   it("answers 404 without writing when the caller has no organization", async () => {
     actAs(undefined);
 
-    const res = await remove({ id: "t-a-1" });
+    const res = await remove({ id: T_A });
 
     expect(res.status).toBe(404);
     expect(mockPrisma.status_transitions.deleteMany).not.toHaveBeenCalled();
@@ -310,7 +312,7 @@ describe("DELETE /api/admin/status-workflow", () => {
 describe("GET /api/status-transitions", () => {
   it("returns only the caller's organization's transition pairs", async () => {
     transitions.push({
-      id: "t-b-1",
+      id: T_B,
       fromStatusId: B_NEW,
       toStatusId: B_USED,
     });
@@ -342,9 +344,21 @@ describe("GET /api/status-transitions", () => {
 
 describe("PUT /api/asset/updateStatus", () => {
   const assets = [
-    { assetid: "asset-a", statustypeid: A_NEW, organizationId: ORG_A },
-    { assetid: "asset-a2", statustypeid: A_USED, organizationId: ORG_A },
-    { assetid: "asset-b", statustypeid: B_NEW, organizationId: ORG_B },
+    {
+      assetid: "cccccccc-0000-4000-8000-000000000001",
+      statustypeid: A_NEW,
+      organizationId: ORG_A,
+    },
+    {
+      assetid: "cccccccc-0000-4000-8000-000000000002",
+      statustypeid: A_USED,
+      organizationId: ORG_A,
+    },
+    {
+      assetid: "cccccccc-0000-4000-8000-000000000003",
+      statustypeid: B_NEW,
+      organizationId: ORG_B,
+    },
   ];
 
   beforeEach(() => {
@@ -382,7 +396,10 @@ describe("PUT /api/asset/updateStatus", () => {
   it("lets an organization without a workflow change status although another organization defined one", async () => {
     actAs(ORG_B);
 
-    const res = await put({ assetId: "asset-b", statusTypeId: B_USED });
+    const res = await put({
+      assetId: "cccccccc-0000-4000-8000-000000000003",
+      statusTypeId: B_USED,
+    });
 
     expect(res.status).toBe(200);
     expect(mockPrisma.asset.update).toHaveBeenCalledWith(
@@ -399,8 +416,14 @@ describe("PUT /api/asset/updateStatus", () => {
   });
 
   it("still enforces the caller's own workflow", async () => {
-    const forbidden = await put({ assetId: "asset-a", statusTypeId: A_DONE });
-    const allowed = await put({ assetId: "asset-a", statusTypeId: A_USED });
+    const forbidden = await put({
+      assetId: "cccccccc-0000-4000-8000-000000000001",
+      statusTypeId: A_DONE,
+    });
+    const allowed = await put({
+      assetId: "cccccccc-0000-4000-8000-000000000001",
+      statusTypeId: A_USED,
+    });
 
     expect(forbidden.status).toBe(400);
     expect(await forbidden.json()).toEqual({
@@ -412,7 +435,10 @@ describe("PUT /api/asset/updateStatus", () => {
   it("answers 400 for a status type of another organization", async () => {
     actAs(ORG_A);
 
-    const res = await put({ assetId: "asset-a", statusTypeId: B_USED });
+    const res = await put({
+      assetId: "cccccccc-0000-4000-8000-000000000001",
+      statusTypeId: B_USED,
+    });
 
     expect(res.status).toBe(400);
     expect(mockPrisma.asset.update).not.toHaveBeenCalled();
@@ -421,7 +447,10 @@ describe("PUT /api/asset/updateStatus", () => {
   it("resolves statusName inside the caller's organization", async () => {
     actAs(ORG_B);
 
-    const res = await put({ assetId: "asset-b", statusName: "in use" });
+    const res = await put({
+      assetId: "cccccccc-0000-4000-8000-000000000003",
+      statusName: "in use",
+    });
 
     expect(res.status).toBe(200);
     expect(mockPrisma.statusType.findFirst).toHaveBeenCalledWith(
@@ -443,7 +472,10 @@ describe("PUT /api/asset/updateStatus", () => {
       organizationId: ORG_B,
     });
     try {
-      const res = await put({ assetId: "asset-a", statusName: "quarantine" });
+      const res = await put({
+        assetId: "cccccccc-0000-4000-8000-000000000001",
+        statusName: "quarantine",
+      });
 
       expect(res.status).toBe(404);
       expect(mockPrisma.asset.update).not.toHaveBeenCalled();
@@ -453,7 +485,10 @@ describe("PUT /api/asset/updateStatus", () => {
   });
 
   it("answers 404 for an asset of another organization", async () => {
-    const res = await put({ assetId: "asset-b", statusTypeId: A_USED });
+    const res = await put({
+      assetId: "cccccccc-0000-4000-8000-000000000003",
+      statusTypeId: A_USED,
+    });
 
     expect(res.status).toBe(404);
     expect(mockPrisma.asset.update).not.toHaveBeenCalled();
@@ -462,7 +497,10 @@ describe("PUT /api/asset/updateStatus", () => {
   it("answers 404 without writing when the caller has no organization", async () => {
     actAs(undefined);
 
-    const res = await put({ assetId: "asset-a", statusTypeId: A_USED });
+    const res = await put({
+      assetId: "cccccccc-0000-4000-8000-000000000001",
+      statusTypeId: A_USED,
+    });
 
     expect(res.status).toBe(404);
     expect(mockPrisma.statusType.findFirst).not.toHaveBeenCalled();

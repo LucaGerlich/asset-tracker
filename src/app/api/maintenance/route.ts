@@ -15,6 +15,7 @@ import {
   buildPaginatedResponse,
 } from "@/lib/pagination";
 import { logger, logCatchError } from "@/lib/logger";
+import { validateBody, createMaintenanceSchema } from "@/lib/validation";
 
 const MAINTENANCE_SORT_FIELDS = [
   "title",
@@ -112,8 +113,8 @@ export async function POST(req: NextRequest) {
     const user = await requirePermission("asset:edit");
     await requireWritableOrg(user);
 
-    const body = await req.json();
-
+    const data = validateBody(createMaintenanceSchema, await req.json());
+    if (data instanceof NextResponse) return data;
     const {
       title,
       assetId,
@@ -123,33 +124,7 @@ export async function POST(req: NextRequest) {
       assignedTo,
       estimatedCost,
       isActive,
-    } = body;
-
-    if (!title || !assetId || !frequency || !nextDueDate) {
-      return NextResponse.json(
-        {
-          error:
-            "Missing required fields: title, assetId, frequency, nextDueDate",
-        },
-        { status: 400 },
-      );
-    }
-
-    const validFrequencies = [
-      "daily",
-      "weekly",
-      "monthly",
-      "quarterly",
-      "annually",
-    ];
-    if (!validFrequencies.includes(frequency)) {
-      return NextResponse.json(
-        {
-          error: `Invalid frequency. Must be one of: ${validFrequencies.join(", ")}`,
-        },
-        { status: 400 },
-      );
-    }
+    } = data;
 
     // A caller without an organization owns no assets; never drop the filter.
     const orgId = user.organizationId;
@@ -168,6 +143,7 @@ export async function POST(req: NextRequest) {
 
     // The assignee is emailed when the schedule is completed: it must be a
     // user of the caller's organization.
+    let assigneeId: string | null = null;
     if (assignedTo) {
       const assignee = await prisma.user.findFirst({
         where: { userid: assignedTo, organizationId: orgId },
@@ -179,18 +155,19 @@ export async function POST(req: NextRequest) {
           { status: 404 },
         );
       }
+      assigneeId = assignee.userid;
     }
 
     const schedule = await prisma.maintenance_schedules.create({
       data: {
         title,
-        assetId,
+        assetId: asset.assetid,
         frequency,
         nextDueDate: new Date(nextDueDate),
         description: description || null,
-        assignedTo: assignedTo || null,
-        estimatedCost: estimatedCost != null ? estimatedCost : null,
-        isActive: isActive != null ? isActive : true,
+        assignedTo: assigneeId,
+        estimatedCost: estimatedCost ?? null,
+        isActive: isActive ?? true,
         updatedAt: new Date(),
       },
       include: {

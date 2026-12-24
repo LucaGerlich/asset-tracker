@@ -29,7 +29,7 @@ export async function POST(req: Request) {
     await requireWritableOrg(user);
     await requireFeature(user, "api_keys");
 
-    const body = await req.json();
+    const body = (await req.json()) ?? {};
     const { name, expiresAt } = body;
     const scopes: unknown = Array.isArray(body.scopes)
       ? withoutRetiredPermissions(body.scopes)

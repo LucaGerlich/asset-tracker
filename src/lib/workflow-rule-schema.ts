@@ -37,9 +37,28 @@ const conditionsListSchema = z.array(workflowConditionSchema, {
     "conditions must be a list of { field, operator, value } objects (an empty list matches every record)",
 });
 
+const ACTIONS_ERROR =
+  "actions must be a list of { type, config } objects with a known action type";
+
 const actionsListSchema = z.array(workflowActionSchema, {
-  error:
-    "actions must be a list of { type, config } objects with a known action type",
+  error: ACTIONS_ERROR,
+});
+
+const templateText = z.string("Must be text").optional();
+
+/**
+ * Stricter than the stored shape: the engine fills {{placeholders}} into these
+ * keys, so a new rule may only hold text there.
+ */
+const newActionSchema = workflowActionSchema.extend({
+  config: z.looseObject({
+    to: templateText,
+    subject: templateText,
+    body: templateText,
+    message: templateText,
+    title: templateText,
+    description: templateText,
+  }),
 });
 
 /** JSON text is accepted and parsed; anything unparsable fails the list check. */
@@ -59,7 +78,7 @@ export const workflowConditionsField = z.preprocess(
 );
 export const workflowActionsField = z.preprocess(
   parseIfJsonText,
-  actionsListSchema,
+  z.array(newActionSchema, { error: ACTIONS_ERROR }),
 );
 
 export type ParsedWorkflowRule =

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { isCloudMode } from "@/lib/deployment-mode";
 import { isLegacyBillingActive } from "@/lib/legacy-billing";
 import { getAuthUser, requireNotDemoMode, rejectApiKey } from "@/lib/api-auth";
@@ -7,6 +8,13 @@ import { getStripe, PLANS, PlanKey } from "@/lib/stripe";
 import prisma from "@/lib/prisma";
 import { getBaseUrl } from "@/lib/url";
 import { logger } from "@/lib/logger";
+import { validateBody } from "@/lib/validation";
+
+const checkoutSchema = z.object({
+  plan: z.enum(Object.keys(PLANS) as [PlanKey, ...PlanKey[]], {
+    message: "Invalid plan",
+  }),
+});
 
 export async function POST(req: Request) {
   try {
@@ -24,8 +32,10 @@ export async function POST(req: Request) {
       throw new ForbiddenError("not_admin", "Admin access required");
     }
 
-    const { plan } = (await req.json()) as { plan: PlanKey };
-    if (!PLANS[plan] || !PLANS[plan].priceId) {
+    const data = validateBody(checkoutSchema, await req.json());
+    if (data instanceof NextResponse) return data;
+    const { plan } = data;
+    if (!PLANS[plan].priceId) {
       return NextResponse.json({ error: "Invalid plan" }, { status: 400 });
     }
 

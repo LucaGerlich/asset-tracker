@@ -12,6 +12,7 @@ import {
   getOrganizationContext,
   scopeToOrganization,
 } from "@/lib/organization-context";
+import { validateBody, userRoleSchema } from "@/lib/validation";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -74,15 +75,9 @@ export async function POST(req: Request, { params }: RouteParams) {
     const admin = await requireApiAdmin();
     await requireWritableOrg(admin);
     const { id } = await params;
-    const body = await req.json();
-    const { roleId } = body;
-
-    if (!roleId) {
-      return NextResponse.json(
-        { error: "roleId is required" },
-        { status: 400 },
-      );
-    }
+    const data = validateBody(userRoleSchema, await req.json());
+    if (data instanceof NextResponse) return data;
+    const { roleId } = data;
 
     // Verify user exists and belongs to admin's org
     const orgContext = await getOrganizationContext();
@@ -112,8 +107,8 @@ export async function POST(req: Request, { params }: RouteParams) {
 
     const userRole = await prisma.userRole.create({
       data: {
-        userId: id,
-        roleId: roleId,
+        userId: user.userid,
+        roleId: role.id,
         grantedBy: admin.id || null,
       },
       include: {
@@ -175,15 +170,9 @@ export async function DELETE(req: Request, { params }: RouteParams) {
     const admin = await requireApiAdmin();
     await requireWritableOrg(admin);
     const { id } = await params;
-    const body = await req.json();
-    const { roleId } = body;
-
-    if (!roleId) {
-      return NextResponse.json(
-        { error: "roleId is required" },
-        { status: 400 },
-      );
-    }
+    const data = validateBody(userRoleSchema, await req.json());
+    if (data instanceof NextResponse) return data;
+    const { roleId } = data;
 
     // Verify target user belongs to admin's org
     const orgContext = await getOrganizationContext();
@@ -200,8 +189,8 @@ export async function DELETE(req: Request, { params }: RouteParams) {
     const userRole = await prisma.userRole.findUnique({
       where: {
         userId_roleId: {
-          userId: id,
-          roleId: roleId,
+          userId: targetUser.userid,
+          roleId,
         },
       },
       include: {
@@ -221,14 +210,7 @@ export async function DELETE(req: Request, { params }: RouteParams) {
       );
     }
 
-    await prisma.userRole.delete({
-      where: {
-        userId_roleId: {
-          userId: id,
-          roleId: roleId,
-        },
-      },
-    });
+    await prisma.userRole.delete({ where: { id: userRole.id } });
 
     await createAuditLog({
       userId: admin.id || null,

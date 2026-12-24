@@ -15,6 +15,7 @@ import { LimitError, ForbiddenError } from "@/lib/errors";
 import { assertEmailAssignable } from "@/lib/email-ownership";
 import { logger, logCatchError } from "@/lib/logger";
 import { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITIES } from "@/lib/audit-log";
+import { scimCreateUserSchema } from "@/lib/validation";
 
 const USER_SELECT = {
   userid: true,
@@ -103,23 +104,31 @@ export async function POST(req: Request) {
   const { organizationId } = authResult;
 
   try {
-    const body = await req.json();
+    const parsed = scimCreateUserSchema.safeParse(await req.json());
     const url = new URL(req.url);
     const baseUrl = `${url.protocol}//${url.host}`;
+
+    if (!parsed.success) {
+      const field = parsed.error.issues[0].path.join(".");
+      return NextResponse.json(
+        scimError(
+          field === "userName"
+            ? "userName is required"
+            : `Invalid value for ${field || "the request body"}`,
+          400,
+        ),
+        { status: 400, headers: scimHeaders() },
+      );
+    }
+    const body = parsed.data;
 
     const userName = body.userName;
     const givenName = body.name?.givenName || "SCIM";
     const familyName = body.name?.familyName || "User";
-    const requestedEmail: unknown = body.emails?.[0]?.value;
+    const emails = body.emails as { value?: unknown }[] | undefined;
+    const requestedEmail: unknown = emails?.[0]?.value;
     const externalId = body.externalId || null;
     const active = body.active !== false;
-
-    if (!userName) {
-      return NextResponse.json(scimError("userName is required", 400), {
-        status: 400,
-        headers: scimHeaders(),
-      });
-    }
 
     const rawEmail =
       typeof requestedEmail === "string" && requestedEmail.trim()

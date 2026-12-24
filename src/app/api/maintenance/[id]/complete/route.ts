@@ -15,6 +15,7 @@ import {
   renderTemplate,
   renderTextTemplate,
 } from "@/lib/email/templates";
+import { validateBody, completeMaintenanceSchema } from "@/lib/validation";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -63,8 +64,12 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       );
     }
 
-    const body = await req.json().catch(() => ({}));
-    const { notes, actualCost } = body;
+    const data = validateBody(
+      completeMaintenanceSchema,
+      await req.json().catch(() => ({})),
+    );
+    if (data instanceof NextResponse) return data;
+    const { notes, actualCost } = data;
 
     const now = new Date();
     const newNextDueDate = advanceDueDate(
@@ -93,7 +98,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
           completedBy: user.id || null,
           completedAt: now,
           notes: notes || null,
-          actualCost: actualCost != null ? actualCost : null,
+          actualCost: actualCost ?? null,
         },
         include: {
           user: {

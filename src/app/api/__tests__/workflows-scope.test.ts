@@ -206,6 +206,19 @@ describe("POST /api/admin/workflows", () => {
     );
   });
 
+  it.each(["to", "subject", "body", "message", "title", "description"])(
+    "refuses an action whose %s is not text",
+    async (key) => {
+      const res = await post({
+        ...uiBody,
+        actions: [{ type: "create_ticket", config: { [key]: {} } }],
+      });
+
+      expect(res.status).toBe(400);
+      expect(mockPrisma.automationRule.create).not.toHaveBeenCalled();
+    },
+  );
+
   it("ignores an organizationId supplied in the body", async () => {
     await post({ ...uiBody, organizationId: OTHER_ORG });
 

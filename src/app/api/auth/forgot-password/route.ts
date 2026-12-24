@@ -35,7 +35,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const { email } = await req.json();
+    const { email } = (await req.json()) ?? {};
 
     if (!email || typeof email !== "string") {
       return NextResponse.json(
