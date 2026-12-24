@@ -47,8 +47,11 @@ export const WEBHOOK_EVENTS = {
 
 export type WebhookEvent = keyof typeof WEBHOOK_EVENTS;
 
+/** Sent by an automation rule to the one webhook it names; not subscribable. */
+export const AUTOMATION_EVENT = "automation.triggered";
+
 interface WebhookPayload {
-  event: WebhookEvent;
+  event: WebhookEvent | typeof AUTOMATION_EVENT;
   timestamp: string;
   data: Record<string, unknown>;
   organizationId?: string | null;
@@ -110,7 +113,25 @@ export async function triggerWebhook(
 }
 
 /**
- * Deliver webhook payload to a specific endpoint
+ * Post an automation rule's event to the webhook it names, signed, checked and
+ * logged like every delivery. Returns whether the first attempt succeeded.
+ */
+export async function sendToWebhook(
+  webhook: Parameters<typeof deliverWebhook>[0],
+  data: Record<string, unknown>,
+  organizationId: string,
+): Promise<boolean> {
+  return deliverWebhook(webhook, {
+    event: AUTOMATION_EVENT,
+    timestamp: new Date().toISOString(),
+    data,
+    organizationId,
+  });
+}
+
+/**
+ * Deliver webhook payload to a specific endpoint. Failed attempts are retried
+ * later; the result is that of this attempt.
  */
 async function deliverWebhook(
   webhook: {
@@ -121,7 +142,7 @@ async function deliverWebhook(
   },
   payload: WebhookPayload,
   attempt = 1,
-): Promise<void> {
+): Promise<boolean> {
   const payloadString = JSON.stringify(payload);
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -158,7 +179,7 @@ async function deliverWebhook(
         success: false,
       },
     });
-    return;
+    return false;
   }
 
   try {
@@ -188,7 +209,7 @@ async function deliverWebhook(
           success: false,
         },
       });
-      return;
+      return false;
     }
 
     const responseText = await response.text().catch(() => "");
@@ -214,6 +235,7 @@ async function deliverWebhook(
       const delay = Math.pow(2, attempt) * 1000; // Exponential backoff
       setTimeout(() => deliverWebhook(webhook, payload, attempt + 1), delay);
     }
+    return response.ok;
   } catch (error) {
     const errorMessage =
       error instanceof Error ? error.message : "Unknown error";
@@ -233,6 +255,7 @@ async function deliverWebhook(
       const delay = Math.pow(2, attempt) * 1000; // Exponential backoff
       setTimeout(() => deliverWebhook(webhook, payload, attempt + 1), delay);
     }
+    return false;
   }
 }
 

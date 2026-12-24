@@ -20,6 +20,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Automation rules collect what each action needs and send mails, notify a
+  person, change a status, create a ticket or post to a chosen webhook. Older
+  rules with missing details are marked as incomplete until they are edited.
+- An automation rule counts a run only when something was done, and shows its
+  last error in the list.
 - The audit log now records tickets, comments, maintenance work and every
   assignment and return. The history of an item and of a person shows these
   assignments with names.

@@ -332,7 +332,7 @@ export const PERSONAL_TABLES: PersonalTable[] = [
     model: "AutomationRule",
     key: "automationRules",
     refs: ["createdBy"],
-    text: ["name", "description", "conditions", "actions"],
+    text: ["name", "description", "conditions", "actions", "lastError"],
     scope: byOrganization,
   },
   {

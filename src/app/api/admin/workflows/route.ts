@@ -7,6 +7,8 @@ import {
   requireWritableOrg,
 } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
+import { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITIES } from "@/lib/audit-log";
+import { findRuleProblem, prepareActions } from "@/lib/automation-references";
 import { logger } from "@/lib/logger";
 import { createAutomationRuleSchema, validateBody } from "@/lib/validation";
 
@@ -33,7 +35,14 @@ export async function GET() {
       orderBy: { createdAt: "desc" },
     });
 
-    return NextResponse.json(rules, { status: 200 });
+    const listed = await Promise.all(
+      rules.map(async (rule) => ({
+        ...rule,
+        problem: await findRuleProblem(rule, orgId),
+      })),
+    );
+
+    return NextResponse.json(listed, { status: 200 });
   } catch (error) {
     const denied = apiErrorResponse(error);
     if (denied) return denied;
@@ -69,13 +78,23 @@ export async function POST(req: Request) {
     const { name, description, trigger, conditions, actions, isActive } =
       validated;
 
+    const prepared = await prepareActions(
+      trigger,
+      actions ?? [],
+      orgId,
+      user.id!,
+    );
+    if ("error" in prepared) {
+      return NextResponse.json({ error: prepared.error }, { status: 400 });
+    }
+
     const rule = await prisma.automationRule.create({
       data: {
         name,
         description: description || null,
         trigger,
         conditions: JSON.stringify(conditions ?? []),
-        actions: JSON.stringify(actions ?? []),
+        actions: JSON.stringify(prepared.actions),
         isActive,
         createdBy: user.id!,
         organizationId: orgId,
@@ -89,6 +108,14 @@ export async function POST(req: Request) {
           },
         },
       },
+    });
+
+    await createAuditLog({
+      userId: user.id || null,
+      action: AUDIT_ACTIONS.CREATE,
+      entity: AUDIT_ENTITIES.ASSET,
+      entityId: rule.id,
+      details: { type: "automation_rule", name: rule.name },
     });
 
     return NextResponse.json(rule, { status: 201 });

@@ -291,6 +291,7 @@ model AutomationRule {
   isActive    Boolean   @default(true)
   lastRunAt   DateTime? @db.Timestamp(6)
   runCount    Int       @default(0)
+  lastError   String?
   createdBy   String    @db.Uuid
   creator     user      @relation("automation_creator", fields: [createdBy], references: [userid], onDelete: Cascade)
   createdAt   DateTime  @default(now()) @db.Timestamp(6)

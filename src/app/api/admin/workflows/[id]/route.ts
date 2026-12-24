@@ -7,6 +7,8 @@ import {
   requireWritableOrg,
 } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
+import { parseAutomationActions } from "@/lib/automation-actions";
+import { prepareActions } from "@/lib/automation-references";
 import { logger } from "@/lib/logger";
 import { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITIES } from "@/lib/audit-log";
 import { updateAutomationRuleSchema, validateBody } from "@/lib/validation";
@@ -86,7 +88,7 @@ export async function PUT(req: Request, { params }: RouteParams) {
 
     const existing = await prisma.automationRule.findFirst({
       where: { id, organizationId: orgId },
-      select: { id: true },
+      select: { id: true, trigger: true, actions: true },
     });
     if (!existing) return ruleNotFound();
 
@@ -101,8 +103,38 @@ export async function PUT(req: Request, { params }: RouteParams) {
     const { name, description, trigger, conditions, actions, isActive } =
       validated;
 
+    // New actions, and stored ones moved to another trigger, have to be
+    // complete. Renaming or switching an incomplete rule stays possible.
+    let storedActions: string | undefined;
+    const triggerChanged =
+      trigger !== undefined && trigger !== existing.trigger;
+    if (actions !== undefined || triggerChanged) {
+      const effectiveTrigger = trigger ?? existing.trigger;
+      let next: unknown[] | undefined = actions;
+      if (!next) {
+        const stored = parseAutomationActions(
+          effectiveTrigger,
+          existing.actions,
+        );
+        if (stored.ok === false) {
+          return NextResponse.json({ error: stored.reason }, { status: 400 });
+        }
+        next = stored.actions;
+      }
+      const prepared = await prepareActions(
+        effectiveTrigger,
+        next,
+        orgId,
+        user.id!,
+      );
+      if ("error" in prepared) {
+        return NextResponse.json({ error: prepared.error }, { status: 400 });
+      }
+      storedActions = JSON.stringify(prepared.actions);
+    }
+
     const rule = await prisma.automationRule.update({
-      where: { id },
+      where: { id, organizationId: orgId },
       data: {
         ...(name !== undefined && { name }),
         ...(description !== undefined && { description }),
@@ -110,7 +142,10 @@ export async function PUT(req: Request, { params }: RouteParams) {
         ...(conditions !== undefined && {
           conditions: JSON.stringify(conditions),
         }),
-        ...(actions !== undefined && { actions: JSON.stringify(actions) }),
+        ...(storedActions !== undefined && {
+          actions: storedActions,
+          lastError: null,
+        }),
         ...(isActive !== undefined && { isActive }),
       },
       include: {
@@ -166,7 +201,9 @@ export async function DELETE(req: Request, { params }: RouteParams) {
     });
     if (!rule) return ruleNotFound();
 
-    await prisma.automationRule.delete({ where: { id } });
+    await prisma.automationRule.delete({
+      where: { id, organizationId: orgId },
+    });
 
     await createAuditLog({
       userId: user.id || null,

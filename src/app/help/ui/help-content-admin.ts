@@ -30,7 +30,7 @@ export const adminSections: HelpSection[] = [
       {
         question: "How do automation rules work?",
         answer:
-          "Open Workflows and click Create Rule, then choose a Trigger (Warranty Expiring, Maintenance Due, License Expiring or Stock Low) and the Webhook action. Once a day, matching records send an asset.updated event to your webhooks, so first set up a webhook with the asset updated event under Admin Settings > Webhooks. The form has no conditions, so a rule matches every record of its trigger and fires again each day while it applies. On the hosted service this needs workflow automation in your plan.",
+          "Open Workflows and click Create Rule, choose a Trigger and one or more actions: Send Email, Send Notification, Create Ticket, Update Status (for triggers about an asset) or Webhook (one of your own webhooks, added under Admin Settings > Webhooks). Fill in every field; subjects, titles and texts can use the placeholders listed in the form. Time-based rules are checked once a day. A rule with missing details is marked as incomplete and does not run; edit it to complete it. A failed action is shown under the rule as its last error. The form has no conditions, so a rule matches every record of its trigger. On the hosted service this needs workflow automation in your plan.",
         links: [
           { label: "Workflows", href: "/admin/workflows" },
           { label: "Webhooks", href: "/admin/settings?tab=webhooks" },
