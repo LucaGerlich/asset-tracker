@@ -28,6 +28,7 @@ import {
   assertCanBeRequested,
   closedStatuses,
   handOutItem,
+  holdsItem,
   invalidateItemCaches,
   isRequestRefusal,
   lockRequestedItem,
@@ -210,6 +211,49 @@ export async function GET(req: NextRequest) {
   }
 }
 
+/**
+ * The holder asks to give an item back and an approver confirms it. Their
+ * request moves on; an item assigned directly gets a row of its own.
+ */
+function openReturn(
+  entityType: string,
+  entityId: string,
+  userId: string,
+  organizationId: string | null,
+) {
+  if (entityType === "consumable") {
+    throw refuse(409, "Consumables are used up and cannot be returned");
+  }
+  return prisma.$transaction(async (tx) => {
+    await lockRequestedItem(tx, entityType, entityId, organizationId);
+    const item = { entityType, entityId, userId };
+    const open = await tx.itemRequest.findFirst({
+      where: { ...item, status: { notIn: closedStatuses(entityType) } },
+    });
+    if (open?.status === "return_pending") {
+      throw refuse(409, "You already asked to return this item");
+    }
+    if (
+      open?.status !== "approved" &&
+      !(await holdsItem(tx, entityType, entityId, userId))
+    ) {
+      throw refuse(409, "This item is not assigned to you");
+    }
+    const data = { status: "return_pending", updatedAt: new Date() };
+    if (!open) {
+      return tx.itemRequest.create({ data: { ...item, ...data } });
+    }
+    const moved = await tx.itemRequest.updateMany({
+      where: { ...item, status: open.status },
+      data,
+    });
+    if (moved.count !== 1) {
+      throw refuse(409, "This request changed, please refresh and try again");
+    }
+    return { ...open, ...data };
+  });
+}
+
 // POST /api/requests — create a new request
 export async function POST(req: NextRequest) {
   try {
@@ -264,45 +308,12 @@ export async function POST(req: NextRequest) {
     let request;
     try {
       if (initialStatus === "return_pending") {
-        // The requester asks to give the item back: their own approved row
-        // moves on, no second row is created.
-        const moved = await prisma.itemRequest.updateMany({
-          where: {
-            entityType,
-            entityId,
-            userId: user.id,
-            status: "approved",
-          },
-          data: { status: "return_pending", updatedAt: new Date() },
-        });
-        if (moved.count === 0) {
-          const open = await prisma.itemRequest.findFirst({
-            where: {
-              entityType,
-              entityId,
-              userId: user.id,
-              status: { notIn: ["returned", "rejected", "cancelled"] },
-            },
-            select: { status: true },
-          });
-          return NextResponse.json(
-            {
-              error:
-                open?.status === "return_pending"
-                  ? "You already asked to return this item"
-                  : "You have no approved request for this item",
-            },
-            { status: 409 },
-          );
-        }
-        request = await prisma.itemRequest.findFirst({
-          where: {
-            entityType,
-            entityId,
-            userId: user.id,
-            status: "return_pending",
-          },
-        });
+        request = await openReturn(
+          entityType,
+          entityId,
+          user.id!,
+          organizationId,
+        );
       } else {
         // The row lock serialises concurrent requests for the same item; the
         // unique indexes are the backstop.
@@ -536,8 +547,12 @@ export async function PUT(req: NextRequest) {
     }
 
     const organizationId = orgId ?? null;
+    // A cancelled return goes back to what it was: an approval, or for a
+    // directly assigned item no request at all.
     const storedStatus =
-      existing.status === "return_pending" && status === "cancelled"
+      existing.status === "return_pending" &&
+      status === "cancelled" &&
+      existing.approvedAt
         ? "approved"
         : status;
     await prisma.$transaction(async (tx) => {

@@ -74,30 +74,30 @@ export async function holdsItem(
 ): Promise<boolean> {
   switch (entityType) {
     case "asset":
-      return (
-        (await db.userAssets.findFirst({
+      return Boolean(
+        await db.userAssets.findFirst({
           where: { assetid: entityId, userid: userId },
           select: { userassetsid: true },
-        })) !== null
+        }),
       );
     case "accessory":
-      return (
-        (await db.userAccessoires.findFirst({
+      return Boolean(
+        await db.userAccessoires.findFirst({
           where: { accessorieid: entityId, userid: userId },
           select: { userid: true },
-        })) !== null
+        }),
       );
     case "licence":
       // Held directly (assigned by an administrator) or through a seat.
-      return (
+      return Boolean(
         (await db.licence.findFirst({
           where: { licenceid: entityId, licenceduserid: userId },
           select: { licenceid: true },
-        })) !== null ||
+        })) ||
         (await db.licenceSeatAssignment.findFirst({
           where: { licenceId: entityId, userId, unassignedAt: null },
           select: { id: true },
-        })) !== null
+        })),
       );
     default:
       return false;

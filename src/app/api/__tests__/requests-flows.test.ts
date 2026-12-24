@@ -231,9 +231,9 @@ describe("POST /api/requests: queue and availability", () => {
 
 describe("POST /api/requests: asking to return", () => {
   it("moves the approved row to return_pending without a new row", async () => {
-    mockPrisma.itemRequest.findFirst.mockResolvedValue(
-      stored("return_pending") as never,
-    );
+    mockPrisma.itemRequest.findFirst
+      .mockResolvedValueOnce(stored("approved") as never)
+      .mockResolvedValue(stored("return_pending") as never);
 
     const res = await post({ status: "return_pending" });
 
@@ -250,11 +250,41 @@ describe("POST /api/requests: asking to return", () => {
     expect(mockPrisma.itemRequest.create).not.toHaveBeenCalled();
   });
 
-  it("answers 409 when the person has nothing approved to return", async () => {
-    mockPrisma.itemRequest.updateMany.mockResolvedValue({ count: 0 } as never);
+  it("answers 409 when the person does not hold the item", async () => {
+    mockPrisma.userAssets.findFirst.mockResolvedValue(null);
     const res = await post({ status: "return_pending" });
+    const { body } = await parseResponse<{ error: string }>(res);
+    expect(res.status).toBe(409);
+    expect(body.error).toBe("This item is not assigned to you");
+    expect(mockPrisma.itemRequest.create).not.toHaveBeenCalled();
+  });
+
+  it("opens a return row for a directly assigned item", async () => {
+    mockPrisma.userAssets.findFirst.mockResolvedValue({
+      userassetsid: "ua-1",
+    } as never);
+
+    const res = await post({ status: "return_pending" });
+
+    expect(res.status).toBe(200);
+    expect(mockPrisma.itemRequest.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        entityId: "asset-1",
+        userId: "user-1",
+        status: "return_pending",
+      }),
+    });
+  });
+
+  it("has nothing to return for a consumable", async () => {
+    const res = await post({
+      entityType: "consumable",
+      entityId: "cons-1",
+      status: "return_pending",
+    });
     expect(res.status).toBe(409);
     expect(mockPrisma.itemRequest.create).not.toHaveBeenCalled();
+    expect(mockPrisma.itemRequest.updateMany).not.toHaveBeenCalled();
   });
 });
 
@@ -432,7 +462,7 @@ describe("PUT /api/requests: approval", () => {
 
   it("moves a cancelled return request back to approved", async () => {
     mockPrisma.itemRequest.findUnique.mockResolvedValue(
-      stored("return_pending") as never,
+      stored("return_pending", { approvedAt: new Date() }) as never,
     );
 
     const res = await put({ status: "cancelled" });
@@ -446,6 +476,18 @@ describe("PUT /api/requests: approval", () => {
     });
     expect(checkOutAsset).not.toHaveBeenCalled();
     expect(checkInAsset).not.toHaveBeenCalled();
+  });
+
+  it("cancels a return that never had an approval", async () => {
+    mockPrisma.itemRequest.findUnique.mockResolvedValue(
+      stored("return_pending", { approvedAt: null }) as never,
+    );
+
+    const { body } = await parseResponse<{ status: string }>(
+      await put({ status: "cancelled" }),
+    );
+
+    expect(body.status).toBe("cancelled");
   });
 
   it("invalidates the asset caches after an approval", async () => {
