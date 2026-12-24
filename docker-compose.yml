@@ -10,7 +10,6 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-assettracker}
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ./sql/init:/docker-entrypoint-initdb.d:ro
     ports:
       - "${DB_PORT:-5432}:5432"
     healthcheck:
@@ -30,7 +29,13 @@ services:
       context: .
       dockerfile: Dockerfile
       target: builder
+      args:
+        # Must match the app build and the running app.
+        DB_SCHEMA: ${DB_SCHEMA:-assettool}
     container_name: assettracker-migrate
+    env_file:
+      - path: .env
+        required: false
     environment:
       DATABASE_URL: ${DATABASE_URL:-postgresql://assettracker:assettracker@db:5432/assettracker}
     command: ["bunx", "prisma", "migrate", "deploy"]
@@ -47,13 +52,24 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        DB_SCHEMA: ${DB_SCHEMA:-assettool}
+        # Browser-side values are fixed at build time.
+        NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${NEXT_PUBLIC_TURNSTILE_SITE_KEY:-}
+        NEXT_PUBLIC_SENTRY_DSN: ${NEXT_PUBLIC_SENTRY_DSN:-}
     container_name: assettracker-app
     restart: unless-stopped
+    # Everything in .env reaches the app; `environment` below takes precedence.
+    env_file:
+      - path: .env
+        required: false
     environment:
       DATABASE_URL: ${DATABASE_URL:-postgresql://assettracker:assettracker@db:5432/assettracker}
       NODE_ENV: production
     ports:
       - "${APP_PORT:-3000}:3000"
+    volumes:
+      - uploads_data:/app/uploads
     depends_on:
       db:
         condition: service_healthy
@@ -89,6 +105,7 @@ services:
 
 volumes:
   postgres_data:
+  uploads_data:
 
 networks:
   default:

@@ -10,6 +10,12 @@ FROM node:22-alpine AS builder
 ARG DB_SCHEMA=assettool
 ENV DB_SCHEMA=$DB_SCHEMA
 
+# Next.js writes NEXT_PUBLIC_* values into the browser bundle at build time.
+ARG NEXT_PUBLIC_TURNSTILE_SITE_KEY=
+ARG NEXT_PUBLIC_SENTRY_DSN=
+ENV NEXT_PUBLIC_TURNSTILE_SITE_KEY=$NEXT_PUBLIC_TURNSTILE_SITE_KEY
+ENV NEXT_PUBLIC_SENTRY_DSN=$NEXT_PUBLIC_SENTRY_DSN
+
 WORKDIR /app
 
 # Install bun — the project's canonical package manager (bun.lock is the
@@ -49,6 +55,9 @@ COPY --from=builder /app/.next/static ./.next/static
 COPY --from=builder /app/prisma ./prisma
 COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
 COPY --from=builder /app/node_modules/@prisma ./node_modules/@prisma
+
+# Attachments are written here; mount a volume to keep them.
+RUN mkdir -p /app/uploads
 
 # Set proper ownership
 RUN chown -R nextjs:nodejs /app
