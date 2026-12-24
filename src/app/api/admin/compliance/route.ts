@@ -6,6 +6,15 @@ import { apiErrorResponse } from "@/lib/errors";
 import { getGDPRSettings } from "@/lib/gdpr-settings";
 import { logger } from "@/lib/logger";
 
+/** What the audit log calls the kinds of item counted in the total. */
+const INVENTORY_ENTITIES = [
+  "asset",
+  "accessory",
+  "license",
+  "licence",
+  "consumable",
+];
+
 /**
  * GET /api/admin/compliance
  * Returns compliance status data for SOX/HIPAA reporting dashboard.
@@ -49,6 +58,7 @@ export async function GET() {
         where: {
           ...auditScope(organizationId),
           createdAt: { gte: ninetyDaysAgo },
+          entity: { in: INVENTORY_ENTITIES },
           entityId: { not: null },
         },
         select: { entityId: true },
@@ -64,7 +74,21 @@ export async function GET() {
 
     const totalEntities =
       totalAssets + totalAccessories + totalLicences + totalConsumables;
-    const auditedEntityCount = auditedEntitiesRaw.length;
+    // Only items that are still in the inventory count as covered.
+    const ids = auditedEntitiesRaw.flatMap((row) => row.entityId ?? []);
+    const covered = await Promise.all([
+      prisma.asset.count({ where: { organizationId, assetid: { in: ids } } }),
+      prisma.accessories.count({
+        where: { organizationId, accessorieid: { in: ids } },
+      }),
+      prisma.licence.count({
+        where: { organizationId, licenceid: { in: ids } },
+      }),
+      prisma.consumable.count({
+        where: { organizationId, consumableid: { in: ids } },
+      }),
+    ]);
+    const auditedEntityCount = covered.reduce((sum, count) => sum + count, 0);
 
     const gdprSettings = await getGDPRSettings();
     const gdprConfigured = gdprSettings.updatedAt !== null;

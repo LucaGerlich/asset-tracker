@@ -35,6 +35,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   log, the histories, the compliance report and the personal data export of its
   organization, marked as done by the system. A rule's status change names the
   rule and both statuses and can be undone.
+- The audit coverage on the compliance page counts only items of the inventory
+  and is at most 100 percent.
 
 - CSV import reads quoted fields with quotes and line breaks correctly, and files saved as Windows-1252 or UTF-16 keep their umlauts.
 - CSV import reads German and ISO numbers, dates and yes/no values. A value that could mean two things is refused instead of guessed, and every failed row names its row number and field.
