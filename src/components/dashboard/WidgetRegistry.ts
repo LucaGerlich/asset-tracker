@@ -25,11 +25,13 @@ export const WIDGET_DEFINITIONS: WidgetDefinition[] = [
     type: "assetsByStatus",
     title: "Assets by Status",
     description: "Pie chart of asset status distribution",
+    permission: "asset:view",
   },
   {
     type: "recentActivity",
     title: "Recent Activity",
     description: "Latest audit log entries",
+    permission: "audit:view",
   },
   {
     type: "upcomingMaintenance",

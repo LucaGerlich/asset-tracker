@@ -5,7 +5,6 @@ import {
   Card,
   CardContent,
   CardDescription,
-  CardFooter,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -38,34 +37,22 @@ function toKey(name: string): string {
     .replace(/^-|-$/g, "");
 }
 
-function AssetStatusChart({
+/** Donut and legend, without a card of its own. */
+export function AssetStatusDonut({
   data,
-  title = "Asset status overview",
-  description,
 }: {
   data: Array<{ name: string; value: number }>;
-  title?: string;
-  description?: string;
 }) {
-  const hasData = data?.length && data.some((item) => item.value > 0);
-
-  if (!hasData) {
-    return (
-      <Card className="flex flex-col">
-        <CardHeader className="items-center pb-0">
-          <CardTitle>{title}</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-1 items-center justify-center py-10">
-          <p className="text-muted-foreground text-sm">
-            No data to display yet.
-          </p>
-        </CardContent>
-      </Card>
-    );
-  }
-
   // Filter out zero-value entries so the chart only shows meaningful slices
   const activeData = data.filter((item) => item.value > 0);
+
+  if (activeData.length === 0) {
+    return (
+      <p className="text-muted-foreground py-6 text-center text-sm">
+        No data to display yet.
+      </p>
+    );
+  }
 
   const total = activeData.reduce((sum, item) => sum + item.value, 0);
 
@@ -88,71 +75,85 @@ function AssetStatusChart({
   }));
 
   return (
+    <>
+      <ChartContainer
+        config={chartConfig}
+        className="mx-auto aspect-square max-h-[250px]"
+      >
+        <PieChart>
+          <ChartTooltip
+            cursor={false}
+            content={<ChartTooltipContent hideLabel />}
+          />
+          <Pie
+            data={chartData}
+            dataKey="value"
+            nameKey="status"
+            innerRadius={60}
+            strokeWidth={2}
+          >
+            <Label
+              content={({ viewBox }) => {
+                if (viewBox && "cx" in viewBox && "cy" in viewBox) {
+                  return (
+                    <text
+                      x={viewBox.cx}
+                      y={viewBox.cy}
+                      textAnchor="middle"
+                      dominantBaseline="middle"
+                    >
+                      <tspan
+                        x={viewBox.cx}
+                        y={viewBox.cy}
+                        className="fill-foreground text-3xl font-semibold"
+                      >
+                        {total.toLocaleString()}
+                      </tspan>
+                      <tspan
+                        x={viewBox.cx}
+                        y={(viewBox.cy || 0) + 24}
+                        className="fill-muted-foreground"
+                      >
+                        Total
+                      </tspan>
+                    </text>
+                  );
+                }
+              }}
+            />
+          </Pie>
+        </PieChart>
+      </ChartContainer>
+      <div className="text-muted-foreground mt-2 text-center text-sm leading-none">
+        {activeData.map((d, i) => (
+          <span key={d.name}>
+            {i > 0 && " · "}
+            {d.name}: {d.value}
+          </span>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function AssetStatusChart({
+  data,
+  title = "Asset status overview",
+  description,
+}: {
+  data: Array<{ name: string; value: number }>;
+  title?: string;
+  description?: string;
+}) {
+  return (
     <Card className="flex flex-col">
       <CardHeader className="items-center pb-0">
         <CardTitle>{title}</CardTitle>
         {description && <CardDescription>{description}</CardDescription>}
       </CardHeader>
-      <CardContent className="flex-1 pb-0">
-        <ChartContainer
-          config={chartConfig}
-          className="mx-auto aspect-square max-h-[250px]"
-        >
-          <PieChart>
-            <ChartTooltip
-              cursor={false}
-              content={<ChartTooltipContent hideLabel />}
-            />
-            <Pie
-              data={chartData}
-              dataKey="value"
-              nameKey="status"
-              innerRadius={60}
-              strokeWidth={2}
-            >
-              <Label
-                content={({ viewBox }) => {
-                  if (viewBox && "cx" in viewBox && "cy" in viewBox) {
-                    return (
-                      <text
-                        x={viewBox.cx}
-                        y={viewBox.cy}
-                        textAnchor="middle"
-                        dominantBaseline="middle"
-                      >
-                        <tspan
-                          x={viewBox.cx}
-                          y={viewBox.cy}
-                          className="fill-foreground text-3xl font-semibold"
-                        >
-                          {total.toLocaleString()}
-                        </tspan>
-                        <tspan
-                          x={viewBox.cx}
-                          y={(viewBox.cy || 0) + 24}
-                          className="fill-muted-foreground"
-                        >
-                          Total
-                        </tspan>
-                      </text>
-                    );
-                  }
-                }}
-              />
-            </Pie>
-          </PieChart>
-        </ChartContainer>
+      <CardContent className="flex-1">
+        <AssetStatusDonut data={data} />
       </CardContent>
-      <CardFooter className="flex-col gap-2 text-sm">
-        <div className="text-muted-foreground leading-none">
-          {activeData.map((d, i) => (
-            <span key={d.name}>
-              {i > 0 && " · "}
-              {d.name}: {d.value}
-            </span>
-          ))}
-        </div>
-      </CardFooter>
     </Card>
   );
 }
