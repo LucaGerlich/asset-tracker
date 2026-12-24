@@ -7,9 +7,10 @@ import {
 vi.mock("@/lib/prisma");
 vi.mock("@/lib/api-auth");
 vi.mock("@/lib/logger");
+vi.mock("@/lib/rbac", () => ({ hasPermission: vi.fn() }));
 vi.mock("@/lib/audit-log", () => ({
   createAuditLog: vi.fn().mockResolvedValue(undefined),
-  AUDIT_ACTIONS: { CREATE: "CREATE", UPDATE: "UPDATE" },
+  AUDIT_ACTIONS: { CREATE: "CREATE", UPDATE: "UPDATE", DELETE: "DELETE" },
 }));
 vi.mock("@/lib/organization-context", () => ({
   getOrganizationContext: vi
@@ -21,8 +22,12 @@ vi.mock("@/lib/organization-context", () => ({
   ) => ({ ...where, organizationId: orgId ?? null }),
 }));
 
-import { POST as create } from "@/app/api/procurement/requests/route";
 import {
+  GET as listRequests,
+  POST as create,
+} from "@/app/api/procurement/requests/route";
+import {
+  DELETE as remove,
   GET as getRequest,
   PUT as update,
 } from "@/app/api/procurement/requests/[id]/route";
@@ -32,6 +37,7 @@ import { POST as submit } from "@/app/api/procurement/requests/[id]/submit/route
 import { requirePermission } from "@/lib/api-auth";
 import prisma from "@/lib/prisma";
 import { createAuditLog } from "@/lib/audit-log";
+import { hasPermission } from "@/lib/rbac";
 
 const mockPrisma = vi.mocked(prisma, true);
 
@@ -73,7 +79,10 @@ describe("saving a purchase request", () => {
       requesterId: ADMIN,
       items: [],
     } as never);
-    mockPrisma.purchaseRequest.update.mockResolvedValue({
+    mockPrisma.purchaseRequest.updateMany.mockResolvedValue({
+      count: 1,
+    } as never);
+    mockPrisma.purchaseRequest.findUniqueOrThrow.mockResolvedValue({
       id: REQUEST_ID,
       title: "Laptops",
     } as never);
@@ -98,11 +107,36 @@ describe("saving a purchase request", () => {
       params,
     );
     expect(res.status).toBe(200);
-    expect(mockPrisma.purchaseRequest.update).toHaveBeenCalledWith(
+    expect(mockPrisma.purchaseRequest.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
+        where: { id: REQUEST_ID, status: "draft" },
         data: expect.objectContaining({ description: null, notes: null }),
       }),
     );
+  });
+
+  it("leaves a request alone that was submitted in the meantime", async () => {
+    mockPrisma.purchaseRequest.updateMany.mockResolvedValue({
+      count: 0,
+    } as never);
+    mockPrisma.purchaseRequest.deleteMany.mockResolvedValue({
+      count: 0,
+    } as never);
+    const url = `/api/procurement/requests/${REQUEST_ID}`;
+
+    const edited = await update(
+      createMockRequest(url, { method: "PUT", body: formBody }),
+      params,
+    );
+    const deleted = await remove(
+      createMockRequest(url, { method: "DELETE" }),
+      params,
+    );
+
+    expect(edited.status).toBe(409);
+    expect(deleted.status).toBe(409);
+    expect(mockPrisma.purchaseRequestItem.deleteMany).not.toHaveBeenCalled();
+    expect(createAuditLog).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -259,5 +293,44 @@ describe("GET /api/procurement/requests/[id]", () => {
         }),
       }),
     );
+  });
+});
+
+describe("whose purchase requests a viewer sees", () => {
+  const member = { id: "member-1", isAdmin: false, organizationId: "org-1" };
+
+  const seenBy = async (granted: string[]) => {
+    vi.clearAllMocks();
+    vi.mocked(requirePermission).mockResolvedValue(member as never);
+    vi.mocked(hasPermission).mockImplementation(async (_id, permission) =>
+      granted.includes(permission),
+    );
+    mockPrisma.purchaseRequest.findFirst.mockResolvedValue(null);
+    mockPrisma.purchaseRequest.findMany.mockResolvedValue([]);
+    await listRequests(createMockRequest("/api/procurement/requests"));
+    await getRequest(
+      createMockRequest(`/api/procurement/requests/${REQUEST_ID}`),
+      params,
+    );
+    return [
+      mockPrisma.purchaseRequest.findMany.mock.calls[0][0]?.where,
+      mockPrisma.purchaseRequest.findFirst.mock.calls[0][0]?.where,
+    ];
+  };
+
+  it("limits the list and a single request to the viewer's own", async () => {
+    for (const where of await seenBy([])) {
+      expect(where).toMatchObject({ requesterId: "member-1" });
+    }
+  });
+
+  it.each([
+    "procurement:approve",
+    "procurement:manage_orders",
+    "procurement:receive",
+  ])("shows every request with %s", async (permission) => {
+    for (const where of await seenBy([permission])) {
+      expect(where).not.toHaveProperty("requesterId");
+    }
   });
 });

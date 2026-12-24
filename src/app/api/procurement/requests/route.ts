@@ -16,7 +16,7 @@ import {
   getOrganizationContext,
   scopeToOrganization,
 } from "@/lib/organization-context";
-import { hasPermission } from "@/lib/rbac";
+import { visibleRequestsWhere } from "@/lib/procurement-access";
 import {
   parsePaginationParams,
   buildPrismaArgs,
@@ -62,18 +62,13 @@ export async function GET(req: NextRequest) {
     const searchParams = req.nextUrl.searchParams;
     const status = searchParams.get("status");
 
-    const where: Record<string, unknown> = scopeToOrganization({}, orgId);
+    const where: Record<string, unknown> = scopeToOrganization(
+      await visibleRequestsWhere(user),
+      orgId,
+    );
 
     if (status) {
       where.status = status;
-    }
-
-    // Non-admin users see only their own requests
-    const canViewAll =
-      user.isAdmin ||
-      (user.id ? await hasPermission(user.id, "procurement:approve") : false);
-    if (!canViewAll) {
-      where.requesterId = user.id!;
     }
 
     const include = {

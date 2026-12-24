@@ -24,6 +24,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Assets created from a goods receipt get the Available status.
 - A purchase request shows who approved it and its purchase orders.
 - The procurement pages only show the actions you may take.
+- People who place orders or receive goods see all purchase requests, and the
+  list and a single request follow the same rule.
+- A purchase request can only be edited or deleted while it is a draft, also when
+  it is submitted at the same moment.
 
 ## [0.21.7] - 2026-12-24
 

@@ -7,7 +7,7 @@ import {
   requireFeature,
   requireWritableOrg,
 } from "@/lib/api-auth";
-import { apiErrorResponse } from "@/lib/errors";
+import { AppError, apiErrorResponse } from "@/lib/errors";
 import {
   findForeignReference,
   foreignReferenceError,
@@ -18,6 +18,7 @@ import {
   scopeToOrganization,
 } from "@/lib/organization-context";
 import { logger } from "@/lib/logger";
+import { visibleRequestsWhere } from "@/lib/procurement-access";
 import { validateBody } from "@/lib/validation";
 import { z } from "zod";
 
@@ -57,7 +58,10 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
     const orgId = orgContext?.organization?.id;
 
     const purchaseRequest = await prisma.purchaseRequest.findFirst({
-      where: scopeToOrganization({ id }, orgId),
+      where: scopeToOrganization(
+        { id, ...(await visibleRequestsWhere(user)) },
+        orgId,
+      ),
       include: {
         items: {
           include: {
@@ -178,6 +182,32 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
     }
 
     const updatedRequest = await prisma.$transaction(async (tx) => {
+      // Checks the status again and locks the row: a submit that runs at the
+      // same time comes either before this edit or after it.
+      const { count } = await tx.purchaseRequest.updateMany({
+        where: { id, status: "draft" },
+        data: {
+          ...(validated.title !== undefined && { title: validated.title }),
+          ...(validated.description !== undefined && {
+            description: validated.description,
+          }),
+          ...(validated.priority !== undefined && {
+            priority: validated.priority,
+          }),
+          ...(validated.departmentId !== undefined && {
+            departmentId: validated.departmentId,
+          }),
+          ...(validated.notes !== undefined && { notes: validated.notes }),
+          ...(computedTotal !== undefined && {
+            estimatedTotal: computedTotal,
+          }),
+          updatedAt: new Date(),
+        },
+      });
+      if (count === 0) {
+        throw new AppError("This request is no longer a draft", 409);
+      }
+
       // If items are provided, replace all items
       if (validated.items) {
         await tx.purchaseRequestItem.deleteMany({
@@ -196,24 +226,8 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
         });
       }
 
-      return tx.purchaseRequest.update({
+      return tx.purchaseRequest.findUniqueOrThrow({
         where: { id },
-        data: {
-          ...(validated.title !== undefined && { title: validated.title }),
-          ...(validated.description !== undefined && {
-            description: validated.description,
-          }),
-          ...(validated.priority !== undefined && {
-            priority: validated.priority,
-          }),
-          ...(validated.departmentId !== undefined && {
-            departmentId: validated.departmentId,
-          }),
-          ...(validated.notes !== undefined && { notes: validated.notes }),
-          ...(computedTotal !== undefined && {
-            estimatedTotal: computedTotal,
-          }),
-        },
         include: {
           items: {
             include: {
@@ -249,6 +263,12 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
   } catch (error) {
     const denied = apiErrorResponse(error);
     if (denied) return denied;
+    if (error instanceof AppError) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: error.statusCode },
+      );
+    }
     logger.error("PUT /api/procurement/requests/[id] error", { error });
     return NextResponse.json(
       { error: "Failed to update purchase request" },
@@ -296,7 +316,15 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
       );
     }
 
-    await prisma.purchaseRequest.delete({ where: { id } });
+    const { count } = await prisma.purchaseRequest.deleteMany({
+      where: { id, status: "draft" },
+    });
+    if (count === 0) {
+      return NextResponse.json(
+        { error: "This request is no longer a draft" },
+        { status: 409 },
+      );
+    }
 
     await createAuditLog({
       userId: user.id!,
