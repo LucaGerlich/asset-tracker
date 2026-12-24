@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireApiAuth } from "@/lib/api-auth";
+import { hasEffectivePermission, requireApiAuth } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import prisma from "@/lib/prisma";
 import {
@@ -18,7 +18,13 @@ interface SearchResult {
 
 export async function GET(req: Request) {
   try {
-    await requireApiAuth();
+    const user = await requireApiAuth();
+    // Each type only for whoever may view it; the others are not queried.
+    const [mayViewAssets, mayViewUsers, mayViewConsumables] = await Promise.all(
+      (["asset:view", "user:view", "consumable:view"] as const).map((right) =>
+        hasEffectivePermission(user, right),
+      ),
+    );
     const orgContext = await getOrganizationContext();
     const orgId = orgContext?.organization?.id;
 
@@ -32,19 +38,21 @@ export async function GET(req: Request) {
     const results: SearchResult[] = [];
 
     // Search assets (max 3)
-    const assets = await prisma.asset.findMany({
-      where: scopeToOrganization(
-        {
-          OR: [
-            { assetname: { contains: query, mode: "insensitive" } },
-            { assettag: { contains: query, mode: "insensitive" } },
-          ],
-        },
-        orgId,
-      ),
-      select: { assetid: true, assetname: true, assettag: true },
-      take: 3,
-    });
+    const assets = mayViewAssets
+      ? await prisma.asset.findMany({
+          where: scopeToOrganization(
+            {
+              OR: [
+                { assetname: { contains: query, mode: "insensitive" } },
+                { assettag: { contains: query, mode: "insensitive" } },
+              ],
+            },
+            orgId,
+          ),
+          select: { assetid: true, assetname: true, assettag: true },
+          take: 3,
+        })
+      : [];
 
     assets.forEach((asset) => {
       results.push({
@@ -57,42 +65,51 @@ export async function GET(req: Request) {
     });
 
     // Search users (max 3)
-    const users = await prisma.user.findMany({
-      where: scopeToOrganization(
-        {
-          OR: [
-            { firstname: { contains: query, mode: "insensitive" } },
-            { lastname: { contains: query, mode: "insensitive" } },
-            { email: { contains: query, mode: "insensitive" } },
-          ],
-        },
-        orgId,
-      ),
-      select: { userid: true, firstname: true, lastname: true, email: true },
-      take: 3,
-    });
+    const users = mayViewUsers
+      ? await prisma.user.findMany({
+          where: scopeToOrganization(
+            {
+              OR: [
+                { firstname: { contains: query, mode: "insensitive" } },
+                { lastname: { contains: query, mode: "insensitive" } },
+                { email: { contains: query, mode: "insensitive" } },
+              ],
+            },
+            orgId,
+          ),
+          select: {
+            userid: true,
+            firstname: true,
+            lastname: true,
+            email: true,
+          },
+          take: 3,
+        })
+      : [];
 
-    users.forEach((user) => {
+    users.forEach((person) => {
       results.push({
         type: "user",
-        id: user.userid,
-        label: `${user.firstname} ${user.lastname}`,
-        sublabel: user.email || undefined,
-        href: `/user/${user.userid}`,
+        id: person.userid,
+        label: `${person.firstname} ${person.lastname}`,
+        sublabel: person.email || undefined,
+        href: `/user/${person.userid}`,
       });
     });
 
     // Search consumables (max 2)
-    const consumables = await prisma.consumable.findMany({
-      where: scopeToOrganization(
-        {
-          consumablename: { contains: query, mode: "insensitive" },
-        },
-        orgId,
-      ),
-      select: { consumableid: true, consumablename: true, quantity: true },
-      take: 2,
-    });
+    const consumables = mayViewConsumables
+      ? await prisma.consumable.findMany({
+          where: scopeToOrganization(
+            {
+              consumablename: { contains: query, mode: "insensitive" },
+            },
+            orgId,
+          ),
+          select: { consumableid: true, consumablename: true, quantity: true },
+          take: 2,
+        })
+      : [];
 
     consumables.forEach((con) => {
       results.push({

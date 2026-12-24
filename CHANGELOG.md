@@ -58,6 +58,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The unused endpoint GET /api/user/getUser was removed. Use GET /api/user.
 - History timelines on detail and profile pages no longer receive IP addresses
   or browser details; these stay in the audit log.
+- Global and advanced search show only the record types your role may view;
+  people appear only with the right to view users.
+- Cost, report, maintenance, attachment, custom field, checkout history and
+  stock alert data need the same right as the page that shows it. The Upcoming
+  Maintenance widget needs the right to edit assets.
 
 ## [0.21.9] - 2026-12-24
 

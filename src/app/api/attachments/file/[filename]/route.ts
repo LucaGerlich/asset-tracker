@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireApiAuth } from "@/lib/api-auth";
+import { requireApiAuth, requireEffectivePermission } from "@/lib/api-auth";
+import { ATTACHMENT_VIEW_PERMISSION } from "@/lib/attachment-permissions";
 import { apiErrorResponse } from "@/lib/errors";
 import prisma from "@/lib/prisma";
 import { getOrganizationContext } from "@/lib/organization-context";
@@ -21,7 +22,7 @@ export async function GET(
   { params }: { params: Promise<{ filename: string }> },
 ) {
   try {
-    await requireApiAuth();
+    const user = await requireApiAuth();
     const orgCtx = await getOrganizationContext();
     const orgId = orgCtx?.organization?.id;
 
@@ -49,6 +50,12 @@ export async function GET(
     if (!attachment) {
       return NextResponse.json({ error: "File not found" }, { status: 404 });
     }
+    await requireEffectivePermission(
+      user,
+      ATTACHMENT_VIEW_PERMISSION[
+        accessoryAtt ? "accessory" : consumableAtt ? "consumable" : "component"
+      ],
+    );
 
     const storage = await getOrgStorage(orgId);
 

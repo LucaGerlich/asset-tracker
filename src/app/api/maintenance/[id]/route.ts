@@ -5,6 +5,7 @@ import {
   requirePermission,
   requireNotDemoMode,
   requireWritableOrg,
+  requireEffectivePermission,
 } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import { logger } from "@/lib/logger";
@@ -23,6 +24,7 @@ const notFound = () =>
 export async function GET(req: NextRequest, { params }: RouteParams) {
   try {
     const user = await requireApiAuth();
+    await requireEffectivePermission(user, "asset:edit");
 
     const { id } = await params;
 

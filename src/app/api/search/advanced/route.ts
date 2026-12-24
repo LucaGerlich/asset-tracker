@@ -1,7 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import prisma from "@/lib/prisma";
-import { requireApiAuth } from "@/lib/api-auth";
+import { requireApiAuth, requireEffectivePermission } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import {
   getOrganizationContext,
@@ -17,6 +17,7 @@ import { canViewLicenceKey, presentLicenceRow } from "@/lib/licence-key";
 import {
   SEARCHABLE_FIELDS,
   ENTITY_ID_FIELD,
+  SEARCH_VIEW_PERMISSION,
   type SearchableEntity,
   type SearchFilter,
   type FilterOperator,
@@ -188,7 +189,7 @@ async function getOrgCustomFieldIds(
 // GET /api/search/advanced?entity=asset&filters=[...]&page=1&pageSize=25
 export async function GET(req: NextRequest) {
   try {
-    await requireApiAuth();
+    const user = await requireApiAuth();
     const orgCtx = await getOrganizationContext();
     const orgId = orgCtx?.organization?.id;
 
@@ -207,6 +208,7 @@ export async function GET(req: NextRequest) {
       );
     }
     const entity = entityParam as SearchableEntity;
+    await requireEffectivePermission(user, SEARCH_VIEW_PERMISSION[entity]);
 
     const filtersParam = searchParams.get("filters");
     let filters: unknown = [];
