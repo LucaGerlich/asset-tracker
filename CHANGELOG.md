@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- "EULA accepted" is no longer offered as a webhook event. Webhooks that
+  subscribe to it can still be edited.
 - Every new account needs an email address, in the user form and in the API.
 - "Invite only" now sends the user a link to set a password, the same link the
   other modes send.
@@ -20,6 +22,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Webhooks now receive asset assigned and unassigned, licence expiring, LDAP
+  sync completed and SSO sign-in events.
 - Rules for Asset Status Change run after every change of an asset's status,
   however it is made. Changes made by a rule start no further rules.
 - Automation rules act once per record and due date, and again for low stock

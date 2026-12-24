@@ -85,7 +85,7 @@ export const adminSections: HelpSection[] = [
       {
         question: "How do webhooks work?",
         answer:
-          "Add webhooks under Admin Settings > Webhooks and choose events such as asset created, user updated or Intune sync completed. Payloads are signed with HMAC-SHA256, and failed deliveries are retried with growing delays. Enter the final endpoint URL: redirects are not followed, so a URL that redirects fails every delivery.",
+          "Add webhooks under Admin Settings > Webhooks and choose events such as asset created, asset assigned, licence expiring (once per licence and expiry date, 30 days ahead) or Intune sync completed. Payloads are signed with HMAC-SHA256, and failed deliveries are retried with growing delays. Enter the final endpoint URL: redirects are not followed, so a URL that redirects fails every delivery.",
         links: [
           { label: "Webhook settings", href: "/admin/settings?tab=webhooks" },
         ],

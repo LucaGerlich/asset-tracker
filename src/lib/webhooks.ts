@@ -39,11 +39,13 @@ export const WEBHOOK_EVENTS = {
   "audit.campaign_completed": "Audit campaign completed",
   "audit.asset_scanned": "Asset scanned in audit",
   "asset.bulk_checked_out": "Assets bulk checked out",
-  "eula.accepted": "EULA accepted during checkout",
   "ldap.sync_completed": "LDAP user sync completed",
   "intune.sync_completed": "Intune device sync completed",
   "user.sso_login": "User logged in via SSO",
 } as const;
+
+/** No longer offered or sent; stored subscriptions to these stay valid. */
+export const RETIRED_WEBHOOK_EVENTS: readonly string[] = ["eula.accepted"];
 
 export type WebhookEvent = keyof typeof WEBHOOK_EVENTS;
 

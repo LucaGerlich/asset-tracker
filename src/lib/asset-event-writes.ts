@@ -16,8 +16,11 @@ export function writesAssetEvents(
   operation: string,
   args: unknown,
 ): boolean {
-  const { data, update } = (args ?? {}) as WriteArgs;
+  // Every write of an assignment; reads start with "find", "count" and so on.
+  if (model === "userAssets")
+    return /^(create|update|upsert|delete)/.test(operation);
   if (model !== "asset") return false;
+  const { data, update } = (args ?? {}) as WriteArgs;
   return (
     ["update", "updateMany", "upsert"].includes(operation) &&
     (touchesStatus(data) || touchesStatus(update))

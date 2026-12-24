@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
+import { WEBHOOK_EVENTS } from "@/lib/webhooks";
 
 /**
  * triggerWebhook(event, data, organizationId): without an organization the
@@ -13,7 +14,7 @@ const SRC_DIR = path.resolve(__dirname, "../..");
 const WEBHOOKS_MODULE = path.join(SRC_DIR, "lib", "webhooks.ts");
 const REQUIRED_ARGUMENTS = 3;
 
-type TriggerCall = { line: number; argumentCount: number };
+type TriggerCall = { line: number; argumentCount: number; event: string };
 
 function isComment(source: string, index: number): boolean {
   return (
@@ -143,6 +144,7 @@ function findTriggerCalls(source: string): TriggerCall[] {
         calls.push({
           line: lineAt(source, cursor),
           argumentCount: countArguments(source, open),
+          event: source.slice(open + 1, source.indexOf(",", open)).trim(),
         });
       }
       cursor = afterName;
@@ -198,7 +200,7 @@ describe("triggerWebhook call scanner", () => {
 
   it("reports the line of each call", () => {
     const calls = findTriggerCalls(`\n\ntriggerWebhook("a", {});`);
-    expect(calls).toEqual([{ line: 3, argumentCount: 2 }]);
+    expect(calls).toEqual([{ line: 3, argumentCount: 2, event: '"a"' }]);
   });
 
   it("does not match longer identifiers or non-calls", () => {
@@ -211,14 +213,35 @@ describe("triggerWebhook call scanner", () => {
 });
 
 describe("triggerWebhook callers", () => {
-  const callers = sourceFiles(SRC_DIR).map((file) => ({
-    relative: path.relative(path.resolve(SRC_DIR, ".."), file),
-    calls: findTriggerCalls(readFileSync(file, "utf8")),
-  }));
+  const callers = sourceFiles(SRC_DIR).map((file) => {
+    const source = readFileSync(file, "utf8");
+    return {
+      relative: path.relative(path.resolve(SRC_DIR, ".."), file),
+      source,
+      calls: findTriggerCalls(source),
+    };
+  });
 
   it("finds the call sites it is meant to check", () => {
     const total = callers.reduce((sum, file) => sum + file.calls.length, 0);
     expect(total).toBeGreaterThan(0);
+  });
+
+  it("sends every event a webhook can subscribe to", () => {
+    const sent = new Set(
+      callers.flatMap(({ source, calls }) =>
+        calls.flatMap((call) => {
+          // A variable stands for the names in its declaration.
+          const text = /^\w+$/.test(call.event)
+            ? (source.match(new RegExp(`const ${call.event} =[^;]*;`))?.[0] ??
+              "")
+            : call.event;
+          return [...text.matchAll(/"([a-z_]+\.[a-z_]+)"/g)].map((m) => m[1]);
+        }),
+      ),
+    );
+
+    expect(Object.keys(WEBHOOK_EVENTS).filter((e) => !sent.has(e))).toEqual([]);
   });
 
   it("passes the organization to every call", () => {

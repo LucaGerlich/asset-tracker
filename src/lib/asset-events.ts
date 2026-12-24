@@ -8,6 +8,7 @@
 import type { AssetEvent } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { logger } from "@/lib/logger";
+import { triggerWebhook } from "@/lib/webhooks";
 import { newWorkflowRun, processWorkflowTrigger } from "@/lib/workflow-engine";
 
 type Results = { trigger: string; executed: number; errors: string[] }[];
@@ -71,11 +72,34 @@ async function runStatusRules(events: AssetEvent[]): Promise<Results> {
   return results;
 }
 
+async function sendAssignmentEvents(events: AssetEvent[]): Promise<void> {
+  const changes = events.filter((e) => e.kind !== "status");
+  if (changes.length === 0) return;
+  const assets = await prisma.asset.findMany({
+    where: { assetid: { in: changes.map((c) => c.assetId) } },
+    select: { assetid: true, assetname: true, assettag: true },
+  });
+  for (const change of changes) {
+    const asset = assets.find((a) => a.assetid === change.assetId);
+    await triggerWebhook(
+      change.kind === "assigned" ? "asset.assigned" : "asset.unassigned",
+      {
+        assetId: change.assetId,
+        assetName: asset?.assetname,
+        assetTag: asset?.assettag,
+        userId: change.userId,
+      },
+      change.organizationId,
+    );
+  }
+}
+
 export async function dispatchAssetEvents(): Promise<Results> {
   try {
     const events = await prisma.$queryRaw<AssetEvent[]>`
       DELETE FROM "public"."asset_events" RETURNING *`;
     events.sort((a, b) => a.id - b.id);
+    await sendAssignmentEvents(events);
     return await runStatusRules(events);
   } catch (error) {
     logger.error("Processing asset events failed", {

@@ -754,6 +754,8 @@ model licence {
   manufacturerid        String                  @db.Uuid
   supplierid            String                  @db.Uuid
   seatCount             Int                     @default(1)
+  /// Expiry date for which license.expiring was sent.
+  expiringNotifiedFor   DateTime?               @db.Date
   organizationId        String?                 @db.Uuid
   creation_date         DateTime                @db.Timestamp(6)
   change_date           DateTime?               @db.Timestamp(6)
@@ -1836,6 +1838,7 @@ model AssetEvent {
   assetId        String   @db.Uuid
   organizationId String?  @db.Uuid
   kind           String   @db.VarChar(20)
+  userId         String?  @db.Uuid
   fromStatusId   String?  @db.Uuid
   toStatusId     String?  @db.Uuid
   createdAt      DateTime @default(now()) @db.Timestamp(6)
