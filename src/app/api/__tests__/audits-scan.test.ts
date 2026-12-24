@@ -91,3 +91,19 @@ describe("PUT /api/audits/[id] on a completed campaign", () => {
     expect(mockPrisma.auditCampaign.update).not.toHaveBeenCalled();
   });
 });
+
+describe("the name an audit entry keeps", () => {
+  it("stores name and tag of the scanned asset", async () => {
+    mockPrisma.asset.findFirst.mockResolvedValue({
+      assetname: "Laptop",
+      assettag: "T-1",
+    } as never);
+
+    await scan({ assetId: ASSET });
+
+    expect(mockPrisma.auditEntry.upsert.mock.calls[0][0].create).toMatchObject({
+      assetName: "Laptop",
+      assetTag: "T-1",
+    });
+  });
+});

@@ -56,6 +56,18 @@ export async function DELETE(req: NextRequest) {
         where: { entityId: assetId },
       });
       await tx.asset_attachments.deleteMany({ where: { assetId } });
+      // Audit entries outlive the asset: give them its name and tag. Entries
+      // of completed campaigns keep the ones they have.
+      await tx.auditEntry.updateMany({
+        where: {
+          assetId,
+          OR: [
+            { assetName: null },
+            { campaign: { status: { not: "completed" } } },
+          ],
+        },
+        data: { assetName: asset.assetname, assetTag: asset.assettag },
+      });
       await tx.asset.delete({
         where: scopeToOrganization({ assetid: assetId }, orgId),
       });

@@ -77,7 +77,13 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       });
       if (open.count !== 1) return null;
 
+      const asset = await tx.asset.findFirst({
+        where: { assetid: assetId, organizationId: orgId ?? null },
+        select: { assetname: true, assettag: true },
+      });
       const scanned = {
+        assetName: asset?.assetname,
+        assetTag: asset?.assettag,
         status,
         auditedBy: authUser.id,
         auditedAt: new Date(),

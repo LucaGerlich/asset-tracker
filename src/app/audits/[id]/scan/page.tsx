@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { getAuditCampaignById, getLocation } from "@/lib/data";
 import { requirePageAccess } from "@/lib/page-guards";
 import Breadcrumb from "@/components/Breadcrumb";
+import { auditEntryAsset } from "@/lib/audit-entry";
 import AuditScanClient from "./ui/AuditScanClient";
 
 interface PageProps {
@@ -25,14 +26,17 @@ export default async function AuditScanPage({ params }: PageProps) {
     redirect(`/audits/${id}`);
   }
 
-  const entries = campaign.entries.map((e) => ({
-    id: e.id,
-    assetId: e.assetId,
-    status: e.status,
-    auditedAt: e.auditedAt?.toISOString() ?? null,
-    assetName: e.asset?.assetname ?? "",
-    assetTag: e.asset?.assettag ?? "",
-  }));
+  const entries = campaign.entries.map((e) => {
+    const asset = auditEntryAsset(e, campaign.status);
+    return {
+      id: e.id,
+      assetId: e.assetId,
+      status: e.status,
+      auditedAt: e.auditedAt?.toISOString() ?? null,
+      assetName: asset.name,
+      assetTag: asset.tag,
+    };
+  });
   const locations = await getLocation();
 
   const breadcrumbOptions = [

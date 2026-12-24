@@ -14,6 +14,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Deleting an asset keeps its audit entries with name, tag and result, so the
+  figures of completed campaigns stay as they were.
 - Completing an audit asks first, says how many items were not scanned and
   marks them as missing. During a scan an item can be marked as moved, with the
   location where it was found, or as missing. A completed campaign no longer

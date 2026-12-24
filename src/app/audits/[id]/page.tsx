@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { getAuditCampaignById } from "@/lib/data";
 import { requirePageAccess } from "@/lib/page-guards";
 import Breadcrumb from "@/components/Breadcrumb";
+import { auditEntryAsset } from "@/lib/audit-entry";
 import { Badge } from "@/components/ui/badge";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Separator } from "@/components/ui/separator";
@@ -143,9 +144,11 @@ export default async function AuditCampaignDetailPage({ params }: PageProps) {
                 <TableBody>
                   {entries.map((entry) => (
                     <TableRow key={entry.id}>
-                      <TableCell>{entry.asset?.assetname || "—"}</TableCell>
+                      <TableCell>
+                        {auditEntryAsset(entry, campaign.status).name || "—"}
+                      </TableCell>
                       <TableCell className="font-mono text-xs">
-                        {entry.asset?.assettag || "—"}
+                        {auditEntryAsset(entry, campaign.status).tag || "—"}
                       </TableCell>
                       <TableCell>
                         <StatusBadge status={entry.status} />

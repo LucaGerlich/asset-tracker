@@ -1602,8 +1602,11 @@ model AuditEntry {
   id         String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   campaignId String        @db.Uuid
   campaign   AuditCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
-  assetId    String        @db.Uuid
-  asset      asset         @relation(fields: [assetId], references: [assetid], onDelete: Cascade)
+  /// Null once the asset was deleted; assetName and assetTag stay.
+  assetId    String?       @db.Uuid
+  asset      asset?        @relation(fields: [assetId], references: [assetid], onDelete: SetNull)
+  assetName  String?
+  assetTag   String?
   status     String        @default("unscanned") @db.VarChar(20) // unscanned, found, missing, moved
   auditedBy  String?       @db.Uuid
   auditor    user?         @relation("audit_entry_auditor", fields: [auditedBy], references: [userid])
