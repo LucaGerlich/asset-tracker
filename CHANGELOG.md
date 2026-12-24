@@ -30,6 +30,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The buttons on a kit's page are reachable on a narrow screen.
 - The Reports page shows its export buttons to people who may export reports.
 - On the dashboard, Recent Activity shows to people who may view audit logs, and
   Assets by Status shows the distribution itself, to people who may view assets.
