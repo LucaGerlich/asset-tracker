@@ -1,5 +1,6 @@
 "use client";
 
+import { csvLine } from "@/lib/export-values";
 import { ChartSkeleton } from "@/components/skeletons/ChartSkeleton";
 import { DashboardSkeleton } from "@/components/skeletons/DashboardSkeleton";
 import { SkeletonRegion } from "@/components/skeletons/SkeletonRegion";
@@ -82,7 +83,7 @@ interface ReportData {
       status: string;
       location: string;
       manufacturer: string;
-      purchasePrice: number;
+      purchasePrice: number | null;
       purchaseDate: string | null;
     }>;
   };
@@ -436,7 +437,10 @@ export default function ReportsPage({
     const categoryMap = new Map<string, number>();
     for (const asset of data.rawData.assets) {
       const cat = asset.category || "Uncategorized";
-      categoryMap.set(cat, (categoryMap.get(cat) || 0) + asset.purchasePrice);
+      categoryMap.set(
+        cat,
+        (categoryMap.get(cat) || 0) + (asset.purchasePrice ?? 0),
+      );
     }
     return Array.from(categoryMap.entries())
       .map(([name, total]) => ({ name, total: Math.round(total) }))
@@ -477,14 +481,10 @@ export default function ReportsPage({
       asset.location,
       asset.manufacturer,
       asset.purchasePrice,
-      asset.purchaseDate
-        ? new Date(asset.purchaseDate).toLocaleDateString()
-        : "",
+      asset.purchaseDate ? new Date(asset.purchaseDate) : null,
     ]);
 
-    const csvContent = [headers, ...rows]
-      .map((row) => row.map((cell) => `"${cell}"`).join(","))
-      .join("\n");
+    const csvContent = [headers, ...rows].map(csvLine).join("\n");
 
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
     const link = document.createElement("a");
@@ -584,7 +584,7 @@ export default function ReportsPage({
                 <td>${asset.category}</td>
                 <td>${asset.status}</td>
                 <td>${asset.location}</td>
-                <td>${formatCurrency(asset.purchasePrice)}</td>
+                <td>${formatCurrency(asset.purchasePrice ?? 0)}</td>
               </tr>
             `,
               )

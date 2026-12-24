@@ -16,7 +16,7 @@ import { requirePermission, hasEffectivePermission } from "@/lib/api-auth";
 import { buildStreamingCsvResponse } from "@/lib/streaming-export";
 import prisma from "@/lib/prisma";
 import { sealLicenceKey } from "@/lib/licence-key";
-import { ForbiddenError } from "@/lib/errors";
+import { ForbiddenError, UnauthorizedError } from "@/lib/errors";
 import { createMockRequest } from "../../../../tests/setup/test-helpers";
 
 beforeEach(() => {
@@ -121,4 +121,17 @@ describe("GET /api/export permissions", () => {
 
     expect(res.status).toBe(400);
   });
+});
+
+describe("GET /api/export without a session", () => {
+  it.each(["entity=nope", "entity=assets&format=pdf", ""])(
+    "answers 401 before looking at %j",
+    async (query) => {
+      vi.mocked(requirePermission).mockRejectedValue(new UnauthorizedError());
+
+      const res = await GET(createMockRequest(`/api/export?${query}`));
+
+      expect(res.status).toBe(401);
+    },
+  );
 });
