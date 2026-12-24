@@ -30,6 +30,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The Reports page shows its export buttons to people who may export reports.
 - On the dashboard, Recent Activity shows to people who may view audit logs, and
   Assets by Status shows the distribution itself, to people who may view assets.
 - Deleting an organization also removes the asset changes that still wait for
