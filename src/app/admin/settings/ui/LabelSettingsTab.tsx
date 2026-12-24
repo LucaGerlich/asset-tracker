@@ -669,15 +669,17 @@ export default function LabelSettingsTab({
         <CardHeader>
           <CardTitle>Print Labels</CardTitle>
           <CardDescription>
-            Print labels for your assets using your configured templates
+            To print several labels, tick the assets in the list and choose Bulk
+            Edit, then Print Labels. A single asset has Print Label in its row
+            menu.
           </CardDescription>
         </CardHeader>
         <CardContent>
           <div className="flex items-center gap-4">
             <Button variant="outline" asChild>
-              <Link href="/assets?action=print-labels">
+              <Link href="/assets">
                 <Printer className="mr-2 h-4 w-4" />
-                Go to Assets to Print Labels
+                Go to Assets
               </Link>
             </Button>
           </div>

@@ -15,6 +15,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   and components, for people who may edit the item. Only the fields that change
   wrote are set back, under the same rules as an edit, and nothing is written if
   one of them was changed again since. Licence keys are not restored.
+- The button under Label Templates is called Go to Assets and says how to print
+  labels there.
 
 ### Fixed
 
