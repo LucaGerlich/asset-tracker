@@ -52,6 +52,7 @@ describe("POST /api/licence/seats", () => {
     mockPrisma.licenceSeatAssignment.count.mockResolvedValue(1);
     // The assignee belongs to the caller's organization (findForeignReference).
     mockPrisma.user.findMany.mockResolvedValue([{ userid: USER_ID }] as never);
+    mockPrisma.user.findFirst.mockResolvedValue({ isActive: true } as never);
     mockPrisma.licenceSeatAssignment.findUniqueOrThrow.mockResolvedValue({
       id: "seat-1",
       seatNumber: 2,
@@ -143,6 +144,7 @@ describe("POST /api/kits/[id]/checkout licence items", () => {
     } as never);
     mockPrisma.user.findFirst.mockResolvedValue({
       userid: USER_ID,
+      isActive: true,
       firstname: "A",
       lastname: "B",
     } as never);

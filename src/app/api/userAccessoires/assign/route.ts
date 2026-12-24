@@ -7,6 +7,10 @@ import {
   requireWritableOrg,
 } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
+import { checkRecipient } from "@/lib/item-recipient";
+import { REFUSAL_MESSAGES, refusalStatus } from "@/lib/asset-assignment";
+import { isRequestRefusal, refuse } from "@/lib/request-items";
+import { lockItem } from "@/lib/item-lock";
 import { logger } from "@/lib/logger";
 import { invalidateCacheByPrefix } from "@/lib/cache";
 
@@ -29,20 +33,15 @@ export async function POST(req: NextRequest) {
     const orgId = admin.organizationId ?? null;
     // Wrap check + create in a transaction to prevent duplicate assignments
     const { record, idempotent } = await prisma.$transaction(async (tx) => {
-      // Both the accessory and the target user must belong to the admin's org.
-      const accessory = await tx.accessories.findFirst({
-        where: { accessorieid: accessorieId, organizationId: orgId },
-        select: { accessorieid: true },
-      });
-      if (!accessory) {
+      // The lock makes parallel assignments wait, so only one of them creates
+      // the row. It also checks that the accessory is the organization's.
+      if (!(await lockItem(tx, "accessory", accessorieId, orgId))) {
         throw new Error("ACCESSORY_NOT_FOUND");
       }
-      const targetUser = await tx.user.findFirst({
-        where: { userid: userId, organizationId: orgId },
-        select: { userid: true },
-      });
-      if (!targetUser) {
-        throw new Error("USER_NOT_FOUND");
+      const refusal = await checkRecipient(tx, userId, orgId);
+      if (refusal === "foreign_user") throw new Error("USER_NOT_FOUND");
+      if (refusal) {
+        throw refuse(refusalStatus(refusal), REFUSAL_MESSAGES[refusal]);
       }
 
       const exists = await tx.userAccessoires.findFirst({
@@ -79,6 +78,11 @@ export async function POST(req: NextRequest) {
   } catch (e) {
     const denied = apiErrorResponse(e);
     if (denied) return denied;
+    if (isRequestRefusal(e)) {
+      return new Response(JSON.stringify({ error: e.message }), {
+        status: e.status,
+      });
+    }
     logger.error("POST /api/userAccessoires/assign error", { error: e });
     if (
       e instanceof Error &&

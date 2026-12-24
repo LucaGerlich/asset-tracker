@@ -60,6 +60,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   process.env.ENCRYPTION_KEY = TEST_KEY;
   vi.mocked(hasEffectivePermission).mockResolvedValue(true);
+  // The licence holder named in a new licence has to be active.
+  mockPrisma.user.findFirst.mockResolvedValue({ isActive: true } as never);
 });
 
 const row = (

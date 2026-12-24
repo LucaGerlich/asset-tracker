@@ -74,3 +74,21 @@ export async function assignLicenceSeat(
   });
   return { outcome: "assigned", ...created };
 }
+
+/**
+ * Seats of a licence that are taken: every active seat, plus the person the
+ * licence names directly when they have no seat of their own.
+ */
+export async function countSeatsInUse(
+  tx: Prisma.TransactionClient,
+  licenceId: string,
+  holderId: string | null,
+): Promise<number> {
+  const seats = await tx.licenceSeatAssignment.findMany({
+    where: { licenceId, unassignedAt: null },
+    select: { userId: true },
+  });
+  const holderCounts =
+    holderId !== null && !seats.some((seat) => seat.userId === holderId);
+  return seats.length + (holderCounts ? 1 : 0);
+}

@@ -15,6 +15,9 @@ import { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITIES } from "@/lib/audit-log";
 import { validateBody, assignLicenceSeatSchema } from "@/lib/validation";
 import { triggerWebhook } from "@/lib/webhooks";
 import { notifyIntegrations } from "@/lib/integrations/slack-teams";
+import { checkRecipient } from "@/lib/item-recipient";
+import { REFUSAL_MESSAGES, refusalStatus } from "@/lib/asset-assignment";
+import { isRequestRefusal, refuse } from "@/lib/request-items";
 import { logger, logCatchError } from "@/lib/logger";
 import { assignLicenceSeat } from "@/lib/licence-seats";
 
@@ -135,6 +138,15 @@ export async function POST(req: Request) {
           throw new Error("Licence not found");
         }
 
+        const refusal = await checkRecipient(
+          tx,
+          userId,
+          admin.organizationId ?? null,
+        );
+        if (refusal) {
+          throw refuse(refusalStatus(refusal), REFUSAL_MESSAGES[refusal]);
+        }
+
         // Count active seat assignments
         const activeCount = await tx.licenceSeatAssignment.count({
           where: {
@@ -222,6 +234,9 @@ export async function POST(req: Request) {
   } catch (e: any) {
     const denied = apiErrorResponse(e);
     if (denied) return denied;
+    if (isRequestRefusal(e)) {
+      return NextResponse.json({ error: e.message }, { status: e.status });
+    }
     logger.error("POST /api/licence/seats error", { error: e });
 
     if (e.message === "Licence not found") {

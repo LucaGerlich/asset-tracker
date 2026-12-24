@@ -58,6 +58,7 @@ beforeEach(() => {
   } as never);
   mockPrisma.user.findFirst.mockResolvedValue({
     userid: USER_ID,
+    isActive: true,
     firstname: "A",
     lastname: "B",
   } as never);

@@ -112,6 +112,7 @@ describe("POST /api/consumable/checkout stock decrement", () => {
     mockPrisma.consumable_checkouts.create.mockResolvedValue({
       id: "cc-1",
     } as never);
+    mockPrisma.user.findFirst.mockResolvedValue({ isActive: true } as never);
   });
 
   it("decrements with a stock guard in the update itself", async () => {

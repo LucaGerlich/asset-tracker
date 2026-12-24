@@ -14,6 +14,9 @@ import {
   getOrganizationContext,
   scopeToOrganization,
 } from "@/lib/organization-context";
+import { checkRecipient } from "@/lib/item-recipient";
+import { REFUSAL_MESSAGES, refusalStatus } from "@/lib/asset-assignment";
+import { isRequestRefusal, refuse } from "@/lib/request-items";
 import { logger } from "@/lib/logger";
 
 // POST /api/licence/assign
@@ -45,20 +48,16 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // The target user must also belong to the caller's organization.
-    const targetUser = await prisma.user.findFirst({
-      where: { userid: userId, organizationId: orgId ?? null },
-      select: { userid: true },
-    });
-    if (!targetUser) {
-      return new Response(JSON.stringify({ error: "User not found" }), {
-        status: 404,
+    const updated = await prisma.$transaction(async (tx) => {
+      const refusal = await checkRecipient(tx, userId, orgId ?? null);
+      if (refusal === "foreign_user") throw refuse(404, "User not found");
+      if (refusal) {
+        throw refuse(refusalStatus(refusal), REFUSAL_MESSAGES[refusal]);
+      }
+      return tx.licence.update({
+        where: { licenceid: licenceId },
+        data: { licenceduserid: userId, change_date: new Date() },
       });
-    }
-
-    const updated = await prisma.licence.update({
-      where: { licenceid: licenceId },
-      data: { licenceduserid: userId, change_date: new Date() },
     });
 
     triggerWebhook(
@@ -85,6 +84,11 @@ export async function POST(req: NextRequest) {
   } catch (e) {
     const denied = apiErrorResponse(e);
     if (denied) return denied;
+    if (isRequestRefusal(e)) {
+      return new Response(JSON.stringify({ error: e.message }), {
+        status: e.status,
+      });
+    }
     logger.error("POST /api/licence/assign error", { error: e });
     return new Response(JSON.stringify({ error: "Failed to assign licence" }), {
       status: 500,

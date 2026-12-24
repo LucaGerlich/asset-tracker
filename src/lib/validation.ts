@@ -199,11 +199,24 @@ export const createAccessorySchema = z.object({
 
 export const updateAccessorySchema = createAccessorySchema.partial();
 
+const SEAT_COUNT_MESSAGE = "Seat count must be a whole number of 1 or more";
+
 export const createLicenseSchema = z.object({
   licencekey: z.string().max(255).nullable().optional(),
   licenceduserid: z.string().uuid().nullable().optional(),
   licensedtoemail: z.string().email().nullable().optional(),
-  purchaseprice: z.coerce.number().nonnegative().nullable().optional(),
+  // An empty form field clears the price instead of becoming 0.
+  purchaseprice: z
+    .preprocess(
+      (value) => (value === "" ? null : value),
+      z.coerce.number().nonnegative().nullable(),
+    )
+    .optional(),
+  seatCount: z
+    .number({ error: SEAT_COUNT_MESSAGE })
+    .int(SEAT_COUNT_MESSAGE)
+    .min(1, SEAT_COUNT_MESSAGE)
+    .optional(),
   purchasedate: z.string().nullable().optional(),
   expirationdate: z.string().nullable().optional(),
   notes: z.string().nullable().optional(),

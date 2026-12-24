@@ -11,6 +11,9 @@ import { invalidateCacheByPrefix } from "@/lib/cache";
 import { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITIES } from "@/lib/audit-log";
 import { triggerWebhook } from "@/lib/webhooks";
 import { notifyIntegrations } from "@/lib/integrations/slack-teams";
+import { checkRecipient } from "@/lib/item-recipient";
+import { REFUSAL_MESSAGES, refusalStatus } from "@/lib/asset-assignment";
+import { isRequestRefusal, refuse } from "@/lib/request-items";
 import { logger, logCatchError } from "@/lib/logger";
 import { assignLicenceSeat } from "@/lib/licence-seats";
 import { ACTIVE_CHECKOUT_STATUSES } from "@/lib/asset-checkout";
@@ -77,6 +80,11 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
     // surfaced as 409 below.
     await prisma.$transaction(
       async (tx) => {
+        const refusal = await checkRecipient(tx, userId, orgId);
+        if (refusal) {
+          throw refuse(refusalStatus(refusal), REFUSAL_MESSAGES[refusal]);
+        }
+
         for (const item of kit.items) {
           if (item.entityType === "asset_category") {
             // Find an available asset in this category
@@ -248,6 +256,9 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
   } catch (e: any) {
     const denied = apiErrorResponse(e);
     if (denied) return denied;
+    if (isRequestRefusal(e)) {
+      return NextResponse.json({ error: e.message }, { status: e.status });
+    }
     if (
       e instanceof Prisma.PrismaClientKnownRequestError &&
       (e.code === "P2002" || e.code === "P2034")

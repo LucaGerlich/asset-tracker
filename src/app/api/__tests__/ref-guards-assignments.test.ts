@@ -86,6 +86,7 @@ beforeEach(() => {
     userId: "admin-uuid-001",
   } as Awaited<ReturnType<typeof getOrganizationContext>>);
   echoIds("user");
+  mockPrisma.user.findFirst.mockResolvedValue({ isActive: true } as never);
   echoIds("asset");
   echoIds("location");
   mockPrisma.consumable.findFirst.mockResolvedValue({

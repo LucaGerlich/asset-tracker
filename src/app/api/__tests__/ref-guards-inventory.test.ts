@@ -340,6 +340,10 @@ beforeEach(() => {
     userId: "admin-uuid-001",
   } as Awaited<ReturnType<typeof getOrganizationContext>>);
   referencesResolve();
+  // Hand-outs also ask whether the person is active.
+  (mockPrisma.user.findFirst as unknown as MockFn).mockResolvedValue({
+    isActive: true,
+  });
 });
 
 describe.each(cases)("$name", (c) => {
