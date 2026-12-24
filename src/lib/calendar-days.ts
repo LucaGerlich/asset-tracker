@@ -29,6 +29,16 @@ export function reservedDuring(start: Date | string, end: Date | string) {
   };
 }
 
+/** True when a calendar cell (local midnight) shows one of the booked days. */
+export function coversDay(
+  cell: Date,
+  start: Date | string,
+  end: Date | string,
+): boolean {
+  const day = Date.UTC(cell.getFullYear(), cell.getMonth(), cell.getDate());
+  return day >= utcDay(start).getTime() && day <= utcDay(end).getTime();
+}
+
 /** Today as the value of a date input, for `min`. */
 export function todayInputValue(): string {
   return new Date().toISOString().slice(0, 10);

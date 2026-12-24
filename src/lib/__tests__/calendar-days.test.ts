@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  coversDay,
   formatDay,
   isPastDay,
   reservedDuring,
@@ -7,7 +8,12 @@ import {
   utcDay,
 } from "@/lib/calendar-days";
 
-afterEach(() => vi.useRealTimers());
+const TZ = process.env.TZ;
+
+afterEach(() => {
+  vi.useRealTimers();
+  process.env.TZ = TZ;
+});
 
 describe("calendar days", () => {
   it("reads a date as its UTC day", () => {
@@ -30,6 +36,31 @@ describe("calendar days", () => {
   });
 
   it("shows a day without shifting it", () => {
+    expect(formatDay("2031-05-01T00:00:00Z")).toBe(
+      new Date(2031, 4, 1).toLocaleDateString(),
+    );
+  });
+});
+
+describe("calendar cells", () => {
+  it.each(["America/New_York", "Europe/Berlin", "Pacific/Auckland"])(
+    "marks the booked days in %s",
+    (zone) => {
+      process.env.TZ = zone;
+      const covered = [30, 31, 32, 35, 36].map((day) =>
+        // A cell is local midnight; April 30 + n runs into May.
+        coversDay(
+          new Date(2031, 3, day),
+          "2031-05-01T00:00:00.000Z",
+          "2031-05-05T00:00:00.000Z",
+        ),
+      );
+      expect(covered).toEqual([false, true, true, true, false]);
+    },
+  );
+
+  it("shows a stored day unshifted west of UTC", () => {
+    process.env.TZ = "America/New_York";
     expect(formatDay("2031-05-01T00:00:00Z")).toBe(
       new Date(2031, 4, 1).toLocaleDateString(),
     );

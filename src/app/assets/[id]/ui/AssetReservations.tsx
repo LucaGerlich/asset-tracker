@@ -81,6 +81,8 @@ function formatDate(dateString: string): string {
     year: "numeric",
     month: "short",
     day: "numeric",
+    // A stored day must not shift with the reader's time zone.
+    timeZone: "UTC",
   });
 }
 

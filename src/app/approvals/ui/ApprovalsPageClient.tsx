@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { StatusBadge } from "@/components/StatusBadge";
+import { formatDay } from "@/lib/calendar-days";
 import { requestDisplayStatus } from "@/lib/return-eligibility";
 import {
   Loader2,
@@ -379,7 +380,7 @@ export default function ApprovalsPageClient({
 
       toast.success(
         reservationDialogAction === "approve"
-          ? "Reservation approved and asset assigned"
+          ? "Reservation approved"
           : "Reservation rejected",
       );
 
@@ -682,8 +683,8 @@ export default function ApprovalsPageClient({
                       {reservation.user.firstname} {reservation.user.lastname}
                     </TableCell>
                     <TableCell className="text-sm">
-                      {new Date(reservation.startDate).toLocaleDateString()} -{" "}
-                      {new Date(reservation.endDate).toLocaleDateString()}
+                      {formatDay(reservation.startDate)} -{" "}
+                      {formatDay(reservation.endDate)}
                     </TableCell>
                     <TableCell className="max-w-[200px] truncate">
                       {reservation.notes || "-"}
@@ -1078,7 +1079,7 @@ export default function ApprovalsPageClient({
             </DialogTitle>
             <DialogDescription>
               {reservationDialogAction === "approve"
-                ? "Are you sure you want to approve this reservation? The asset will be automatically assigned to the requester."
+                ? "Are you sure you want to approve this reservation? It books the asset for these dates; hand it over with a check-out."
                 : "Are you sure you want to reject this reservation?"}
               {selectedReservation && (
                 <span className="mt-2 block">
@@ -1089,8 +1090,8 @@ export default function ApprovalsPageClient({
                   {selectedReservation.user.lastname}
                   {" | "}
                   <strong>Dates:</strong>{" "}
-                  {new Date(selectedReservation.startDate).toLocaleDateString()}{" "}
-                  - {new Date(selectedReservation.endDate).toLocaleDateString()}
+                  {formatDay(selectedReservation.startDate)} -{" "}
+                  {formatDay(selectedReservation.endDate)}
                 </span>
               )}
             </DialogDescription>
