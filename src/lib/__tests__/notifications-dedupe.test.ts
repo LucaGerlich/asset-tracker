@@ -34,6 +34,7 @@ const licence = {
     lastname: "Doe",
   },
   licenceCategoryType: { licencecategorytypename: "Office" },
+  seatAssignments: [],
 };
 
 beforeEach(() => {

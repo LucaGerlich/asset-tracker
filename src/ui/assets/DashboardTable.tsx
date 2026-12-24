@@ -1,4 +1,5 @@
 "use client";
+import { usePermissions } from "@/hooks/usePermissions";
 import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useUrlState } from "@/hooks/useUrlState";
@@ -107,6 +108,7 @@ export default function App({
   canPrintLabels = false,
   currentUserId = null,
 }) {
+  const mayRequest = usePermissions().canRequest();
   // -- URL-synced state for shareable filter / pagination URLs --
   const [urlState, setUrlState] = useUrlState({
     search: "",
@@ -908,7 +910,7 @@ export default function App({
                     Assign User
                   </DropdownMenuItem>
                 )}
-                {!isAdmin && canRequest && (
+                {!isAdmin && mayRequest && canRequest && (
                   <DropdownMenuItem
                     onClick={() => {
                       setRequestingAsset({
@@ -991,6 +993,7 @@ export default function App({
       isAdmin,
       canPrintLabels,
       currentUserId,
+      mayRequest,
       setRequestingAsset,
       setRequestDialogOpen,
     ],
@@ -1730,7 +1733,7 @@ export default function App({
                             Assign User
                           </DropdownMenuItem>
                         )}
-                        {!isAdmin && mobileCanRequest && (
+                        {!isAdmin && mayRequest && mobileCanRequest && (
                           <DropdownMenuItem
                             onClick={() => {
                               setRequestingAsset({

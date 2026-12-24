@@ -15,6 +15,7 @@ import {
   notifyAssetHandOver,
   notifyProcurementDecision,
   notifyProcurementSubmitted,
+  notifyReservationCancelled,
   notifyTicketCommentToStaff,
   notifyTicketCreated,
 } from "@/lib/notifications";
@@ -338,5 +339,51 @@ describe("missing notification preferences", () => {
 
     expect(await notifyAssetAssignment(asset, user)).toEqual([]);
     expect(await notifyAssetUnassignment(asset, user)).toEqual([]);
+  });
+});
+
+describe("reservation cancellations", () => {
+  const cancellation = {
+    assetName: "Laptop",
+    assetTag: "A-1",
+    startDate: "5/1/2031",
+    endDate: "5/3/2031",
+    owner: { userid: "owner", email: "owner@example.com", name: "Pat Doe" },
+    cancelledBy: { userid: "approver", name: "Ann Admin" },
+    wasApproved: false,
+    organizationId: ORG,
+  };
+  const byOwner = {
+    ...cancellation,
+    cancelledBy: { userid: "owner", name: "Pat Doe" },
+  };
+
+  beforeEach(() => {
+    mockPrisma.user.findMany.mockResolvedValue([
+      person("approver"),
+      person("owner"),
+    ] as never);
+  });
+
+  it("tells the owner when someone else cancels", async () => {
+    await notifyReservationCancelled(cancellation);
+
+    expect(queuedTo()).toEqual(["owner"]);
+    expect(mockQueueEmail.mock.calls[0][3]).toBe(
+      "Reservation cancelled: Laptop",
+    );
+    expect(mockQueueEmail.mock.calls[0][4]).toContain("Ann Admin");
+  });
+
+  it("tells the approvers when the owner gives up an approved one", async () => {
+    await notifyReservationCancelled({ ...byOwner, wasApproved: true });
+
+    expect(queuedTo()).toEqual(["approver"]);
+  });
+
+  it("tells nobody when the owner withdraws a pending one", async () => {
+    await notifyReservationCancelled(byOwner);
+
+    expect(mockQueueEmail).not.toHaveBeenCalled();
   });
 });

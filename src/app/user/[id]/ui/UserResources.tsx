@@ -23,11 +23,13 @@ export default function UserResources({
   licences,
   allAccessories,
   allLicences,
+  seatLicenceIds = [],
   canAssignAccessories,
   canAssignLicences,
 }) {
   const [accList, setAccList] = useState(accessories);
   const [licList, setLicList] = useState(licences);
+  const [seatIds, setSeatIds] = useState(seatLicenceIds);
   const [assignAccOpen, setAssignAccOpen] = useState(false);
   const [assignLicOpen, setAssignLicOpen] = useState(false);
   const [selectedAcc, setSelectedAcc] = useState(null);
@@ -39,8 +41,11 @@ export default function UserResources({
   }, [allAccessories, accList]);
 
   const availableLicences = useMemo(() => {
-    return allLicences.filter((l) => !l.licenceduserid);
-  }, [allLicences]);
+    const held = new Set(licList.map((l) => l.licenceid));
+    return allLicences.filter(
+      (l) => !l.licenceduserid && !held.has(l.licenceid),
+    );
+  }, [allLicences, licList]);
 
   const unassignAcc = async (accessorieId) => {
     try {
@@ -86,10 +91,11 @@ export default function UserResources({
       const res = await fetch("/api/licence/unassign", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ licenceId }),
+        body: JSON.stringify({ licenceId, userId: user.userid }),
       });
       if (!res.ok) throw new Error("Failed to unassign licence");
       setLicList((prev) => prev.filter((l) => l.licenceid !== licenceId));
+      setSeatIds((prev) => prev.filter((id) => id !== licenceId));
       toast.success("Licence unassigned");
     } catch (e) {
       toast.error("Unassign failed", { description: e.message });
@@ -148,7 +154,8 @@ export default function UserResources({
           assignedAccIds.has(a.accessorieid),
         );
         const newLicList = (allLic || []).filter(
-          (l) => l.licenceduserid === user.userid,
+          (l) =>
+            l.licenceduserid === user.userid || seatIds.includes(l.licenceid),
         );
         setAccList(newAccList);
         setLicList(newLicList);
@@ -159,7 +166,7 @@ export default function UserResources({
         setIsRefreshing(false);
       }
     },
-    [user.userid],
+    [user.userid, seatIds],
   );
 
   React.useEffect(() => {

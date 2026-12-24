@@ -17,6 +17,7 @@ import { triggerWebhook } from "@/lib/webhooks";
 import { notifyIntegrations } from "@/lib/integrations/slack-teams";
 import { logger, logCatchError } from "@/lib/logger";
 import { getOrganizationContext } from "@/lib/organization-context";
+import { closeHeldRequests, holdsItem } from "@/lib/request-items";
 
 // GET /api/licence/seats/[id]
 export async function GET(
@@ -153,11 +154,22 @@ export async function DELETE(
     }
 
     // Soft-delete: set unassignedAt
-    const updated = await prisma.licenceSeatAssignment.update({
-      where: { id },
-      data: {
-        unassignedAt: new Date(),
-      },
+    const updated = await prisma.$transaction(async (tx) => {
+      const released = await tx.licenceSeatAssignment.update({
+        where: { id },
+        data: {
+          unassignedAt: new Date(),
+        },
+      });
+      const { licenceId, userId } = existing;
+      if (!(await holdsItem(tx, "licence", licenceId, userId))) {
+        await closeHeldRequests(tx, {
+          entityType: "licence",
+          entityId: licenceId,
+          userId,
+        });
+      }
+      return released;
     });
 
     await createAuditLog({

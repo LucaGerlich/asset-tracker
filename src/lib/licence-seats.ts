@@ -74,3 +74,15 @@ export async function assignLicenceSeat(
   });
   return { outcome: "assigned", ...created };
 }
+
+/** Ids of the licences on which the person holds a seat. */
+export async function seatLicenceIds(
+  db: Pick<Prisma.TransactionClient, "licenceSeatAssignment">,
+  userId: string,
+): Promise<string[]> {
+  const seats = await db.licenceSeatAssignment.findMany({
+    where: { userId, unassignedAt: null },
+    select: { licenceId: true },
+  });
+  return seats.map((seat) => seat.licenceId);
+}

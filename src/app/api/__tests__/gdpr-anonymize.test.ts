@@ -59,6 +59,7 @@ beforeEach(() => {
   } as never);
   mockPrisma.user.findUnique.mockResolvedValue(target() as never);
   mockPrisma.audit_logs.findMany.mockResolvedValue([] as never);
+  mockPrisma.itemRequest.findMany.mockResolvedValue([] as never);
 });
 
 describe("POST /api/admin/gdpr/anonymize/[userId]", () => {
@@ -164,5 +165,39 @@ describe("POST /api/admin/gdpr/anonymize/[userId]", () => {
     expect(status).toBe(404);
     expect(mockPrisma.$transaction).not.toHaveBeenCalled();
     expect(mockPrisma.user.update).not.toHaveBeenCalled();
+  });
+
+  it("cancels pending requests and upcoming bookings, and frees a waiting asset", async () => {
+    mockPrisma.itemRequest.findMany.mockResolvedValue([
+      { entityType: "asset", entityId: "asset-1" },
+    ] as never);
+    mockPrisma.asset.findFirst.mockResolvedValue({
+      statusType: { statustypename: "Pending" },
+    } as never);
+    mockPrisma.itemRequest.count.mockResolvedValue(0);
+    mockPrisma.statusType.findFirst.mockResolvedValue({
+      statustypeid: "available",
+    } as never);
+
+    expect((await anonymize()).status).toBe(200);
+
+    expect(mockPrisma.itemRequest.updateMany).toHaveBeenCalledWith({
+      where: { userId: TARGET_ID, status: "pending" },
+      data: { status: "cancelled", updatedAt: expect.any(Date) },
+    });
+    expect(mockPrisma.asset.update).toHaveBeenCalledWith({
+      where: { assetid: "asset-1" },
+      data: expect.objectContaining({ statustypeid: "available" }),
+    });
+    expect(mockPrisma.assetReservation.updateMany).toHaveBeenCalledWith({
+      where: {
+        userId: TARGET_ID,
+        OR: [
+          { status: "pending" },
+          { status: "approved", endDate: { gte: expect.any(Date) } },
+        ],
+      },
+      data: { status: "cancelled" },
+    });
   });
 });

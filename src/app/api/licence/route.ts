@@ -42,6 +42,7 @@ import {
 import { logger } from "@/lib/logger";
 import { triggerWebhook } from "@/lib/webhooks";
 import { conflictResponse } from "@/lib/concurrency";
+import { closeLostRequests } from "@/lib/request-items";
 
 const LICENCE_SORT_FIELDS = ["creation_date"];
 
@@ -375,39 +376,48 @@ export async function PUT(req: NextRequest) {
     }
     const sealed = trimmedKey ? sealLicenceKey(trimmedKey) : null;
 
-    const updated = await prisma.licence.update({
-      where: scopeToOrganization(
-        { licenceid: existingLicence.licenceid },
-        putOrgId,
-      ),
-      data: {
-        ...(licencekey !== undefined && {
-          licencekey: sealed?.licencekey ?? null,
-          licencekeyHash: sealed?.licencekeyHash ?? null,
-        }),
-        ...(licenceduserid !== undefined && {
-          licenceduserid: licenceduserid ?? null,
-        }),
-        ...(licensedtoemail !== undefined && {
-          licensedtoemail: licensedtoemail ?? null,
-        }),
-        ...(purchaseprice !== undefined && {
-          purchaseprice: purchaseprice ?? null,
-        }),
-        ...(purchasedate !== undefined && {
-          purchasedate: purchasedate ? new Date(purchasedate) : null,
-        }),
-        ...(expirationdate !== undefined && {
-          expirationdate: expirationdate ? new Date(expirationdate) : null,
-        }),
-        ...(notes !== undefined && { notes: notes ?? null }),
-        ...(requestable !== undefined && { requestable: requestable ?? null }),
-        ...(licencecategorytypeid !== undefined && { licencecategorytypeid }),
-        ...(manufacturerid !== undefined && { manufacturerid }),
-        ...(supplierid !== undefined && { supplierid }),
-        ...(seatCount != null && { seatCount }),
-        change_date: new Date(),
-      },
+    const updated = await prisma.$transaction(async (tx) => {
+      const saved = await tx.licence.update({
+        where: scopeToOrganization(
+          { licenceid: existingLicence.licenceid },
+          putOrgId,
+        ),
+        data: {
+          ...(licencekey !== undefined && {
+            licencekey: sealed?.licencekey ?? null,
+            licencekeyHash: sealed?.licencekeyHash ?? null,
+          }),
+          ...(licenceduserid !== undefined && {
+            licenceduserid: licenceduserid ?? null,
+          }),
+          ...(licensedtoemail !== undefined && {
+            licensedtoemail: licensedtoemail ?? null,
+          }),
+          ...(purchaseprice !== undefined && {
+            purchaseprice: purchaseprice ?? null,
+          }),
+          ...(purchasedate !== undefined && {
+            purchasedate: purchasedate ? new Date(purchasedate) : null,
+          }),
+          ...(expirationdate !== undefined && {
+            expirationdate: expirationdate ? new Date(expirationdate) : null,
+          }),
+          ...(notes !== undefined && { notes: notes ?? null }),
+          ...(requestable !== undefined && {
+            requestable: requestable ?? null,
+          }),
+          ...(licencecategorytypeid !== undefined && { licencecategorytypeid }),
+          ...(manufacturerid !== undefined && { manufacturerid }),
+          ...(supplierid !== undefined && { supplierid }),
+          ...(seatCount != null && { seatCount }),
+          change_date: new Date(),
+        },
+      });
+      // A replaced or removed holder no longer has the licence on request.
+      if (licenceduserid !== undefined) {
+        await closeLostRequests(tx, "licence", licenceid);
+      }
+      return saved;
     });
 
     await createAuditLog({
@@ -488,9 +498,13 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ error: "Licence not found" }, { status: 404 });
     }
 
-    await prisma.licence.delete({
-      where: { licenceid: licence.licenceid },
-    });
+    // The item first: a request filed at the same moment waits for its lock.
+    await prisma.$transaction([
+      prisma.licence.delete({ where: { licenceid: licence.licenceid } }),
+      prisma.itemRequest.deleteMany({
+        where: { entityType: "licence", entityId: licence.licenceid },
+      }),
+    ]);
 
     await createAuditLog({
       userId: admin.id,

@@ -363,8 +363,58 @@ export async function notifyReservationDecision(decision: {
 }
 
 /**
- * Check and notify about expiring licenses: the holder of an assigned licence,
- * and the admins of the licence's organisation for one nobody holds.
+ * A cancelled reservation: the owner hears when someone else cancelled it, the
+ * approvers when the owner gave up one that was already approved.
+ */
+export async function notifyReservationCancelled(cancellation: {
+  assetName: string;
+  assetTag: string;
+  startDate: string;
+  endDate: string;
+  owner: { userid: string; email: string; name: string };
+  cancelledBy: { userid: string; name: string };
+  wasApproved: boolean;
+  organizationId: string | null;
+}): Promise<string[]> {
+  const { owner, cancelledBy, wasApproved, organizationId } = cancellation;
+  let recipients: { userid: string; email: string }[] = [];
+  if (cancelledBy.userid !== owner.userid) {
+    recipients = owner.email ? [owner] : [];
+  } else if (wasApproved) {
+    const approvers = await getOrgRecipients(
+      organizationId,
+      "reservation:approve",
+    );
+    recipients = approvers.filter((a) => a.userid !== owner.userid);
+  }
+
+  const template = emailTemplates.reservationCancelled;
+  const data = {
+    assetName: cancellation.assetName,
+    assetTag: cancellation.assetTag,
+    startDate: cancellation.startDate,
+    endDate: cancellation.endDate,
+    userName: owner.name,
+    cancelledBy: cancelledBy.name,
+  };
+  const ids: string[] = [];
+  for (const recipient of recipients) {
+    ids.push(
+      await queueEmail(
+        recipient.userid,
+        "reservation_cancelled",
+        recipient.email,
+        renderTextTemplate(template.subject, data),
+        renderTemplate(template.html, data),
+      ),
+    );
+  }
+  return ids;
+}
+
+/**
+ * Check and notify about expiring licenses: whoever holds the licence, directly
+ * or through a seat, and the admins of its organisation for one nobody holds.
  */
 export async function checkExpiringLicenses(): Promise<number> {
   const defaultDays = 30;
@@ -383,6 +433,10 @@ export async function checkExpiringLicenses(): Promise<number> {
     include: {
       user: true,
       licenceCategoryType: true,
+      seatAssignments: {
+        where: { unassignedAt: null },
+        include: { user: true },
+      },
     },
   });
 
@@ -390,12 +444,19 @@ export async function checkExpiringLicenses(): Promise<number> {
   let notified = 0;
 
   for (const license of expiringLicenses) {
-    const holder = assigneeRecipient(license.user, license.organizationId);
-    // A licence with a holder only concerns the holder; an unassigned one
-    // would otherwise expire unnoticed, so the admins hear about it.
-    const assigned = Boolean(license.licenceduserid || license.user);
+    const holders = [
+      license.user,
+      ...license.seatAssignments.map((seat) => seat.user),
+    ].map((user) => assigneeRecipient(user, license.organizationId));
+    // A held licence only concerns its holders; an unassigned one would
+    // otherwise expire unnoticed, so the admins hear about it.
+    const assigned = Boolean(
+      license.licenceduserid ||
+      license.user ||
+      license.seatAssignments.length > 0,
+    );
     const recipients = assigned
-      ? mergeRecipients(holder)
+      ? mergeRecipients(...holders)
       : await getAdmins(license.organizationId);
 
     const daysRemaining = Math.ceil(

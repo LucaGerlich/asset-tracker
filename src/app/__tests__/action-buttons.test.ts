@@ -28,6 +28,7 @@ import AuditCampaignActions from "@/app/audits/[id]/ui/AuditCampaignActions";
 import { ConfirmProvider } from "@/components/ConfirmDialog";
 import DepartmentsTab from "@/app/admin/settings/ui/DepartmentsTab";
 import UserResources from "@/app/user/[id]/ui/UserResources";
+import MyItemRequestsClient from "@/app/reservations/MyItemRequestsClient";
 
 const person = {
   userid: "other-1",
@@ -136,6 +137,7 @@ describe("asset reservations", () => {
         assetId: "asset-1",
         assetName: "Laptop",
         canApprove,
+        canReserve: false,
       }),
     );
     await screen.findByText("Ada Byron");
@@ -143,6 +145,42 @@ describe("asset reservations", () => {
     expect(screen.queryAllByTitle("Approve")).toHaveLength(count);
     expect(screen.queryAllByTitle("Reject")).toHaveLength(count);
     expect(screen.queryAllByTitle("Cancel")).toHaveLength(count);
+  });
+});
+
+describe("my item requests", () => {
+  const booking = { ...reservation, status: "approved", endDate: stamp };
+
+  it("cancels a booking through its own route and offers no Return", async () => {
+    serve({ "/api/asset/reservations": [booking] });
+    render(createElement(MyItemRequestsClient));
+    await screen.findByText("Laptop (T-1)");
+
+    expect(buttons("Return Asset")).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    await waitFor(() =>
+      expect(savedBody()).toEqual({ id: "res-1", status: "cancelled" }),
+    );
+    const write = vi
+      .mocked(fetch)
+      .mock.calls.find(([, init]) => init?.method === "PUT");
+    expect(write?.[0]).toBe("/api/asset/reservations");
+  });
+
+  it("labels overdue loans and waiting returns", async () => {
+    serve({
+      "/api/requests": [
+        { ...itemRequest("asset", "approved"), endDate: "2020-01-01" },
+        itemRequest("accessory", "return_pending"),
+      ],
+    });
+    render(createElement(MyItemRequestsClient));
+
+    expect(await screen.findByText("Overdue")).toBeTruthy();
+    expect(screen.getByText("Return Pending")).toBeTruthy();
+    // An overdue loan can still be returned
+    expect(buttons("Return Asset")).toHaveLength(1);
   });
 });
 

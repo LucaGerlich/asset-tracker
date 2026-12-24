@@ -56,7 +56,6 @@ import {
   PATCH as patchScim,
 } from "@/app/api/scim/v2/Users/[id]/route";
 import { POST as postRequest } from "@/app/api/requests/route";
-import { POST as postSelfReturn } from "@/app/api/requests/self-return/route";
 import { POST as postKitCheckout } from "@/app/api/kits/[id]/checkout/route";
 import { PUT as putKit, DELETE as deleteKit } from "@/app/api/kits/route";
 import { POST as postFilter } from "@/app/api/saved-filters/route";
@@ -302,19 +301,6 @@ const cases: Case[] = [
       postRequest(
         json({ entityType: "asset", entityId: v, status: "return_pending" }),
       ),
-  ],
-  [
-    "POST requests/self-return",
-    "entityId",
-    NOT_IDS,
-    (v) => postSelfReturn(json({ entityType: "asset", entityId: v })),
-  ],
-  [
-    "POST requests/self-return",
-    "notes",
-    NOT_TEXT,
-    (v) =>
-      postSelfReturn(json({ entityType: "asset", entityId: ID, notes: v })),
   ],
   [
     "POST kits/[id]/checkout",

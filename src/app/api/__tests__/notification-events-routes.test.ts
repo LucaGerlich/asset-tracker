@@ -219,7 +219,8 @@ describe("a failing notification never fails the request", () => {
       status: "pending",
       notes: null,
     } as never);
-    mockPrisma.approvalRequest.update.mockResolvedValue({
+    mockPrisma.approvalRequest.updateMany.mockResolvedValue({ count: 1 });
+    mockPrisma.approvalRequest.findUnique.mockResolvedValue({
       id: "a1",
       entityType: "reservation",
       entityId: ENTITY,

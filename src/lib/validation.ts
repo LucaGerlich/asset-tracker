@@ -74,7 +74,7 @@ export const createUserSchema = z.object({
     .max(128)
     .optional(),
   isadmin: z.boolean().default(false),
-  canrequest: z.boolean().default(false),
+  canrequest: z.boolean().default(true),
   lan: z.string().max(50).nullable().optional(),
   passwordMode: z.enum(["generate", "manual", "invite"]).default("manual"),
   accessExpiresAt: z.string().datetime({ offset: true }).optional().nullable(),
@@ -233,7 +233,11 @@ export const licenceAssignSchema = z.object({
   userId: uuidField,
 });
 
-export const licenceIdSchema = z.object({ licenceId: uuidField });
+/** With a userId that person's holding ends, without one the assigned user's. */
+export const licenceUnassignSchema = z.object({
+  licenceId: uuidField,
+  userId: uuidField.optional(),
+});
 
 export const createConsumableSchema = z.object({
   consumablename: z.string().min(1).max(255),
@@ -592,6 +596,8 @@ export const updateReservationSchema = z.object({
 export const listReservationsQuerySchema = z.object({
   assetId: uuidField.optional(),
   status: z.enum(RESERVATION_STATUSES).optional(),
+  /** Only the caller's own, also for approvers. */
+  mine: z.enum(["true", "false"]).optional(),
 });
 
 export const bulkCheckoutSchema = z
@@ -946,14 +952,6 @@ export const scimPatchFieldsSchema = z.object({
   username: z.string().optional(),
   externalId: scimText,
   isActive: scimBoolean.optional(),
-});
-
-export const selfReturnSchema = z.object({
-  entityType: z.enum(["asset", "accessory", "licence"], {
-    message: "Invalid entity type for self-return",
-  }),
-  entityId: uuidField,
-  notes: z.string().nullable().optional(),
 });
 
 export const createSavedFilterSchema = z.object({

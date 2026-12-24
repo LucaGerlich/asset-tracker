@@ -175,6 +175,7 @@ describe("checkExpiringLicenses unassigned licences", () => {
     organizationId: orgId,
     user: assignee,
     licenceCategoryType: { licencecategorytypename: "Office" },
+    seatAssignments: [] as { user: TestUser }[],
   });
 
   it("reports an unassigned licence to the admins of its organisation only", async () => {
@@ -194,6 +195,36 @@ describe("checkExpiringLicenses unassigned licences", () => {
     await checkExpiringLicenses();
 
     expect(recipientsOf()).toEqual(["holder@example.com"]);
+  });
+
+  it("tells the people holding a seat, not the admins", async () => {
+    givenAdmins(adminA);
+    mockPrisma.licence.findMany.mockResolvedValue([
+      {
+        ...licence(person("holder", ORG_A)),
+        licenceduserid: "holder",
+        seatAssignments: [
+          { user: person("holder", ORG_A) },
+          { user: person("seated", ORG_A) },
+        ],
+      },
+      {
+        ...licence(null),
+        licenceid: "lic-2",
+        seatAssignments: [{ user: person("seat-only", ORG_A) }],
+      },
+    ] as never);
+
+    await checkExpiringLicenses();
+
+    expect(recipientsOf()).toEqual([
+      "holder@example.com",
+      "seated@example.com",
+      "seat-only@example.com",
+    ]);
+    expect(mockQueueEmail.mock.calls.map((call) => call[3])).not.toContainEqual(
+      expect.stringContaining("Unassigned"),
+    );
   });
 
   it("does not report the same unassigned licence twice in the window", async () => {

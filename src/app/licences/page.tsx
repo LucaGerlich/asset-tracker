@@ -12,6 +12,8 @@ import { canViewLicenceKey, presentLicenceRow } from "@/lib/licence-key";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import prisma from "@/lib/prisma";
+import { seatLicenceIds } from "@/lib/licence-seats";
 
 export const metadata = {
   title: "Asset Tracker - Licences",
@@ -38,9 +40,12 @@ export default async function Page() {
 
   let filteredLicences = licencesRaw;
   if (!isAdmin && ctx?.userId) {
+    const seatIds = await seatLicenceIds(prisma, ctx.userId);
     filteredLicences = licencesRaw.filter(
       (l) =>
-        l.licenceduserid === ctx.userId || (l.requestable && !l.licenceduserid),
+        l.licenceduserid === ctx.userId ||
+        seatIds.includes(l.licenceid) ||
+        (l.requestable && !l.licenceduserid),
     );
   }
 

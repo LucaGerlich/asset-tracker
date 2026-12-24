@@ -215,6 +215,11 @@ interface ProcessEmailQueueOptions {
   /** Only process these queued rows (e.g. the ones an event just created). */
   ids?: string[];
   /**
+   * Epoch milliseconds: only rows queued since then. A cron run passes its
+   * start time to send its own mails, so the deadline is measured from it.
+   */
+  queuedSince?: number;
+  /**
    * Epoch milliseconds after which no further email is started. Callers that
    * run under a hard function timeout derive it from when the function
    * started, so earlier work in the same run counts against the budget.
@@ -263,8 +268,10 @@ export async function processEmailQueue(
   failed: number;
 }> {
   const batchSize = options.batchSize ?? DEFAULT_QUEUE_BATCH_SIZE;
+  const { queuedSince } = options;
   const deadline =
-    options.deadline ?? Date.now() + DEFAULT_QUEUE_TIME_BUDGET_MS;
+    options.deadline ??
+    (queuedSince ?? Date.now()) + DEFAULT_QUEUE_TIME_BUDGET_MS;
   const attemptedIds: string[] = [];
 
   if (options.ids && options.ids.length === 0) {
@@ -284,6 +291,7 @@ export async function processEmailQueue(
         status: "pending",
         scheduledAt: { lte: new Date() },
         attempts: { lt: 3 }, // Max 3 attempts
+        ...(queuedSince ? { createdAt: { gte: new Date(queuedSince) } } : {}),
         ...(options.ids || attemptedIds.length > 0
           ? {
               id: {

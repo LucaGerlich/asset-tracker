@@ -1,5 +1,6 @@
 "use client";
 
+import { usePermissions } from "@/hooks/usePermissions";
 import { useMemo, useState, useCallback } from "react";
 import { useUrlState } from "@/hooks/useUrlState";
 import Link from "next/link";
@@ -71,6 +72,7 @@ export default function LicencesTable({
   suppliers,
   isAdmin = true,
 }: LicencesTableProps) {
+  const mayRequest = usePermissions().canRequest();
   // -- URL-synced state for shareable filter / pagination URLs --
   const [urlState, setUrlState] = useUrlState({
     search: "",
@@ -307,7 +309,7 @@ export default function LicencesTable({
         if (!isAdmin) {
           const isRequestable = item.requestable;
           const isUnassigned = !item.licensedtoemail;
-          if (isRequestable && isUnassigned) {
+          if (mayRequest && isRequestable && isUnassigned) {
             return (
               <Button
                 size="sm"

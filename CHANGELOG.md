@@ -15,9 +15,37 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   organizations, view and edit settings) are no longer offered for roles and API
   keys. Stored roles and keys that list them keep working.
 - API keys can be given the procurement scopes.
+- Reservation days are calendar days in UTC and both ends are included, so a
+  reservation can last a single day.
+- New reservations and item requests cannot lie in the past.
+- Only an administrator can decide their own item request, return, reservation
+  or approval.
+- The "may request items" setting now applies to new item requests and
+  reservations. Users created through the API without it are allowed.
+- Approving a licence request takes a free seat and leaves the current holder.
+- "Overdue" is no longer a request status. An overdue request stays approved and
+  the reminder is sent once.
+- Deciding an approval that was already decided answers 409.
+- A licence page shows who holds the licence to people who may assign it.
 
 ### Fixed
 
+- My Item Requests lists only your own requests and reservations, also for
+  approvers. A reservation can be cancelled there and offers no Return, and
+  statuses read "Overdue" and "Return Pending".
+- Booked days show the same in every time zone, and calendar entries name the
+  asset. Approving a reservation no longer says that the asset was assigned.
+- Request Reservation appears only for people who may create reservations.
+- Return requests and cancelled returns are announced as such, and a cancelled
+  reservation is announced to whoever did not cancel it.
+- The daily jobs for overdue items, expiring access and report emails send their
+  mails right away.
+- Clearing notifications no longer drops mails that are still waiting to be sent
+  or repeats reminders.
+- Accessory and licence pages offer Return to the person who holds the item.
+- Replacing the holder of a licence or an asset assignment ends the former
+  holder's request.
+- Licence expiry reminders reach the people who hold a seat.
 - A purchase request can be saved without description, notes or supplier, and
   errors on the procurement pages show as text.
 - Each purchase order lists and receives only its own lines. Orders and requests
@@ -44,6 +72,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A department can no longer be placed under one of its own sub-departments, and
   its parent can be removed again.
 - API keys with the Users read scope can list users.
+- Overdue items can be returned and requested again.
+- Consumables, and items an administrator took back, can be requested again.
+  Deleting an accessory, consumable or licence removes its requests.
+- Items assigned to you directly can be returned.
+- Items are handed out and reservations approved only for active people.
+  Erasing a person cancels their pending requests and upcoming reservations.
+- Retired, lost and broken assets cannot be reserved.
+
+### Removed
+
+- `POST /api/requests/self-return`. Returns are requested with
+  `POST /api/requests` and confirmed by an approver.
 
 ## [0.21.8] - 2026-12-24
 

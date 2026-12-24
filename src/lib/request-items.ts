@@ -3,10 +3,15 @@ import {
   checkInAsset,
   checkOutAsset,
   refusalStatus,
+  REFUSAL_MESSAGES,
+  type CheckOutRefusal,
 } from "@/lib/asset-assignment";
 import { findStatusId, isBlockingStatus, STATUS } from "@/lib/asset-status";
 import { invalidateCacheByPrefix } from "@/lib/cache";
+import { utcDay } from "@/lib/calendar-days";
+import { checkRecipient } from "@/lib/item-recipient";
 import { lockItem, type LockableEntity } from "@/lib/item-lock";
+import { assignLicenceSeat } from "@/lib/licence-seats";
 import type { Permission } from "@/lib/rbac";
 
 type Tx = Prisma.TransactionClient;
@@ -48,6 +53,107 @@ export const HAND_OUT_PERMISSIONS: Record<string, Permission> = {
   consumable: "consumable:edit",
 };
 
+const FINISHED_STATUSES = ["returned", "rejected", "cancelled"];
+
+/**
+ * Statuses in which a request of this item type no longer counts as open. An
+ * approved consumable request is final too: nothing comes back.
+ */
+export function closedStatuses(entityType: string): string[] {
+  return entityType === "consumable"
+    ? [...FINISHED_STATUSES, "approved"]
+    : FINISHED_STATUSES;
+}
+
+/** Whether the person holds the item right now. */
+export async function holdsItem(
+  db: Tx,
+  entityType: string,
+  entityId: string,
+  userId: string,
+): Promise<boolean> {
+  switch (entityType) {
+    case "asset":
+      return Boolean(
+        await db.userAssets.findFirst({
+          where: { assetid: entityId, userid: userId },
+          select: { userassetsid: true },
+        }),
+      );
+    case "accessory":
+      return Boolean(
+        await db.userAccessoires.findFirst({
+          where: { accessorieid: entityId, userid: userId },
+          select: { userid: true },
+        }),
+      );
+    case "licence":
+      // Held directly (assigned by an administrator) or through a seat.
+      return Boolean(
+        (await db.licence.findFirst({
+          where: { licenceid: entityId, licenceduserid: userId },
+          select: { licenceid: true },
+        })) ||
+        (await db.licenceSeatAssignment.findFirst({
+          where: { licenceId: entityId, userId, unassignedAt: null },
+          select: { id: true },
+        })),
+      );
+    default:
+      return false;
+  }
+}
+
+/**
+ * Closes the person's approved or returning request once the item is back.
+ * `checkInAsset` does this for assets.
+ */
+export async function closeHeldRequests(
+  tx: Tx,
+  {
+    entityType,
+    entityId,
+    userId,
+  }: { entityType: string; entityId: string; userId: string },
+): Promise<void> {
+  const now = new Date();
+  await tx.itemRequest.updateMany({
+    where: {
+      entityType,
+      entityId,
+      userId,
+      status: { in: ["approved", "return_pending"] },
+    },
+    data: { status: "returned", returnedAt: now, updatedAt: now },
+  });
+}
+
+/**
+ * Closes approved or returning requests of people who no longer hold the item,
+ * for hand-overs that replace a holder rather than take the item back.
+ */
+export async function closeLostRequests(
+  tx: Tx,
+  entityType: string,
+  entityId: string,
+): Promise<void> {
+  // A consumable is never held: its approved requests are history.
+  if (entityType === "consumable") return;
+  const open = await tx.itemRequest.findMany({
+    where: {
+      entityType,
+      entityId,
+      status: { in: ["approved", "return_pending"] },
+    },
+    select: { userId: true },
+  });
+  for (const { userId } of open) {
+    if (!(await holdsItem(tx, entityType, entityId, userId))) {
+      await closeHeldRequests(tx, { entityType, entityId, userId });
+    }
+  }
+}
+
 /** Cached lists (src/lib/data.ts) that a request flow changes, per entity type. */
 const ITEM_CACHE_KEYS: Record<string, readonly string[]> = {
   asset: ["assets_all", "user_assets_all"],
@@ -61,6 +167,14 @@ export async function invalidateItemCaches(entityType: string): Promise<void> {
     await invalidateCacheByPrefix(key).catch(() => {});
   }
 }
+
+/** Answer to someone whose "may request items" right is off. */
+export const MAY_NOT_REQUEST_MESSAGE =
+  "You do not have permission to request items. Ask an administrator.";
+
+/** Answer to an approver who is also the requester. */
+export const OWN_DECISION_MESSAGE =
+  "You cannot decide your own request. Ask another approver.";
 
 /** Message used when a consumable has too little stock for a request. */
 export const INSUFFICIENT_STOCK_MESSAGE =
@@ -212,12 +326,29 @@ export interface HandOutInput {
   actorId: string;
 }
 
+/** Refuses a recipient who is not an active member of the organization. */
+export async function assertRecipient(
+  tx: Tx,
+  userId: string,
+  organizationId: string | null,
+): Promise<void> {
+  const refusal: CheckOutRefusal | null = await checkRecipient(
+    tx,
+    userId,
+    organizationId,
+  );
+  if (refusal) {
+    throw refuse(refusalStatus(refusal), REFUSAL_MESSAGES[refusal]);
+  }
+}
+
 /**
  * Hands an approved item to the requester. Run after `lockRequestedItem`.
  * Refusals (held asset, no free quantity or seat) throw a `RequestRefusal`.
  */
 export async function handOutItem(tx: Tx, input: HandOutInput): Promise<void> {
   const { entityType, entityId, userId, quantity, organizationId } = input;
+  await assertRecipient(tx, userId, organizationId);
   switch (entityType) {
     case "asset": {
       const result = await checkOutAsset(tx, {
@@ -282,12 +413,14 @@ export async function handOutItem(tx: Tx, input: HandOutInput): Promise<void> {
       const alreadyHolds =
         licence.licenceduserid === userId ||
         seats.some((seat) => seat.userId === userId);
-      if (!alreadyHolds && used >= licence.seatCount) {
+      if (alreadyHolds) return;
+      if (used >= licence.seatCount) {
         throw refuse(409, "No free licence seat for this request");
       }
-      await tx.licence.update({
-        where: { licenceid: entityId },
-        data: { licenceduserid: userId },
+      await assignLicenceSeat(tx, {
+        licenceId: entityId,
+        userId,
+        assignedBy: input.actorId,
       });
       return;
     }
@@ -329,17 +462,60 @@ export async function takeBackItem(
       await tx.userAccessoires.deleteMany({
         where: { accessorieid: entityId, userid: userId },
       });
+      await closeHeldRequests(tx, input);
       return;
     }
     case "licence": {
+      await tx.licenceSeatAssignment.updateMany({
+        where: { licenceId: entityId, userId, unassignedAt: null },
+        data: { unassignedAt: new Date() },
+      });
+      // Requests approved before seats were used set the holder instead.
       await tx.licence.updateMany({
         where: { licenceid: entityId, licenceduserid: userId },
         data: { licenceduserid: null },
       });
+      await closeHeldRequests(tx, input);
       return;
     }
     default:
       // Consumables are consumed, there is nothing to take back.
       return;
   }
+}
+
+/**
+ * Ends everything a person is still waiting for, when their data is erased:
+ * pending requests, and reservations that are pending or still ahead. Approved
+ * requests stay, they record what the person holds.
+ */
+export async function cancelOpenBookings(
+  tx: Tx,
+  userId: string,
+  organizationId: string | null,
+): Promise<void> {
+  const waiting = await tx.itemRequest.findMany({
+    where: { userId, status: "pending" },
+    select: { entityType: true, entityId: true },
+  });
+  const now = new Date();
+  await tx.itemRequest.updateMany({
+    where: { userId, status: "pending" },
+    data: { status: "cancelled", updatedAt: now },
+  });
+  for (const { entityType, entityId } of waiting) {
+    if (entityType === "asset") {
+      await releaseAssetPending(tx, entityId, organizationId);
+    }
+  }
+  await tx.assetReservation.updateMany({
+    where: {
+      userId,
+      OR: [
+        { status: "pending" },
+        { status: "approved", endDate: { gte: utcDay(now) } },
+      ],
+    },
+    data: { status: "cancelled" },
+  });
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { usePermissions } from "@/hooks/usePermissions";
 import { useMemo, useState, useCallback } from "react";
 import { useUrlState } from "@/hooks/useUrlState";
 import Link from "next/link";
@@ -61,6 +62,7 @@ export default function AccessoriesTable({
   currentUserId: _currentUserId = null,
   userAccessoires: _userAccessoires = [],
 }) {
+  const mayRequest = usePermissions().canRequest();
   // -- URL-synced state for shareable filter / pagination URLs --
   const [urlState, setUrlState] = useUrlState({
     search: "",
@@ -369,7 +371,7 @@ export default function AccessoriesTable({
                     </Link>
                   </DropdownMenuItem>
                 )}
-                {!isAdmin && accCanRequest && (
+                {!isAdmin && mayRequest && accCanRequest && (
                   <DropdownMenuItem
                     onClick={() => {
                       setRequestingAccessory({
