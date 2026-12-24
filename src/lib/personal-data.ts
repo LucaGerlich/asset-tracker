@@ -4,10 +4,11 @@
  * that a new table or column cannot be forgotten.
  *
  * Both stay inside one organization. Rows without one (queued mails without a
- * user, audit entries without a user, deliveries of global webhooks and sync
- * logs without an organization) belong to the platform, not to a tenant: they
- * are neither searched nor changed. Audit entries about the person are still
- * found through the entity "user" and the person's id.
+ * user and organization, audit entries without a user, deliveries of global
+ * webhooks and sync logs without an organization) belong to the platform, not to
+ * a tenant: they are neither searched nor changed. The daily retention job
+ * deletes them instead (see gdpr-retention.ts). Audit entries about the person
+ * are still found through the entity "user" and the person's id.
  */
 import { isSensitiveKey, REDACTED } from "@/lib/audit-log";
 
@@ -304,7 +305,9 @@ export const PERSONAL_TABLES: PersonalTable[] = [
     text: ["subject", "body", "lastError"],
     // Mails can carry links that set a password or accept an invitation.
     secret: ["body", "lastError"],
-    scope: through("user"),
+    scope: ({ organizationId }) => ({
+      OR: [{ user: { organizationId } }, { userId: null, organizationId }],
+    }),
   },
   {
     model: "TeamInvitation",

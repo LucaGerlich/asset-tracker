@@ -903,6 +903,8 @@ model notification_preferences {
 model notification_queue {
   id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   userId      String?   @db.Uuid
+  // Set for mails without a user; otherwise the user's organization counts.
+  organizationId String? @db.Uuid
   type        String    @db.VarChar(50)
   recipient   String    @db.VarChar(255)
   subject     String    @db.VarChar(255)

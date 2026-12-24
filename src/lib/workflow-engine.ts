@@ -183,7 +183,7 @@ async function executeAction(
         data,
         escapeHtml,
       );
-      await queueEmail(null, "workflow", to, subject, body);
+      await queueEmail(null, "workflow", to, subject, body, organizationId);
       break;
     }
     case "send_notification": {

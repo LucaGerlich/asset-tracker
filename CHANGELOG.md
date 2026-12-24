@@ -115,6 +115,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   categories of its own organization.
 - Item and person names appear in mails exactly as typed, also when they contain
   characters such as <, & or quotes.
+- Mails that automation rules send to an address without an account now belong to
+  the organization, so removing personal data covers them.
+- The daily retention job also deletes queued mails, directory sync logs and
+  webhook deliveries that belong to no organization after 90 days.
+- Two people changing the same request, check-out or user at the same moment get
+  a message to try again in every case.
 
 ## [0.21.9] - 2026-12-24
 

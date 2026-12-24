@@ -277,6 +277,7 @@ describe("POST /api/admin/gdpr/anonymize/[userId]", () => {
         OR: [
           { userId: TARGET_ID },
           { recipient: address, user: { organizationId: ADMIN_ORG } },
+          { recipient: address, userId: null, organizationId: ADMIN_ORG },
         ],
       },
     });

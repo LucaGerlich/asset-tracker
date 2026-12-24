@@ -127,7 +127,10 @@ export async function erasePersonalData(
       OR: [
         { userId },
         ...(sameAddress
-          ? [{ recipient: sameAddress, user: { organizationId } }]
+          ? [
+              { recipient: sameAddress, user: { organizationId } },
+              { recipient: sameAddress, userId: null, organizationId },
+            ]
           : []),
       ],
     },
