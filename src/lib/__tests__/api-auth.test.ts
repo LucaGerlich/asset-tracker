@@ -625,6 +625,21 @@ describe("organization access loaded with the user", () => {
     expect(user.entitlements).toEqual(getSelfHostedPolicy().entitlements);
   });
 
+  it("carries the owner's department on the API-key path", async () => {
+    vi.mocked(validateApiKey).mockResolvedValue({
+      id: "key-1",
+      scopes: ["user:view"],
+      user: { ...dbUserWithEntitlements(stored), departmentId: "dept-1" },
+    } as never);
+    vi.mocked(headers).mockResolvedValue(
+      new Headers({ authorization: "Bearer at_test_key" }),
+    );
+
+    const user = await getAuthUser();
+
+    expect(user.departmentId).toBe("dept-1");
+  });
+
   it("carries the entitlements on the API-key path too", async () => {
     stubCloudMode();
     vi.mocked(validateApiKey).mockResolvedValue({
