@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { isTransactionConflict } from "@/lib/db-errors";
 import prisma from "@/lib/prisma";
 import { isCloudMode } from "@/lib/deployment-mode";
 import { getEffectiveEntitlements } from "@/lib/entitlements";
@@ -248,10 +249,7 @@ export async function withReactivationSeat<T>(
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
     );
   } catch (error) {
-    if (
-      error instanceof Prisma.PrismaClientKnownRequestError &&
-      error.code === "P2034"
-    ) {
+    if (isTransactionConflict(error)) {
       throw new SeatConflictError();
     }
     throw error;

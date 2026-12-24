@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { escapeHtml } from "@/lib/html-escape";
 import prisma from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
+import { isTransactionConflict } from "@/lib/db-errors";
 import {
   requireApiAuth,
   requireNotDemoMode,
@@ -60,11 +61,6 @@ const REQUEST_TRANSITIONS: Record<string, readonly string[]> = {
 
 /** Thrown inside the PUT transaction when another writer changed the status. */
 const STATUS_CONFLICT = "REQUEST_STATUS_CONFLICT";
-
-/** True for the Prisma error raised when a Serializable transaction is aborted. */
-const isSerializationFailure = (error: unknown): boolean =>
-  error instanceof Prisma.PrismaClientKnownRequestError &&
-  error.code === "P2034";
 
 /** True for a unique-index violation (a second open request or a second holder). */
 const isUniqueViolation = (error: unknown): boolean =>
@@ -380,7 +376,7 @@ export async function POST(req: NextRequest) {
         );
       }
       // A concurrent request aborted this transaction.
-      if (isSerializationFailure(error)) {
+      if (isTransactionConflict(error)) {
         return NextResponse.json(
           { error: "Request conflict, please retry" },
           { status: 409 },
