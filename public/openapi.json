@@ -120,7 +120,8 @@
           },
           "settings": {
             "nullable": true,
-            "description": "Any JSON value"
+            "description": "Any JSON value",
+            "type": "object"
           },
           "isActive": {
             "type": "boolean"
@@ -1250,7 +1251,8 @@
                     "$ref": "#/components/schemas/UserRef"
                   }
                 ],
-                "nullable": true
+                "nullable": true,
+                "type": "object"
               },
               "checkedOutByUser": {
                 "$ref": "#/components/schemas/UserRef"
@@ -2231,7 +2233,8 @@
                     "$ref": "#/components/schemas/UserRefWithEmail"
                   }
                 ],
-                "nullable": true
+                "nullable": true,
+                "type": "object"
               }
             }
           }
@@ -2346,7 +2349,8 @@
                 "$ref": "#/components/schemas/UserRef"
               }
             ],
-            "nullable": true
+            "nullable": true,
+            "type": "object"
           }
         }
       }
@@ -2904,6 +2908,15 @@
           },
           {
             "$ref": "#/components/parameters/search"
+          },
+          {
+            "name": "organizationId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Results stay limited to your organization"
           }
         ],
         "responses": {
@@ -3132,7 +3145,9 @@
                 "type": "object",
                 "properties": {
                   "name": {
-                    "type": "string"
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
                   },
                   "description": {
                     "type": "string"
@@ -3682,6 +3697,21 @@
                       "properties": {
                         "user": {
                           "$ref": "#/components/schemas/UserRefWithEmail"
+                        },
+                        "asset": {
+                          "type": "object",
+                          "properties": {
+                            "assetid": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "assetname": {
+                              "type": "string"
+                            },
+                            "assettag": {
+                              "type": "string"
+                            }
+                          }
                         }
                       }
                     }
@@ -3860,23 +3890,11 @@
                         "consumable": {
                           "type": "object",
                           "properties": {
-                            "consumableid": {
-                              "type": "string",
-                              "format": "uuid"
-                            },
                             "consumablename": {
                               "type": "string"
                             },
                             "quantity": {
                               "type": "integer"
-                            },
-                            "minQuantity": {
-                              "type": "integer"
-                            },
-                            "organizationId": {
-                              "type": "string",
-                              "format": "uuid",
-                              "nullable": true
                             }
                           }
                         }

@@ -17,6 +17,7 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import { ChevronRight, Search, FileJson, ExternalLink } from "lucide-react";
+import { resolveRef } from "./resolve-ref";
 
 interface OpenAPISpec {
   openapi: string;
@@ -241,7 +242,23 @@ export default function ApiDocsClient() {
       }
 
       if (!grouped[tag]) grouped[tag] = [];
-      grouped[tag].push({ path, method, operation });
+      // Shared parameters and responses are `$ref`s into `components`.
+      grouped[tag].push({
+        path,
+        method,
+        operation: {
+          ...operation,
+          parameters: operation.parameters?.map((p) => resolveRef(spec, p)),
+          responses:
+            operation.responses &&
+            Object.fromEntries(
+              Object.entries(operation.responses).map(([code, response]) => [
+                code,
+                resolveRef(spec, response),
+              ]),
+            ),
+        },
+      });
     }
   }
 

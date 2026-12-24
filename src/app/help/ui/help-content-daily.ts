@@ -54,9 +54,9 @@ export const dailySections: HelpSection[] = [
         ],
       },
       {
-        question: "How do I filter the asset list, save a view and share it?",
+        question: "How do I filter the asset list and save a view?",
         answer:
-          "On Assets, use the search box and the filters for Status, category, location, manufacturer, model and assignment. Clear filters resets them. To keep a view on a wide screen, open Saved views, choose Save current filters, enter a Filter name and click Save. You can set a view as your default, and saved views are private. To share the current search and filters, copy the address from your browser: the other person must be signed in, and sorting and columns are not part of the link.",
+          "On Assets, use the search box and the filters for Status, category, location, manufacturer, model and assignment. Clear filters resets them. To keep a view on a wide screen, open Saved views, choose Save current filters, enter a Filter name and click Save. You can set a view as your default, and saved views are private.",
         links: [{ label: "Assets", href: "/assets" }],
       },
       {
@@ -107,7 +107,7 @@ export const dailySections: HelpSection[] = [
         question: "How do audit campaigns work?",
         permission: "audit_campaign:view",
         answer:
-          "An audit campaign checks that assets are where you expect them. Admins, or roles with the right to create campaigns, click Create Campaign on the Audits page and then Activate. During Start Scan, scan each asset's QR code or type its tag and click Mark Found, then click Finish. The campaign page shows the progress and which assets were found.",
+          "An audit campaign checks that assets are where you expect them. Admins, or roles with the right to create and edit campaigns, click Create Campaign on the Audits page and then Activate. Scanning needs the scan right. During Start Scan, scan each asset's QR code or type its tag and click Mark Found, then click Finish. The campaign page shows the progress and which assets were found.",
         links: [{ label: "Audits", href: "/audits" }],
       },
     ],
@@ -120,7 +120,7 @@ export const dailySections: HelpSection[] = [
         question:
           "What's the difference between assets, accessories, consumables, and components?",
         answer:
-          "Assets are tracked one by one with a serial number, such as laptops and monitors. Accessories are items assigned to users, such as headsets and keyboards. Consumables are counted by quantity and get used up, such as toner. Components are parts that go into assets, such as RAM and SSDs. Licences track software and its seats.",
+          "Assets are tracked one by one with a serial number, such as laptops and monitors. Accessories are items assigned to users, such as headsets and keyboards. Consumables are counted by quantity and get used up, such as toner. Components are parts that go into assets, such as RAM and SSDs. Licences track software keys and expiry dates.",
       },
       {
         question: "How do stock alerts work?",
@@ -138,7 +138,7 @@ export const dailySections: HelpSection[] = [
       {
         question: "How do I manage software licences?",
         answer:
-          "A licence holds the key, the seat count and the expiry date. Admins and roles with licence rights create licences and assign seats from the licence detail page. The Expiring Licences dashboard widget lists licences that expire within 90 days, and email reminders start 30 days before expiry.",
+          "A licence holds the key and the expiry date. Admins and roles with licence rights create one with Quick Create > New Licence. To assign it, an admin opens Users, opens the person and clicks Assign under Licences. The Expiring Licences dashboard widget lists licences that expire within 90 days, and email reminders start 30 days before expiry.",
         links: [{ label: "Licences", href: "/licences" }],
       },
     ],
@@ -181,7 +181,7 @@ export const dailySections: HelpSection[] = [
         question: "How do I reserve an asset?",
         permission: "reservation:create",
         answer:
-          "Open the asset and click Request Reservation in the Reservations section. Enter Start Date, End Date and optional Notes, then click Submit Request. An approval blocks the dates, but the asset is handed over with a normal check-out. You can cancel your reservation on the asset page.",
+          "Open the asset and click Request Reservation in the Reservations section. Enter Start Date, End Date and optional Notes, then click Submit Request. An approval blocks the dates, but the asset is handed over with a normal check-out. Assets marked as not requestable cannot be reserved. You can cancel your reservation on the asset page.",
         links: [{ label: "Assets", href: "/assets" }],
       },
       {

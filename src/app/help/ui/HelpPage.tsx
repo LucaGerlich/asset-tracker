@@ -9,6 +9,7 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import { ChevronDown, Search } from "lucide-react";
+import { isTabVisible } from "@/lib/settings-tabs";
 import { getHelpSections } from "./help-content";
 import type { HelpVisibility } from "./help-types";
 
@@ -16,12 +17,25 @@ interface HelpPageProps {
   isAdmin: boolean;
   userId: string;
   permissions: string[];
+  isSuperAdmin: boolean;
+  billingEnabled: boolean;
+}
+
+/** A settings link is useful only if the viewer can see the tab it opens. */
+function opensVisibleTab(
+  href: string,
+  context: Parameters<typeof isTabVisible>[1],
+): boolean {
+  const tab = href.split("/admin/settings?tab=")[1];
+  return !tab || isTabVisible(tab, context);
 }
 
 export default function HelpPage({
   isAdmin,
   userId,
   permissions,
+  isSuperAdmin,
+  billingEnabled,
 }: HelpPageProps) {
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -45,10 +59,17 @@ export default function HelpPage({
               item.question.toLowerCase().includes(query) ||
               item.answer.toLowerCase().includes(query),
           )
-          .map((item) => ({ ...item, links: item.links?.filter(canSee) })),
+          .map((item) => ({
+            ...item,
+            links: item.links?.filter(
+              (link) =>
+                canSee(link) &&
+                opensVisibleTab(link.href, { isSuperAdmin, billingEnabled }),
+            ),
+          })),
       }))
       .filter((section) => section.items.length > 0);
-  }, [searchQuery, isAdmin, userId, permissions]);
+  }, [searchQuery, isAdmin, userId, permissions, isSuperAdmin, billingEnabled]);
 
   const totalItems = filteredSections.reduce(
     (sum, s) => sum + s.items.length,
