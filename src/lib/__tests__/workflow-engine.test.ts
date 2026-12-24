@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 vi.mock("@/lib/prisma");
 vi.mock("@/lib/logger");
-vi.mock("@/lib/email", () => ({ queueEmail: vi.fn() }));
+vi.mock("@/lib/email", () => ({ queueEmail: vi.fn(), notifyEvent: vi.fn() }));
 vi.mock("@/lib/org-access", () => {
   const getOrgAccess = vi.fn();
   return {

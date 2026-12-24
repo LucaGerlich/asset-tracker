@@ -11,13 +11,15 @@ import {
 import { lockItem } from "@/lib/item-lock";
 import { isStatusChangeAllowed } from "@/lib/status-transitions";
 import {
+  createAuditLog,
   createAuditLogWithDiff,
   AUDIT_ACTIONS,
   AUDIT_ENTITIES,
 } from "@/lib/audit-log";
 import { invalidateCacheByPrefix } from "@/lib/cache";
 import prisma from "@/lib/prisma";
-import { queueEmail } from "@/lib/email";
+import { notifyEvent, queueEmail } from "@/lib/email";
+import { notifyTicketCreated } from "@/lib/notifications";
 import { sendToWebhook, triggerWebhook } from "@/lib/webhooks";
 import { logger } from "@/lib/logger";
 
@@ -67,7 +69,13 @@ const oneLine = (value: string) => value.replace(/\s+/g, " ").trim();
 async function requireMember(userId: string, organizationId: string) {
   const user = await prisma.user.findFirst({
     where: { userid: userId, organizationId },
-    select: { userid: true, email: true, isActive: true },
+    select: {
+      userid: true,
+      email: true,
+      isActive: true,
+      firstname: true,
+      lastname: true,
+    },
   });
   if (!user) throw notAllowed("user is not a member of the organization");
   if (user.isActive === false) {
@@ -225,19 +233,40 @@ export async function runAction(
         action.config.createdBy,
         organizationId,
       );
-      await prisma.tickets.create({
+      const title = oneLine(resolveTemplate(action.config.title, data)).slice(
+        0,
+        255,
+      );
+      const description = resolveTemplate(action.config.description, data);
+      const { priority } = action.config;
+      const ticket = await prisma.tickets.create({
         data: {
-          title: oneLine(resolveTemplate(action.config.title, data)).slice(
-            0,
-            255,
-          ),
-          description: resolveTemplate(action.config.description, data),
-          priority: action.config.priority,
+          title,
+          description,
+          priority,
           status: "new",
           createdBy: creator.userid,
           updatedAt: new Date(),
         },
       });
+      await createAuditLog({
+        userId: null,
+        system: { organizationId },
+        action: AUDIT_ACTIONS.CREATE,
+        entity: AUDIT_ENTITIES.TICKET,
+        entityId: ticket.id,
+        details: { title, automationRule: context.rule.name },
+      });
+      await notifyEvent("new ticket", () =>
+        notifyTicketCreated({
+          title,
+          description,
+          priority,
+          creatorId: creator.userid,
+          creatorName: `${creator.firstname} ${creator.lastname}`.trim(),
+          organizationId,
+        }),
+      );
       return true;
     }
   }
