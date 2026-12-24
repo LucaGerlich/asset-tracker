@@ -115,6 +115,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - With "Generate password", the password shown in the form is now the one that
   is set.
 - Users created through the API can request items unless `canrequest` is false.
+- A pending invitation for an account that has no password yet can now be
+  accepted from its link, which sets the name and password.
 
 ### Removed
 
