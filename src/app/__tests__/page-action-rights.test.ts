@@ -58,10 +58,8 @@ const stubs = vi.hoisted(() => {
   return { stub };
 });
 
-vi.mock("@/lib/auth", () => ({
-  auth: {
-    api: { getSession: vi.fn(async () => ({ user: { id: "viewer-1" } })) },
-  },
+vi.mock("@/lib/auth-guards", () => ({
+  requireAuth: vi.fn(async () => ({ user: { id: "viewer-1" } })),
 }));
 vi.mock("@/app/assets/ui/AssetsTableClient", () =>
   stubs.stub("AssetsTableClient"),

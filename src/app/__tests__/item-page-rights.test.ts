@@ -38,10 +38,8 @@ vi.mock("next/navigation", () => ({
   },
 }));
 vi.mock("next/headers", () => ({ headers: vi.fn(async () => new Headers()) }));
-vi.mock("@/lib/auth", () => ({
-  auth: {
-    api: { getSession: vi.fn(async () => ({ user: { id: "viewer-1" } })) },
-  },
+vi.mock("@/lib/auth-guards", () => ({
+  requireAuth: vi.fn(async () => ({ user: { id: "viewer-1" } })),
 }));
 vi.mock("@/components/Breadcrumb", () => ({ default: () => null }));
 

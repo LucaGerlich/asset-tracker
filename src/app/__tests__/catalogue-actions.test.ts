@@ -21,6 +21,9 @@ vi.mock("@/lib/organization-context", () => ({
     organization: { id: "org-1" },
   })),
 }));
+vi.mock("@/lib/auth-guards", () => ({
+  requireAuth: vi.fn(async () => ({ user: { id: "viewer-1" } })),
+}));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn() }),
 }));

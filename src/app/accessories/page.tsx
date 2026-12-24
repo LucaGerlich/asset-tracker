@@ -12,9 +12,7 @@ import {
   getUserAccessoires,
 } from "@/lib/data";
 import { getOrganizationContext } from "@/lib/organization-context";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
-import { redirect } from "next/navigation";
+import { requireAuth } from "@/lib/auth-guards";
 
 export const metadata = {
   title: "Asset Tracker - Accessories",
@@ -22,10 +20,7 @@ export const metadata = {
 };
 
 export default async function Page() {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session?.user) {
-    redirect("/login");
-  }
+  const session = await requireAuth();
   const [
     accessoriesRaw,
     manufacturers,

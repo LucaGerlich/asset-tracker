@@ -2,6 +2,7 @@ import Breadcrumb from "@/components/Breadcrumb";
 import { getOrganizationContext } from "@/lib/organization-context";
 import ManufacturersTable from "../../ui/manufacturers/ManufacturersTable";
 import { getManufacturers } from "@/lib/data";
+import { requireAuth } from "@/lib/auth-guards";
 
 export const metadata = {
   title: "Asset Tracker - Manufacturers",
@@ -9,6 +10,7 @@ export const metadata = {
 };
 
 export default async function Page() {
+  await requireAuth();
   const ctx = await getOrganizationContext();
   const manufacturersRaw = await getManufacturers();
   const manufacturers = manufacturersRaw.map((item) => ({

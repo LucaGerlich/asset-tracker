@@ -1,12 +1,14 @@
 import Breadcrumb from "@/components/Breadcrumb";
 import AdvancedSearchClient from "./ui/AdvancedSearchClient";
+import { requireAuth } from "@/lib/auth-guards";
 
 export const metadata = {
   title: "Asset Tracker - Advanced Search",
   description: "Search across all entities with advanced filters",
 };
 
-export default function AdvancedSearchPage() {
+export default async function AdvancedSearchPage() {
+  await requireAuth();
   return (
     <div className="space-y-6 p-6">
       <Breadcrumb

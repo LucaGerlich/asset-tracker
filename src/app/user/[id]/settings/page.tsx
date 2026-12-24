@@ -1,6 +1,4 @@
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
 import Breadcrumb from "@/components/Breadcrumb";
 import { getOrganizationContext } from "@/lib/organization-context";
 import { loadUserSettings } from "./data";
@@ -10,6 +8,7 @@ import NotificationPreferences from "./ui/NotificationPreferences";
 import ChangePasswordSection from "./ui/ChangePasswordSection";
 import ReportSubscriptions from "./ui/ReportSubscriptions";
 import SessionManagement from "./SessionManagement";
+import { requireAuth } from "@/lib/auth-guards";
 
 export const metadata = {
   title: "Asset Tracker - User Settings",
@@ -17,11 +16,10 @@ export const metadata = {
 
 export default async function Page(props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
-  const session = await auth.api.getSession({ headers: await headers() });
+  const session = await requireAuth();
 
   // Only allow the user themselves or an admin to view settings
-  if (!session?.user) redirect("/login");
-  if (session.user.id !== params.id && !session.user.isadmin) {
+  if (session.user.id !== params.id && !session.user.isAdmin) {
     redirect("/dashboard");
   }
 

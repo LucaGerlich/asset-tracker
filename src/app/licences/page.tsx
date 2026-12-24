@@ -9,11 +9,9 @@ import {
 } from "@/lib/data";
 import { getOrganizationContext } from "@/lib/organization-context";
 import { canViewLicenceKey, presentLicenceRow } from "@/lib/licence-key";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
-import { redirect } from "next/navigation";
 import prisma from "@/lib/prisma";
 import { seatLicenceIds } from "@/lib/licence-seats";
+import { requireAuth } from "@/lib/auth-guards";
 
 export const metadata = {
   title: "Asset Tracker - Licences",
@@ -21,10 +19,7 @@ export const metadata = {
 };
 
 export default async function Page() {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session?.user) {
-    redirect("/login");
-  }
+  const session = await requireAuth();
   const [licencesRaw, categories, manufacturers, suppliers] = await Promise.all(
     [getLicences(), getLicenceCategories(), getManufacturers(), getSuppliers()],
   );

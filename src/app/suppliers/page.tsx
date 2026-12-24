@@ -2,6 +2,7 @@ import Breadcrumb from "@/components/Breadcrumb";
 import { getOrganizationContext } from "@/lib/organization-context";
 import SuppliersTable from "../../ui/suppliers/SuppliersTable";
 import { getSuppliers } from "@/lib/data";
+import { requireAuth } from "@/lib/auth-guards";
 
 export const metadata = {
   title: "Asset Tracker - Suppliers",
@@ -9,6 +10,7 @@ export const metadata = {
 };
 
 export default async function Page() {
+  await requireAuth();
   const ctx = await getOrganizationContext();
   const suppliersRaw = await getSuppliers();
   const suppliers = suppliersRaw.map((item) => ({

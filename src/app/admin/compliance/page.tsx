@@ -1,8 +1,7 @@
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
 import Breadcrumb from "@/components/Breadcrumb";
 import ComplianceDashboard from "./ui/ComplianceDashboard";
+import { requireAuth } from "@/lib/auth-guards";
 
 export const metadata = {
   title: "Compliance Reporting - Asset Tracker",
@@ -10,13 +9,9 @@ export const metadata = {
 };
 
 export default async function CompliancePage() {
-  const session = await auth.api.getSession({ headers: await headers() });
+  const session = await requireAuth();
 
-  if (!session?.user) {
-    redirect("/login");
-  }
-
-  if (!session.user.isadmin) {
+  if (!session.user.isAdmin) {
     redirect("/dashboard");
   }
 
