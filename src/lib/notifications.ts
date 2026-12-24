@@ -1132,8 +1132,13 @@ async function getUserNotificationPrefs(userId: string) {
   return saved ?? DEFAULT_NOTIFICATION_PREFS;
 }
 
+/** Longer than the job may run; the lock goes with the transaction. */
+const CHECK_LOCK_TIMEOUT_MS = 5 * 60 * 1000;
+
 /**
- * Run all notification checks (to be called by a cron job or scheduled task)
+ * Run all notification checks (to be called by a cron job or scheduled task).
+ * One run at a time: each check looks whether a reminder is queued and then
+ * queues it, so a run that overlaps another leaves the checks to it.
  */
 export async function runNotificationChecks(): Promise<{
   licenses: number;
@@ -1141,12 +1146,23 @@ export async function runNotificationChecks(): Promise<{
   lowStock: number;
   warranties: number;
 }> {
-  const [licenses, maintenance, lowStock, warranties] = await Promise.all([
-    checkExpiringLicenses(),
-    checkMaintenanceDue(),
-    checkLowStock(),
-    checkExpiringWarranties(),
-  ]);
+  return prisma.$transaction(
+    async (tx) => {
+      const [{ locked }] = await tx.$queryRaw<{ locked: boolean }[]>`
+        SELECT pg_try_advisory_xact_lock(hashtext('notification-checks')) AS locked`;
+      if (!locked) {
+        return { licenses: 0, maintenance: 0, lowStock: 0, warranties: 0 };
+      }
 
-  return { licenses, maintenance, lowStock, warranties };
+      const [licenses, maintenance, lowStock, warranties] = await Promise.all([
+        checkExpiringLicenses(),
+        checkMaintenanceDue(),
+        checkLowStock(),
+        checkExpiringWarranties(),
+      ]);
+
+      return { licenses, maintenance, lowStock, warranties };
+    },
+    { timeout: CHECK_LOCK_TIMEOUT_MS },
+  );
 }
