@@ -257,11 +257,12 @@ with `demo-`. The script lists the demo logins and the password (`DemoPass-2026!
 
 ## Documentation
 
+- [Contributing](CONTRIBUTING.md)
 - [Deployment guide](docs/DEPLOYMENT.md)
 - [Database migration guide](docs/DATABASE_MIGRATION_GUIDE.md)
 - [Environments and release flow](docs/ENVIRONMENTS.md)
 - [Design language](docs/DESIGN.md)
-- [Security guide](docs/SECURITY_GUIDE.md)
+- [Tenant isolation](docs/SECURITY_GUIDE.md)
 - [Technical debt](TECHNICAL_DEBT.md)
 - [Changelog](CHANGELOG.md)
 
@@ -269,15 +270,8 @@ with `demo-`. The script lists the demo logins and the password (`DemoPass-2026!
 
 ## Contributing
 
-Contributions are welcome! Please:
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/my-feature`)
-3. Run linting and tests (`bun run lint && bun run test:unit`)
-4. Commit with a conventional commit message
-5. Open a Pull Request
-
-This project uses [Husky](https://typicode.github.io/husky/) pre-commit hooks with Prettier, ESLint, and [commitlint](https://commitlint.js.org/).
+Contributions are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) covers local setup, checks,
+commit rules and how to write an API route.
 
 ---
 
