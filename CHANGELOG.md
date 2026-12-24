@@ -20,6 +20,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Automation rules act once per record and due date, and again for low stock
+  after it has recovered. A failed action is tried again on the next run.
 - Automation rules collect what each action needs and send mails, notify a
   person, change a status, create a ticket or post to a chosen webhook. Older
   rules with missing details are marked as incomplete until they are edited.

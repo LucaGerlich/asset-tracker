@@ -112,6 +112,7 @@ beforeEach(() => {
   mockPrisma.asset.findFirst.mockResolvedValue(null);
   mockPrisma.statusType.findFirst.mockResolvedValue(null);
   mockPrisma.user.findFirst.mockResolvedValue(null);
+  mockPrisma.automationActionMark.createMany.mockResolvedValue({ count: 1 });
 });
 
 describe("processWorkflowTrigger rule selection", () => {

@@ -8,9 +8,11 @@
  * data.
  */
 
+import { createHash } from "node:crypto";
 import {
   ACTION_LABELS,
   parseAutomationActions,
+  type AutomationAction,
   type AutomationTrigger,
 } from "@/lib/automation-actions";
 import { ActionError, runAction } from "@/lib/automation-action-runner";
@@ -90,6 +92,38 @@ function evaluateConditions(
   return conditions.every((c) => evaluateCondition(c, data));
 }
 
+/** A record that has reached a due date; a rule acts on it once. */
+export interface Occurrence {
+  field: "assetId" | "maintenanceId" | "licenceId" | "consumableId";
+  id: string;
+  dueKey: string;
+}
+
+/**
+ * Marks an action as done for this record and date before it runs, so that two
+ * runs cannot both do it. The key holds the action's content: a changed action
+ * acts again, an unchanged one does not, also after the rule was switched off
+ * and on. Returns null when it is already marked, else how to release it.
+ */
+async function claimAction(
+  ruleId: string,
+  action: AutomationAction,
+  { field, id, dueKey }: Occurrence,
+): Promise<(() => Promise<unknown>) | null> {
+  const config: Record<string, unknown> = action.config;
+  const actionKey = createHash("sha256")
+    .update(action.type)
+    .update(JSON.stringify(config, Object.keys(config).sort()))
+    .digest("hex");
+  const mark = { ruleId, actionKey, recordId: id, dueKey };
+  const { count } = await prisma.automationActionMark.createMany({
+    data: [{ ...mark, [field]: id }],
+    skipDuplicates: true,
+  });
+  if (count === 0) return null;
+  return () => prisma.automationActionMark.deleteMany({ where: mark });
+}
+
 /** What one run over many records remembers. */
 export interface WorkflowRun {
   accessCache: OrgAccessCache;
@@ -119,6 +153,7 @@ export async function processWorkflowTrigger(
   data: Record<string, unknown>,
   organizationId: string,
   run: WorkflowRun = newWorkflowRun(),
+  occurrence?: Occurrence,
 ): Promise<{ executed: number; errors: string[] }> {
   // Prisma drops an undefined filter, which would load every organization's rules.
   if (!organizationId) {
@@ -184,16 +219,22 @@ export async function processWorkflowTrigger(
     };
 
     for (const action of actions.actions) {
+      let release: (() => Promise<unknown>) | null = null;
       try {
+        if (occurrence) {
+          release = await claimAction(rule.id, action, occurrence);
+          if (!release) continue;
+        }
         const done = await runAction(action, {
           rule,
           trigger,
           data,
           organizationId,
-          repeatable: false,
+          repeatable: Boolean(occurrence),
         });
         acted ||= done;
       } catch (error) {
+        await release?.();
         fail(ACTION_LABELS[action.type], error);
       }
     }
@@ -234,6 +275,7 @@ export async function runScheduledWorkflows(): Promise<
     trigger: AutomationTrigger,
     organizationId: string | null,
     data: Record<string, unknown>,
+    occurrence: Occurrence,
   ): Promise<void> => {
     if (!organizationId) {
       skippedWithoutOrganization++;
@@ -260,12 +302,21 @@ export async function runScheduledWorkflows(): Promise<
     },
   });
   for (const asset of warrantyAssets) {
-    await runForOrganization("warranty_expiring", asset.organizationId, {
-      assetId: asset.assetid,
-      assetName: asset.assetname,
-      assetTag: asset.assettag,
-      warrantyExpires: day(asset.warrantyExpires),
-    });
+    await runForOrganization(
+      "warranty_expiring",
+      asset.organizationId,
+      {
+        assetId: asset.assetid,
+        assetName: asset.assetname,
+        assetTag: asset.assettag,
+        warrantyExpires: day(asset.warrantyExpires),
+      },
+      {
+        field: "assetId",
+        id: asset.assetid,
+        dueKey: String(asset.warrantyExpires?.toISOString()),
+      },
+    );
   }
 
   // 2. Check maintenance due (within next 7 days)
@@ -287,13 +338,22 @@ export async function runScheduledWorkflows(): Promise<
     },
   });
   for (const m of dueMaintenance) {
-    await runForOrganization("maintenance_due", m.asset.organizationId, {
-      maintenanceId: m.id,
-      maintenanceTitle: m.title,
-      assetId: m.assetId,
-      assetName: m.asset.assetname,
-      nextDueDate: day(m.nextDueDate),
-    });
+    await runForOrganization(
+      "maintenance_due",
+      m.asset.organizationId,
+      {
+        maintenanceId: m.id,
+        maintenanceTitle: m.title,
+        assetId: m.assetId,
+        assetName: m.asset.assetname,
+        nextDueDate: day(m.nextDueDate),
+      },
+      {
+        field: "maintenanceId",
+        id: m.id,
+        dueKey: m.nextDueDate.toISOString(),
+      },
+    );
   }
 
   // 3. Check expiring licenses (within next 30 days)
@@ -313,12 +373,21 @@ export async function runScheduledWorkflows(): Promise<
     },
   });
   for (const lic of expiringLicenses) {
-    await runForOrganization("license_expiring", lic.organizationId, {
-      licenseId: lic.licenceid,
-      licenseName: lic.licenceCategoryType.licencecategorytypename,
-      licenseKey: presentLicenceKey(lic.licencekey, false),
-      expirationDate: day(lic.expirationdate),
-    });
+    await runForOrganization(
+      "license_expiring",
+      lic.organizationId,
+      {
+        licenseId: lic.licenceid,
+        licenseName: lic.licenceCategoryType.licencecategorytypename,
+        licenseKey: presentLicenceKey(lic.licencekey, false),
+        expirationDate: day(lic.expirationdate),
+      },
+      {
+        field: "licenceId",
+        id: lic.licenceid,
+        dueKey: String(lic.expirationdate?.toISOString()),
+      },
+    );
   }
 
   // 4. Check low stock consumables
@@ -334,12 +403,21 @@ export async function runScheduledWorkflows(): Promise<
   });
   const lowStock = allConsumables.filter((c) => c.quantity <= c.minQuantity);
   for (const item of lowStock) {
-    await runForOrganization("stock_low", item.organizationId, {
-      consumableId: item.consumableid,
-      consumableName: item.consumablename,
-      quantity: item.quantity,
-      minQuantity: item.minQuantity,
-    });
+    await runForOrganization(
+      "stock_low",
+      item.organizationId,
+      {
+        consumableId: item.consumableid,
+        consumableName: item.consumablename,
+        quantity: item.quantity,
+        minQuantity: item.minQuantity,
+      },
+      {
+        field: "consumableId",
+        id: item.consumableid,
+        dueKey: "low",
+      },
+    );
   }
 
   if (skippedWithoutOrganization > 0) {
