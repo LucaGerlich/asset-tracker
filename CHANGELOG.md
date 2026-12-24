@@ -107,6 +107,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Items are handed out and reservations approved only for active people.
   Erasing a person cancels their pending requests and upcoming reservations.
 - Retired, lost and broken assets cannot be reserved.
+- The My Requests widget on the dashboard shows a loan past its end date as
+  overdue.
 
 ### Removed
 
