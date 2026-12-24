@@ -1,6 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import prisma from "./prisma";
-import { nameAssetReferences } from "@/lib/audit-references";
+import { nameReferences } from "@/lib/audit-references";
 import { cached } from "./cache";
 import { getOrganizationContext } from "./organization-context";
 
@@ -816,7 +816,5 @@ export async function getEntityHistory(entity: string, entityId: string) {
     entityId,
     user: { organizationId },
   });
-  return entity === "asset"
-    ? nameAssetReferences(entries, organizationId)
-    : entries;
+  return nameReferences(entries, organizationId);
 }
