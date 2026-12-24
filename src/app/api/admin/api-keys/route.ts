@@ -10,7 +10,12 @@ import { apiErrorResponse } from "@/lib/errors";
 import { generateApiKey } from "@/lib/api-keys";
 import { logger } from "@/lib/logger";
 import { AUDIT_ACTIONS, AUDIT_ENTITIES, createAuditLog } from "@/lib/audit-log";
-import { PERMISSIONS, getUserPermissions } from "@/lib/rbac";
+import {
+  PERMISSIONS,
+  getUserPermissions,
+  withoutRetiredPermissions,
+} from "@/lib/rbac";
+import { createApiKeySchema } from "@/lib/validation";
 
 // Valid scopes = all RBAC permission keys
 const VALID_SCOPES = Object.keys(PERMISSIONS);
@@ -26,29 +31,21 @@ export async function POST(req: Request) {
     await requireFeature(user, "api_keys");
 
     const body = (await req.json()) ?? {};
-    const { name, scopes, expiresAt } = body;
-
-    if (!name || typeof name !== "string" || name.trim().length === 0) {
-      return NextResponse.json({ error: "Name is required" }, { status: 400 });
-    }
-
-    if (name.length > 100) {
+    const parsed = createApiKeySchema.safeParse({
+      ...body,
+      scopes: Array.isArray(body.scopes)
+        ? withoutRetiredPermissions(body.scopes)
+        : body.scopes,
+    });
+    if (!parsed.success) {
       return NextResponse.json(
-        { error: "Name must be 100 characters or less" },
+        { error: parsed.error.issues[0].message },
         { status: 400 },
       );
     }
+    const { name, scopes, expiresAt } = parsed.data;
 
-    if (!scopes || !Array.isArray(scopes) || scopes.length === 0) {
-      return NextResponse.json(
-        { error: "At least one scope is required" },
-        { status: 400 },
-      );
-    }
-
-    const invalidScopes = scopes.filter(
-      (s: string) => !VALID_SCOPES.includes(s),
-    );
+    const invalidScopes = scopes.filter((s) => !VALID_SCOPES.includes(s));
     if (invalidScopes.length > 0) {
       return NextResponse.json(
         { error: `Invalid scopes: ${invalidScopes.join(", ")}` },
@@ -59,7 +56,7 @@ export async function POST(req: Request) {
     // A key can only carry permissions its creator holds today.
     const creatorPermissions = await getUserPermissions(user.id!);
     const notHeld = scopes.filter(
-      (s: string) => !creatorPermissions.has(s as keyof typeof PERMISSIONS),
+      (s) => !creatorPermissions.has(s as keyof typeof PERMISSIONS),
     );
     if (notHeld.length > 0) {
       return NextResponse.json(
@@ -71,7 +68,8 @@ export async function POST(req: Request) {
     let parsedExpiry: Date | null = null;
     if (expiresAt) {
       parsedExpiry = new Date(expiresAt);
-      if (isNaN(parsedExpiry.getTime()) || parsedExpiry <= new Date()) {
+      // A date the calendar does not have is already refused by the schema.
+      if (parsedExpiry <= new Date()) {
         return NextResponse.json(
           { error: "expiresAt must be a valid future date" },
           { status: 400 },

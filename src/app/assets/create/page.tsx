@@ -16,7 +16,7 @@ export const metadata = {
 };
 
 export default async function Page() {
-  await requirePageAccess({ permission: "asset:create" });
+  const ctx = await requirePageAccess({ permission: "asset:create" });
 
   const [
     categories,
@@ -53,6 +53,8 @@ export default async function Page() {
         statuses={statuses}
         suppliers={suppliers}
         users={users}
+        // Assigning an asset directly is an administrator's action.
+        canAssign={ctx.isAdmin}
       />
     </>
   );

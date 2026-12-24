@@ -242,15 +242,17 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ error: "Model not found" }, { status: 404 });
     }
 
-    const [assetRefs, accessoriesRefs] = await Promise.all([
+    const [assetRefs, accessoriesRefs, templateRefs] = await Promise.all([
       prisma.asset.count({ where: { modelid } }),
       prisma.accessories.count({ where: { modelid } }),
+      prisma.assetTemplate.count({ where: { modelid } }),
     ]);
-    const totalRefs = assetRefs + accessoriesRefs;
+    const totalRefs = assetRefs + accessoriesRefs + templateRefs;
     if (totalRefs > 0) {
       const details = [
         assetRefs > 0 && `${assetRefs} asset(s)`,
         accessoriesRefs > 0 && `${accessoriesRefs} accessory/ies`,
+        templateRefs > 0 && `${templateRefs} asset template(s)`,
       ]
         .filter(Boolean)
         .join(", ");

@@ -1,4 +1,5 @@
 "use client";
+import { assignableUsers } from "@/lib/user-status";
 import { useState, useCallback, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,7 +25,8 @@ export default function AssetDetailActions({
   asset,
   users,
   userAssets,
-  onAssigned,
+  canAssign,
+  canDuplicate,
 }) {
   const router = useRouter();
   const [assignOpen, setAssignOpen] = useState(false);
@@ -48,11 +50,11 @@ export default function AssetDetailActions({
       if (!res.ok) throw new Error("Failed to assign user");
       toast.success("Assigned", { description: asset.assettag });
       setAssignOpen(false);
-      onAssigned?.(selectedUser);
+      router.refresh();
     } catch (e) {
       toast.error("Assign failed", { description: e.message });
     }
-  }, [asset, selectedUser, onAssigned]);
+  }, [asset, selectedUser, router]);
 
   const handleDownload = useCallback(() => {
     const canvas = qrRef.current?.querySelector("canvas");
@@ -89,16 +91,20 @@ export default function AssetDetailActions({
 
   return (
     <div className="flex gap-2">
-      <Button variant="outline" onClick={() => setAssignOpen(true)}>
-        Assign User
-      </Button>
+      {canAssign && (
+        <Button variant="outline" onClick={() => setAssignOpen(true)}>
+          Assign User
+        </Button>
+      )}
       <Button variant="outline" onClick={() => setQrOpen(true)}>
         Show QR Code
       </Button>
-      <Button variant="outline" onClick={handleDuplicate}>
-        <Copy className="mr-2 h-4 w-4" />
-        Duplicate
-      </Button>
+      {canDuplicate && (
+        <Button variant="outline" onClick={handleDuplicate}>
+          <Copy className="mr-2 h-4 w-4" />
+          Duplicate
+        </Button>
+      )}
 
       <Dialog open={assignOpen} onOpenChange={setAssignOpen}>
         <DialogContent>
@@ -119,7 +125,7 @@ export default function AssetDetailActions({
                 <SelectValue placeholder="Select a user" />
               </SelectTrigger>
               <SelectContent>
-                {users.map((u) => (
+                {assignableUsers(users, assigned?.userid).map((u) => (
                   <SelectItem key={u.userid} value={u.userid}>
                     {u.firstname} {u.lastname}
                   </SelectItem>

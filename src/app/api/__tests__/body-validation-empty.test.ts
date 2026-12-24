@@ -139,7 +139,11 @@ describe("a request body of null that asks for nothing", () => {
     "is accepted by %s",
     async (_name, method, run) => {
       db.notification_queue.findFirst.mockResolvedValue({ id: ID });
-      db.purchaseRequest.update.mockResolvedValue({ id: ID, requester: {} });
+      db.purchaseRequest.updateMany.mockResolvedValue({ count: 1 });
+      db.purchaseRequest.findUniqueOrThrow.mockResolvedValue({
+        id: ID,
+        requester: {},
+      });
 
       const res = await run(
         new NextRequest("http://localhost:3000/api/x", {

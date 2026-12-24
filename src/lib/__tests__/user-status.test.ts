@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  assignableUsers,
   hasExpired,
   isDirectoryLinked,
   matchesStatusFilter,
@@ -48,5 +49,25 @@ describe("user status helpers", () => {
     expect(hasExpired("2026-12-03T10:00:00Z", now)).toBe(true);
     expect(hasExpired("2026-12-05T10:00:00Z", now)).toBe(false);
     expect(hasExpired(null, now)).toBe(false);
+  });
+});
+
+describe("assignableUsers", () => {
+  const people = [
+    { userid: "a", isActive: true },
+    { userid: "b", isActive: false },
+    { userid: "c" },
+  ];
+
+  it("offers active people only", () => {
+    expect(assignableUsers(people).map((u) => u.userid)).toEqual(["a", "c"]);
+  });
+
+  it("keeps the current holder in the list when deactivated", () => {
+    expect(assignableUsers(people, "b").map((u) => u.userid)).toEqual([
+      "a",
+      "b",
+      "c",
+    ]);
   });
 });

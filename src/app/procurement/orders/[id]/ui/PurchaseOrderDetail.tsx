@@ -55,6 +55,7 @@ import {
   ArrowLeft,
   ClipboardCheck,
 } from "lucide-react";
+import { readApiError } from "../../../apiError";
 
 const formatCurrency = (amount: number): string =>
   new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(
@@ -110,7 +111,11 @@ function getStatusBadge(status: string) {
   }
 }
 
-export default function PurchaseOrderDetail() {
+export default function PurchaseOrderDetail({
+  canReceive,
+}: {
+  canReceive: boolean;
+}) {
   const params = useParams();
   const orderId = params.id as string;
 
@@ -126,8 +131,9 @@ export default function PurchaseOrderDetail() {
     try {
       const response = await fetch(`/api/procurement/orders/${orderId}`);
       if (!response.ok) {
-        const data = await response.json();
-        toast.error(data.error || "Failed to fetch purchase order");
+        toast.error(
+          await readApiError(response, "Failed to fetch purchase order"),
+        );
         return;
       }
       const data: ApiPurchaseOrderDetail = await response.json();
@@ -211,8 +217,7 @@ export default function PurchaseOrderDetail() {
       );
 
       if (!response.ok) {
-        const data = await response.json();
-        toast.error(data.error || "Failed to record receipt");
+        toast.error(await readApiError(response, "Failed to record receipt"));
         return;
       }
 
@@ -281,7 +286,8 @@ export default function PurchaseOrderDetail() {
             <Download className="mr-2 h-4 w-4" />
             Download PDF
           </Button>
-          {hasOutstandingItems &&
+          {canReceive &&
+            hasOutstandingItems &&
             order.status !== "received" &&
             order.status !== "cancelled" && (
               <Button onClick={openReceiptDialog}>
@@ -330,54 +336,63 @@ export default function PurchaseOrderDetail() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="shadow-border rounded-md">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Entity Type</TableHead>
-                  <TableHead>Description</TableHead>
-                  <TableHead className="text-right">Ordered Qty</TableHead>
-                  <TableHead className="text-right">Unit Cost</TableHead>
-                  <TableHead className="text-right">Total</TableHead>
-                  <TableHead className="text-right">Received Qty</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {order.items.map((item) => (
-                  <TableRow key={item.id}>
-                    <TableCell>
-                      <Badge variant="outline" className="capitalize">
-                        {item.entityType}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="font-medium">
-                      {item.description}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {item.quantity}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {formatCurrency(item.estimatedUnitCost)}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {formatCurrency(item.quantity * item.estimatedUnitCost)}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <span
-                        className={
-                          (item.receivedQuantity ?? 0) >= item.quantity
-                            ? "font-medium"
-                            : ""
-                        }
-                      >
-                        {item.receivedQuantity ?? 0} / {item.quantity}
-                      </span>
-                    </TableCell>
+          {order.items.length === 0 ? (
+            <p className="text-muted-foreground text-sm">
+              No line items are linked to this order.
+              {order.status !== "received" &&
+                order.status !== "cancelled" &&
+                " Goods cannot be received against it, so add delivered items to the inventory by hand."}
+            </p>
+          ) : (
+            <div className="shadow-border rounded-md">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Entity Type</TableHead>
+                    <TableHead>Description</TableHead>
+                    <TableHead className="text-right">Ordered Qty</TableHead>
+                    <TableHead className="text-right">Unit Cost</TableHead>
+                    <TableHead className="text-right">Total</TableHead>
+                    <TableHead className="text-right">Received Qty</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
+                </TableHeader>
+                <TableBody>
+                  {order.items.map((item) => (
+                    <TableRow key={item.id}>
+                      <TableCell>
+                        <Badge variant="outline" className="capitalize">
+                          {item.entityType}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="font-medium">
+                        {item.description}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        {item.quantity}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        {formatCurrency(item.estimatedUnitCost)}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        {formatCurrency(item.quantity * item.estimatedUnitCost)}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <span
+                          className={
+                            (item.receivedQuantity ?? 0) >= item.quantity
+                              ? "font-medium"
+                              : ""
+                          }
+                        >
+                          {item.receivedQuantity ?? 0} / {item.quantity}
+                        </span>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
         </CardContent>
       </Card>
 

@@ -178,6 +178,19 @@ export async function DELETE(req: Request) {
       );
     }
 
+    // The components (and their check-out history) would go with the category.
+    // Unscoped like the other category routes: only existence is reported.
+    const inUse = await prisma.component.findFirst({
+      where: { categoryId: id },
+      select: { id: true },
+    });
+    if (inUse) {
+      return NextResponse.json(
+        { error: "Category is still in use. Reassign its items first." },
+        { status: 409 },
+      );
+    }
+
     await prisma.componentCategory.delete({
       where: { id: category.id, organizationId: orgId ?? null },
     });

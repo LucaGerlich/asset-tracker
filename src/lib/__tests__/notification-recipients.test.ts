@@ -78,9 +78,9 @@ describe("getOrgRecipients", () => {
   });
 
   it("leaves role-less users out when the default user role lacks it", async () => {
-    expect(DEFAULT_ROLES.user.permissions).not.toContain("user:delete");
+    expect(DEFAULT_ROLES.user.permissions).not.toContain("asset:delete");
 
-    await getOrgRecipients("org-1", "user:delete");
+    await getOrgRecipients("org-1", "asset:delete");
 
     expect(lastWhere().OR).not.toContainEqual({ roles: { none: {} } });
   });

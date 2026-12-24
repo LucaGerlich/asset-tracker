@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import { coversDay } from "@/lib/calendar-days";
 
 interface Reservation {
   id: string;
@@ -85,17 +86,11 @@ export default function BookingCalendar({
   const reservationsByDay = useMemo(() => {
     const map = new Map<string, Reservation[]>();
     for (const cell of cells) {
-      const key = cell.toISOString().slice(0, 10);
-      const hits: Reservation[] = [];
-      for (const r of reservations) {
-        const rStart = startOfDay(new Date(r.startDate));
-        const rEnd = startOfDay(new Date(r.endDate));
-        if (cell >= rStart && cell <= rEnd) {
-          hits.push(r);
-        }
-      }
+      const hits = reservations.filter((r) =>
+        coversDay(cell, r.startDate, r.endDate),
+      );
       if (hits.length > 0) {
-        map.set(key, hits);
+        map.set(cell.toDateString(), hits);
       }
     }
     return map;
@@ -146,8 +141,8 @@ export default function BookingCalendar({
         {cells.map((cell, idx) => {
           const isCurrentMonth = cell.getMonth() === month;
           const isToday = isSameDay(cell, today);
-          const key = cell.toISOString().slice(0, 10);
-          const dayReservations = reservationsByDay.get(key) || [];
+          const dayReservations =
+            reservationsByDay.get(cell.toDateString()) || [];
 
           return (
             <button
@@ -182,13 +177,14 @@ export default function BookingCalendar({
                 {dayReservations.slice(0, 3).map((r) => (
                   <Badge
                     key={r.id}
+                    title={`${r.asset.assetname} (${r.asset.assettag}), ${r.user.firstname} ${r.user.lastname}`}
                     className={cn(
                       "block w-full truncate rounded px-1 py-0 text-[10px] leading-4 font-normal",
                       STATUS_STYLES[r.status] ||
                         "bg-muted text-muted-foreground",
                     )}
                   >
-                    {r.user.firstname} {r.user.lastname}
+                    {r.asset.assettag} · {r.user.firstname} {r.user.lastname}
                   </Badge>
                 ))}
                 {dayReservations.length > 3 && (

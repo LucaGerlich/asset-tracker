@@ -33,8 +33,10 @@ import prisma from "@/lib/prisma";
 
 const mockPrisma = vi.mocked(prisma, true);
 
+const COMPONENT_ID = "11111111-1111-4111-8111-111111111111";
+
 const existing = {
-  id: "cccccccc-cccc-4ccc-8ccc-000000000001",
+  id: COMPONENT_ID,
   name: "RAM",
   totalQuantity: 10,
   remainingQuantity: 7,
@@ -48,18 +50,23 @@ beforeEach(() => {
   vi.clearAllMocks();
   mockPrisma.component.findFirst.mockResolvedValue(existing as never);
   mockPrisma.component.update.mockResolvedValue(existing as never);
+  // The row lock, and the 3 of 10 that are checked out.
+  mockPrisma.$queryRaw.mockResolvedValue([{}]);
+  mockPrisma.componentCheckout.aggregate.mockResolvedValue({
+    _sum: { quantity: 3 },
+  } as never);
 });
 
 describe("PUT /api/components remainingQuantity", () => {
   it("does not touch stock when only the name changes", async () => {
     const res = await put({
-      id: "cccccccc-cccc-4ccc-8ccc-000000000001",
+      id: COMPONENT_ID,
       name: "RAM DDR5",
     });
     expect(res.status).toBe(200);
     expect(mockPrisma.component.update).toHaveBeenCalledWith({
       where: {
-        id: "cccccccc-cccc-4ccc-8ccc-000000000001",
+        id: COMPONENT_ID,
         organizationId: "org-uuid-001",
       },
       data: { name: "RAM DDR5" },
@@ -70,7 +77,7 @@ describe("PUT /api/components remainingQuantity", () => {
     "rejects a non-integer/negative value %s",
     async (v) => {
       const res = await put({
-        id: "cccccccc-cccc-4ccc-8ccc-000000000001",
+        id: COMPONENT_ID,
         remainingQuantity: v,
       });
       expect(res.status).toBe(400);
@@ -80,7 +87,7 @@ describe("PUT /api/components remainingQuantity", () => {
 
   it("rejects remainingQuantity above the existing total", async () => {
     const res = await put({
-      id: "cccccccc-cccc-4ccc-8ccc-000000000001",
+      id: COMPONENT_ID,
       remainingQuantity: 11,
     });
     const { body } = await parseResponse<{ error: string }>(res);
@@ -91,21 +98,21 @@ describe("PUT /api/components remainingQuantity", () => {
 
   it("validates remainingQuantity against the new total when both change", async () => {
     const bad = await put({
-      id: "cccccccc-cccc-4ccc-8ccc-000000000001",
+      id: COMPONENT_ID,
       totalQuantity: 4,
       remainingQuantity: 5,
     });
     expect(bad.status).toBe(400);
 
     const ok = await put({
-      id: "cccccccc-cccc-4ccc-8ccc-000000000001",
+      id: COMPONENT_ID,
       totalQuantity: 20,
       remainingQuantity: 15,
     });
     expect(ok.status).toBe(200);
     expect(mockPrisma.component.update).toHaveBeenCalledWith({
       where: {
-        id: "cccccccc-cccc-4ccc-8ccc-000000000001",
+        id: COMPONENT_ID,
         organizationId: "org-uuid-001",
       },
       data: { totalQuantity: 20, remainingQuantity: 15 },
@@ -114,12 +121,12 @@ describe("PUT /api/components remainingQuantity", () => {
 
   it("still reconciles remaining when only the total changes", async () => {
     await put({
-      id: "cccccccc-cccc-4ccc-8ccc-000000000001",
+      id: COMPONENT_ID,
       totalQuantity: 20,
     });
     expect(mockPrisma.component.update).toHaveBeenCalledWith({
       where: {
-        id: "cccccccc-cccc-4ccc-8ccc-000000000001",
+        id: COMPONENT_ID,
         organizationId: "org-uuid-001",
       },
       data: { totalQuantity: 20, remainingQuantity: 17 },

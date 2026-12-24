@@ -40,7 +40,15 @@ interface Kit {
   createdAt: string | Date;
 }
 
-export default function KitsTable({ kits }: { kits: Kit[] }) {
+export default function KitsTable({
+  kits,
+  canCreate,
+  canDelete,
+}: {
+  kits: Kit[];
+  canCreate: boolean;
+  canDelete: boolean;
+}) {
   const router = useRouter();
   const [deleting, setDeleting] = useState<string | null>(null);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
@@ -70,7 +78,7 @@ export default function KitsTable({ kits }: { kits: Kit[] }) {
   if (kits.length === 0) {
     return (
       <div className="text-muted-foreground py-12 text-center">
-        No kits found. Create your first kit to get started.
+        No kits found.{canCreate && " Create your first kit to get started."}
       </div>
     );
   }
@@ -112,17 +120,19 @@ export default function KitsTable({ kits }: { kits: Kit[] }) {
                 <Button variant="ghost" size="sm" asChild>
                   <Link href={`/kits/${kit.id}`}>View</Link>
                 </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    setSelectedKit(kit);
-                    setIsDeleteModalOpen(true);
-                  }}
-                  disabled={deleting === kit.id}
-                >
-                  {deleting === kit.id ? "..." : "Delete"}
-                </Button>
+                {canDelete && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setSelectedKit(kit);
+                      setIsDeleteModalOpen(true);
+                    }}
+                    disabled={deleting === kit.id}
+                  >
+                    {deleting === kit.id ? "..." : "Delete"}
+                  </Button>
+                )}
               </TableCell>
             </TableRow>
           ))}

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { isValidCronAuth } from "@/lib/cron-auth";
 import { processAccessExpiry } from "@/lib/access-expiry";
+import { processEmailQueue } from "@/lib/email";
 import { logger } from "@/lib/logger";
 
 export async function GET(req: Request) {
@@ -12,7 +13,9 @@ export async function GET(req: Request) {
   }
 
   try {
+    const startedAt = Date.now();
     const result = await processAccessExpiry();
+    await processEmailQueue({ queuedSince: startedAt });
 
     return NextResponse.json(
       {
@@ -31,3 +34,4 @@ export async function GET(req: Request) {
 }
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;

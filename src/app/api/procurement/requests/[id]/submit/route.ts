@@ -13,6 +13,7 @@ import {
   scopeToOrganization,
 } from "@/lib/organization-context";
 import { logger } from "@/lib/logger";
+import { moveRequest } from "@/lib/procurement-status";
 import { notifyProcurementSubmitted } from "@/lib/notifications";
 import { notifyEvent } from "@/lib/email";
 
@@ -46,13 +47,6 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       );
     }
 
-    if (existing.status !== "draft") {
-      return NextResponse.json(
-        { error: "Only draft requests can be submitted for approval" },
-        { status: 400 },
-      );
-    }
-
     // Only the requester can submit
     if (existing.requesterId !== user.id) {
       return NextResponse.json(
@@ -68,9 +62,15 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       );
     }
 
-    const updatedRequest = await prisma.purchaseRequest.update({
+    const conflict = await moveRequest(
+      scopeToOrganization({ id }, orgId),
+      "draft",
+      { status: "pending_approval" },
+    );
+    if (conflict) return conflict;
+
+    const updatedRequest = await prisma.purchaseRequest.findUniqueOrThrow({
       where: { id },
-      data: { status: "pending_approval" },
       include: {
         requester: {
           select: {

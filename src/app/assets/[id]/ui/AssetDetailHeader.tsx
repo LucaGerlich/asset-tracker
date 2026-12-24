@@ -1,4 +1,5 @@
 "use client";
+import { usePermissions } from "@/hooks/usePermissions";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -35,20 +36,21 @@ export default function AssetDetailHeader({
   statuses,
   users,
   userAssets,
-  isAdmin = true,
+  isAdmin,
+  canEdit,
+  canCreate,
 }) {
-  const [statusId, setStatusId] = useState(asset.statustypeid || null);
+  const mayRequest = usePermissions().canRequest();
   const [requestOpen, setRequestOpen] = useState(false);
   const statusName = useMemo(
-    () => statuses.find((s) => s.statustypeid === statusId)?.statustypename,
-    [statuses, statusId],
-  );
-  const active = useMemo(
-    () => statuses.find((s) => s.statustypename?.toLowerCase() === "active"),
-    [statuses],
+    () =>
+      statuses.find((s) => s.statustypeid === asset.statustypeid)
+        ?.statustypename,
+    [statuses, asset.statustypeid],
   );
   const isAvailable = statusName?.toLowerCase().includes("available");
-  const canRequest = !isAdmin && (asset.requestable || isAvailable);
+  const canRequest =
+    !isAdmin && mayRequest && (asset.requestable || isAvailable);
 
   return (
     <div className="flex items-start justify-between gap-4">
@@ -82,7 +84,7 @@ export default function AssetDetailHeader({
           open={requestOpen}
           onOpenChange={setRequestOpen}
         />
-        {isAdmin && (
+        {canEdit && (
           <Link
             href={`/assets/${asset.assetid}/edit`}
             className="bg-primary text-primary-foreground rounded-md px-3 py-1.5 text-sm font-medium hover:opacity-90"
@@ -90,14 +92,13 @@ export default function AssetDetailHeader({
             Edit
           </Link>
         )}
-        {isAdmin && (
-          <AssetDetailActions
-            asset={asset}
-            users={users}
-            userAssets={userAssets}
-            onAssigned={() => active && setStatusId(active.statustypeid)}
-          />
-        )}
+        <AssetDetailActions
+          asset={asset}
+          users={users}
+          userAssets={userAssets}
+          canAssign={isAdmin}
+          canDuplicate={canCreate}
+        />
       </div>
     </div>
   );

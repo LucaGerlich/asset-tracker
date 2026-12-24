@@ -14,6 +14,15 @@ import {
   getOrganizationContext,
   scopeToOrganization,
 } from "@/lib/organization-context";
+import { checkRecipient } from "@/lib/item-recipient";
+import { REFUSAL_MESSAGES, refusalStatus } from "@/lib/asset-assignment";
+import {
+  closeLostRequests,
+  isRequestRefusal,
+  refuse,
+} from "@/lib/request-items";
+import { lockItem } from "@/lib/item-lock";
+import { NO_FREE_SEAT_MESSAGE, holderExceedsSeats } from "@/lib/licence-seats";
 import { logger } from "@/lib/logger";
 import { validateBody, licenceAssignSchema } from "@/lib/validation";
 
@@ -42,20 +51,37 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // The target user must also belong to the caller's organization.
-    const targetUser = await prisma.user.findFirst({
-      where: { userid: userId, organizationId: orgId ?? null },
-      select: { userid: true },
-    });
-    if (!targetUser) {
-      return new Response(JSON.stringify({ error: "User not found" }), {
-        status: 404,
-      });
-    }
+    // Every seat writer locks the licence row first, see /api/licence/seats.
+    const updated = await prisma.$transaction(async (tx) => {
+      const where = scopeToOrganization(
+        { licenceid: licence.licenceid },
+        orgId,
+      );
+      const current = (await lockItem(
+        tx,
+        "licence",
+        licence.licenceid,
+        orgId ?? null,
+      ))
+        ? await tx.licence.findFirst({ where })
+        : null;
+      if (!current) throw refuse(404, "Licence not found");
 
-    const updated = await prisma.licence.update({
-      where: scopeToOrganization({ licenceid: licence.licenceid }, orgId),
-      data: { licenceduserid: targetUser.userid, change_date: new Date() },
+      const refusal = await checkRecipient(tx, userId, orgId ?? null);
+      if (refusal === "foreign_user") throw refuse(404, "User not found");
+      if (refusal) {
+        throw refuse(refusalStatus(refusal), REFUSAL_MESSAGES[refusal]);
+      }
+      if (await holderExceedsSeats(tx, current, userId)) {
+        throw refuse(409, NO_FREE_SEAT_MESSAGE);
+      }
+      const saved = await tx.licence.update({
+        where,
+        data: { licenceduserid: userId, change_date: new Date() },
+      });
+      // The person this one replaces no longer has the licence on request.
+      await closeLostRequests(tx, "licence", licence.licenceid);
+      return saved;
     });
 
     triggerWebhook(
@@ -82,6 +108,11 @@ export async function POST(req: NextRequest) {
   } catch (e) {
     const denied = apiErrorResponse(e);
     if (denied) return denied;
+    if (isRequestRefusal(e)) {
+      return new Response(JSON.stringify({ error: e.message }), {
+        status: e.status,
+      });
+    }
     logger.error("POST /api/licence/assign error", { error: e });
     return new Response(JSON.stringify({ error: "Failed to assign licence" }), {
       status: 500,

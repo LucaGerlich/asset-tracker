@@ -9,7 +9,7 @@ import { PlusIcon, SearchIcon } from "../Icons";
 
 const ROWS_PER_PAGE_OPTIONS = ["10", "20", "50", "100"];
 
-export default function StatusTypesTable({ items }) {
+export default function StatusTypesTable({ items, canManage }) {
   const [searchValue, setSearchValue] = useState("");
   const [rowsPerPage, _setRowsPerPage] = useState(
     Number(ROWS_PER_PAGE_OPTIONS[0]),
@@ -93,12 +93,14 @@ export default function StatusTypesTable({ items }) {
             />
           </div>
           <div className="flex flex-wrap gap-3">
-            <Button asChild>
-              <Link href="/statusTypes/create">
-                <PlusIcon className="mr-2 h-4 w-4" />
-                Create
-              </Link>
-            </Button>
+            {canManage && (
+              <Button asChild>
+                <Link href="/statusTypes/create">
+                  <PlusIcon className="mr-2 h-4 w-4" />
+                  Create
+                </Link>
+              </Button>
+            )}
           </div>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3">

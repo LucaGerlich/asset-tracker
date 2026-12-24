@@ -3,19 +3,21 @@ import prisma from "@/lib/prisma";
 
 interface ReservationViewer {
   userId: string;
-  isAdmin: boolean;
+  /** The viewer holds reservation:approve. */
+  canApprove: boolean;
   organizationId: string | null;
 }
 
 /**
- * Active reservations visible to the viewer: an admin sees every reservation on
- * their organization's assets (reservations carry no organizationId, so the
- * scope goes through the asset); anyone else sees only their own. An admin
- * without an organization owns no assets, so no query runs.
+ * Active reservations visible to the viewer: an approver (admins included) sees
+ * every reservation on their organization's assets (reservations carry no
+ * organizationId, so the scope goes through the asset); anyone else sees only
+ * their own. An approver without an organization owns no assets, so no query
+ * runs.
  */
 export async function getReservations(viewer: ReservationViewer) {
   let scope: Prisma.AssetReservationWhereInput;
-  if (!viewer.isAdmin) {
+  if (!viewer.canApprove) {
     scope = { userId: viewer.userId };
   } else if (viewer.organizationId) {
     scope = { asset: { organizationId: viewer.organizationId } };

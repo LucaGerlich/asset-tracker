@@ -39,8 +39,12 @@ const statusVariant: Record<
 
 export default function AuditCampaignsTable({
   campaigns,
+  canCreate,
+  canDelete,
 }: {
   campaigns: Campaign[];
+  canCreate: boolean;
+  canDelete: boolean;
 }) {
   const confirmAction = useConfirm();
   const router = useRouter();
@@ -76,7 +80,8 @@ export default function AuditCampaignsTable({
   if (campaigns.length === 0) {
     return (
       <div className="text-muted-foreground py-12 text-center">
-        No audit campaigns found. Create your first campaign to get started.
+        No audit campaigns found.
+        {canCreate && " Create your first campaign to get started."}
       </div>
     );
   }
@@ -123,14 +128,16 @@ export default function AuditCampaignsTable({
                 <Button variant="ghost" size="sm" asChild>
                   <Link href={`/audits/${c.id}`}>View</Link>
                 </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => handleDelete(c.id, c.name)}
-                  disabled={deleting === c.id}
-                >
-                  {deleting === c.id ? "..." : "Delete"}
-                </Button>
+                {canDelete && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => handleDelete(c.id, c.name)}
+                    disabled={deleting === c.id}
+                  >
+                    {deleting === c.id ? "..." : "Delete"}
+                  </Button>
+                )}
               </TableCell>
             </TableRow>
           ))}

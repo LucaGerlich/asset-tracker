@@ -16,18 +16,17 @@ import {
 import { PackageOpen, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import ReturnItemButton from "@/components/ReturnItemButton";
-import { canRequestReturn } from "@/lib/return-eligibility";
-
-interface ItemRequest {
-  id: string;
-  entityType: string;
-  entityId?: string;
-  entityName: string;
-  status: string;
-  notes: string | null;
-  quantity: number;
-  createdAt: string;
-}
+import { StatusBadge } from "@/components/StatusBadge";
+import {
+  canRequestReturn,
+  requestDisplayStatus,
+} from "@/lib/return-eligibility";
+import {
+  canCancel,
+  cancelCall,
+  toMyRequestRows,
+  type MyRequestRow,
+} from "@/lib/my-requests";
 
 function entityTypeBadgeClass(entityType: string): string {
   switch (entityType) {
@@ -41,37 +40,6 @@ function entityTypeBadgeClass(entityType: string): string {
       return "bg-secondary text-secondary-foreground dot-teal";
     default:
       return "bg-secondary text-secondary-foreground dot-gray";
-  }
-}
-
-function getStatusBadge(status: string) {
-  switch (status) {
-    case "pending":
-      return (
-        <Badge className="bg-secondary text-secondary-foreground dot-amber">
-          Pending
-        </Badge>
-      );
-    case "approved":
-      return (
-        <Badge className="bg-secondary text-secondary-foreground dot-green">
-          Approved
-        </Badge>
-      );
-    case "rejected":
-      return (
-        <Badge className="bg-secondary text-secondary-foreground dot-red">
-          Rejected
-        </Badge>
-      );
-    case "cancelled":
-      return (
-        <Badge className="bg-secondary text-secondary-foreground dot-gray">
-          Cancelled
-        </Badge>
-      );
-    default:
-      return <Badge variant="secondary">{status}</Badge>;
   }
 }
 
@@ -94,7 +62,7 @@ function getEntityUrl(entityType: string, entityId?: string): string {
 }
 
 export default function MyItemRequestsClient() {
-  const [requests, setRequests] = useState<ItemRequest[]>([]);
+  const [requests, setRequests] = useState<MyRequestRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
 
@@ -106,53 +74,19 @@ export default function MyItemRequestsClient() {
 
   const fetchRequests = useCallback(async () => {
     try {
-      // Fetch from both the new ItemRequest system and legacy AssetReservation system
+      // Both lists show the viewer's own rows, also for approvers
       const [itemRes, reservationRes] = await Promise.all([
         fetch("/api/requests?mine=true"),
-        fetch("/api/asset/reservations"),
+        fetch("/api/asset/reservations?mine=true"),
       ]);
-
-      const items: ItemRequest[] = [];
-
-      if (itemRes.ok) {
-        const data = await itemRes.json();
-        if (Array.isArray(data)) items.push(...data);
-      }
-
-      // Merge legacy asset reservations as ItemRequest-shaped objects
-      if (reservationRes.ok) {
-        const reservations = await reservationRes.json();
-        if (Array.isArray(reservations)) {
-          for (const r of reservations) {
-            // Avoid duplicates — skip only if there's an active ItemRequest for the same asset
-            const hasActiveItemRequest = items.some(
-              (ir) =>
-                ir.entityType === "asset" &&
-                ir.entityId === r.assetId &&
-                ["pending", "approved", "return_pending"].includes(ir.status),
-            );
-            if (!hasActiveItemRequest) {
-              items.push({
-                id: r.id,
-                entityType: "asset",
-                entityName: `${r.asset?.assetname || "Asset"} (${r.asset?.assettag || ""})`,
-                entityId: r.assetId,
-                status: r.status,
-                notes: r.notes,
-                quantity: 1,
-                createdAt: r.createdAt,
-              });
-            }
-          }
-        }
-      }
-
-      // Sort by date descending
-      items.sort(
-        (a, b) =>
-          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+      const items = itemRes.ok ? await itemRes.json() : [];
+      const reservations = reservationRes.ok ? await reservationRes.json() : [];
+      setRequests(
+        toMyRequestRows(
+          Array.isArray(items) ? items : [],
+          Array.isArray(reservations) ? reservations : [],
+        ),
       );
-      setRequests(items);
     } catch {
       setRequests([]);
     } finally {
@@ -164,12 +98,13 @@ export default function MyItemRequestsClient() {
     fetchRequests();
   }, [fetchRequests]);
 
-  const handleCancel = async (id: string) => {
+  const handleCancel = async (row: MyRequestRow) => {
+    const { url, body } = cancelCall(row);
     try {
-      const res = await fetch("/api/requests", {
+      const res = await fetch(url, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id, status: "cancelled" }),
+        body: JSON.stringify(body),
       });
       if (!res.ok) {
         const data = await res.json();
@@ -255,14 +190,22 @@ export default function MyItemRequestsClient() {
                   <TableCell>
                     {new Date(r.createdAt).toLocaleDateString()}
                   </TableCell>
-                  <TableCell>{getStatusBadge(r.status)}</TableCell>
+                  <TableCell>
+                    <StatusBadge
+                      status={
+                        r.source === "request"
+                          ? requestDisplayStatus(r)
+                          : r.status
+                      }
+                    />
+                  </TableCell>
                   <TableCell>
                     <div className="flex items-center gap-2">
-                      {r.status === "pending" && (
+                      {canCancel(r) && (
                         <Button
                           size="sm"
                           variant="outline"
-                          onClick={() => handleCancel(r.id)}
+                          onClick={() => handleCancel(r)}
                         >
                           <XCircle className="mr-1 h-4 w-4" />
                           Cancel

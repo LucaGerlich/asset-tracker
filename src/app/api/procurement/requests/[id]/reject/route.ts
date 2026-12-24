@@ -13,6 +13,8 @@ import {
   scopeToOrganization,
 } from "@/lib/organization-context";
 import { logger } from "@/lib/logger";
+import { rejectPurchaseSchema } from "@/lib/validation";
+import { moveRequest } from "@/lib/procurement-status";
 import { notifyProcurementDecision } from "@/lib/notifications";
 import { notifyEvent } from "@/lib/email";
 
@@ -45,31 +47,29 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       );
     }
 
-    if (existing.status !== "pending_approval") {
+    const parsed = rejectPurchaseSchema.safeParse((await req.json()) ?? {});
+    if (!parsed.success) {
       return NextResponse.json(
-        { error: "Only requests with pending_approval status can be rejected" },
+        { error: parsed.error.issues[0].message },
         { status: 400 },
       );
     }
+    const { reason } = parsed.data;
 
-    const body = (await req.json()) ?? {};
-    const reason = typeof body.reason === "string" ? body.reason : null;
-
-    if (!reason) {
-      return NextResponse.json(
-        { error: "Rejection reason is required" },
-        { status: 400 },
-      );
-    }
-
-    const updatedRequest = await prisma.purchaseRequest.update({
-      where: { id },
-      data: {
+    const conflict = await moveRequest(
+      scopeToOrganization({ id }, orgId),
+      "pending_approval",
+      {
         status: "cancelled",
         notes: existing.notes
           ? `${existing.notes}\n\nRejection reason: ${reason}`
           : `Rejection reason: ${reason}`,
       },
+    );
+    if (conflict) return conflict;
+
+    const updatedRequest = await prisma.purchaseRequest.findUniqueOrThrow({
+      where: { id },
       include: {
         requester: {
           select: {

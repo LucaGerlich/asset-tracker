@@ -35,7 +35,12 @@ const admin = {
   organizationId: "org-uuid-001",
   orgStatus: "active" as const,
 };
-const member = { ...admin, id: "user-1", isAdmin: false };
+const member = {
+  ...admin,
+  id: "user-1",
+  isAdmin: false,
+  canRequest: true,
+};
 
 const stored = (status: string, overrides: Record<string, unknown> = {}) => ({
   id: "req-1",
@@ -58,6 +63,9 @@ const put = (body: Record<string, unknown>) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(prisma.user.findFirst).mockResolvedValue({
+    isActive: true,
+  } as never);
   vi.mocked(requireApiAuth).mockResolvedValue(admin as never);
   vi.mocked(hasEffectivePermission).mockImplementation(
     async (user) => user.isAdmin === true,
@@ -252,11 +260,22 @@ describe("POST /api/requests input validation", () => {
     expect(res.status).toBe(400);
   });
 
+  it.each([{ endDate: "2020-02-01" }, { startDate: "2020-02-01" }])(
+    "refuses a past date %o with a sentence",
+    async (dates) => {
+      const res = await post(dates);
+      const { body } = await parseResponse<{ error: string }>(res);
+      expect(res.status).toBe(400);
+      expect(body.error).toBe("Request dates must not be in the past");
+      expect(mockPrisma.itemRequest.create).not.toHaveBeenCalled();
+    },
+  );
+
   it("creates the request with a valid quantity and dates", async () => {
     const res = await post({
       quantity: 3,
-      startDate: "2026-12-01",
-      endDate: "2026-12-10",
+      startDate: "2031-12-01",
+      endDate: "2031-12-10",
     });
     expect(res.status).toBe(201);
     expect(mockPrisma.itemRequest.create).toHaveBeenCalledWith({

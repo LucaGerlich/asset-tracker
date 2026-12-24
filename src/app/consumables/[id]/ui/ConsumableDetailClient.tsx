@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -42,6 +43,8 @@ interface ConsumableDetailClientProps {
   users: User[];
   checkouts: Checkout[];
   hasStockAlert: boolean;
+  canEdit: boolean;
+  canSetAlert: boolean;
 }
 
 export default function ConsumableDetailClient({
@@ -50,12 +53,14 @@ export default function ConsumableDetailClient({
   users,
   checkouts: _initialCheckouts,
   hasStockAlert,
+  canEdit,
+  canSetAlert,
 }: ConsumableDetailClientProps) {
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [alertOpen, setAlertOpen] = useState(false);
   const [restockOpen, setRestockOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [qty, setQty] = useState(currentQuantity);
+  const router = useRouter();
   const [restockQty, setRestockQty] = useState("1");
 
   // Checkout form
@@ -77,9 +82,9 @@ export default function ConsumableDetailClient({
       toast.error("Quantity must be at least 1");
       return;
     }
-    if (amount > qty) {
+    if (amount > currentQuantity) {
       toast.error("Insufficient stock", {
-        description: `Only ${qty} available`,
+        description: `Only ${currentQuantity} available`,
       });
       return;
     }
@@ -105,7 +110,8 @@ export default function ConsumableDetailClient({
       toast.success("Checkout successful", {
         description: `${amount} item(s) checked out`,
       });
-      setQty((prev) => prev - amount);
+      // Stock, its status and the check-out list come from the server.
+      router.refresh();
       setCheckoutOpen(false);
       setCheckoutUserId("");
       setCheckoutQty("1");
@@ -145,7 +151,7 @@ export default function ConsumableDetailClient({
       toast.success("Restock successful", {
         description: `Added ${amount} item(s) to stock`,
       });
-      setQty((prev) => prev + amount);
+      router.refresh();
       setRestockOpen(false);
       setRestockQty("1");
     } catch (err) {
@@ -197,29 +203,33 @@ export default function ConsumableDetailClient({
   return (
     <div className="shadow-border rounded-lg p-4">
       <h2 className="text-muted-foreground mb-3 text-sm font-semibold">
-        Actions
+        {canEdit || canSetAlert ? "Actions" : "Availability"}
       </h2>
       <div className="flex flex-col gap-2">
-        <Button
-          variant="outline"
-          className="w-full justify-start"
-          onClick={() => setCheckoutOpen(true)}
-          disabled={qty <= 0}
-        >
-          <PackageMinus className="mr-2 h-4 w-4" />
-          Check Out to User
-        </Button>
+        {canEdit && (
+          <>
+            <Button
+              variant="outline"
+              className="w-full justify-start"
+              onClick={() => setCheckoutOpen(true)}
+              disabled={currentQuantity <= 0}
+            >
+              <PackageMinus className="mr-2 h-4 w-4" />
+              Check Out to User
+            </Button>
 
-        <Button
-          variant="outline"
-          className="w-full justify-start"
-          onClick={() => setRestockOpen(true)}
-        >
-          <PackagePlus className="mr-2 h-4 w-4" />
-          Restock
-        </Button>
+            <Button
+              variant="outline"
+              className="w-full justify-start"
+              onClick={() => setRestockOpen(true)}
+            >
+              <PackagePlus className="mr-2 h-4 w-4" />
+              Restock
+            </Button>
+          </>
+        )}
 
-        {!hasStockAlert && (
+        {canSetAlert && !hasStockAlert && (
           <Button
             variant="outline"
             className="w-full justify-start"
@@ -234,7 +244,7 @@ export default function ConsumableDetailClient({
           <div className="text-muted-foreground mb-1 text-xs">
             Available Stock
           </div>
-          <div className="text-stat tabular-nums">{qty}</div>
+          <div className="text-stat tabular-nums">{currentQuantity}</div>
         </div>
       </div>
 
@@ -269,12 +279,12 @@ export default function ConsumableDetailClient({
                 id="checkout-qty"
                 type="number"
                 min="1"
-                max={qty}
+                max={currentQuantity}
                 value={checkoutQty}
                 onChange={(e) => setCheckoutQty(e.target.value)}
               />
               <p className="text-muted-foreground mt-1 text-xs">
-                {qty} available
+                {currentQuantity} available
               </p>
             </div>
             <div>

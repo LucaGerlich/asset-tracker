@@ -22,6 +22,8 @@ const db = vi.hoisted(() => ({
   asset: {} as ReturnType<typeof model>,
   component: {} as ReturnType<typeof model>,
   location: {} as ReturnType<typeof model>,
+  statusType: {} as ReturnType<typeof model>,
+  status_transitions: { count: vi.fn(), findFirst: vi.fn() },
 }));
 
 vi.mock("@/lib/prisma", () => ({ default: db }));
@@ -60,6 +62,7 @@ beforeEach(() => {
   db.asset = model();
   db.component = model();
   db.location = model();
+  db.statusType = model();
 });
 
 describe("POST /api/admin/audit-logs/[id]/revert", () => {
@@ -99,6 +102,24 @@ describe("POST /api/admin/audit-logs/[id]/revert", () => {
       where: { assetid: ASSET_ID, organizationId: CALLER_ORG },
       data: { assetname: "Old name", locationid: LOCATION_ID },
     });
+  });
+
+  it("refuses to restore a status the workflow does not allow", async () => {
+    const statusId = "11111111-1111-4111-8111-111111111111";
+    logFor("asset", { statustypeid: statusId });
+    db.asset.findFirst.mockResolvedValue({
+      assetid: ASSET_ID,
+      statustypeid: "current-status",
+    });
+    db.statusType.findMany.mockResolvedValue([{ statustypeid: statusId }]);
+    db.status_transitions.count.mockResolvedValue(1);
+    db.status_transitions.findFirst.mockResolvedValue(null);
+
+    const { status, body } = await callRevert();
+
+    expect(status).toBe(400);
+    expect(body).toEqual({ error: "This status transition is not allowed" });
+    expect(db.asset.updateMany).not.toHaveBeenCalled();
   });
 
   it("resolves the component delegate instead of failing with 500", async () => {

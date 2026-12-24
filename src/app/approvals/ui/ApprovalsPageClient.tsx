@@ -1,10 +1,10 @@
 "use client";
 
+import { usePermissions } from "@/hooks/usePermissions";
 import { ListSkeleton } from "@/components/skeletons/ListSkeleton";
 import { TableSkeleton } from "@/components/skeletons/TableSkeleton";
 import { useState, useEffect, useCallback, useMemo } from "react";
 import Link from "next/link";
-import { useSession, type SessionUser } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -27,6 +27,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
+import { StatusBadge } from "@/components/StatusBadge";
+import { formatDay } from "@/lib/calendar-days";
+import { requestDisplayStatus } from "@/lib/return-eligibility";
 import {
   Loader2,
   CheckCircle,
@@ -102,6 +105,7 @@ interface ItemRequest {
   status: string;
   notes: string | null;
   quantity: number;
+  endDate: string | null;
   approvedBy: string | null;
   approvedAt: string | null;
   createdAt: string;
@@ -111,13 +115,17 @@ interface ItemRequest {
 }
 
 interface ApprovalsPageClientProps {
-  isAdmin: boolean;
+  /** The viewer holds reservation:approve. */
+  canDecide: boolean;
+  /** Item types the viewer may also hand out when approving a request. */
+  handOutTypes: string[];
 }
 
 export default function ApprovalsPageClient({
-  isAdmin,
+  canDecide,
+  handOutTypes,
 }: ApprovalsPageClientProps) {
-  const { data: session } = useSession();
+  const { mayDecide } = usePermissions();
   const [approvals, setApprovals] = useState<ApprovalRequest[]>([]);
   const [reservations, setReservations] = useState<Reservation[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -154,9 +162,6 @@ export default function ApprovalsPageClient({
   const [approvalsPage, setApprovalsPage] = useState(1);
   const [reservationsPage, setReservationsPage] = useState(1);
   const [itemRequestsPage, setItemRequestsPage] = useState(1);
-
-  const user = session?.user as SessionUser | undefined;
-  const userIsAdmin = user?.isadmin || isAdmin;
 
   const ITEMS_PER_PAGE = 20;
 
@@ -375,7 +380,7 @@ export default function ApprovalsPageClient({
 
       toast.success(
         reservationDialogAction === "approve"
-          ? "Reservation approved and asset assigned"
+          ? "Reservation approved"
           : "Reservation rejected",
       );
 
@@ -460,55 +465,6 @@ export default function ApprovalsPageClient({
     }
   };
 
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case "pending":
-        return (
-          <Badge className="bg-secondary text-secondary-foreground dot-amber">
-            Pending
-          </Badge>
-        );
-      case "approved":
-        return (
-          <Badge className="bg-secondary text-secondary-foreground dot-green">
-            Approved
-          </Badge>
-        );
-      case "rejected":
-        return (
-          <Badge className="bg-secondary text-secondary-foreground dot-red">
-            Rejected
-          </Badge>
-        );
-      case "cancelled":
-        return (
-          <Badge className="bg-secondary text-secondary-foreground dot-gray">
-            Cancelled
-          </Badge>
-        );
-      case "return_pending":
-        return (
-          <Badge className="bg-secondary text-secondary-foreground dot-amber">
-            Return Pending
-          </Badge>
-        );
-      case "returned":
-        return (
-          <Badge className="bg-secondary text-secondary-foreground dot-blue">
-            Returned
-          </Badge>
-        );
-      case "overdue":
-        return (
-          <Badge className="bg-secondary text-secondary-foreground dot-red">
-            Overdue
-          </Badge>
-        );
-      default:
-        return <Badge variant="secondary">{status}</Badge>;
-    }
-  };
-
   const truncateId = (id: string) => {
     if (id.length <= 12) return id;
     return `${id.substring(0, 8)}...`;
@@ -562,7 +518,7 @@ export default function ApprovalsPageClient({
                     <TableHead>Notes</TableHead>
                     <TableHead>Requested Date</TableHead>
                     <TableHead>Status</TableHead>
-                    {userIsAdmin && <TableHead>Actions</TableHead>}
+                    {canDecide && <TableHead>Actions</TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -595,33 +551,36 @@ export default function ApprovalsPageClient({
                       <TableCell>
                         {new Date(approval.createdAt).toLocaleDateString()}
                       </TableCell>
-                      <TableCell>{getStatusBadge(approval.status)}</TableCell>
-                      {userIsAdmin && (
+                      <TableCell>
+                        <StatusBadge status={approval.status} />
+                      </TableCell>
+                      {canDecide && (
                         <TableCell>
-                          {approval.status === "pending" && (
-                            <div className="flex items-center gap-2">
-                              <Button
-                                size="sm"
-                                variant="default"
-                                onClick={() =>
-                                  openConfirmDialog(approval, "approve")
-                                }
-                              >
-                                <CheckCircle className="mr-1 h-4 w-4" />
-                                Approve
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="destructive"
-                                onClick={() =>
-                                  openConfirmDialog(approval, "reject")
-                                }
-                              >
-                                <XCircle className="mr-1 h-4 w-4" />
-                                Reject
-                              </Button>
-                            </div>
-                          )}
+                          {approval.status === "pending" &&
+                            mayDecide(approval.requesterId) && (
+                              <div className="flex items-center gap-2">
+                                <Button
+                                  size="sm"
+                                  variant="default"
+                                  onClick={() =>
+                                    openConfirmDialog(approval, "approve")
+                                  }
+                                >
+                                  <CheckCircle className="mr-1 h-4 w-4" />
+                                  Approve
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="destructive"
+                                  onClick={() =>
+                                    openConfirmDialog(approval, "reject")
+                                  }
+                                >
+                                  <XCircle className="mr-1 h-4 w-4" />
+                                  Reject
+                                </Button>
+                              </div>
+                            )}
                         </TableCell>
                       )}
                     </TableRow>
@@ -703,7 +662,7 @@ export default function ApprovalsPageClient({
                   <TableHead>Dates</TableHead>
                   <TableHead>Notes</TableHead>
                   <TableHead>Status</TableHead>
-                  {userIsAdmin && <TableHead>Actions</TableHead>}
+                  {canDecide && <TableHead>Actions</TableHead>}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -724,45 +683,48 @@ export default function ApprovalsPageClient({
                       {reservation.user.firstname} {reservation.user.lastname}
                     </TableCell>
                     <TableCell className="text-sm">
-                      {new Date(reservation.startDate).toLocaleDateString()} -{" "}
-                      {new Date(reservation.endDate).toLocaleDateString()}
+                      {formatDay(reservation.startDate)} -{" "}
+                      {formatDay(reservation.endDate)}
                     </TableCell>
                     <TableCell className="max-w-[200px] truncate">
                       {reservation.notes || "-"}
                     </TableCell>
-                    <TableCell>{getStatusBadge(reservation.status)}</TableCell>
-                    {userIsAdmin && (
+                    <TableCell>
+                      <StatusBadge status={reservation.status} />
+                    </TableCell>
+                    {canDecide && (
                       <TableCell>
-                        {reservation.status === "pending" && (
-                          <div className="flex items-center gap-2">
-                            <Button
-                              size="sm"
-                              variant="default"
-                              onClick={() =>
-                                openReservationConfirmDialog(
-                                  reservation,
-                                  "approve",
-                                )
-                              }
-                            >
-                              <CheckCircle className="mr-1 h-4 w-4" />
-                              Approve
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="destructive"
-                              onClick={() =>
-                                openReservationConfirmDialog(
-                                  reservation,
-                                  "reject",
-                                )
-                              }
-                            >
-                              <XCircle className="mr-1 h-4 w-4" />
-                              Reject
-                            </Button>
-                          </div>
-                        )}
+                        {reservation.status === "pending" &&
+                          mayDecide(reservation.userId) && (
+                            <div className="flex items-center gap-2">
+                              <Button
+                                size="sm"
+                                variant="default"
+                                onClick={() =>
+                                  openReservationConfirmDialog(
+                                    reservation,
+                                    "approve",
+                                  )
+                                }
+                              >
+                                <CheckCircle className="mr-1 h-4 w-4" />
+                                Approve
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="destructive"
+                                onClick={() =>
+                                  openReservationConfirmDialog(
+                                    reservation,
+                                    "reject",
+                                  )
+                                }
+                              >
+                                <XCircle className="mr-1 h-4 w-4" />
+                                Reject
+                              </Button>
+                            </div>
+                          )}
                       </TableCell>
                     )}
                   </TableRow>
@@ -844,7 +806,7 @@ export default function ApprovalsPageClient({
                   <TableHead>Notes</TableHead>
                   <TableHead>Requested Date</TableHead>
                   <TableHead>Status</TableHead>
-                  {userIsAdmin && <TableHead>Actions</TableHead>}
+                  {canDecide && <TableHead>Actions</TableHead>}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -875,21 +837,25 @@ export default function ApprovalsPageClient({
                     <TableCell>
                       {new Date(ir.createdAt).toLocaleDateString()}
                     </TableCell>
-                    <TableCell>{getStatusBadge(ir.status)}</TableCell>
-                    {userIsAdmin && (
+                    <TableCell>
+                      <StatusBadge status={requestDisplayStatus(ir)} />
+                    </TableCell>
+                    {canDecide && (
                       <TableCell>
-                        {ir.status === "pending" && (
+                        {ir.status === "pending" && mayDecide(ir.userId) && (
                           <div className="flex items-center gap-2">
-                            <Button
-                              size="sm"
-                              variant="default"
-                              onClick={() =>
-                                openItemRequestConfirmDialog(ir, "approve")
-                              }
-                            >
-                              <CheckCircle className="mr-1 h-4 w-4" />
-                              Approve
-                            </Button>
+                            {handOutTypes.includes(ir.entityType) && (
+                              <Button
+                                size="sm"
+                                variant="default"
+                                onClick={() =>
+                                  openItemRequestConfirmDialog(ir, "approve")
+                                }
+                              >
+                                <CheckCircle className="mr-1 h-4 w-4" />
+                                Approve
+                              </Button>
+                            )}
                             <Button
                               size="sm"
                               variant="destructive"
@@ -902,18 +868,19 @@ export default function ApprovalsPageClient({
                             </Button>
                           </div>
                         )}
-                        {ir.status === "return_pending" && (
-                          <Button
-                            size="sm"
-                            variant="default"
-                            onClick={() =>
-                              openItemRequestConfirmDialog(ir, "returned")
-                            }
-                          >
-                            <CheckCircle className="mr-1 h-4 w-4" />
-                            Confirm Collection
-                          </Button>
-                        )}
+                        {ir.status === "return_pending" &&
+                          mayDecide(ir.userId) && (
+                            <Button
+                              size="sm"
+                              variant="default"
+                              onClick={() =>
+                                openItemRequestConfirmDialog(ir, "returned")
+                              }
+                            >
+                              <CheckCircle className="mr-1 h-4 w-4" />
+                              Confirm Collection
+                            </Button>
+                          )}
                       </TableCell>
                     )}
                   </TableRow>
@@ -1112,7 +1079,7 @@ export default function ApprovalsPageClient({
             </DialogTitle>
             <DialogDescription>
               {reservationDialogAction === "approve"
-                ? "Are you sure you want to approve this reservation? The asset will be automatically assigned to the requester."
+                ? "Are you sure you want to approve this reservation? It books the asset for these dates; hand it over with a check-out."
                 : "Are you sure you want to reject this reservation?"}
               {selectedReservation && (
                 <span className="mt-2 block">
@@ -1123,8 +1090,8 @@ export default function ApprovalsPageClient({
                   {selectedReservation.user.lastname}
                   {" | "}
                   <strong>Dates:</strong>{" "}
-                  {new Date(selectedReservation.startDate).toLocaleDateString()}{" "}
-                  - {new Date(selectedReservation.endDate).toLocaleDateString()}
+                  {formatDay(selectedReservation.startDate)} -{" "}
+                  {formatDay(selectedReservation.endDate)}
                 </span>
               )}
             </DialogDescription>

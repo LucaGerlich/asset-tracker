@@ -914,6 +914,8 @@ model notification_queue {
   sentAt      DateTime? @db.Timestamp(6)
   // Bell state, independent of the email status above.
   readAt      DateTime? @db.Timestamp(6)
+  // Cleared from the bell. The row stays for sending and de-duplication.
+  dismissedAt DateTime? @db.Timestamp(6)
   // Set when a processor claims the row (pending -> sending).
   claimedAt   DateTime? @db.Timestamp(6)
   createdAt   DateTime  @default(now()) @db.Timestamp(6)
@@ -1383,7 +1385,7 @@ model Component {
   name              String            @db.VarChar(255)
   serialNumber      String?           @db.VarChar(255)
   categoryId        String            @db.Uuid
-  category          ComponentCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  category          ComponentCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   totalQuantity     Int               @default(0)
   remainingQuantity Int               @default(0)
   purchasePrice     Decimal?          @db.Decimal(10, 2)
@@ -1656,30 +1658,33 @@ model DashboardWidget {
 // ============================================================================
 
 model ItemRequest {
-  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  entityType String    @db.VarChar(30)
-  entityId   String    @db.Uuid
-  userId     String    @db.Uuid
-  status     String    @default("pending") @db.VarChar(20)
-  startDate  DateTime? @db.Date
-  endDate    DateTime? @db.Date
-  notes      String?
-  quantity   Int       @default(1)
-  approvedBy String?   @db.Uuid
-  approvedAt DateTime? @db.Timestamp(6)
-  returnedAt DateTime? @db.Timestamp(6)
-  createdAt  DateTime  @default(now()) @db.Timestamp(6)
-  updatedAt  DateTime  @db.Timestamp(6)
-  user       user      @relation("item_request_user", fields: [userId], references: [userid], onDelete: Cascade)
-  approver   user?     @relation("item_request_approver", fields: [approvedBy], references: [userid])
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  entityType        String    @db.VarChar(30)
+  entityId          String    @db.Uuid
+  userId            String    @db.Uuid
+  status            String    @default("pending") @db.VarChar(20)
+  startDate         DateTime? @db.Date
+  endDate           DateTime? @db.Date
+  notes             String?
+  quantity          Int       @default(1)
+  approvedBy        String?   @db.Uuid
+  approvedAt        DateTime? @db.Timestamp(6)
+  returnedAt        DateTime? @db.Timestamp(6)
+  // Set once when the overdue reminder went out. "Overdue" is not a status.
+  overdueNotifiedAt DateTime? @db.Timestamp(6)
+  createdAt         DateTime  @default(now()) @db.Timestamp(6)
+  updatedAt         DateTime  @db.Timestamp(6)
+  user              user      @relation("item_request_user", fields: [userId], references: [userid], onDelete: Cascade)
+  approver          user?     @relation("item_request_approver", fields: [approvedBy], references: [userid])
 
   @@index([userId])
   @@index([status])
-  // NOTE: two partial unique indexes exist in SQL only (migration 20261206_item_request_indexes):
-  // `item_requests_open_per_user` ON (entityType, entityId, userId) WHERE status NOT IN
-  // ('returned', 'rejected', 'cancelled'), and `item_requests_asset_holder` ON (entityId)
-  // WHERE entityType = 'asset' AND status IN ('approved', 'return_pending'). Prisma cannot
-  // express them; do not let a future `migrate dev` drop them.
+  // NOTE: two partial unique indexes exist in SQL only: `item_requests_open_unique`
+  // (migration 20261224110000_item_request_lifecycle) ON (entityType, entityId, userId)
+  // WHERE status NOT IN ('returned', 'rejected', 'cancelled') and not an approved
+  // consumable, and `item_requests_asset_holder` (20261206_item_request_indexes) ON
+  // (entityId) WHERE entityType = 'asset' AND status IN ('approved', 'return_pending').
+  // Prisma cannot express them; do not let a future `migrate dev` drop them.
   @@index([entityType, entityId])
   @@map("item_requests")
   @@schema("public")
@@ -1731,8 +1736,12 @@ model PurchaseRequestItem {
   supplier          supplier?       @relation(fields: [supplierId], references: [supplierid], onDelete: SetNull)
   receivedQuantity  Int             @default(0)
   notes             String?
+  // The order that carries this line; set when the orders are generated.
+  purchaseOrderId   String?         @db.Uuid
+  purchaseOrder     PurchaseOrder?  @relation(fields: [purchaseOrderId], references: [id], onDelete: SetNull)
 
   @@index([purchaseRequestId])
+  @@index([purchaseOrderId])
   @@map("purchase_request_items")
   @@schema("public")
 }
@@ -1755,6 +1764,7 @@ model PurchaseOrder {
   updatedAt            DateTime         @updatedAt @db.Timestamp(6)
 
   goodsReceipts GoodsReceipt[]
+  items         PurchaseRequestItem[]
 
   @@index([organizationId])
   @@index([status])

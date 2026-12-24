@@ -50,7 +50,10 @@ const adminOnlyLookups = [
 const pages: Row[] = [
   {
     file: "src/app/user/[id]/page.tsx",
-    guard: 'requirePageAccess({ permission: "user:view", selfId: params.id })',
+    guard: `requirePageAccess({
+    permission: "user:view",
+    selfId: params.id,
+  })`,
   },
   {
     file: "src/app/user/[id]/edit/page.tsx",

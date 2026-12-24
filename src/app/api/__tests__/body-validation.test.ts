@@ -302,13 +302,13 @@ const cases: [string, string, Case["values"], Case["run"]][] = [
   [
     "PUT asset",
     "purchasedate",
-    [...NOT_DATES, ""],
+    NOT_DATES,
     (v) => putAsset(json({ assetid: ID, purchasedate: v }, "PUT")),
   ],
   [
     "PUT asset",
     "warrantyExpires",
-    [...NOT_DATES, ""],
+    NOT_DATES,
     (v) => putAsset(json({ assetid: ID, warrantyExpires: v }, "PUT")),
   ],
   [

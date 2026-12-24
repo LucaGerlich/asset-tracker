@@ -11,10 +11,14 @@ import { invalidateCacheByPrefix } from "@/lib/cache";
 import { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITIES } from "@/lib/audit-log";
 import { triggerWebhook } from "@/lib/webhooks";
 import { notifyIntegrations } from "@/lib/integrations/slack-teams";
+import { checkRecipient } from "@/lib/item-recipient";
+import { REFUSAL_MESSAGES, refusalStatus } from "@/lib/asset-assignment";
+import { isRequestRefusal, refuse } from "@/lib/request-items";
 import { logger, logCatchError } from "@/lib/logger";
-import { assignLicenceSeat } from "@/lib/licence-seats";
-import { ACTIVE_CHECKOUT_STATUSES } from "@/lib/asset-checkout";
-import { validateBody, kitCheckoutSchema } from "@/lib/validation";
+import { checkOutKit } from "@/lib/kit-checkout";
+import { getKitItemNames } from "@/lib/kit-items";
+import { isTransactionConflict } from "@/lib/db-errors";
+import { kitCheckoutSchema, validateBody } from "@/lib/validation";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -30,12 +34,9 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
     const orgId = authUser.organizationId ?? null;
     const { id } = await params;
 
-    const data = validateBody(
-      kitCheckoutSchema.omit({ kitId: true }),
-      await req.json(),
-    );
-    if (data instanceof NextResponse) return data;
-    const { userId, notes } = data;
+    const body = validateBody(kitCheckoutSchema, await req.json());
+    if (body instanceof NextResponse) return body;
+    const { userId, notes } = body;
 
     // Verify kit exists, belongs to the caller's org, and is active
     const kit = await prisma.kit.findFirst({
@@ -63,154 +64,44 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       );
     }
 
-    const results: {
-      entityType: string;
-      entityId: string;
-      status: string;
-      detail?: string;
-    }[] = [];
+    // Every item is held by a row lock while it is handed out, so concurrent
+    // hand-outs queue up instead of taking the same asset or seat.
+    const results = await prisma.$transaction(async (tx) => {
+      const refusal = await checkRecipient(tx, userId, orgId);
+      if (refusal) {
+        throw refuse(refusalStatus(refusal), REFUSAL_MESSAGES[refusal]);
+      }
+      return checkOutKit(tx, {
+        kit,
+        userId,
+        organizationId: orgId,
+        actorId: authUser.id!,
+        notes: notes || `Kit checkout: ${kit.name}`,
+      });
+    });
 
-    // Serializable isolation stops two concurrent kit checkouts from picking
-    // the same asset or seat; PostgreSQL aborts one of them (P2034), which is
-    // surfaced as 409 below.
-    await prisma.$transaction(
-      async (tx) => {
-        for (const item of kit.items) {
-          if (item.entityType === "asset_category") {
-            // Find an available asset in this category
-            const asset = await tx.asset.findFirst({
-              where: {
-                assetcategorytypeid: item.entityId,
-                organizationId: orgId,
-                checkouts: {
-                  none: { status: { in: ACTIVE_CHECKOUT_STATUSES } },
-                },
-              },
-            });
-
-            if (asset) {
-              await tx.assetCheckout.create({
-                data: {
-                  assetId: asset.assetid,
-                  checkedOutToType: "user",
-                  checkedOutTo: userId,
-                  checkedOutBy: authUser.id,
-                  notes: notes || `Kit checkout: ${kit.name}`,
-                  status: "checked_out",
-                },
-              });
-              results.push({
-                entityType: item.entityType,
-                entityId: asset.assetid,
-                status: "checked_out",
-                detail: asset.assetname,
-              });
-            } else {
-              results.push({
-                entityType: item.entityType,
-                entityId: item.entityId,
-                status: "unavailable",
-                detail: "No available asset in category",
-              });
-            }
-          } else if (item.entityType === "accessory") {
-            // Verify the accessory belongs to the org before assigning.
-            const accessory = await tx.accessories.findFirst({
-              where: { accessorieid: item.entityId, organizationId: orgId },
-              select: { accessorieid: true },
-            });
-            if (!accessory) {
-              results.push({
-                entityType: item.entityType,
-                entityId: item.entityId,
-                status: "unavailable",
-                detail: "Accessory not found",
-              });
-              continue;
-            }
-            // Idempotent assign — don't create a duplicate row.
-            const existing = await tx.userAccessoires.findFirst({
-              where: { userid: userId, accessorieid: item.entityId },
-              select: { useraccessoiresid: true },
-            });
-            if (!existing) {
-              await tx.userAccessoires.create({
-                data: {
-                  userid: userId,
-                  accessorieid: item.entityId,
-                  creation_date: new Date(),
-                },
-              });
-            }
-            results.push({
-              entityType: item.entityType,
-              entityId: item.entityId,
-              status: existing ? "already_assigned" : "assigned",
-            });
-          } else if (item.entityType === "licence") {
-            // Assign a licence seat
-            const licence = await tx.licence.findFirst({
-              where: { licenceid: item.entityId, organizationId: orgId },
-              include: {
-                seatAssignments: {
-                  where: { unassignedAt: null },
-                  select: { userId: true, seatNumber: true },
-                },
-              },
-            });
-
-            if (!licence) {
-              results.push({
-                entityType: item.entityType,
-                entityId: item.entityId,
-                status: "unavailable",
-                detail: "Licence not found",
-              });
-            } else if (
-              licence.seatAssignments.some((seat) => seat.userId === userId)
-            ) {
-              // The (licenceId, userId) pair is unique: re-inserting would abort
-              // the whole kit checkout, so report the existing seat instead.
-              results.push({
-                entityType: item.entityType,
-                entityId: licence.licenceid,
-                status: "already_assigned",
-              });
-            } else if (licence.seatAssignments.length < licence.seatCount) {
-              const seat = await assignLicenceSeat(tx, {
-                licenceId: licence.licenceid,
-                userId,
-                assignedBy: authUser.id,
-              });
-              results.push({
-                entityType: item.entityType,
-                entityId: licence.licenceid,
-                status: "assigned",
-                detail: `Seat ${seat.seatNumber}`,
-              });
-            } else {
-              results.push({
-                entityType: item.entityType,
-                entityId: item.entityId,
-                status: "unavailable",
-                detail: "No available licence seats",
-              });
-            }
-          } else if (item.entityType === "component") {
-            // Checkout component quantity — needs an asset target, skip for kit checkout to user
-            results.push({
-              entityType: item.entityType,
-              entityId: item.entityId,
-              status: "skipped",
-              detail: "Components require asset target",
-            });
-          }
-        }
-      },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    await Promise.all(
+      [
+        "assets_all",
+        "user_assets_all",
+        "asset_status_distribution",
+        "user_accessoires_all",
+        "licences_all",
+        "components_all",
+      ].map((prefix) => invalidateCacheByPrefix(prefix).catch(() => {})),
     );
 
-    await invalidateCacheByPrefix("user_accessoires_all").catch(() => {});
+    // The history shows names; assets carry theirs, the other lines are named
+    // by the kit item.
+    const names = await getKitItemNames(prisma, kit.items, orgId);
+    const handedOut = results.map((result) => {
+      if (result.entityType === "asset_category") return result.detail;
+      const name = names.get(result.entityId);
+      const line = kit.items.find((item) => item.entityId === result.entityId);
+      return result.entityType === "component"
+        ? `${line?.quantity} x ${name}`
+        : name;
+    });
 
     await createAuditLog({
       userId: authUser.id,
@@ -221,7 +112,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
         type: "kit_checkout",
         kitName: kit.name,
         targetUser: `${targetUser.firstname} ${targetUser.lastname}`,
-        results,
+        items: handedOut.join(", "),
       },
     });
 
@@ -246,9 +137,12 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
   } catch (e: any) {
     const denied = apiErrorResponse(e);
     if (denied) return denied;
+    if (isRequestRefusal(e)) {
+      return NextResponse.json({ error: e.message }, { status: e.status });
+    }
     if (
-      e instanceof Prisma.PrismaClientKnownRequestError &&
-      (e.code === "P2002" || e.code === "P2034")
+      isTransactionConflict(e) ||
+      (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002")
     ) {
       return NextResponse.json(
         { error: "Kit checkout conflict, please retry" },

@@ -15,6 +15,7 @@ import {
 import HistoryTimeline from "@/components/HistoryTimeline";
 import prisma from "@/lib/prisma";
 import { requirePageAccess } from "@/lib/page-guards";
+import { seatLicenceIds } from "@/lib/licence-seats";
 import { getOrganizationContext } from "@/lib/organization-context";
 import { canViewLicenceKey, presentLicenceRow } from "@/lib/licence-key";
 import {
@@ -34,7 +35,14 @@ export const metadata = {
 
 export default async function Page(props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
-  await requirePageAccess({ permission: "user:view", selfId: params.id });
+  const viewer = await requirePageAccess({
+    permission: "user:view",
+    selfId: params.id,
+  });
+  // Another person's profile and settings open for admins only
+  const canManageProfile = viewer.isAdmin || viewer.userId === params.id;
+  const canAssignAccessories = viewer.isAdmin;
+  const canAssignLicences = viewer.permissions.has("license:assign");
   let user;
   try {
     user = await getUserById(params.id);
@@ -104,8 +112,11 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
     .filter((l) => l.userid === user.userid)
     .map((l) => allAccessories.find((a) => a.accessorieid === l.accessorieid))
     .filter(Boolean);
+  // Assigned directly, or held through a seat (an approved request).
+  const seatIds = await seatLicenceIds(prisma, user.userid);
   const myLicences = licences.filter(
-    (lic) => lic.licenceduserid === user.userid,
+    (lic) =>
+      lic.licenceduserid === user.userid || seatIds.includes(lic.licenceid),
   );
 
   const historyEntries = await prisma.audit_logs.findMany({
@@ -215,18 +226,22 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
             {userDepartment && (
               <Badge variant="outline">{userDepartment.name}</Badge>
             )}
-            <Link
-              href={`/user/${user.userid}/settings`}
-              className="hover:bg-muted shadow-border rounded-md px-3 py-1.5 text-sm font-medium"
-            >
-              Settings
-            </Link>
-            <Link
-              href={`/user/${user.userid}/edit`}
-              className="bg-primary text-primary-foreground rounded-md px-3 py-1.5 text-sm font-medium hover:opacity-90"
-            >
-              Edit
-            </Link>
+            {canManageProfile && (
+              <>
+                <Link
+                  href={`/user/${user.userid}/settings`}
+                  className="hover:bg-muted shadow-border rounded-md px-3 py-1.5 text-sm font-medium"
+                >
+                  Settings
+                </Link>
+                <Link
+                  href={`/user/${user.userid}/edit`}
+                  className="bg-primary text-primary-foreground rounded-md px-3 py-1.5 text-sm font-medium hover:opacity-90"
+                >
+                  Edit
+                </Link>
+              </>
+            )}
           </div>
         </div>
         <Separator className="my-4" />
@@ -435,8 +450,11 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
           user={user}
           accessories={myAccessories}
           licences={myLicences}
-          allAccessories={allAccessories}
-          allLicences={licences}
+          seatLicenceIds={seatIds}
+          allAccessories={canAssignAccessories ? allAccessories : []}
+          allLicences={canAssignLicences ? licences : []}
+          canAssignAccessories={canAssignAccessories}
+          canAssignLicences={canAssignLicences}
         />
 
         <Separator className="my-6" />

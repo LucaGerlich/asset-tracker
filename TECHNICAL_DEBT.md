@@ -1,6 +1,6 @@
 # Technical Debt
 
-Last updated: 2026-12-24 (v0.21.8, request validation)
+Last updated: 2026-12-24 (v0.21.9, rights, requests, stock and purchasing)
 
 This document tracks issues found by whole-application audits. Items marked
 **FIXED** were resolved in the version noted; **DEFERRED** items are documented
@@ -102,6 +102,11 @@ Global settings live in the shared `system_settings` table (super-admin routes u
   purge step in `src/app/api/cron/gdpr-retention`.
 
 ---
+
+## FIXED in v0.21.9 (2026-12-24)
+
+Item 118, plus rights without a role, requests and returns, stock, kits, transfers
+and purchasing (details in CHANGELOG 0.21.9). What it left open is items 129-133.
 
 ## FIXED in v0.21.8 (2026-12-24)
 
@@ -947,7 +952,7 @@ planned upgrade (`better-auth` 1.7 is item 91, `maplibre-gl` 6 is item 92):
 117. **New-request notifications go to administrators only (low):** users who may
      approve requests through `reservation:approve` (Asset Manager) are not notified.
      Fix: resolve recipients by permission instead of the admin flag.
-118. **Licence requests do not create seat assignments (medium):** approving a licence
+118. **FIXED in v0.21.9. Licence requests do not create seat assignments (medium):** approving a licence
      request overwrites `licenceduserid` and counts free seats from `seatCount`, so the
      count is approximate for licences with several seats. Fix: approve into a seat
      assignment row, as the licence seat routes do.
@@ -1006,6 +1011,30 @@ planned upgrade (`better-auth` 1.7 is item 91, `maplibre-gl` 6 is item 92):
      set-password mail fails or no mail is configured, the link is lost and "forgot
      password" also needs mail. The creation response says the mail did not go out. Fix if
      self-hosters without SMTP need it: show the link once to the super-admin.
+
+### Left open by 0.21.9
+
+129. **Two people can overwrite each other's component changes (low):** `PUT
+/api/components` does not compare `_expectedVersion` the way assets, accessories,
+     consumables and licences do. Fix: send and check it there too.
+
+130. **Two writers of a status do not take the asset lock (low):** the audit revert
+     route and the workflow engine check the status workflow without locking the asset,
+     so a change at the same moment can pass on an old status. Fix: `lockItem` first, as
+     `PUT /api/asset` does.
+
+131. **Asset page renders dates twice (low):** when the browser and the server are in
+     different time zones, React reports a hydration mismatch on `/assets/[id]` and
+     renders the page again. Fix: format those dates in one fixed time zone or after
+     mounting.
+
+132. **Accessory history shows IDs (low):** the asset history names status, model,
+     location and other references (`src/lib/audit-references.ts`), the history of
+     accessories still prints their IDs. Fix: add the accessory columns there.
+
+133. **Returned check-outs lose a deleted location (low):** only open check-outs keep a
+     location from being deleted; the target of finished ones is emptied. Fix if the
+     history matters: archive locations instead of deleting them.
 
 ## Repository loose ends (2026-09-07)
 

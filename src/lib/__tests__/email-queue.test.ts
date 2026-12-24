@@ -64,6 +64,31 @@ describe("processEmailQueue", () => {
     expect(secondWhere.id.notIn).toEqual(["a", "b"]);
   });
 
+  it("sends only what was queued since a run started", async () => {
+    mockPrisma.notification_queue.findMany.mockResolvedValue([] as never);
+    const startedAt = Date.now();
+
+    await processEmailQueue({ queuedSince: startedAt });
+
+    expect(mockPrisma.notification_queue.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          createdAt: { gte: new Date(startedAt) },
+        }),
+      }),
+    );
+  });
+
+  it("counts the time a run already took against its budget", async () => {
+    mockPrisma.notification_queue.findMany.mockResolvedValue([
+      queued("a"),
+    ] as never);
+
+    await processEmailQueue({ queuedSince: Date.now() - 60_000 });
+
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it("sends nothing once the deadline has passed", async () => {
     mockPrisma.notification_queue.findMany.mockResolvedValue([
       queued("a"),

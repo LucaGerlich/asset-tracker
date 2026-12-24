@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { todayInputValue } from "@/lib/calendar-days";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -152,6 +153,7 @@ export default function RequestItemDialog({
               <Input
                 id="req-start"
                 type="date"
+                min={todayInputValue()}
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
                 className="mt-1"
@@ -162,6 +164,7 @@ export default function RequestItemDialog({
               <Input
                 id="req-end"
                 type="date"
+                min={startDate || todayInputValue()}
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
                 className="mt-1"

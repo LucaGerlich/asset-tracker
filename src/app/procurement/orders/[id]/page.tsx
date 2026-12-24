@@ -13,7 +13,8 @@ export const metadata = {
 
 export default async function PurchaseOrderDetailPage({ params }: PageProps) {
   const { id } = await params;
-  await requirePageAccess({ permission: "procurement:view" });
+  const ctx = await requirePageAccess({ permission: "procurement:view" });
+  const canReceive = ctx.isAdmin || ctx.permissions.has("procurement:receive");
 
   const breadcrumbOptions = [
     { label: "Home", href: "/" },
@@ -25,7 +26,7 @@ export default async function PurchaseOrderDetailPage({ params }: PageProps) {
   return (
     <>
       <Breadcrumb options={breadcrumbOptions} />
-      <PurchaseOrderDetail />
+      <PurchaseOrderDetail canReceive={canReceive} />
     </>
   );
 }

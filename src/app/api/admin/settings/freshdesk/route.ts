@@ -9,7 +9,11 @@ import {
 import { apiErrorResponse } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import { auditSettingsChange } from "@/lib/audit-events";
-import { validateBody, freshdeskSettingsSchema } from "@/lib/validation";
+import {
+  validateBody,
+  freshdeskSettingsSchema,
+  FRESHDESK_DOMAIN,
+} from "@/lib/validation";
 
 /**
  * GET /api/admin/settings/freshdesk
@@ -75,7 +79,7 @@ export async function POST(req: Request) {
 
     // The domain is interpolated directly into https://${domain}.freshdesk.com,
     // so it must be restricted to a safe subdomain shape before it's stored.
-    if (!/^[a-z0-9-]{1,63}$/i.test(domain)) {
+    if (!FRESHDESK_DOMAIN.test(domain)) {
       return NextResponse.json(
         { error: "Invalid Freshdesk domain" },
         { status: 400 },

@@ -6,6 +6,13 @@ import {
   requireWritableOrg,
 } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
+import { checkRecipient } from "@/lib/item-recipient";
+import { REFUSAL_MESSAGES, refusalStatus } from "@/lib/asset-assignment";
+import {
+  closeLostRequests,
+  isRequestRefusal,
+  refuse,
+} from "@/lib/request-items";
 import { logger } from "@/lib/logger";
 import { invalidateCacheByPrefix } from "@/lib/cache";
 
@@ -47,7 +54,7 @@ export async function PUT(req: NextRequest) {
     const [assignment, newHolder] = await Promise.all([
       prisma.userAssets.findFirst({
         where: { userassetsid: userAssetsId, asset: { organizationId: orgId } },
-        select: { userassetsid: true },
+        select: { userassetsid: true, assetid: true },
       }),
       prisma.user.findFirst({
         where: { userid: userId, organizationId: orgId },
@@ -60,14 +67,17 @@ export async function PUT(req: NextRequest) {
       });
     }
 
-    const updatedUserAsset = await prisma.userAssets.update({
-      where: {
-        userassetsid: userAssetsId,
-      },
-      data: {
-        userid: userId,
-        change_date: new Date(),
-      },
+    const updatedUserAsset = await prisma.$transaction(async (tx) => {
+      const refusal = await checkRecipient(tx, userId, orgId);
+      if (refusal) {
+        throw refuse(refusalStatus(refusal), REFUSAL_MESSAGES[refusal]);
+      }
+      const saved = await tx.userAssets.update({
+        where: { userassetsid: userAssetsId },
+        data: { userid: userId, change_date: new Date() },
+      });
+      await closeLostRequests(tx, "asset", assignment.assetid);
+      return saved;
     });
 
     await invalidateCacheByPrefix("user_assets_all").catch(() => {});
@@ -84,6 +94,11 @@ export async function PUT(req: NextRequest) {
   } catch (error) {
     const denied = apiErrorResponse(error);
     if (denied) return denied;
+    if (isRequestRefusal(error)) {
+      return new Response(JSON.stringify({ error: error.message }), {
+        status: error.status,
+      });
+    }
     logger.error("Error updating UserAsset", { error });
     return new Response(JSON.stringify({ error: "Error updating UserAsset" }), {
       status: 500,

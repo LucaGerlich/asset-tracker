@@ -113,6 +113,9 @@ export default async function Page() {
           locations={locations}
           suppliers={suppliers}
           isAdmin={isAdmin}
+          canCreate={ctx?.permissions.has("accessory:create") ?? false}
+          canEdit={ctx?.permissions.has("accessory:edit") ?? false}
+          canDelete={ctx?.permissions.has("accessory:delete") ?? false}
           currentUserId={ctx?.userId ?? null}
           userAccessoires={userAccessoires}
         />

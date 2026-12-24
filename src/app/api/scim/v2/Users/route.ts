@@ -104,15 +104,19 @@ export async function POST(req: Request) {
   const { organizationId } = authResult;
 
   try {
-    const parsed = scimCreateUserSchema.safeParse(await req.json());
+    // A body that is not JSON fails the schema like any other wrong value.
+    const parsed = scimCreateUserSchema.safeParse(
+      await req.json().catch(() => null),
+    );
     const url = new URL(req.url);
     const baseUrl = `${url.protocol}//${url.host}`;
 
     if (!parsed.success) {
-      const field = parsed.error.issues[0].path.join(".");
+      const [issue] = parsed.error.issues;
+      const field = issue.path.join(".");
       return NextResponse.json(
         scimError(
-          field === "userName"
+          field === "userName" && issue.code !== "custom"
             ? "userName is required"
             : `Invalid value for ${field || "the request body"}`,
           400,
@@ -125,15 +129,11 @@ export async function POST(req: Request) {
     const userName = body.userName;
     const givenName = body.name?.givenName || "SCIM";
     const familyName = body.name?.familyName || "User";
-    const emails = body.emails as { value?: unknown }[] | undefined;
-    const requestedEmail: unknown = emails?.[0]?.value;
+    const requestedEmail = body.emails?.[0]?.value;
     const externalId = body.externalId || null;
     const active = body.active !== false;
 
-    const rawEmail =
-      typeof requestedEmail === "string" && requestedEmail.trim()
-        ? requestedEmail
-        : null;
+    const rawEmail = requestedEmail?.trim() ? requestedEmail : null;
 
     // Scope the duplicate check to this org — usernames/emails may legitimately
     // repeat across tenants, and cross-org checks would leak their existence.

@@ -36,6 +36,7 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
         purchaseRequest: {
           include: {
             items: {
+              where: { purchaseOrderId: id },
               include: {
                 supplier: {
                   select: { supplierid: true, suppliername: true },

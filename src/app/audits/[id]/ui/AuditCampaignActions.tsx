@@ -11,9 +11,13 @@ import { useConfirm } from "@/components/ConfirmDialog";
 export default function AuditCampaignActions({
   campaignId,
   status,
+  canEdit,
+  canScan,
 }: {
   campaignId: string;
   status: string;
+  canEdit: boolean;
+  canScan: boolean;
 }) {
   const confirmAction = useConfirm();
   const router = useRouter();
@@ -68,22 +72,30 @@ export default function AuditCampaignActions({
 
   return (
     <div className="flex gap-2">
-      {status === "draft" && (
+      {canEdit && status === "draft" && (
         <Button onClick={handleActivate} disabled={loading}>
           {loading ? "..." : "Activate"}
         </Button>
       )}
       {status === "active" && (
         <>
-          <Button asChild>
-            <Link href={`/audits/${campaignId}/scan`}>
-              <Camera className="mr-2 h-4 w-4" />
-              Start Scan
-            </Link>
-          </Button>
-          <Button onClick={handleComplete} disabled={loading} variant="outline">
-            {loading ? "..." : "Complete"}
-          </Button>
+          {canScan && (
+            <Button asChild>
+              <Link href={`/audits/${campaignId}/scan`}>
+                <Camera className="mr-2 h-4 w-4" />
+                Start Scan
+              </Link>
+            </Button>
+          )}
+          {canEdit && (
+            <Button
+              onClick={handleComplete}
+              disabled={loading}
+              variant="outline"
+            >
+              {loading ? "..." : "Complete"}
+            </Button>
+          )}
         </>
       )}
     </div>

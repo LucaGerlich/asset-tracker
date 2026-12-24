@@ -1,4 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server";
+import { ACTIVE_CHECKOUT_STATUSES } from "@/lib/asset-checkout";
 import prisma from "../../../lib/prisma";
 import { Prisma } from "@prisma/client";
 import {
@@ -348,17 +349,43 @@ export async function DELETE(req: NextRequest) {
       );
     }
 
-    const [assetRefs, accessoriesRefs, componentRefs] = await Promise.all([
+    const [
+      assetRefs,
+      accessoriesRefs,
+      componentRefs,
+      checkoutRefs,
+      templateRefs,
+      childRefs,
+    ] = await Promise.all([
       prisma.asset.count({ where: { locationid } }),
       prisma.accessories.count({ where: { locationid } }),
       prisma.component.count({ where: { locationId: locationid } }),
+      // The database would empty the target of an open check-out.
+      prisma.assetCheckout.count({
+        where: {
+          checkedOutToLocationId: locationid,
+          status: { in: ACTIVE_CHECKOUT_STATUSES },
+        },
+      }),
+      prisma.assetTemplate.count({ where: { locationid } }),
+      // The database would move sub-locations to the top level.
+      prisma.location.count({ where: { parentId: locationid } }),
     ]);
-    const totalRefs = assetRefs + accessoriesRefs + componentRefs;
+    const totalRefs =
+      assetRefs +
+      accessoriesRefs +
+      componentRefs +
+      checkoutRefs +
+      templateRefs +
+      childRefs;
     if (totalRefs > 0) {
       const details = [
         assetRefs > 0 && `${assetRefs} asset(s)`,
         accessoriesRefs > 0 && `${accessoriesRefs} accessory/ies`,
         componentRefs > 0 && `${componentRefs} component(s)`,
+        checkoutRefs > 0 && `${checkoutRefs} checked-out asset(s)`,
+        templateRefs > 0 && `${templateRefs} asset template(s)`,
+        childRefs > 0 && `${childRefs} sub-location(s)`,
       ]
         .filter(Boolean)
         .join(", ");

@@ -21,17 +21,18 @@ import {
 } from "@/lib/legacy-billing";
 import { isPublicSignupEnabled } from "@/lib/signup";
 import { logger } from "@/lib/logger";
-import { ForbiddenError } from "@/lib/errors";
+import { dbText } from "@/lib/validation";
+import { apiErrorResponse, ForbiddenError } from "@/lib/errors";
 import {
   assertEmailAssignable,
   EmailConflictError,
 } from "@/lib/email-ownership";
 
 const registerSchema = z.object({
-  firstname: z.string().min(1, "First name is required").max(100),
-  lastname: z.string().min(1, "Last name is required").max(100),
+  firstname: dbText.min(1, "First name is required").max(100),
+  lastname: dbText.min(1, "Last name is required").max(100),
   email: z.string().email("Invalid email address"),
-  organization: z.string().min(1, "Organization name is required").max(100),
+  organization: dbText.min(1, "Organization name is required").max(100),
   username: usernameSchema,
   password: z
     .string()
@@ -195,6 +196,8 @@ export async function POST(req: Request) {
       { status: 201 },
     );
   } catch (error) {
+    const denied = apiErrorResponse(error);
+    if (denied) return denied;
     logger.error("POST /api/auth/register error", { error });
     return NextResponse.json(
       { message: "An unexpected error occurred. Please try again later." },

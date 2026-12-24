@@ -6,6 +6,8 @@ import prisma from "@/lib/prisma";
 import { hashPassword } from "@/lib/auth-utils";
 import { randomBytes } from "crypto";
 import { logger } from "@/lib/logger";
+import { dbText } from "@/lib/validation";
+import { apiErrorResponse } from "@/lib/errors";
 import { createOrganization } from "@/lib/organizations";
 import { assertCapacity } from "@/lib/tenant-limits";
 import { notifyOrgCreated } from "@/lib/control-plane/events";
@@ -15,10 +17,10 @@ import { notifyOrgCreated } from "@/lib/control-plane/events";
 const SETUP_ALREADY_COMPLETED = "SETUP_ALREADY_COMPLETED";
 
 const setupSchema = z.object({
-  firstname: z.string().min(1, "First name is required").max(100),
-  lastname: z.string().min(1, "Last name is required").max(100),
+  firstname: dbText.min(1, "First name is required").max(100),
+  lastname: dbText.min(1, "Last name is required").max(100),
   email: z.string().email("Invalid email address"),
-  organization: z.string().min(1, "Organization name is required").max(100),
+  organization: dbText.min(1, "Organization name is required").max(100),
   username: usernameSchema,
   password: z
     .string()
@@ -136,6 +138,8 @@ export async function POST(req: Request) {
         { status: 409 },
       );
     }
+    const denied = apiErrorResponse(error);
+    if (denied) return denied;
     logger.error("POST /api/setup error", { error });
     return NextResponse.json(
       { message: "An unexpected error occurred. Please try again later." },

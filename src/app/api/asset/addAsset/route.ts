@@ -1,7 +1,6 @@
 import type { NextRequest } from "next/server";
 import prisma from "../../../../lib/prisma";
 import { Prisma } from "@prisma/client";
-import { z } from "zod";
 import {
   requirePermission,
   requireNotDemoMode,
@@ -18,7 +17,7 @@ import {
   foreignReferenceError,
 } from "@/lib/org-references";
 import { getOrganizationContext } from "@/lib/organization-context";
-import { createAssetSchema } from "@/lib/validation";
+import { createAssetSchema, invalidDateMessage } from "@/lib/validation";
 import { triggerWebhook } from "@/lib/webhooks";
 import { notifyIntegrations } from "@/lib/integrations/slack-teams";
 import { invalidateCacheByPrefix } from "@/lib/cache";
@@ -26,11 +25,7 @@ import { withCapacity } from "@/lib/tenant-limits";
 import { logger, logCatchError } from "@/lib/logger";
 import { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITIES } from "@/lib/audit-log";
 
-const assetSchema = createAssetSchema
-  .extend({
-    purchaseprice: z.number().nonnegative().nullable().optional(),
-  })
-  .strict();
+const assetSchema = createAssetSchema.strict();
 
 const normalizeDateInput = (value: unknown) => {
   if (value === null || value === undefined) return value;
@@ -43,13 +38,6 @@ const normalizeDateInput = (value: unknown) => {
   return trimmed;
 };
 
-const normalizeNumberInput = (value: unknown) => {
-  if (value === "" || value === null || value === undefined) return undefined;
-  if (typeof value === "number") return value;
-  const num = Number(value);
-  return Number.isNaN(num) ? value : num;
-};
-
 export async function POST(req: NextRequest) {
   try {
     const demoBlock = requireNotDemoMode();
@@ -58,10 +46,18 @@ export async function POST(req: NextRequest) {
     await requireWritableOrg(user);
 
     const body = await req.json();
+    const dateError = invalidDateMessage(body);
+    if (dateError) {
+      return new Response(JSON.stringify({ error: dateError }), {
+        status: 400,
+      });
+    }
 
     const normalized = {
       ...body,
-      purchaseprice: normalizeNumberInput(body?.purchaseprice),
+      // An empty field means no price, not 0.
+      purchaseprice:
+        body?.purchaseprice === "" ? undefined : body?.purchaseprice,
       purchasedate: normalizeDateInput(body?.purchasedate),
     };
 
@@ -116,6 +112,10 @@ export async function POST(req: NextRequest) {
             supplierid: rest.supplierid ?? null,
             locationid: rest.locationid ?? null,
             manufacturerid: rest.manufacturerid ?? null,
+            warrantyMonths: rest.warrantyMonths ?? null,
+            warrantyExpires: rest.warrantyExpires
+              ? new Date(rest.warrantyExpires)
+              : null,
             creation_date: new Date(),
             organizationId: orgContext?.organization?.id || null,
           } as Prisma.assetUncheckedCreateInput,

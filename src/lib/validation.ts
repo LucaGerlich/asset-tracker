@@ -46,6 +46,45 @@ const uuidField = z.guid("Must be a valid UUID");
 const optionalUuid = z.guid("Must be a valid UUID").optional().nullable();
 const trimmedString = z.string().trim().min(1, "Required");
 const optionalString = z.string().trim().optional().nullable();
+/**
+ * A number, or the numeric string a form field holds. Anything else is refused:
+ * z.coerce would turn true into 1 and [] into 0.
+ */
+const numberValue = (schema: z.ZodNumber) =>
+  z.preprocess(
+    (value) => (typeof value === "string" ? Number(value) : value),
+    schema,
+  );
+/** A Postgres text column cannot hold a NUL character. */
+export const dbText = z
+  .string()
+  .refine((value) => !value.includes("\0"), "Must not contain NUL characters");
+/** An ISO date or date-time; an empty form field means no date. */
+const optionalIsoDate = z
+  .preprocess(
+    (value) => (value === "" ? null : value),
+    z
+      .union([z.iso.date(), z.iso.datetime({ offset: true, local: true })])
+      .nullable(),
+  )
+  .optional();
+
+const ASSET_DATE_LABELS = {
+  purchasedate: "Purchase date",
+  warrantyExpires: "Warranty expiry",
+  expectedReturn: "Expected return date",
+} as const;
+
+/** The sentence for the first asset date in a request body that is not one. */
+export function invalidDateMessage(body: unknown): string | null {
+  const values = (body ?? {}) as Record<string, unknown>;
+  for (const [field, label] of Object.entries(ASSET_DATE_LABELS)) {
+    if (!optionalIsoDate.safeParse(values[field]).success) {
+      return `${label} must be a date in the format YYYY-MM-DD`;
+    }
+  }
+  return null;
+}
 const parseableDate = z
   .string()
   .refine((value) => !Number.isNaN(Date.parse(value)), "Must be a valid date");
@@ -74,7 +113,7 @@ export const createUserSchema = z.object({
     .max(128)
     .optional(),
   isadmin: z.boolean().default(false),
-  canrequest: z.boolean().default(false),
+  canrequest: z.boolean().default(true),
   lan: z.string().max(50).nullable().optional(),
   passwordMode: z.enum(["generate", "manual", "invite"]).default("manual"),
   accessExpiresAt: z.string().datetime({ offset: true }).optional().nullable(),
@@ -141,22 +180,10 @@ export const createAssetSchema = z.object({
   modelid: optionalUuid,
   specs: optionalString,
   notes: optionalString,
-  purchaseprice: z.coerce
-    .number()
-    .nonnegative("Must be >= 0")
+  purchaseprice: numberValue(z.number().nonnegative("Must be >= 0"))
     .optional()
     .nullable(),
-  purchasedate: z
-    .string()
-    .datetime({ offset: true })
-    .optional()
-    .nullable()
-    .or(
-      parseableDate
-        .regex(/^\d{4}-\d{2}-\d{2}$/)
-        .optional()
-        .nullable(),
-    ),
+  purchasedate: optionalIsoDate,
   mobile: z.boolean().optional().nullable(),
   requestable: z.boolean().optional().nullable(),
   assetcategorytypeid: optionalUuid,
@@ -164,8 +191,10 @@ export const createAssetSchema = z.object({
   supplierid: optionalUuid,
   locationid: optionalUuid,
   manufacturerid: optionalUuid,
-  warrantyMonths: z.coerce.number().int().nonnegative().optional().nullable(),
-  warrantyExpires: optionalDate,
+  warrantyMonths: numberValue(z.number().int().nonnegative())
+    .optional()
+    .nullable(),
+  warrantyExpires: optionalIsoDate,
 });
 
 export const updateAssetSchema = z.object({
@@ -176,8 +205,8 @@ export const updateAssetSchema = z.object({
   modelid: optionalUuid,
   specs: optionalString,
   notes: optionalString,
-  purchaseprice: z.coerce.number().nonnegative().optional().nullable(),
-  purchasedate: parseableDate.optional().nullable(),
+  purchaseprice: numberValue(z.number().nonnegative()).optional().nullable(),
+  purchasedate: optionalIsoDate,
   mobile: z.boolean().optional().nullable(),
   requestable: z.boolean().optional().nullable(),
   assetcategorytypeid: optionalUuid,
@@ -185,16 +214,18 @@ export const updateAssetSchema = z.object({
   supplierid: optionalUuid,
   locationid: optionalUuid,
   manufacturerid: optionalUuid,
-  warrantyMonths: z.coerce.number().int().nonnegative().optional().nullable(),
-  warrantyExpires: parseableDate.optional().nullable(),
+  warrantyMonths: numberValue(z.number().int().nonnegative())
+    .optional()
+    .nullable(),
+  warrantyExpires: optionalIsoDate,
   _expectedVersion: optionalDate,
 });
 
 export const createAccessorySchema = z.object({
   accessoriename: z.string().min(1).max(255),
   accessorietag: z.string().min(1).max(50),
-  purchaseprice: z.coerce.number().nonnegative().nullable().optional(),
-  purchasedate: z.string().nullable().optional(),
+  purchaseprice: numberValue(z.number().nonnegative()).nullable().optional(),
+  purchasedate: optionalDate,
   requestable: z.boolean().nullable().optional(),
   manufacturerid: z.guid(),
   statustypeid: z.guid(),
@@ -206,11 +237,25 @@ export const createAccessorySchema = z.object({
 
 export const updateAccessorySchema = createAccessorySchema.partial();
 
+const SEAT_COUNT_MESSAGE = "Seat count must be a whole number of 1 or more";
+
 export const createLicenseSchema = z.object({
   licencekey: z.string().max(255).nullable().optional(),
   licenceduserid: z.guid().nullable().optional(),
   licensedtoemail: z.string().email().nullable().optional(),
-  purchaseprice: z.coerce.number().nonnegative().nullable().optional(),
+  // An empty form field clears the price instead of becoming 0.
+  purchaseprice: z
+    .preprocess(
+      (value) => (value === "" ? null : value),
+      numberValue(z.number().nonnegative()).nullable(),
+    )
+    .optional(),
+  seatCount: z
+    .number({ error: SEAT_COUNT_MESSAGE })
+    .int(SEAT_COUNT_MESSAGE)
+    .min(1, SEAT_COUNT_MESSAGE)
+    .max(MAX_INT, SEAT_COUNT_MESSAGE)
+    .optional(),
   purchasedate: optionalDate,
   expirationdate: optionalDate,
   notes: z.string().nullable().optional(),
@@ -218,7 +263,6 @@ export const createLicenseSchema = z.object({
   licencecategorytypeid: z.guid(),
   manufacturerid: z.guid(),
   supplierid: z.guid(),
-  seatCount: z.number().int().min(1).max(MAX_INT).nullable().optional(),
 });
 
 export const updateLicenseSchema = createLicenseSchema.partial();
@@ -233,20 +277,28 @@ export const licenceAssignSchema = z.object({
   userId: uuidField,
 });
 
-export const licenceIdSchema = z.object({ licenceId: uuidField });
+/** With a userId that person's holding ends, without one the assigned user's. */
+export const licenceUnassignSchema = z.object({
+  licenceId: uuidField,
+  userId: uuidField.optional(),
+});
 
 export const createConsumableSchema = z.object({
   consumablename: z.string().min(1).max(255),
   consumablecategorytypeid: z.guid(),
   manufacturerid: z.guid(),
   supplierid: z.guid(),
-  purchaseprice: z.coerce.number().nonnegative().nullable().optional(),
+  purchaseprice: numberValue(z.number().nonnegative()).nullable().optional(),
   purchasedate: optionalDate,
   minQuantity: z.number().int().nonnegative().nullable().optional(),
   quantity: z.number().int().nonnegative().nullable().optional(),
 });
 
-export const updateConsumableSchema = createConsumableSchema.partial();
+export const updateConsumableSchema = createConsumableSchema.partial().extend({
+  // The columns are not nullable; creating without a value means 0.
+  quantity: z.number().int().nonnegative().optional(),
+  minQuantity: z.number().int().nonnegative().optional(),
+});
 
 export const consumableUpdateRequestSchema = updateConsumableSchema.extend({
   consumableid: uuidField,
@@ -472,9 +524,7 @@ const componentFields = z.object({
   serialNumber: optionalString,
   categoryId: uuidField,
   totalQuantity: z.number().int().nonnegative("Must be >= 0"),
-  purchasePrice: z.coerce
-    .number()
-    .nonnegative("Must be >= 0")
+  purchasePrice: numberValue(z.number().nonnegative("Must be >= 0"))
     .optional()
     .nullable(),
   purchaseDate: optionalDate,
@@ -502,12 +552,6 @@ export const componentCheckoutSchema = z.object({
   notes: optionalString,
 });
 
-export const componentCheckinSchema = z.object({
-  checkoutId: uuidField,
-  quantity: z.number().int().positive("Must be a positive integer").optional(),
-  notes: optionalString,
-});
-
 export const createComponentCategorySchema = z.object({
   name: trimmedString,
 });
@@ -526,7 +570,7 @@ export const assetCheckoutSchema = z
     checkedOutTo: optionalUuid,
     checkedOutToLocationId: optionalUuid,
     checkedOutToAssetId: optionalUuid,
-    expectedReturn: optionalDate,
+    expectedReturn: optionalIsoDate,
     notes: optionalString,
   })
   .refine(
@@ -592,6 +636,8 @@ export const updateReservationSchema = z.object({
 export const listReservationsQuerySchema = z.object({
   assetId: uuidField.optional(),
   status: z.enum(RESERVATION_STATUSES).optional(),
+  /** Only the caller's own, also for approvers. */
+  mine: z.enum(["true", "false"]).optional(),
 });
 
 export const bulkCheckoutSchema = z
@@ -604,7 +650,7 @@ export const bulkCheckoutSchema = z
     checkedOutTo: optionalUuid,
     checkedOutToLocationId: optionalUuid,
     checkedOutToAssetId: optionalUuid,
-    expectedReturn: optionalDate,
+    expectedReturn: optionalIsoDate,
     notes: optionalString,
   })
   .refine(
@@ -643,7 +689,6 @@ export const createKitSchema = z.object({
 export const updateKitSchema = createKitSchema.partial();
 
 export const kitCheckoutSchema = z.object({
-  kitId: uuidField,
   userId: uuidField,
   notes: optionalString,
 });
@@ -678,8 +723,8 @@ export const createItemRequestSchema = z
       message: "Invalid entity type",
     }),
     entityId: uuidField,
-    // Only "return_pending" has a meaning; anything else creates a request.
-    status: z.unknown().optional(),
+    // Only "return_pending" has a meaning; any other text creates a request.
+    status: z.string().optional(),
     quantity: z.number().int().positive().max(1_000_000).optional(),
     startDate: parseableDate.optional().nullable(),
     endDate: parseableDate.optional().nullable(),
@@ -841,6 +886,11 @@ export const updateAssetStatusSchema = z.object({
     .nullable()
     .optional(),
   statusName: nullableString,
+  comment: z
+    .string()
+    .max(1000, "The comment can have at most 1000 characters")
+    .nullable()
+    .optional(),
   _expectedVersion: optionalDate,
 });
 
@@ -897,21 +947,27 @@ const scimBoolean = z.union([
     .transform((value) => value.toLowerCase() === "true"),
 ]);
 
-const scimText = z.string().nullable().optional();
+const scimText = dbText.nullable().optional();
+// The column is VarChar(255).
+const scimExternalId = dbText.max(255).nullable().optional();
+const scimEmails = z
+  .array(z.object({ value: scimText }))
+  .nullable()
+  .optional();
 
 const scimUserFields = z.object({
   userName: scimText,
-  externalId: scimText,
+  externalId: scimExternalId,
   name: z
     .object({ givenName: scimText, familyName: scimText })
     .nullable()
     .optional(),
-  // The routes pick the address out of this list and check it there.
-  emails: z.unknown().optional(),
+  // The routes pick the first address and check there who may have it.
+  emails: scimEmails,
 });
 
 export const scimCreateUserSchema = scimUserFields.extend({
-  userName: z.string().min(1),
+  userName: dbText.min(1),
   active: scimBoolean.nullable().optional(),
 });
 
@@ -941,19 +997,12 @@ export const scimPatchSchema = z.object({
 
 /** The user columns a SCIM PATCH collects from its operations. */
 export const scimPatchFieldsSchema = z.object({
-  firstname: z.string().optional(),
-  lastname: z.string().optional(),
-  username: z.string().optional(),
-  externalId: scimText,
+  firstname: dbText.optional(),
+  lastname: dbText.optional(),
+  username: dbText.optional(),
+  email: scimText,
+  externalId: scimExternalId,
   isActive: scimBoolean.optional(),
-});
-
-export const selfReturnSchema = z.object({
-  entityType: z.enum(["asset", "accessory", "licence"], {
-    message: "Invalid entity type for self-return",
-  }),
-  entityId: uuidField,
-  notes: z.string().nullable().optional(),
 });
 
 export const createSavedFilterSchema = z.object({
@@ -1099,3 +1148,86 @@ export const integrationTestSchema = z.object({
   webhookUrl: z.unknown().optional(),
   channel: z.string().nullish(),
 });
+
+/**
+ * The JSON body of a request that may come without one. Text that is not JSON
+ * throws, and apiErrorResponse answers that with 400.
+ */
+export async function readOptionalJson(req: Request): Promise<unknown> {
+  const text = await req.text();
+  return text.trim() ? JSON.parse(text) : {};
+}
+
+// The messages of the schemas below are sent to the client as they are.
+const NAME_MESSAGE = "Name is required";
+const SCOPES_MESSAGE = "At least one scope is required";
+
+export const createApiKeySchema = z.object({
+  name: z
+    .string(NAME_MESSAGE)
+    .max(100, "Name must be 100 characters or less")
+    .refine((value) => value.trim() !== "", NAME_MESSAGE),
+  scopes: z
+    .array(
+      z.string({
+        error: (issue) => `Invalid scopes: ${String(issue.input)}`,
+      }),
+      SCOPES_MESSAGE,
+    )
+    .min(1, SCOPES_MESSAGE),
+  // The form sends the date of its date input, or leaves the key out.
+  expiresAt: z
+    .union(
+      [
+        z.iso.date(),
+        z.iso.datetime({ offset: true, local: true }),
+        z.literal(""),
+      ],
+      "expiresAt must be a valid future date",
+    )
+    .nullish(),
+});
+
+export const approvePurchaseSchema = z.object({
+  notes: z.string("Notes must be text").nullish(),
+});
+
+const REASON_MESSAGE = "Rejection reason is required";
+
+export const rejectPurchaseSchema = z.object({
+  reason: z
+    .string({
+      error: (issue) =>
+        issue.input == null ? REASON_MESSAGE : "Rejection reason must be text",
+    })
+    .min(1, REASON_MESSAGE),
+});
+
+const EMAIL_MESSAGE = "Email is required";
+
+export const createInvitationSchema = z.object({
+  email: z.string(EMAIL_MESSAGE).min(1, EMAIL_MESSAGE),
+  roleId: z.guid("Role not found in your organization").nullish(),
+});
+
+const RESET_MESSAGE = "Token, email, and password are required";
+
+export const resetPasswordSchema = z.object({
+  token: z.string(RESET_MESSAGE).min(1, RESET_MESSAGE),
+  email: dbText.min(1, RESET_MESSAGE),
+  password: z
+    .string(RESET_MESSAGE)
+    .min(1, RESET_MESSAGE)
+    .min(12, "Password must be at least 12 characters"),
+});
+
+const flag = (name: string) =>
+  z.boolean(`${name} must be true or false`).optional();
+
+export const userPermissionsSchema = z.object({
+  isadmin: flag("isadmin"),
+  canrequest: flag("canrequest"),
+});
+
+/** The domain becomes part of https://<domain>.freshdesk.com. */
+export const FRESHDESK_DOMAIN = /^[a-z0-9-]{1,63}$/i;

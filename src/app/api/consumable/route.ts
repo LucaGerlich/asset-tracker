@@ -202,7 +202,14 @@ export async function PUT(req: NextRequest) {
     const admin = await requirePermission("consumable:edit");
     await requireWritableOrg(admin);
 
-    const data = validateBody(consumableUpdateRequestSchema, await req.json());
+    const body = (await req.json()) ?? {};
+    if (body.quantity === null || body.minQuantity === null) {
+      return NextResponse.json(
+        { error: "Quantity and minimum quantity cannot be empty" },
+        { status: 400 },
+      );
+    }
+    const data = validateBody(consumableUpdateRequestSchema, body);
     if (data instanceof NextResponse) return data;
     const {
       consumableid,
@@ -335,9 +342,13 @@ export async function DELETE(req: NextRequest) {
       );
     }
 
-    await prisma.consumable.delete({
-      where: { consumableid },
-    });
+    // The item first: a request filed at the same moment waits for its lock.
+    await prisma.$transaction([
+      prisma.consumable.delete({ where: { consumableid } }),
+      prisma.itemRequest.deleteMany({
+        where: { entityType: "consumable", entityId: consumableid },
+      }),
+    ]);
 
     await createAuditLog({
       userId: admin.id,

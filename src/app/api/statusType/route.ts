@@ -293,15 +293,17 @@ export async function DELETE(req: NextRequest) {
       );
     }
 
-    const [assetRefs, accessoriesRefs, transitionRefs] = await Promise.all([
-      prisma.asset.count({ where: { statustypeid } }),
-      prisma.accessories.count({ where: { statustypeid } }),
-      prisma.status_transitions.count({
-        where: {
-          OR: [{ fromStatusId: statustypeid }, { toStatusId: statustypeid }],
-        },
-      }),
-    ]);
+    const [assetRefs, accessoriesRefs, transitionRefs, templateRefs] =
+      await Promise.all([
+        prisma.asset.count({ where: { statustypeid } }),
+        prisma.accessories.count({ where: { statustypeid } }),
+        prisma.status_transitions.count({
+          where: {
+            OR: [{ fromStatusId: statustypeid }, { toStatusId: statustypeid }],
+          },
+        }),
+        prisma.assetTemplate.count({ where: { statustypeid } }),
+      ]);
 
     if (transitionRefs > 0) {
       return NextResponse.json(
@@ -310,11 +312,12 @@ export async function DELETE(req: NextRequest) {
       );
     }
 
-    const totalRefs = assetRefs + accessoriesRefs;
+    const totalRefs = assetRefs + accessoriesRefs + templateRefs;
     if (totalRefs > 0) {
       const details = [
         assetRefs > 0 && `${assetRefs} asset(s)`,
         accessoriesRefs > 0 && `${accessoriesRefs} accessory/ies`,
+        templateRefs > 0 && `${templateRefs} asset template(s)`,
       ]
         .filter(Boolean)
         .join(", ");
