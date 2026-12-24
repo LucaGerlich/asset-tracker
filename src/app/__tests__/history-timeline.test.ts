@@ -39,3 +39,19 @@ describe("a ticket in the history", () => {
     expect(screen.getByText("ticket created")).toBeTruthy();
   });
 });
+
+describe("a date field in the history", () => {
+  it("shows the calendar day, not the stored timestamp", () => {
+    show({
+      changes: {
+        purchasedate: { from: null, to: "2026-01-31T00:00:00.000Z" },
+      },
+    });
+
+    const day = new Date("2026-01-31").toLocaleDateString(undefined, {
+      timeZone: "UTC",
+    });
+    expect(screen.getByText(day)).toBeTruthy();
+    expect(screen.queryByText("2026-01-31T00:00:00.000Z")).toBeNull();
+  });
+});

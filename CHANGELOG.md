@@ -136,6 +136,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   method, useful life and salvage value.
 - Depreciation counts from the purchase date in every place, the forecast uses
   the category's method and double declining balance ends at the salvage value.
+- Item requests that are approved or confirmed as returned, and a licence's
+  assigned user set in the licence form, show in the history of the person.
+- Custom fields that share a name are each recorded in the history and set back
+  by undo.
+- Date fields in a history show as dates in the reader's format.
+- The maintenance list shows each due date on its calendar day in every time
+  zone.
+- The purchase request list shows the estimated total of each request, its
+  buttons fit a phone, and goods receipts are numbered in the order the goods
+  arrived.
+- Assigning and unassigning on a user's page says why it did not work, and a
+  licence without a key has a readable name there.
+- The message after asking to return an item stays on screen.
+- The user list shows creation and change dates in the reader's own format.
+- Custom fields are no longer offered for kits, which do not show them.
+  Existing ones can still be deleted.
+- A monthly report subscription returns to its own day after a shorter month.
+- A locked-out organization receives no licence expiring events.
+- Mails queued by scheduled automation rules are sent by the same run.
+- Deleting an asset that was just deleted answers that it was not found.
 
 ## [0.21.10] - 2026-12-24
 

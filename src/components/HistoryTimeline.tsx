@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import Link from "next/link";
 import {
   changesByField,
@@ -149,8 +150,14 @@ function formatFieldName(key: string): string {
     .replace(/^\w/, (c) => c.toUpperCase());
 }
 
-function formatValue(value: unknown): string {
+/** A date field as the audit log stores it: a calendar day at midnight UTC. */
+const STORED_DAY = /^\d{4}-\d{2}-\d{2}T00:00:00(\.000)?Z$/;
+
+function formatValue(value: unknown): ReactNode {
   if (value === null || value === undefined) return "-";
+  if (typeof value === "string" && STORED_DAY.test(value)) {
+    return <LocalDate value={value} format="day" />;
+  }
   if (typeof value === "boolean") return value ? "Yes" : "No";
   if (typeof value === "object") return JSON.stringify(value);
   return String(value);

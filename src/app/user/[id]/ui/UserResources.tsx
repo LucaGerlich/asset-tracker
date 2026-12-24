@@ -17,6 +17,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
+import { readApiError } from "@/app/procurement/apiError";
+
+/** A licence without a key is told apart by the start of its id. */
+const licenceLabel = (licence: {
+  licenceid: string;
+  licencekey?: string | null;
+}): string =>
+  licence.licencekey || `Licence (${licence.licenceid.slice(0, 8)})`;
 
 export default function UserResources({
   user,
@@ -55,7 +63,11 @@ export default function UserResources({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ userId: user.userid, accessorieId }),
       });
-      if (!res.ok) throw new Error("Failed to unassign accessory");
+      if (!res.ok) {
+        throw new Error(
+          await readApiError(res, "Failed to unassign accessory"),
+        );
+      }
       setAccList((prev) => prev.filter((a) => a.accessorieid !== accessorieId));
       toast.success("Accessory unassigned");
     } catch (e) {
@@ -74,7 +86,9 @@ export default function UserResources({
           accessorieId: selectedAcc,
         }),
       });
-      if (!res.ok) throw new Error("Failed to assign accessory");
+      if (!res.ok) {
+        throw new Error(await readApiError(res, "Failed to assign accessory"));
+      }
       const added = availableAccessories.find(
         (a) => a.accessorieid === selectedAcc,
       );
@@ -94,7 +108,9 @@ export default function UserResources({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ licenceId, userId: user.userid }),
       });
-      if (!res.ok) throw new Error("Failed to unassign licence");
+      if (!res.ok) {
+        throw new Error(await readApiError(res, "Failed to unassign licence"));
+      }
       setLicList((prev) => prev.filter((l) => l.licenceid !== licenceId));
       setSeatIds((prev) => prev.filter((id) => id !== licenceId));
       toast.success("Licence unassigned");
@@ -111,7 +127,9 @@ export default function UserResources({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ licenceId: selectedLic, userId: user.userid }),
       });
-      if (!res.ok) throw new Error("Failed to assign licence");
+      if (!res.ok) {
+        throw new Error(await readApiError(res, "Failed to assign licence"));
+      }
       const added = availableLicences.find((l) => l.licenceid === selectedLic);
       if (added)
         setLicList((prev) => [
@@ -267,7 +285,7 @@ export default function UserResources({
                 className="flex items-center justify-between border-b py-1 last:border-0"
               >
                 <span>
-                  {lic.licencekey || lic.licenceid}
+                  {licenceLabel(lic)}
                   {lic.expirationdate ? (
                     <span className="text-muted-foreground">
                       {" "}
@@ -335,7 +353,7 @@ export default function UserResources({
               <SelectContent>
                 {availableLicences.map((l) => (
                   <SelectItem key={l.licenceid} value={l.licenceid}>
-                    {l.licencekey || l.licenceid}
+                    {licenceLabel(l)}
                   </SelectItem>
                 ))}
               </SelectContent>

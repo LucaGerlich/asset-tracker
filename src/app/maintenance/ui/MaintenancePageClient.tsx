@@ -61,13 +61,6 @@ const FREQUENCIES = [
   { value: "annually", label: "Annually" },
 ];
 
-function formatDate(value: string | null | undefined): string {
-  if (!value) return "-";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "-";
-  return date.toLocaleDateString();
-}
-
 function capitalize(str: string): string {
   return str.charAt(0).toUpperCase() + str.slice(1);
 }
@@ -290,7 +283,7 @@ export default function MaintenancePageClient({ users }: { users: User[] }) {
       case "assignedTo":
         return item.user ? `${item.user.firstname} ${item.user.lastname}` : "-";
       case "nextDueDate":
-        return formatDate(item.nextDueDate);
+        return item.nextDueDate ? formatDay(item.nextDueDate) : "-";
       case "status": {
         const status = getStatusInfo(item.nextDueDate);
         return <Badge className={status.className}>{status.label}</Badge>;
