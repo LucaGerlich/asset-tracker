@@ -19,6 +19,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   refusals as a check-out. A transfer to whoever already holds it is refused.
 - Items can no longer be handed to deactivated users.
 - Every change of an asset's status follows the configured status workflow.
+  Check-out, check-in, transfer and approved requests set the status themselves
+  and are not restricted by the workflow.
 - A category, location, manufacturer, supplier, model or status that components,
   asset templates or open check-outs still use cannot be deleted.
 - Lowering a component's total or a licence's seats below what is in use is
