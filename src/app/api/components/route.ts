@@ -9,6 +9,7 @@ import {
 } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import { customFieldsToSave, saveCustomFields } from "@/lib/custom-fields";
+import type { CustomFieldChange } from "@/lib/audit-change";
 import { conflictResponse } from "@/lib/concurrency";
 import {
   findForeignReference,
@@ -320,6 +321,7 @@ export async function PUT(req: Request) {
 
     const customFields = await customFieldsToSave(authUser, sentFields);
 
+    let customChanges: CustomFieldChange[] = [];
     const updated = await prisma.$transaction(async (tx) => {
       const stock = await componentStock(tx, existing.id, orgId ?? null, {
         totalQuantity: data.totalQuantity,
@@ -329,7 +331,7 @@ export async function PUT(req: Request) {
         where: scopeToOrganization({ id: existing.id }, orgId),
         data: { ...updateData, ...stock },
       });
-      await saveCustomFields(tx, {
+      customChanges = await saveCustomFields(tx, {
         orgId,
         entityType: "component",
         entityId: existing.id,
@@ -346,6 +348,7 @@ export async function PUT(req: Request) {
       entityId: updated.id,
       before: toRecord(existing),
       after: toRecord(updated),
+      customFields: customChanges,
       details: { name: updated.name },
     });
 

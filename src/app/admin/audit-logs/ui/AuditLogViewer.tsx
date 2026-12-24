@@ -184,6 +184,7 @@ function DetailPanel({
   delete otherDetails.before;
   delete otherDetails.after;
   delete otherDetails.statusIds;
+  delete otherDetails.customFields;
 
   const canRevert =
     log.action === "UPDATE" &&

@@ -35,6 +35,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   log, the histories, the compliance report and the personal data export of its
   organization, marked as done by the system. A rule's status change names the
   rule and both statuses and can be undone.
+- Undoing a status change that an automation rule made starts no rules, so the
+  asset keeps the earlier status.
+- Changes of custom fields show in the history with the old and new value, and
+  undoing an update sets them back too.
 - A ticket that an automation rule creates shows in the audit log, and the
   administrators are told about it like about any new ticket.
 - Reminders are queued once, also when two runs of the notifications job

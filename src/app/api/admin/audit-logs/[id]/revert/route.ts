@@ -11,12 +11,15 @@ import {
 } from "@/lib/asset-duplicate";
 import {
   UNDO_PERMISSIONS,
+  customFieldKeys,
   isUndoEntity,
   recordedChanges,
 } from "@/lib/audit-change";
+import { REDACTED } from "@/lib/audit-log";
 import { auditScope } from "@/lib/audit-scope";
 import { undoUpdate } from "@/lib/audit-undo";
-import { apiErrorResponse } from "@/lib/errors";
+import { canEditCustomFields } from "@/lib/custom-fields";
+import { apiErrorResponse, EntitlementError } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import { isRequestRefusal } from "@/lib/request-items";
 
@@ -63,25 +66,36 @@ export async function POST(
     if (!isUndoEntity(entry.entity)) {
       return refused("Changes to this kind of record cannot be undone", 400);
     }
-    await requirePermission(UNDO_PERMISSIONS[entry.entity]);
+    const editor = await requirePermission(UNDO_PERMISSIONS[entry.entity]);
 
     const details = parseDetails(entry.details);
+    const custom = customFieldKeys(details);
+    if (
+      Object.keys(custom).length > 0 &&
+      !(await canEditCustomFields(editor))
+    ) {
+      throw new EntitlementError("custom_fields");
+    }
     await undoUpdate({
       logId: entry.id,
       entity: entry.entity,
       entityId: entry.entityId,
       changes: recordedChanges(details),
+      details,
       organizationId: orgId,
       userId: user.id ?? null,
     });
 
-    const keyChanged =
-      (details.changes as Record<string, unknown>).licencekey !== undefined;
+    // Secret values are not kept in the log, so they stay as they are.
+    const lost = Object.entries(details.changes as Record<string, unknown>)
+      .filter(([, change]) => change === REDACTED)
+      .map(([field]) => (field === "licencekey" ? "The licence key" : field));
     return NextResponse.json({
       success: true,
-      message: keyChanged
-        ? "Change undone. The licence key was not restored."
-        : "Change undone.",
+      message: [
+        "Change undone.",
+        ...lost.map((field) => `${field} was not restored.`),
+      ].join(" "),
     });
   } catch (error) {
     const denied = apiErrorResponse(error);

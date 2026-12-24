@@ -79,7 +79,7 @@ describe("saveCustomFields", () => {
   const save = (
     values: Record<string, string | null>,
     requireAll = true,
-  ): Promise<void> =>
+  ): ReturnType<typeof saveCustomFields> =>
     saveCustomFields(prisma, {
       orgId: ORG,
       entityType: "asset",
@@ -88,7 +88,9 @@ describe("saveCustomFields", () => {
       requireAll,
     });
 
-  const refusal = async (promise: Promise<void>): Promise<CustomFieldError> => {
+  const refusal = async (
+    promise: Promise<unknown>,
+  ): Promise<CustomFieldError> => {
     const error = await promise.then(
       () => null,
       (caught: unknown) => caught,
@@ -131,7 +133,7 @@ describe("saveCustomFields", () => {
   });
 
   it("does not require a checkbox to be ticked", async () => {
-    await expect(save({ centre: "CC-1" })).resolves.toBeUndefined();
+    await expect(save({ centre: "CC-1" })).resolves.toBeDefined();
   });
 
   it("accepts a required field that already has a value", async () => {
@@ -139,7 +141,7 @@ describe("saveCustomFields", () => {
       { fieldId: "centre", value: "CC-1" },
     ] as never);
 
-    await expect(save({})).resolves.toBeUndefined();
+    await expect(save({})).resolves.toBeDefined();
     expect(mockPrisma.custom_field_values.upsert).not.toHaveBeenCalled();
   });
 
@@ -159,7 +161,7 @@ describe("saveCustomFields", () => {
 
     await expect(
       save({ centre: "CC-1", count: "about ten" }),
-    ).resolves.toBeUndefined();
+    ).resolves.toBeDefined();
   });
 
   it("stores a trimmed value and an empty field as none", async () => {
@@ -177,6 +179,6 @@ describe("saveCustomFields", () => {
   });
 
   it("only checks the sent fields when not every field is required", async () => {
-    await expect(save({ count: "3" }, false)).resolves.toBeUndefined();
+    await expect(save({ count: "3" }, false)).resolves.toBeDefined();
   });
 });

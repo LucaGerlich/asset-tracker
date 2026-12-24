@@ -2,10 +2,19 @@
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import prisma from "@/lib/prisma";
-import type { RecordedChange, UndoEntity } from "@/lib/audit-change";
-import { computeDiff, createAuditLog, toRecord } from "@/lib/audit-log";
+import {
+  customFieldKeys,
+  type RecordedChange,
+  type UndoEntity,
+} from "@/lib/audit-change";
+import {
+  createAuditLog,
+  diffWithCustomFields,
+  toRecord,
+} from "@/lib/audit-log";
 import { invalidateCacheByPrefix } from "@/lib/cache";
 import { componentStock } from "@/lib/component-stock";
+import { saveCustomFields } from "@/lib/custom-fields";
 import { notifyIntegrations } from "@/lib/integrations/slack-teams";
 import { lockItem } from "@/lib/item-lock";
 import { checkHolderAndSeats } from "@/lib/licence-edit";
@@ -234,11 +243,70 @@ async function applyEditRules(
   return data;
 }
 
+interface CustomFieldUndo {
+  name: string;
+  fieldId: string;
+  change: RecordedChange;
+}
+
+/** The custom fields among the changes, with the field each belongs to. */
+function customFieldUndos(
+  changes: [string, RecordedChange][],
+  details: Record<string, unknown>,
+): CustomFieldUndo[] {
+  const keys = customFieldKeys(details);
+  return changes
+    .filter(([key]) => Object.hasOwn(keys, key))
+    .map(([name, change]) => ({ name, fieldId: keys[name], change }));
+}
+
+/**
+ * The custom fields that were changed again since. Refuses when one of them no
+ * longer exists.
+ */
+async function customFieldsChangedSince(
+  tx: Tx,
+  kind: "asset" | "accessory" | "consumable" | "licence" | "component",
+  entityId: string,
+  organizationId: string,
+  undos: CustomFieldUndo[],
+): Promise<string[]> {
+  if (undos.length === 0) return [];
+  const ids = undos.map((undo) => undo.fieldId);
+  const definitions = await tx.custom_field_definitions.findMany({
+    where: {
+      id: { in: ids },
+      organizationId,
+      entityType: kind,
+      isActive: true,
+    },
+    select: { id: true },
+  });
+  const known = new Set(definitions.map((field) => field.id));
+  const gone = undos.find((undo) => !known.has(undo.fieldId));
+  if (gone) {
+    throw refuse(
+      400,
+      `Nothing was undone. The custom field ${gone.name} no longer exists.`,
+    );
+  }
+  const rows = await tx.custom_field_values.findMany({
+    where: { entityId, fieldId: { in: ids } },
+    select: { fieldId: true, value: true },
+  });
+  const now = new Map(rows.map((row) => [row.fieldId, row.value]));
+  return undos
+    .filter((u) => stored(now.get(u.fieldId)) !== stored(u.change.to))
+    .map((u) => u.name);
+}
+
 export interface UndoRequest {
   logId: string;
   entity: UndoEntity;
   entityId: string;
   changes: [string, RecordedChange][];
+  /** The details of the entry that is undone. */
+  details: Record<string, unknown>;
   organizationId: string;
   userId: string | null;
 }
@@ -248,16 +316,19 @@ export interface UndoRequest {
  * since. Throws a request refusal when nothing can be written.
  */
 export async function undoUpdate(request: UndoRequest): Promise<void> {
-  const { entity, entityId, organizationId } = request;
+  const { entity, entityId, organizationId, details } = request;
   const target = TARGETS[entity];
+  const kind = entity === "license" ? "licence" : entity;
+  const custom = customFieldUndos(request.changes, details);
   // The remaining stock of a component follows from its total.
   const totalChanged = request.changes.some(([f]) => f === "totalQuantity");
   const changes = request.changes.filter(
     ([field]) =>
+      !custom.some((undo) => undo.name === field) &&
       Object.hasOwn(target.schema.shape, field) &&
       !(totalChanged && field === "remainingQuantity"),
   );
-  if (changes.length === 0) {
+  if (changes.length === 0 && custom.length === 0) {
     throw refuse(400, "This entry records nothing that can be undone.");
   }
 
@@ -268,13 +339,8 @@ export async function undoUpdate(request: UndoRequest): Promise<void> {
   );
   if (foreign) throw refuse(400, foreignReferenceError(foreign).error);
 
-  const { before, after, row } = await prisma.$transaction(async (tx) => {
-    const locked = await lockItem(
-      tx,
-      entity === "license" ? "licence" : entity,
-      entityId,
-      organizationId,
-    );
+  const result = await prisma.$transaction(async (tx) => {
+    const locked = await lockItem(tx, kind, entityId, organizationId);
     const current = locked
       ? await target.find(tx, entityId, organizationId)
       : null;
@@ -282,7 +348,16 @@ export async function undoUpdate(request: UndoRequest): Promise<void> {
 
     const changedSince = changes
       .filter(([field, c]) => stored(current[field]) !== stored(c.to))
-      .map(([field]) => fieldName(field));
+      .map(([field]) => fieldName(field))
+      .concat(
+        await customFieldsChangedSince(
+          tx,
+          kind,
+          entityId,
+          organizationId,
+          custom,
+        ),
+      );
     if (changedSince.length > 0) {
       throw refuse(
         409,
@@ -298,15 +373,38 @@ export async function undoUpdate(request: UndoRequest): Promise<void> {
       current,
       data,
     );
+    // A rule's change is undone without starting rules again, or the same rule
+    // would make it once more. The database trigger reads this setting.
+    if (details.automationRule) {
+      await tx.$executeRaw`SELECT set_config('app.skip_status_events', 'on', true)`;
+    }
     const updated = await target.write(tx, entityId, organizationId, write);
     if (entity === "license" && data.licenceduserid !== undefined) {
       await closeLostRequests(tx, "licence", entityId);
     }
+    const customChanges =
+      custom.length > 0
+        ? await saveCustomFields(tx, {
+            orgId: organizationId,
+            entityType: kind,
+            entityId,
+            values: Object.fromEntries(
+              custom.map((u) => [u.fieldId, u.change.from as string | null]),
+            ),
+            requireAll: false,
+          })
+        : [];
     const fields = Object.keys(write);
     const pick = (row: Row) =>
       toRecord(Object.fromEntries(fields.map((f) => [f, row[f]])));
-    return { before: pick(current), after: pick(updated), row: updated };
+    return {
+      before: pick(current),
+      after: pick(updated),
+      customChanges,
+      row: updated,
+    };
   });
+  const { before, after, customChanges, row } = result;
 
   for (const cache of target.caches) {
     invalidateCacheByPrefix(cache).catch(() => {});
@@ -317,7 +415,7 @@ export async function undoUpdate(request: UndoRequest): Promise<void> {
     entity,
     entityId,
     details: {
-      changes: computeDiff(before, after),
+      ...diffWithCustomFields(before, after, customChanges),
       revertedAuditLogId: request.logId,
     },
   });

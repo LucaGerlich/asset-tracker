@@ -1,4 +1,5 @@
 import prisma from "@/lib/prisma";
+import type { CustomFieldChange } from "@/lib/audit-change";
 import { headers } from "next/headers";
 import { logger } from "@/lib/logger";
 import { getClientIp } from "@/lib/client-ip";
@@ -165,9 +166,43 @@ export function computeDiff(
   return diff;
 }
 
+/**
+ * The changes of a record together with those of its custom fields, each
+ * listed under the field's name. `customFields` keeps the field ids, so the
+ * change can be undone.
+ */
+export function diffWithCustomFields(
+  before: Record<string, unknown>,
+  after: Record<string, unknown>,
+  customFields: CustomFieldChange[] = [],
+) {
+  const changes = computeDiff(before, after);
+  if (customFields.length === 0) return { changes };
+  const listed = customFields.map((field) => {
+    // A field may be named like a column of the record.
+    const taken = field.name in after || field.name === "status";
+    return {
+      ...field,
+      key: taken ? `${field.name} (custom field)` : field.name,
+    };
+  });
+  return {
+    changes: {
+      ...changes,
+      ...Object.fromEntries(
+        listed.map(({ key, from, to }) => [key, { from, to }]),
+      ),
+    },
+    customFields: Object.fromEntries(
+      listed.map(({ key, fieldId }) => [key, fieldId]),
+    ),
+  };
+}
+
 interface AuditLogWithDiffParams extends AuditLogParams {
   before: Record<string, unknown>;
   after: Record<string, unknown>;
+  customFields?: CustomFieldChange[];
 }
 
 /**
@@ -185,15 +220,14 @@ export function toRecord(obj: object): Record<string, unknown> {
 export async function createAuditLogWithDiff({
   before,
   after,
+  customFields,
   details,
   ...rest
 }: AuditLogWithDiffParams): Promise<void> {
-  const changes = computeDiff(before, after);
-
   await createAuditLog({
     ...rest,
     details: {
-      changes,
+      ...diffWithCustomFields(before, after, customFields),
       ...details,
     },
   });

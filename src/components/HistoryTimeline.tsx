@@ -1,7 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { changesByField, changeSides } from "@/lib/audit-change";
+import {
+  changesByField,
+  changeSides,
+  customFieldKeys,
+} from "@/lib/audit-change";
 import { LocalDate } from "@/components/LocalDate";
 import {
   UserPlus,
@@ -123,6 +127,7 @@ const HIDDEN_FIELDS = new Set([
   "changes",
   "comment",
   "statusIds",
+  "customFields",
   "keyChanged",
   // Named where the author stands.
   "automationRule",
@@ -174,8 +179,10 @@ function ChangesDisplay({ details }: { details: ParsedDetails }) {
   // Snapshot-style audit log with changes object
   const changes = changesByField(details.changes);
   if (changes) {
+    // Custom fields are listed under the names their administrator gave them.
+    const custom = customFieldKeys(details);
     const changeEntries = Object.entries(changes).filter(
-      ([key]) => !HIDDEN_FIELDS.has(key),
+      ([key]) => Object.hasOwn(custom, key) || !HIDDEN_FIELDS.has(key),
     );
 
     if (changeEntries.length === 0) return null;
@@ -190,7 +197,7 @@ function ChangesDisplay({ details }: { details: ParsedDetails }) {
           return (
             <div key={field} className="flex flex-col gap-0.5 text-sm">
               <span className="text-muted-foreground text-xs font-medium">
-                {formatFieldName(field)}
+                {Object.hasOwn(custom, field) ? field : formatFieldName(field)}
               </span>
               <div className="flex items-center gap-2">
                 <span className="text-muted-foreground bg-muted rounded px-1.5 py-0.5 font-mono text-xs line-through">

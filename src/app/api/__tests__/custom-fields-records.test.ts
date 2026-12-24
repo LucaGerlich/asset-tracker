@@ -41,9 +41,16 @@ vi.mock("@/lib/tenant-limits", () => ({
 import { POST as CREATE_ASSET } from "@/app/api/asset/route";
 import { POST as CREATE_CONSUMABLE } from "@/app/api/consumable/route";
 import { DELETE as DELETE_CONSUMABLE } from "@/app/api/consumable/route";
+import { PUT as UPDATE_CONSUMABLE } from "@/app/api/consumable/route";
+import { saveCustomFields } from "@/lib/custom-fields";
+import { createAuditLogWithDiff } from "@/lib/audit-log";
 import { GET as GET_VALUES } from "@/app/api/custom-fields/values/route";
 import prisma from "@/lib/prisma";
-import { requireEffectivePermission, requireFeature } from "@/lib/api-auth";
+import {
+  requireEffectivePermission,
+  requireFeature,
+  requirePermission,
+} from "@/lib/api-auth";
 import { getOrganizationContext } from "@/lib/organization-context";
 
 const mockPrisma = vi.mocked(prisma, true);
@@ -189,5 +196,82 @@ describe("GET /api/custom-fields/values without a record", () => {
 
     expect(res.status).toBe(400);
     expect(mockPrisma.custom_field_definitions.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("saving a changed custom field", () => {
+  const stored = (value: string) =>
+    mockPrisma.custom_field_values.findMany.mockResolvedValue([
+      { fieldId: required.id, value },
+    ] as never);
+
+  const save = (value: string) =>
+    saveCustomFields(mockPrisma as never, {
+      orgId: ORG,
+      entityType: "asset",
+      entityId: ID,
+      values: { [required.id]: value },
+      requireAll: true,
+    });
+
+  it("returns the old and the new value by field name", async () => {
+    stored("A-100");
+
+    await expect(save("B-200")).resolves.toEqual([
+      {
+        fieldId: required.id,
+        name: "Cost centre",
+        from: "A-100",
+        to: "B-200",
+      },
+    ]);
+  });
+
+  it("returns nothing for a value sent back unchanged", async () => {
+    stored("A-100");
+
+    await expect(save("A-100")).resolves.toEqual([]);
+  });
+
+  it("goes into the history of the record", async () => {
+    // Without a list of its own the organization has every feature.
+    vi.mocked(requirePermission).mockResolvedValue({
+      id: "admin-uuid-001",
+      organizationId: ORG,
+    } as never);
+    mockPrisma.consumable.findFirst.mockResolvedValue({
+      consumableid: ID,
+      consumablename: "Paper",
+    } as never);
+    mockPrisma.consumable.update.mockResolvedValue({
+      consumableid: ID,
+      consumablename: "Paper",
+    } as never);
+    stored("A-100");
+
+    const res = await UPDATE_CONSUMABLE(
+      createMockRequest("/api/consumable", {
+        method: "PUT",
+        body: {
+          consumableid: ID,
+          ...consumable,
+          customFields: { [required.id]: "B-200" },
+        },
+      }),
+    );
+
+    expect(res.status).toBe(200);
+    expect(createAuditLogWithDiff).toHaveBeenCalledWith(
+      expect.objectContaining({
+        customFields: [
+          {
+            fieldId: required.id,
+            name: "Cost centre",
+            from: "A-100",
+            to: "B-200",
+          },
+        ],
+      }),
+    );
   });
 });

@@ -9,6 +9,7 @@ import {
 } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import { customFieldsToSave, saveCustomFields } from "@/lib/custom-fields";
+import type { CustomFieldChange } from "@/lib/audit-change";
 import { invalidateCacheByPrefix } from "@/lib/cache";
 import {
   createAccessorySchema,
@@ -343,6 +344,7 @@ export async function PUT(req: NextRequest) {
       updateData.purchasedate = new Date(updateData.purchasedate as string);
     }
 
+    let customChanges: CustomFieldChange[] = [];
     const updated = await prisma.$transaction(async (tx) => {
       const saved = await tx.accessories.update({
         where: scopeToOrganization(
@@ -354,7 +356,7 @@ export async function PUT(req: NextRequest) {
           change_date: new Date(),
         },
       });
-      await saveCustomFields(tx, {
+      customChanges = await saveCustomFields(tx, {
         orgId,
         entityType: "accessory",
         entityId: existing.accessorieid,
@@ -372,6 +374,7 @@ export async function PUT(req: NextRequest) {
       entityId: existing.accessorieid,
       before: toRecord(existing),
       after: toRecord(updated),
+      customFields: customChanges,
     }).catch(logCatchError("Audit log failed"));
     return NextResponse.json(updated, { status: 200 });
   } catch (e) {

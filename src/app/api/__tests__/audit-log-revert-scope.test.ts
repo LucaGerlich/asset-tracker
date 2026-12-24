@@ -309,3 +309,126 @@ describe("POST /api/admin/audit-logs/[id]/revert", () => {
     expect(status).toBe(400);
   });
 });
+
+describe("undoing what an automation rule did", () => {
+  const skipped = () =>
+    db.$executeRaw.mock.calls.some(([sql]) =>
+      String(sql).includes("app.skip_status_events"),
+    );
+
+  const statusEntry = (details: Record<string, unknown>) => {
+    logFor(
+      "asset",
+      { status: change("Available", "Pending") },
+      { statusIds: change(OLD_STATUS, NEW_STATUS), ...details },
+    );
+    db.statusType.findMany.mockResolvedValue([
+      { statustypeid: OLD_STATUS },
+    ] as never);
+    db.asset.findFirst.mockResolvedValue({ statustypeid: NEW_STATUS } as never);
+  };
+
+  it("starts no rules, so the rule does not apply its change again", async () => {
+    statusEntry({ automationRule: "Send to repair" });
+
+    const { status } = await callRevert();
+
+    expect(status).toBe(200);
+    expect(skipped()).toBe(true);
+    expect(db.$executeRaw.mock.invocationCallOrder[0]).toBeLessThan(
+      db.asset.update.mock.invocationCallOrder[0],
+    );
+  });
+
+  it("lets rules react when a person's change is undone", async () => {
+    statusEntry({});
+
+    await callRevert();
+
+    expect(skipped()).toBe(false);
+  });
+});
+
+describe("undoing a change of custom fields", () => {
+  const FIELD_ID = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+  const definition = {
+    id: FIELD_ID,
+    name: "Cost centre",
+    fieldType: "text",
+    options: null,
+    isRequired: false,
+    displayOrder: 0,
+  };
+
+  const entry = () => {
+    logFor(
+      "asset",
+      {
+        change_date: change(null, "2026-03-02T10:00:00.000Z"),
+        "Cost centre": change("A-100", "B-200"),
+      },
+      { customFields: { "Cost centre": FIELD_ID } },
+    );
+    db.asset.findFirst.mockResolvedValue({ assetid: ID } as never);
+    db.custom_field_definitions.findMany.mockResolvedValue([
+      definition,
+    ] as never);
+  };
+
+  const holds = (value: string) =>
+    db.custom_field_values.findMany.mockResolvedValue([
+      { fieldId: FIELD_ID, value },
+    ] as never);
+
+  it("sets the earlier value back and records it", async () => {
+    entry();
+    holds("B-200");
+
+    const { status } = await callRevert();
+
+    expect(status).toBe(200);
+    expect(db.custom_field_values.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { fieldId_entityId: { fieldId: FIELD_ID, entityId: ID } },
+        update: expect.objectContaining({ value: "A-100" }),
+      }),
+    );
+    expect(createAuditLog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        details: expect.objectContaining({
+          changes: { "Cost centre": change("B-200", "A-100") },
+          customFields: { "Cost centre": FIELD_ID },
+        }),
+      }),
+    );
+  });
+
+  it("writes nothing when the value was changed again since", async () => {
+    entry();
+    holds("C-300");
+
+    const { status, body } = await callRevert();
+
+    expect(status).toBe(409);
+    expect(body).toEqual({
+      error: "Nothing was undone. Changed again since: Cost centre.",
+    });
+    expect(db.custom_field_values.upsert).not.toHaveBeenCalled();
+    expect(db.asset.update).not.toHaveBeenCalled();
+  });
+
+  it("writes nothing when the field no longer exists", async () => {
+    entry();
+    holds("B-200");
+    db.custom_field_definitions.findMany.mockResolvedValue([]);
+
+    const { status, body } = await callRevert();
+
+    expect(status).toBe(400);
+    expect(body).toEqual({
+      error:
+        "Nothing was undone. The custom field Cost centre no longer exists.",
+    });
+    expect(db.asset.update).not.toHaveBeenCalled();
+  });
+});

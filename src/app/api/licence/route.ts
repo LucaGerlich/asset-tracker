@@ -19,6 +19,7 @@ import { apiLicenceRights } from "@/lib/licence-access";
 import { licenceKeyExists } from "@/lib/licence-key-duplicate";
 import { apiErrorResponse } from "@/lib/errors";
 import { customFieldsToSave, saveCustomFields } from "@/lib/custom-fields";
+import type { CustomFieldChange } from "@/lib/audit-change";
 import {
   findForeignReference,
   foreignReferenceError,
@@ -437,6 +438,7 @@ export async function PUT(req: NextRequest) {
 
     // Seat writers queue on the licence row, so a seat taken meanwhile cannot
     // slip under a lower count.
+    let customChanges: CustomFieldChange[] = [];
     const result = await prisma.$transaction(async (tx) => {
       const where = scopeToOrganization(
         { licenceid: existingLicence.licenceid },
@@ -493,7 +495,7 @@ export async function PUT(req: NextRequest) {
           change_date: new Date(),
         },
       });
-      await saveCustomFields(tx, {
+      customChanges = await saveCustomFields(tx, {
         orgId: putOrgId,
         entityType: "licence",
         entityId: existingLicence.licenceid,
@@ -518,6 +520,7 @@ export async function PUT(req: NextRequest) {
       entityId: updated.licenceid,
       before: toRecord({ ...old, licencekey: oldKey }),
       after: toRecord({ ...now, licencekey: newKey }),
+      customFields: customChanges,
       details: { keyChanged: licencekey !== undefined },
     });
 

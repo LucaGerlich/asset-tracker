@@ -13,6 +13,7 @@ import {
 } from "@/lib/asset-duplicate";
 import { apiErrorResponse } from "@/lib/errors";
 import { customFieldsToSave, saveCustomFields } from "@/lib/custom-fields";
+import type { CustomFieldChange } from "@/lib/audit-change";
 import {
   assetReferences,
   findForeignReference,
@@ -336,6 +337,7 @@ export async function PUT(req: NextRequest) {
 
     // The status rule is checked while the asset is held, so two changes cannot
     // both start from the same status. Null means the workflow refuses.
+    let customChanges: CustomFieldChange[] = [];
     const updated = await prisma.$transaction(async (tx) => {
       if (data.statustypeid !== undefined) {
         await lockItem(tx, "asset", existing.assetid, existing.organizationId);
@@ -358,7 +360,7 @@ export async function PUT(req: NextRequest) {
           change_date: new Date(),
         },
       });
-      await saveCustomFields(tx, {
+      customChanges = await saveCustomFields(tx, {
         orgId,
         entityType: "asset",
         entityId: existing.assetid,
@@ -382,6 +384,7 @@ export async function PUT(req: NextRequest) {
       entityId: existing.assetid,
       before: toRecord(existing),
       after: toRecord(updated),
+      customFields: customChanges,
     }).catch(logCatchError("Audit log failed"));
     triggerWebhook(
       "asset.updated",

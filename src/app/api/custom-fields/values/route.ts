@@ -1,3 +1,4 @@
+import { AUDIT_ACTIONS, createAuditLogWithDiff } from "@/lib/audit-log";
 import { NextRequest, NextResponse } from "next/server";
 import {
   hasEffectivePermission,
@@ -179,7 +180,7 @@ export async function POST(request: NextRequest) {
     }
 
     // All-or-nothing too for a value that does not fit its field.
-    await prisma.$transaction((tx) =>
+    const changes = await prisma.$transaction((tx) =>
       saveCustomFields(tx, {
         orgId,
         entityType,
@@ -189,6 +190,18 @@ export async function POST(request: NextRequest) {
         overwrite: mayOverwrite,
       }),
     );
+    if (changes.length > 0) {
+      await createAuditLogWithDiff({
+        userId: user.id ?? null,
+        action: AUDIT_ACTIONS.UPDATE,
+        // The audit log names a licence "license".
+        entity: entityType === "licence" ? "license" : entityType,
+        entityId,
+        before: {},
+        after: {},
+        customFields: changes,
+      });
+    }
     return NextResponse.json({ success: true, count: fieldIds.length });
   } catch (error) {
     const denied = apiErrorResponse(error);

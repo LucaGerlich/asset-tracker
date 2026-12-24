@@ -29,6 +29,23 @@ export function changesByField(
     : undefined;
 }
 
+export interface CustomFieldChange {
+  fieldId: string;
+  name: string;
+  from: string | null;
+  to: string | null;
+}
+
+/**
+ * The custom fields among the changes of an entry: the key under which each is
+ * listed, and the id of its field.
+ */
+export function customFieldKeys(
+  details: Record<string, unknown>,
+): Record<string, string> {
+  return (changesByField(details.customFields) ?? {}) as Record<string, string>;
+}
+
 /** The items whose recorded updates can be undone, and the right that takes. */
 export const UNDO_PERMISSIONS = {
   asset: "asset:edit",
@@ -70,8 +87,12 @@ export function recordedChanges(
 ): [string, RecordedChange][] {
   const { changes, statusIds } = details;
   if (typeof changes !== "object" || changes === null) return [];
+  const custom = customFieldKeys(details);
   return Object.entries(changes).flatMap<[string, RecordedChange]>(
     ([field, change]) => {
+      if (Object.hasOwn(custom, field)) {
+        return isRecordedChange(change) ? [[field, change]] : [];
+      }
       if (WRITE_STAMPS.has(field)) return [];
       if (field === "status") {
         return isRecordedChange(statusIds) ? [["statustypeid", statusIds]] : [];

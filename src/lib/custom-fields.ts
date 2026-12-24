@@ -5,6 +5,7 @@
  */
 import type { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
+import type { CustomFieldChange } from "@/lib/audit-change";
 import type { AuthUser } from "@/lib/api-auth";
 import { parseCustomFieldOptions } from "@/lib/custom-field-options";
 import { getEffectiveEntitlements } from "@/lib/entitlements";
@@ -166,6 +167,8 @@ export async function customFieldsToSave(
  * (saving a whole record); without it only the sent fields are checked. A
  * stored value that is sent back unchanged is never checked for its type.
  * `overwrite: false` leaves values that already exist.
+ *
+ * Returns the values that changed, for the audit entry of the record.
  */
 export async function saveCustomFields(
   tx: Prisma.TransactionClient,
@@ -184,8 +187,8 @@ export async function saveCustomFields(
     requireAll: boolean;
     overwrite?: boolean;
   },
-): Promise<void> {
-  if (!values) return;
+): Promise<CustomFieldChange[]> {
+  if (!values) return [];
   // Never pass an undefined organization to Prisma: it would drop the filter.
   const definitions = orgId
     ? await tx.custom_field_definitions.findMany({
@@ -210,6 +213,7 @@ export async function saveCustomFields(
       : [];
   const stored = new Map(rows.map((row) => [row.fieldId, row.value]));
   const writes: Array<{ fieldId: string; value: string | null }> = [];
+  const changes: CustomFieldChange[] = [];
 
   for (const field of definitions) {
     const sent = Object.hasOwn(values, field.id);
@@ -225,7 +229,16 @@ export async function saveCustomFields(
     if (field.isRequired && field.fieldType !== "checkbox" && !next) {
       errors[field.id] = `${field.name} is required.`;
     }
-    if (sent) writes.push({ fieldId: field.id, value: next });
+    if (!sent) continue;
+    writes.push({ fieldId: field.id, value: next });
+    if (next !== before && (overwrite || !stored.has(field.id))) {
+      changes.push({
+        fieldId: field.id,
+        name: field.name,
+        from: before,
+        to: next,
+      });
+    }
   }
 
   if (Object.keys(errors).length > 0) throw new CustomFieldError(errors);
@@ -238,4 +251,5 @@ export async function saveCustomFields(
       update: overwrite ? { value, updatedAt: new Date() } : {},
     });
   }
+  return changes;
 }

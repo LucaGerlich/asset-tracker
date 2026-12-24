@@ -7,6 +7,7 @@ import {
 } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import { customFieldsToSave, saveCustomFields } from "@/lib/custom-fields";
+import type { CustomFieldChange } from "@/lib/audit-change";
 import { conflictResponse } from "@/lib/concurrency";
 import {
   findForeignReference,
@@ -155,6 +156,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
       validated.customFields,
     );
 
+    let customChanges: CustomFieldChange[] = [];
     const updated = await prisma.$transaction(async (tx) => {
       const stock = await componentStock(tx, id, orgId ?? null, {
         totalQuantity: validated.totalQuantity,
@@ -163,7 +165,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
         where: { id },
         data: { ...updateData, ...stock },
       });
-      await saveCustomFields(tx, {
+      customChanges = await saveCustomFields(tx, {
         orgId,
         entityType: "component",
         entityId: existingComponent.id,
@@ -180,6 +182,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
       entityId: updated.id,
       before: toRecord(existingComponent),
       after: toRecord(updated),
+      customFields: customChanges,
       details: { name: updated.name },
     });
 
