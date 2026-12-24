@@ -16,6 +16,7 @@ import crypto from "crypto";
 import { getStorage, getOrgStorage } from "@/lib/storage";
 import { isImageMimeType, generateThumbnails } from "@/lib/storage/thumbnails";
 import { logger } from "@/lib/logger";
+import { validateBody, assetIdSchema } from "@/lib/validation";
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
 
@@ -133,7 +134,7 @@ export async function POST(req: NextRequest) {
 
     const formData = await req.formData();
     const file = formData.get("file") as File | null;
-    const assetId = formData.get("assetId") as string | null;
+    const rawAssetId = formData.get("assetId");
     const isPrimaryRaw = formData.get("isPrimary");
     const isPrimary = isPrimaryRaw === "true";
 
@@ -141,16 +142,18 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "file is required" }, { status: 400 });
     }
 
-    if (!assetId) {
+    if (!rawAssetId) {
       return NextResponse.json(
         { error: "assetId is required" },
         { status: 400 },
       );
     }
+    const target = validateBody(assetIdSchema, { assetId: rawAssetId });
+    if (target instanceof NextResponse) return target;
 
     // Verify asset belongs to user's organization
     const asset = await prisma.asset.findFirst({
-      where: scopeToOrganization({ assetid: assetId }, orgId),
+      where: scopeToOrganization({ assetid: target.assetId }, orgId),
       select: { assetid: true },
     });
     if (!asset) {
@@ -206,7 +209,7 @@ export async function POST(req: NextRequest) {
 
     const attachment = await prisma.asset_attachments.create({
       data: {
-        assetId,
+        assetId: asset.assetid,
         filename: uniqueFilename,
         originalName: safeName,
         mimeType: trustedMime,

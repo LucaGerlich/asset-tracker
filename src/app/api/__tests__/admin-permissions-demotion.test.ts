@@ -29,7 +29,9 @@ import { createAuditLog } from "@/lib/audit-log";
 
 const mockPrisma = vi.mocked(prisma, true);
 
-const ADMIN_ID = "admin-uuid-001";
+const ADMIN_ID = "aaaaaaaa-0000-4000-8000-000000000001";
+const U2 = "aaaaaaaa-0000-4000-8000-000000000002";
+const U3 = "aaaaaaaa-0000-4000-8000-000000000003";
 
 const bulk = (body: Record<string, unknown>) =>
   bulkPatch(
@@ -58,13 +60,13 @@ beforeEach(() => {
   // Another active admin remains unless a test says otherwise.
   mockPrisma.user.count.mockResolvedValue(1);
   mockPrisma.user.updateMany.mockResolvedValue({ count: 2 });
-  mockPrisma.user.findFirst.mockResolvedValue({ userid: "u-2" } as never);
-  mockPrisma.user.update.mockResolvedValue({ userid: "u-2" } as never);
+  mockPrisma.user.findFirst.mockResolvedValue({ userid: U2 } as never);
+  mockPrisma.user.update.mockResolvedValue({ userid: U2 } as never);
 });
 
 describe("PATCH /api/admin/users/bulk-permissions", () => {
   it("refuses to remove admin from the caller", async () => {
-    const res = await bulk({ userIds: [ADMIN_ID, "u-2"], isadmin: false });
+    const res = await bulk({ userIds: [ADMIN_ID, U2], isadmin: false });
 
     expect(res.status).toBe(400);
     expect(mockPrisma.user.updateMany).not.toHaveBeenCalled();
@@ -73,14 +75,14 @@ describe("PATCH /api/admin/users/bulk-permissions", () => {
   it("refuses to remove the last active admin of the organization", async () => {
     mockPrisma.user.count.mockResolvedValue(0);
 
-    const res = await bulk({ userIds: ["u-2", "u-3"], isadmin: false });
+    const res = await bulk({ userIds: [U2, U3], isadmin: false });
 
     expect(res.status).toBe(400);
     expect(mockPrisma.user.updateMany).not.toHaveBeenCalled();
   });
 
   it("demotes others when an active admin remains, and audits the change", async () => {
-    const res = await bulk({ userIds: ["u-2", "u-3"], isadmin: false });
+    const res = await bulk({ userIds: [U2, U3], isadmin: false });
 
     expect(res.status).toBe(200);
     expect(mockPrisma.user.count).toHaveBeenCalledWith({
@@ -88,7 +90,7 @@ describe("PATCH /api/admin/users/bulk-permissions", () => {
         organizationId: "org-1",
         isadmin: true,
         isActive: true,
-        userid: { notIn: ["u-2", "u-3"] },
+        userid: { notIn: [U2, U3] },
       },
     });
     expect(createAuditLog).toHaveBeenCalledWith(
@@ -97,7 +99,7 @@ describe("PATCH /api/admin/users/bulk-permissions", () => {
         action: "UPDATE",
         details: expect.objectContaining({
           type: "bulk_permission_update",
-          userIds: ["u-2", "u-3"],
+          userIds: [U2, U3],
           changes: { isadmin: false },
         }),
       }),
@@ -106,7 +108,7 @@ describe("PATCH /api/admin/users/bulk-permissions", () => {
 
   it("accepts the updates object the settings UI sends", async () => {
     const res = await bulk({
-      userIds: ["u-2"],
+      userIds: [U2],
       updates: { canrequest: false },
     });
 
@@ -139,14 +141,14 @@ describe("PATCH /api/admin/users/[id]/permissions", () => {
   it("refuses to remove the last active admin of the organization", async () => {
     mockPrisma.user.count.mockResolvedValue(0);
 
-    const res = await single("u-2", { isadmin: false });
+    const res = await single(U2, { isadmin: false });
 
     expect(res.status).toBe(400);
     expect(mockPrisma.user.update).not.toHaveBeenCalled();
   });
 
   it("demotes another admin when an active admin remains", async () => {
-    const res = await single("u-2", { isadmin: false });
+    const res = await single(U2, { isadmin: false });
 
     expect(res.status).toBe(200);
     expect(mockPrisma.user.update).toHaveBeenCalledTimes(1);

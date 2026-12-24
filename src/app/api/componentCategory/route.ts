@@ -12,6 +12,8 @@ import {
   validateBody,
   createComponentCategorySchema,
   updateComponentCategorySchema,
+  uuidSchema,
+  idSchema,
 } from "@/lib/validation";
 import { getOrganizationContext } from "@/lib/organization-context";
 import { logger } from "@/lib/logger";
@@ -93,20 +95,12 @@ export async function PUT(req: Request) {
     const orgCtx = await getOrganizationContext();
     const orgId = orgCtx?.organization?.id;
 
-    const body = await req.json();
-    const { id } = body;
-
-    if (!id) {
-      return NextResponse.json(
-        { error: "Category ID is required" },
-        { status: 400 },
-      );
-    }
-
-    const validated = validateBody(updateComponentCategorySchema, body);
+    const validated = validateBody(
+      updateComponentCategorySchema.extend({ id: uuidSchema }),
+      await req.json(),
+    );
     if (validated instanceof NextResponse) return validated;
-
-    const { name } = validated;
+    const { id, name } = validated;
 
     // Scope the lookup so foreign-org categories read as "not found".
     const existing = await prisma.componentCategory.findFirst({
@@ -122,7 +116,7 @@ export async function PUT(req: Request) {
     }
 
     const updated = await prisma.componentCategory.update({
-      where: { id, organizationId: orgId ?? null },
+      where: { id: existing.id, organizationId: orgId ?? null },
       data: {
         ...(name !== undefined && { name }),
       },
@@ -167,20 +161,14 @@ export async function DELETE(req: Request) {
     const orgCtx = await getOrganizationContext();
     const orgId = orgCtx?.organization?.id;
 
-    const body = await req.json();
-    const { id } = body;
-
-    if (!id) {
-      return NextResponse.json(
-        { error: "Category ID is required" },
-        { status: 400 },
-      );
-    }
+    const data = validateBody(idSchema, await req.json());
+    if (data instanceof NextResponse) return data;
+    const { id } = data;
 
     // Scope the lookup so foreign-org categories read as "not found".
     const category = await prisma.componentCategory.findFirst({
       where: { id, organizationId: orgId ?? null },
-      select: { name: true },
+      select: { id: true, name: true },
     });
 
     if (!category) {
@@ -191,7 +179,7 @@ export async function DELETE(req: Request) {
     }
 
     await prisma.componentCategory.delete({
-      where: { id },
+      where: { id: category.id, organizationId: orgId ?? null },
     });
 
     await createAuditLog({

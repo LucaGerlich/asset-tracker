@@ -13,6 +13,7 @@ import {
   demotionFailureResponse,
   guardedAdminDemotion,
 } from "@/lib/admin-demotion";
+import { validateBody, bulkPermissionsSchema } from "@/lib/validation";
 
 // PATCH /api/admin/users/bulk-permissions
 export async function PATCH(req: NextRequest) {
@@ -22,17 +23,10 @@ export async function PATCH(req: NextRequest) {
 
     const user = await requireApiAdmin();
     await requireWritableOrg(user);
-    const body = await req.json();
-    // The settings UI nests the fields under `updates`; flat bodies still work.
-    const { userIds } = body;
-    const { isadmin, canrequest } = body.updates ?? body;
-
-    if (!userIds || !Array.isArray(userIds) || userIds.length === 0) {
-      return NextResponse.json(
-        { error: "userIds array is required and must not be empty" },
-        { status: 400 },
-      );
-    }
+    const data = validateBody(bulkPermissionsSchema, await req.json());
+    if (data instanceof NextResponse) return data;
+    const { userIds } = data;
+    const { isadmin, canrequest } = data.updates ?? data;
 
     const updateData: {
       isadmin?: boolean;

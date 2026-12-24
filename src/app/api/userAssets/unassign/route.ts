@@ -1,4 +1,4 @@
-import type { NextRequest } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
 import prisma from "../../../../lib/prisma";
 import {
   requireApiAdmin,
@@ -7,6 +7,7 @@ import {
 } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import { logger } from "@/lib/logger";
+import { assetAssignmentSchema, validateBody } from "@/lib/validation";
 import { invalidateCacheByPrefix } from "@/lib/cache";
 import { checkInAsset } from "@/lib/asset-assignment";
 import { notifyAssetHandOver } from "@/lib/notifications";
@@ -19,16 +20,9 @@ export async function DELETE(req: NextRequest) {
 
     const admin = await requireApiAdmin();
     await requireWritableOrg(admin);
-    const { assetId, userId } = await req.json();
-
-    if (!assetId || !userId) {
-      return new Response(
-        JSON.stringify({ error: "Asset ID and User ID are required" }),
-        {
-          status: 400,
-        },
-      );
-    }
+    const data = validateBody(assetAssignmentSchema, await req.json());
+    if (data instanceof NextResponse) return data;
+    const { assetId, userId } = data;
 
     const orgId = admin.organizationId ?? null;
 
@@ -44,7 +38,11 @@ export async function DELETE(req: NextRequest) {
     }
 
     const outcome = await prisma.$transaction((tx) =>
-      checkInAsset(tx, { assetId, organizationId: orgId, userId }),
+      checkInAsset(tx, {
+        assetId: asset.assetid,
+        organizationId: orgId,
+        userId,
+      }),
     );
     if (outcome.ok === false) {
       return new Response(JSON.stringify({ error: outcome.message }), {

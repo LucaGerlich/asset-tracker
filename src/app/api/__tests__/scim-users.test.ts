@@ -377,6 +377,50 @@ describe("PATCH /api/scim/v2/Users/:id", () => {
   });
 });
 
+describe("PATCH /api/scim/v2/Users/:id with a malformed body", () => {
+  it("accepts a remove operation, which carries no value", async () => {
+    mockPrisma.user.findFirst.mockResolvedValue(mockUser as any);
+    mockPrisma.user.update.mockResolvedValue(mockUser as any);
+
+    const res = await patchUser(
+      new Request("http://localhost:3000/api/scim/v2/Users/user-001", {
+        method: "PATCH",
+        body: JSON.stringify({
+          Operations: [{ op: "remove", path: "externalId" }],
+        }),
+      }),
+      { params: Promise.resolve({ id: "user-001" }) },
+    );
+
+    expect(res.status).toBe(200);
+  });
+
+  it.each(
+    [
+      null,
+      [],
+      { Operations: {} },
+      { Operations: [null] },
+      { Operations: [{ op: "replace", value: null }] },
+      { Operations: [{ op: "replace", value: "x" }] },
+      { Operations: [{ op: "replace", path: 1, value: "x" }] },
+    ].map((body) => [body]),
+  )("answers 400 to %j and writes nothing", async (body) => {
+    mockPrisma.user.findFirst.mockResolvedValue(mockUser as any);
+
+    const res = await patchUser(
+      new Request("http://localhost:3000/api/scim/v2/Users/user-001", {
+        method: "PATCH",
+        body: JSON.stringify(body),
+      }),
+      { params: Promise.resolve({ id: "user-001" }) },
+    );
+
+    expect(res.status).toBe(400);
+    expect(mockPrisma.user.update).not.toHaveBeenCalled();
+  });
+});
+
 // ---------------------------------------------------------------------------
 // Email ownership (global uniqueness + reserved super-admin addresses)
 // ---------------------------------------------------------------------------

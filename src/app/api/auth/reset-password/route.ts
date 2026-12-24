@@ -11,9 +11,9 @@ export async function POST(req: Request) {
     const demoBlock = requireNotDemoMode();
     if (demoBlock) return demoBlock;
 
-    const { token, email, password } = await req.json();
+    const { token, email, password } = (await req.json()) ?? {};
 
-    if (!token || !email || !password) {
+    if (!token || !email || typeof email !== "string" || !password) {
       return NextResponse.json(
         { error: "Token, email, and password are required" },
         { status: 400 },

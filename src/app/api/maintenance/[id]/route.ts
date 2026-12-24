@@ -8,6 +8,7 @@ import {
 } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import { logger } from "@/lib/logger";
+import { validateBody, updateMaintenanceSchema } from "@/lib/validation";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -74,7 +75,8 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
     await requireWritableOrg(user);
 
     const { id } = await params;
-    const body = await req.json();
+    const body = validateBody(updateMaintenanceSchema, await req.json());
+    if (body instanceof NextResponse) return body;
 
     const orgId = user.organizationId;
     if (!orgId) return notFound();
@@ -92,28 +94,12 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
     if (body.title !== undefined) updateData.title = body.title;
     if (body.description !== undefined)
       updateData.description = body.description;
-    if (body.frequency !== undefined) {
-      const validFrequencies = [
-        "daily",
-        "weekly",
-        "monthly",
-        "quarterly",
-        "annually",
-      ];
-      if (!validFrequencies.includes(body.frequency)) {
-        return NextResponse.json(
-          {
-            error: `Invalid frequency. Must be one of: ${validFrequencies.join(", ")}`,
-          },
-          { status: 400 },
-        );
-      }
-      updateData.frequency = body.frequency;
-    }
+    if (body.frequency !== undefined) updateData.frequency = body.frequency;
     if (body.nextDueDate !== undefined)
       updateData.nextDueDate = new Date(body.nextDueDate);
     if (body.assignedTo !== undefined) {
       // The assignee is emailed on completion: it must be a user of this org.
+      let assigneeId: string | null = null;
       if (body.assignedTo) {
         const assignee = await prisma.user.findFirst({
           where: { userid: body.assignedTo, organizationId: orgId },
@@ -125,8 +111,9 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
             { status: 404 },
           );
         }
+        assigneeId = assignee.userid;
       }
-      updateData.assignedTo = body.assignedTo || null;
+      updateData.assignedTo = assigneeId;
     }
     if (body.estimatedCost !== undefined)
       updateData.estimatedCost = body.estimatedCost;
@@ -139,11 +126,11 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
       if (!asset) {
         return NextResponse.json({ error: "Asset not found" }, { status: 404 });
       }
-      updateData.assetId = body.assetId;
+      updateData.assetId = asset.assetid;
     }
 
     const schedule = await prisma.maintenance_schedules.update({
-      where: { id },
+      where: { id: existing.id },
       data: updateData,
       include: {
         asset: {

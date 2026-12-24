@@ -1,4 +1,4 @@
-import type { NextRequest } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
 import prisma from "../../../../lib/prisma";
 import {
   requirePermission,
@@ -14,6 +14,7 @@ import { triggerWebhook } from "@/lib/webhooks";
 import { invalidateCacheByPrefix } from "@/lib/cache";
 import { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITIES } from "@/lib/audit-log";
 import { logger } from "@/lib/logger";
+import { validateBody, assetIdSchema } from "@/lib/validation";
 
 export async function DELETE(req: NextRequest) {
   try {
@@ -24,17 +25,12 @@ export async function DELETE(req: NextRequest) {
     const orgContext = await getOrganizationContext();
     const orgId = orgContext?.organization?.id;
 
-    const { assetId } = await req.json();
-
-    if (!assetId) {
-      return new Response(JSON.stringify({ error: "Asset ID is required" }), {
-        status: 400,
-      });
-    }
+    const data = validateBody(assetIdSchema, await req.json());
+    if (data instanceof NextResponse) return data;
 
     // Verify asset belongs to user's organization before deleting
     const asset = await prisma.asset.findFirst({
-      where: scopeToOrganization({ assetid: assetId }, orgId),
+      where: scopeToOrganization({ assetid: data.assetId }, orgId),
     });
 
     if (!asset) {
@@ -43,6 +39,7 @@ export async function DELETE(req: NextRequest) {
       });
     }
 
+    const assetId = asset.assetid;
     await prisma.$transaction([
       prisma.userAssets.deleteMany({ where: { assetid: assetId } }),
       prisma.assetCheckout.deleteMany({ where: { assetId: assetId } }),
@@ -52,7 +49,9 @@ export async function DELETE(req: NextRequest) {
       }),
       prisma.custom_field_values.deleteMany({ where: { entityId: assetId } }),
       prisma.asset_attachments.deleteMany({ where: { assetId: assetId } }),
-      prisma.asset.delete({ where: { assetid: assetId } }),
+      prisma.asset.delete({
+        where: scopeToOrganization({ assetid: assetId }, orgId),
+      }),
     ]);
 
     await createAuditLog({

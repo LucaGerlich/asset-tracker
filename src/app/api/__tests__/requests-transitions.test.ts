@@ -40,7 +40,7 @@ const member = { ...admin, id: "user-1", isAdmin: false };
 const stored = (status: string, overrides: Record<string, unknown> = {}) => ({
   id: "req-1",
   entityType: "consumable",
-  entityId: "cons-1",
+  entityId: "cccccccc-cccc-4ccc-8ccc-000000000009",
   userId: "user-1",
   status,
   quantity: 2,
@@ -90,7 +90,10 @@ describe("PUT /api/requests status validation and transitions", () => {
       data: expect.objectContaining({ status: "approved" }),
     });
     expect(mockPrisma.consumable.updateMany).toHaveBeenCalledWith({
-      where: { consumableid: "cons-1", quantity: { gte: 2 } },
+      where: {
+        consumableid: "cccccccc-cccc-4ccc-8ccc-000000000009",
+        quantity: { gte: 2 },
+      },
       data: { quantity: { decrement: 2 } },
     });
     expect(mockPrisma.consumable_checkouts.create).toHaveBeenCalledTimes(1);
@@ -200,7 +203,11 @@ describe("POST /api/requests input validation", () => {
     POST(
       createMockRequest("/api/requests", {
         method: "POST",
-        body: { entityType: "consumable", entityId: "cons-1", ...body },
+        body: {
+          entityType: "consumable",
+          entityId: "cccccccc-cccc-4ccc-8ccc-000000000009",
+          ...body,
+        },
       }) as NextRequest,
     );
 

@@ -7,6 +7,7 @@ import {
 } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import { logger } from "@/lib/logger";
+import { validateBody, createLabelTemplateSchema } from "@/lib/validation";
 
 export async function GET() {
   try {
@@ -48,7 +49,8 @@ export async function POST(req: Request) {
         { status: 400 },
       );
     }
-    const body = await req.json();
+    const data = validateBody(createLabelTemplateSchema, await req.json());
+    if (data instanceof NextResponse) return data;
     const {
       name,
       width,
@@ -58,7 +60,7 @@ export async function POST(req: Request) {
       includeLogo,
       fields,
       isDefault,
-    } = body;
+    } = data;
 
     if (!name) {
       return NextResponse.json({ error: "name is required" }, { status: 400 });

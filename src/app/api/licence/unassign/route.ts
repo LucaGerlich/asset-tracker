@@ -1,4 +1,4 @@
-import type { NextRequest } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
 import prisma from "../../../../lib/prisma";
 import {
   requirePermission,
@@ -14,6 +14,7 @@ import {
   scopeToOrganization,
 } from "@/lib/organization-context";
 import { logger } from "@/lib/logger";
+import { validateBody, licenceIdSchema } from "@/lib/validation";
 
 // Body: { licenceId }
 export async function DELETE(req: NextRequest) {
@@ -24,12 +25,9 @@ export async function DELETE(req: NextRequest) {
     await requireWritableOrg(user);
     const orgCtx = await getOrganizationContext();
     const orgId = orgCtx?.organization?.id;
-    const { licenceId } = await req.json();
-    if (!licenceId) {
-      return new Response(JSON.stringify({ error: "licenceId is required" }), {
-        status: 400,
-      });
-    }
+    const data = validateBody(licenceIdSchema, await req.json());
+    if (data instanceof NextResponse) return data;
+    const { licenceId } = data;
 
     // Verify licence belongs to user's organization
     const licence = await prisma.licence.findFirst({
@@ -43,7 +41,7 @@ export async function DELETE(req: NextRequest) {
     }
 
     const updated = await prisma.licence.update({
-      where: { licenceid: licenceId },
+      where: scopeToOrganization({ licenceid: licence.licenceid }, orgId),
       data: { licenceduserid: null, change_date: new Date() },
     });
 

@@ -1,4 +1,4 @@
-import type { NextRequest } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
 import prisma from "../../../../lib/prisma";
 import { Prisma } from "@prisma/client";
 import {
@@ -8,6 +8,7 @@ import {
 } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import { logger } from "@/lib/logger";
+import { accessoryAssignmentSchema, validateBody } from "@/lib/validation";
 import { invalidateCacheByPrefix } from "@/lib/cache";
 
 // POST /api/userAccessoires/assign
@@ -19,13 +20,9 @@ export async function POST(req: NextRequest) {
 
     const admin = await requireApiAdmin();
     await requireWritableOrg(admin);
-    const { userId, accessorieId } = await req.json();
-    if (!userId || !accessorieId) {
-      return new Response(
-        JSON.stringify({ error: "userId and accessorieId are required" }),
-        { status: 400 },
-      );
-    }
+    const data = validateBody(accessoryAssignmentSchema, await req.json());
+    if (data instanceof NextResponse) return data;
+    const { userId, accessorieId } = data;
     const orgId = admin.organizationId ?? null;
     // Wrap check + create in a transaction to prevent duplicate assignments
     const { record, idempotent } = await prisma.$transaction(async (tx) => {
@@ -46,7 +43,10 @@ export async function POST(req: NextRequest) {
       }
 
       const exists = await tx.userAccessoires.findFirst({
-        where: { userid: userId, accessorieid: accessorieId },
+        where: {
+          userid: targetUser.userid,
+          accessorieid: accessory.accessorieid,
+        },
       });
 
       // Idempotent: if already assigned to the same user, return as-is
@@ -56,8 +56,8 @@ export async function POST(req: NextRequest) {
 
       const created = await tx.userAccessoires.create({
         data: {
-          userid: userId,
-          accessorieid: accessorieId,
+          userid: targetUser.userid,
+          accessorieid: accessory.accessorieid,
           creation_date: new Date(),
         } as Prisma.userAccessoiresUncheckedCreateInput,
       });
