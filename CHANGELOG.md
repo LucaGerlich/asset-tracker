@@ -33,18 +33,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   calendar day in every time zone.
 - The reservation calendar is drawn in the browser, with the reader's month
   names and today.
-- The buttons on a kit's page are reachable on a narrow screen.
+- The buttons on a kit's page are reachable on a narrow screen, and long values
+  in a history wrap there instead of covering their labels.
 - The Reports page shows its export buttons to people who may export reports.
 - On the dashboard, Recent Activity shows to people who may view audit logs, and
   Assets by Status shows the distribution itself, to people who may view assets.
-- Deleting an organization also removes the asset changes that still wait for
-  it.
 - Reminders about expiring access, licences, warranties, maintenance, low stock
   and overdue assets go out once, also when the daily jobs run several times at
   the same moment.
-- Changes to assets that wait for their automation rules and webhooks are
-  processed one asset at a time, so a restart in between keeps the rest for the
-  next run. A change to many assets at once is handled in one run.
 - What the application does by itself, such as a status change by an automation
   rule, directory provisioning or the end of temporary access, shows in the audit
   log, the histories, the compliance report and the personal data export of its
@@ -56,10 +52,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   undoing an update sets them back too.
 - A ticket that an automation rule creates shows in the audit log, and the
   administrators are told about it like about any new ticket.
-- Reminders are queued once, also when two runs of the notifications job
-  overlap.
-- My Tickets loads without an error when the browser and the server are in
-  different time zones.
 - The audit coverage on the compliance page counts only items of the inventory
   and is at most 100 percent.
 - The audit log now records tickets, comments, maintenance work and every

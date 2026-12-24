@@ -267,6 +267,7 @@ describe("processEmailQueue stale claims", () => {
     const before = Date.now();
 
     await processEmailQueue();
+    const after = Date.now();
 
     const calls = mockPrisma.notification_queue.updateMany.mock.calls.map(
       (c) => c[0],
@@ -292,8 +293,8 @@ describe("processEmailQueue stale claims", () => {
 
     // Only claims older than 10 minutes are touched, never fresh ones.
     const cutoff = retrying.where.claimedAt.lt.getTime();
-    expect(cutoff).toBeLessThanOrEqual(before - 10 * 60 * 1000);
-    expect(cutoff).toBeGreaterThan(before - 10 * 60 * 1000 - 5000);
+    expect(cutoff).toBeGreaterThanOrEqual(before - 10 * 60 * 1000);
+    expect(cutoff).toBeLessThanOrEqual(after - 10 * 60 * 1000);
     expect(failing.where.claimedAt.lt.getTime()).toBe(cutoff);
   });
 

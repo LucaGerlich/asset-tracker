@@ -1,6 +1,5 @@
 "use client";
 
-import { LocalDate } from "@/components/LocalDate";
 import { Clock, MessageSquare, User } from "lucide-react";
 import { LocalDate } from "@/components/LocalDate";
 import { Ticket } from "@/types/ticket";

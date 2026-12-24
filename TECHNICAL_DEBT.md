@@ -1051,7 +1051,7 @@ planned upgrade (`better-auth` 1.7 is item 91, `maplibre-gl` 6 is item 92):
      and the API require one, the import does not, so that directory exports can be
      loaded. Such a user cannot get mails or reset a password.
 
-135. **Overlapping job runs can queue a mail twice (low):** the access expiry reminders
+135. **FIXED in v0.22.0. Overlapping job runs can queue a mail twice (low):** the access expiry reminders
      check for an earlier mail and then queue a new one in two steps. Only runs at the
      same moment are affected. Fix: claim the reminder before queueing it.
 

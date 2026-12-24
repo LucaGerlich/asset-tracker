@@ -223,13 +223,15 @@ function ChangesDisplay({ details }: { details: ParsedDetails }) {
 
   return (
     <div className="mt-3 border-t pt-3">
-      <dl className="grid grid-cols-2 gap-2 text-sm">
+      <dl className="grid gap-2 text-sm sm:grid-cols-2">
         {flatEntries.map(([key, value]) => (
           <div key={key} className="flex gap-2">
             <dt className="text-muted-foreground capitalize">
               {formatFieldName(key)}:
             </dt>
-            <dd className="font-medium">{formatValue(value)}</dd>
+            <dd className="min-w-0 font-medium break-words">
+              {formatValue(value)}
+            </dd>
           </div>
         ))}
       </dl>
