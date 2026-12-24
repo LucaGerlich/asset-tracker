@@ -1,6 +1,6 @@
 {
   "name": "asset-tracker",
-  "version": "0.21.5",
+  "version": "0.21.6",
   "private": true,
   "license": "FSL-1.1-MIT",
   "scripts": {

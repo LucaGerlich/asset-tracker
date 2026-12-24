@@ -25,18 +25,26 @@ const pool = new pg.Pool({
 
 const adapter = new PrismaPg(pool);
 
+// The password hash is only ever read with an explicit select. Everything else
+// that loads a user row or relation must not carry it.
+// Typed as the plain client so helpers and transactions keep one client type.
+const createClient = () =>
+  new PrismaClient({
+    adapter,
+    omit: { user: { password: true } },
+  }) as unknown as PrismaClient;
+
 declare global {
-   
   var prisma: PrismaClient | undefined;
 }
 
 let prisma: PrismaClient;
 
 if (process.env.NODE_ENV === "production") {
-  prisma = new PrismaClient({ adapter });
+  prisma = createClient();
 } else {
   if (!globalThis.prisma) {
-    globalThis.prisma = new PrismaClient({ adapter });
+    globalThis.prisma = createClient();
   }
   prisma = globalThis.prisma;
 }
