@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { changeSides } from "@/lib/audit-change";
+import { LocalDate } from "@/components/LocalDate";
 import {
   UserPlus,
   UserMinus,
@@ -236,7 +237,7 @@ function LastEditedSummary({ entries }: { entries: HistoryEntry[] }) {
           </Link>
           <span className="text-muted-foreground">&bull;</span>
           <time className="text-muted-foreground">
-            {new Date(createEntry.createdAt).toLocaleDateString()}
+            <LocalDate value={createEntry.createdAt} />
           </time>
         </div>
       )}
@@ -252,7 +253,7 @@ function LastEditedSummary({ entries }: { entries: HistoryEntry[] }) {
           </Link>
           <span className="text-muted-foreground">&bull;</span>
           <time className="text-muted-foreground">
-            {new Date(lastEdit.createdAt).toLocaleString()}
+            <LocalDate value={lastEdit.createdAt} format="datetime" />
           </time>
         </div>
       )}
@@ -319,7 +320,7 @@ export default function HistoryTimeline({
                       )}
                     </div>
                     <time className="text-muted-foreground text-sm whitespace-nowrap">
-                      {new Date(entry.createdAt).toLocaleString()}
+                      <LocalDate value={entry.createdAt} format="datetime" />
                     </time>
                   </div>
 

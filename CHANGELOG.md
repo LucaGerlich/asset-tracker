@@ -121,6 +121,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - DYMO Connect is reachable from the app, so DYMO label printers can be found.
 - A link to a filtered list opens with its own filters; a default saved view
   applies only when the address has none.
+- Dates in the history of an item and on a person's page no longer make the page
+  render a second time when the browser is in another time zone than the server.
 
 ## [0.21.9] - 2026-12-24
 

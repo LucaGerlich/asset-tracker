@@ -1,4 +1,5 @@
 "use client";
+import { LocalDate } from "@/components/LocalDate";
 import React, { useCallback, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -271,7 +272,7 @@ export default function UserResources({
                     <span className="text-muted-foreground">
                       {" "}
                       • Expires{" "}
-                      {new Date(lic.expirationdate).toLocaleDateString()}
+                      <LocalDate value={lic.expirationdate} format="day" />
                     </span>
                   ) : null}
                 </span>
