@@ -254,77 +254,6 @@ function DetailPanel({
   );
 }
 
-function buildAuditExportRows(logs: AuditLogEntry[]) {
-  return {
-    headers: [
-      "Date",
-      "User",
-      "Action",
-      "Entity",
-      "Entity ID",
-      "IP Address",
-      "User Agent",
-      "Details",
-    ],
-    rows: logs.map((log) => [
-      formatDate(log.createdAt),
-      log.user ? `${log.user.firstname} ${log.user.lastname}` : "System",
-      log.action,
-      log.entity,
-      log.entityId || "",
-      log.ipAddress || "",
-      log.userAgent || "",
-      log.details || "",
-    ]),
-  };
-}
-
-function exportToCsv(logs: AuditLogEntry[]) {
-  const { headers, rows } = buildAuditExportRows(logs);
-
-  const csvContent = [
-    headers.join(","),
-    ...rows.map((row) =>
-      row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(","),
-    ),
-  ].join("\n");
-
-  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `audit-logs-${new Date().toISOString().split("T")[0]}.csv`;
-  link.click();
-  URL.revokeObjectURL(url);
-}
-
-async function exportToExcel(logs: AuditLogEntry[]) {
-  const ExcelJS = await import("exceljs");
-  const { headers, rows } = buildAuditExportRows(logs);
-
-  const workbook = new ExcelJS.Workbook();
-  const worksheet = workbook.addWorksheet("Audit Logs");
-
-  worksheet.columns = headers.map((h) => ({
-    header: h,
-    width: Math.max(h.length, 15),
-  }));
-  for (const row of rows) {
-    worksheet.addRow(row);
-  }
-
-  const buffer = await workbook.xlsx.writeBuffer();
-  const blob = new Blob([buffer], {
-    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-  });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `audit-logs-${new Date().toISOString().split("T")[0]}.xlsx`;
-  link.click();
-  URL.revokeObjectURL(url);
-}
-
 export default function AuditLogViewer() {
   const [logs, setLogs] = useState<AuditLogEntry[]>([]);
   const [loading, setLoading] = useState(true);
@@ -332,6 +261,7 @@ export default function AuditLogViewer() {
   const [pageSize, setPageSize] = useState(25);
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal] = useState(0);
+  const [exporting, setExporting] = useState(false);
 
   // Filters
   const [search, setSearch] = useState("");
@@ -383,20 +313,56 @@ export default function AuditLogViewer() {
     }
   };
 
+  /** The filters on screen, for the list and the export. */
+  const filterParams = useCallback(() => {
+    const params = new URLSearchParams();
+    if (search) params.set("search", search);
+    if (actionFilter) params.set("action", actionFilter);
+    if (entityFilter) params.set("entity", entityFilter);
+    if (dateFrom) params.set("dateFrom", dateFrom);
+    if (dateTo) params.set("dateTo", dateTo);
+    return params;
+  }, [search, actionFilter, entityFilter, dateFrom, dateTo]);
+
+  const exportLogs = async (format: "csv" | "xlsx") => {
+    setExporting(true);
+    try {
+      const params = filterParams();
+      params.set("format", format);
+      const res = await fetch(`/api/admin/audit-logs/export?${params}`);
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        throw new Error(errorData.error || "Failed to export audit logs");
+      }
+      const url = URL.createObjectURL(await res.blob());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `audit-logs-${new Date().toISOString().split("T")[0]}.${format}`;
+      link.click();
+      URL.revokeObjectURL(url);
+      if (res.headers.get("x-export-truncated")) {
+        toast.warning(
+          `The export holds the newest ${res.headers.get("x-export-limit")} of ${res.headers.get("x-export-total")} entries. Narrow the filters to export the rest.`,
+          { duration: 10000 },
+        );
+      }
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Failed to export audit logs",
+      );
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const fetchLogs = useCallback(async () => {
     setLoading(true);
     try {
-      const params = new URLSearchParams();
+      const params = filterParams();
       params.set("page", String(page));
       params.set("pageSize", String(pageSize));
       params.set("sortBy", "createdAt");
       params.set("sortOrder", "desc");
-
-      if (search) params.set("search", search);
-      if (actionFilter) params.set("action", actionFilter);
-      if (entityFilter) params.set("entity", entityFilter);
-      if (dateFrom) params.set("dateFrom", dateFrom);
-      if (dateTo) params.set("dateTo", dateTo);
 
       const res = await fetch(`/api/admin/audit-logs?${params.toString()}`);
       if (!res.ok) {
@@ -415,7 +381,7 @@ export default function AuditLogViewer() {
     } finally {
       setLoading(false);
     }
-  }, [page, pageSize, search, actionFilter, entityFilter, dateFrom, dateTo]);
+  }, [page, pageSize, filterParams]);
 
   useEffect(() => {
     fetchLogs();
@@ -448,8 +414,8 @@ export default function AuditLogViewer() {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => exportToCsv(logs)}
-              disabled={logs.length === 0}
+              onClick={() => exportLogs("csv")}
+              disabled={exporting || total === 0}
             >
               <Download className="mr-2 h-4 w-4" />
               Export CSV
@@ -457,8 +423,8 @@ export default function AuditLogViewer() {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => exportToExcel(logs)}
-              disabled={logs.length === 0}
+              onClick={() => exportLogs("xlsx")}
+              disabled={exporting || total === 0}
             >
               <FileSpreadsheet className="mr-2 h-4 w-4" />
               Export Excel
