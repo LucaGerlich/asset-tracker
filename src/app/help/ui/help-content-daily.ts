@@ -99,7 +99,7 @@ export const dailySections: HelpSection[] = [
         question: "How do I import data from a CSV file?",
         permission: "import:execute",
         answer:
-          "Open Import and choose an Entity Type: Assets, Accessories, Consumables, Licences, Users or Locations. Click Download Template to get a header row with all field names. Drop your CSV file, check Map Columns and click Import. Assets need a name, tag and serial number, and one bad row does not stop the others.",
+          "Open Import and choose an Entity Type: Assets, Accessories, Consumables, Licences, Users or Locations. Click Download Template to get a header row with all field names. Drop your CSV file, check Map Columns and click Import. For accessories, consumables and licences you choose the manufacturer, supplier, category and other references the items get. Numbers and dates may be written in German or ISO form (1.299,99 and 31.12.2025, or 1299.99 and 2025-12-31). A value that can be read two ways, such as 1.299 or 03/04/2025, stops the import unless the rest of its column settles it. Assets need a name, tag and serial number, and one bad row does not stop the others.",
         links: [{ label: "Import", href: "/import" }],
       },
       {

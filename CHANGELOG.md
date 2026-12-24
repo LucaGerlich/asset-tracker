@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- CSV import reads quoted fields with quotes and line breaks correctly, and files saved as Windows-1252 or UTF-16 keep their umlauts.
+- CSV import reads German and ISO numbers, dates and yes/no values. A value that could mean two things is refused instead of guessed, and every failed row names its row number and field.
+- CSV import keeps the minimum quantity of consumables.
+- CSV import asks which manufacturer, supplier, category and other references imported items get, instead of picking the first ones.
+- Imported records show up in the lists right away.
+
 ### Changed
 
 - You can no longer approve your own purchase request unless you are an

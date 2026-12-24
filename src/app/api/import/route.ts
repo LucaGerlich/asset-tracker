@@ -11,6 +11,7 @@ import {
 import { licenceKeyExists } from "@/lib/licence-key-duplicate";
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
+import { invalidateCacheByPrefix } from "@/lib/cache";
 import {
   requirePermission,
   isAdminActor,
@@ -18,6 +19,22 @@ import {
   requireWritableOrg,
 } from "@/lib/api-auth";
 import { AppError, apiErrorResponse } from "@/lib/errors";
+import { CsvError, decodeCsv, parseCsv } from "@/lib/csv";
+import {
+  ENTITY_FIELDS,
+  REFERENCE_FIELDS,
+  REQUIRED_FIELDS,
+  extraColumns,
+  matchColumns,
+  IMPORT_ENTITIES,
+  type ImportEntity,
+  type Reference,
+} from "@/lib/import-fields";
+import { readRows, type ImportValues } from "@/lib/import-rows";
+import {
+  importColumnMappingSchema,
+  importDefaultsSchema,
+} from "@/lib/validation";
 import { assertEmailAssignable } from "@/lib/email-ownership";
 import { isSuperAdmin } from "@/lib/super-admin";
 import { importJobSchema } from "@/lib/validation-organization";
@@ -33,7 +50,6 @@ import { logger, logCatchError } from "@/lib/logger";
 import {
   findForeignReference,
   foreignReferenceError,
-  type ReferenceKind,
 } from "@/lib/org-references";
 import { z } from "zod";
 import { isValidUsername, USERNAME_AT_SIGN_MESSAGE } from "@/lib/username";
@@ -46,29 +62,25 @@ import crypto from "crypto";
  */
 class ImportRowError extends Error {}
 
-/**
- * Reference ids a CSV row supplies must belong to the importing organization.
- * The defaults the import falls back to are already looked up there.
- */
-async function assertRowReferences(
-  organizationId: string | null,
-  refs: Partial<Record<ReferenceKind, string | undefined>>,
-): Promise<void> {
-  const foreign = await findForeignReference(organizationId, refs);
-  if (foreign) throw new ImportRowError(foreignReferenceError(foreign).error);
-}
-
 /** Upper bounds that keep a single import request from exhausting the server. */
 const MAX_IMPORT_FILE_BYTES = 5 * 1024 * 1024;
 const MAX_IMPORT_ROWS = 5000;
 
-/** Field name → CSV column index; -1 marks a field the user left unmapped. */
-const columnMappingSchema = z.record(
-  z.string().min(1).max(100),
-  z.number().int().min(-1).max(1000),
-);
-
 const ROW_FAILED_MESSAGE = "Row could not be imported";
+
+/** Cached lists and counts an import of the entity makes stale. */
+const CACHE_PREFIXES: Record<ImportEntity, string[]> = {
+  asset: ["assets_all", "asset_count", "asset_status_distribution"],
+  accessory: [
+    "accessories_all",
+    "accessory_count",
+    "accessory_status_distribution",
+  ],
+  consumable: ["consumables_all"],
+  licence: ["licences_all"],
+  user: ["users", "user_count"],
+  location: ["locations"],
+};
 
 /**
  * What a user may read about a failed row. Messages this code writes itself
@@ -101,46 +113,6 @@ function describeRowError(error: unknown): {
   return { message: ROW_FAILED_MESSAGE, unexpected: true };
 }
 
-// Entity field mappings for CSV import
-const ENTITY_FIELDS: Record<string, string[]> = {
-  asset: [
-    "assetname",
-    "assettag",
-    "serialnumber",
-    "specs",
-    "notes",
-    "purchaseprice",
-    "purchasedate",
-    "mobile",
-    "requestable",
-  ],
-  accessory: [
-    "accessoriename",
-    "accessorietag",
-    "purchaseprice",
-    "purchasedate",
-    "requestable",
-  ],
-  consumable: [
-    "consumablename",
-    "purchaseprice",
-    "purchasedate",
-    "quantity",
-    "minQuantity",
-  ],
-  licence: [
-    "licencekey",
-    "licensedtoemail",
-    "purchaseprice",
-    "purchasedate",
-    "expirationdate",
-    "notes",
-    "requestable",
-  ],
-  user: ["username", "email", "firstname", "lastname", "isadmin", "canrequest"],
-  location: ["locationname", "street", "housenumber", "city", "country"],
-};
-
 export async function GET(_req: NextRequest) {
   try {
     const authUser = await requirePermission("import:execute");
@@ -165,6 +137,26 @@ export async function GET(_req: NextRequest) {
   }
 }
 
+function badRequest(error: string, extra: Record<string, unknown> = {}) {
+  return NextResponse.json({ error, ...extra }, { status: 400 });
+}
+
+/** A JSON form field, or `undefined` when it is not valid JSON. */
+function parseJsonField(value: FormDataEntryValue | null): unknown {
+  if (value === null) return null;
+  try {
+    return JSON.parse(String(value));
+  } catch {
+    return undefined;
+  }
+}
+
+function listWords(words: string[]): string {
+  return words.length > 1
+    ? `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`
+    : words.join("");
+}
+
 // Create a new import job (CSV processing)
 export async function POST(req: NextRequest) {
   try {
@@ -179,217 +171,175 @@ export async function POST(req: NextRequest) {
     });
     const importOrgId = importUser?.organizationId || null;
 
-    const formData = await req.formData();
-    const file = formData.get("file") as File | null;
-    const entityType = formData.get("entityType") as string | null;
-    const columnMappingRaw = formData.get("columnMapping") as string | null;
+    const formData = await req.formData().catch(() => null);
+    const file = formData?.get("file");
+    const entityType = formData?.get("entityType");
 
-    if (!file || !entityType) {
-      return NextResponse.json(
-        { error: "File and entityType are required" },
-        { status: 400 },
-      );
+    if (!(file instanceof File) || !entityType) {
+      return badRequest("File and entityType are required");
     }
 
-    // Parse column mapping if provided (field name → CSV column index)
+    // Column mapping (field name → CSV column index) and default references
+    const rawMapping = parseJsonField(formData!.get("columnMapping"));
+    if (rawMapping === undefined) {
+      return badRequest("Invalid columnMapping JSON");
+    }
     let columnMapping: Record<string, number> | null = null;
-    if (columnMappingRaw) {
-      let parsedMapping: unknown;
-      try {
-        parsedMapping = JSON.parse(columnMappingRaw);
-      } catch {
-        return NextResponse.json(
-          { error: "Invalid columnMapping JSON" },
-          { status: 400 },
-        );
-      }
-      const mappingResult = columnMappingSchema.safeParse(parsedMapping);
-      if (!mappingResult.success) {
-        return NextResponse.json(
-          { error: "Invalid columnMapping" },
-          { status: 400 },
-        );
-      }
-      columnMapping = mappingResult.data;
+    if (formData!.has("columnMapping")) {
+      const result = importColumnMappingSchema.safeParse(rawMapping);
+      if (!result.success) return badRequest("Invalid columnMapping");
+      columnMapping = result.data;
     }
+    const defaultsResult = importDefaultsSchema.safeParse(
+      formData!.has("defaults")
+        ? parseJsonField(formData!.get("defaults"))
+        : {},
+    );
+    if (!defaultsResult.success) return badRequest("Invalid default values");
+    const defaults = defaultsResult.data;
 
     if (file.size > MAX_IMPORT_FILE_BYTES) {
-      return NextResponse.json(
-        {
-          error: `File too large. Maximum size is ${MAX_IMPORT_FILE_BYTES / (1024 * 1024)} MB`,
-        },
-        { status: 400 },
+      return badRequest(
+        `File too large. Maximum size is ${MAX_IMPORT_FILE_BYTES / (1024 * 1024)} MB`,
       );
     }
 
-    const validatedInput = importJobSchema.parse({
+    const input = importJobSchema.safeParse({
       entityType,
       fileName: file.name,
       fileSize: file.size,
     });
+    if (!input.success) {
+      return badRequest("Choose an entity type and a CSV file with content");
+    }
+    const entity: ImportEntity = input.data.entityType;
 
-    // Read and parse CSV
-    const text = await file.text();
-    const lines = text.split("\n").filter((line) => line.trim());
+    const { headers, rows } = parseCsv(
+      decodeCsv(new Uint8Array(await file.arrayBuffer())),
+    );
+    const rowCount = rows.length;
 
-    if (lines.length < 2) {
-      return NextResponse.json(
-        { error: "CSV must have a header row and at least one data row" },
-        { status: 400 },
+    if (rowCount === 0) {
+      return badRequest("CSV must have a header row and at least one data row");
+    }
+    if (rowCount > MAX_IMPORT_ROWS) {
+      return badRequest(
+        `Too many rows. Maximum is ${MAX_IMPORT_ROWS} data rows per import`,
       );
     }
 
-    if (lines.length - 1 > MAX_IMPORT_ROWS) {
-      return NextResponse.json(
-        {
-          error: `Too many rows. Maximum is ${MAX_IMPORT_ROWS} data rows per import`,
-        },
-        { status: 400 },
-      );
-    }
-
-    const delimiter = detectDelimiter(lines[0]);
-    const headers = parseCSVLine(lines[0], delimiter);
-    const expectedFields = ENTITY_FIELDS[validatedInput.entityType];
+    // Only fields the entity knows are read, mapped or found by header.
+    const known = new Set([
+      ...ENTITY_FIELDS[entity],
+      ...(REFERENCE_FIELDS[entity] ?? []).map((reference) => reference.field),
+    ]);
+    const mapping = {
+      ...extraColumns(entity, headers),
+      ...Object.fromEntries(
+        Object.entries(
+          columnMapping ?? matchColumns(entity, headers, { guess: false }),
+        ).filter(([field, index]) => known.has(field) && index >= 0),
+      ),
+    };
 
     // Validate that required fields are either mapped or present in headers
-    const requiredFields = getRequiredFields(validatedInput.entityType);
-    if (columnMapping) {
-      const missingRequired = requiredFields.filter(
-        (f) => columnMapping![f] === undefined || columnMapping![f] === -1,
+    const missingRequired = REQUIRED_FIELDS[entity].filter(
+      (field) => mapping[field] === undefined,
+    );
+    if (missingRequired.length > 0) {
+      return badRequest(
+        `${columnMapping ? "Missing required field mappings" : "Missing required fields"}: ${missingRequired.join(", ")}`,
+        { expectedFields: ENTITY_FIELDS[entity], receivedFields: headers },
       );
-      if (missingRequired.length > 0) {
-        return NextResponse.json(
-          {
-            error: `Missing required field mappings: ${missingRequired.join(", ")}`,
-            expectedFields,
-          },
-          { status: 400 },
-        );
-      }
-    } else {
-      const missingRequired = requiredFields.filter(
-        (f) => !headers.includes(f),
-      );
-      if (missingRequired.length > 0) {
-        return NextResponse.json(
-          {
-            error: `Missing required fields: ${missingRequired.join(", ")}`,
-            expectedFields,
-            receivedFields: headers,
-          },
-          { status: 400 },
-        );
-      }
     }
 
-    const rowCount = lines.length - 1;
+    const { records, ambiguous } = readRows(entity, headers, rows, mapping);
+    if (ambiguous.length > 0) {
+      return badRequest(`Nothing was imported. ${ambiguous.join(" ")}`);
+    }
+
+    // Nothing is assigned on its own: a reference without a column needs the
+    // user's choice, and the choice has to be one of the organization's.
+    const references: Reference[] = REFERENCE_FIELDS[entity] ?? [];
+    const unchosen = references.filter(
+      ({ field }) => mapping[field] === undefined && !defaults[field],
+    );
+    if (unchosen.length > 0) {
+      return badRequest(
+        `Choose a default ${listWords(unchosen.map(({ label }) => label))}: the file has no column for ${unchosen.length > 1 ? "them" : "it"}.`,
+      );
+    }
+    const foreign = await findForeignReference(
+      importOrgId,
+      Object.fromEntries(
+        references.map(({ kind, field }) => [kind, defaults[field]]),
+      ),
+    );
+    if (foreign) return badRequest(foreignReferenceError(foreign).error);
+
     // Fast refusal when the whole file cannot fit; each row is counted again
     // under the organization lock when it is created.
-    if (validatedInput.entityType === "asset") {
+    if (entity === "asset") {
       await requireAssetCapacity(importOrgId, rowCount);
-    } else if (validatedInput.entityType === "user") {
+    } else if (entity === "user") {
       await requireUserCapacity(importOrgId, rowCount);
     }
 
     const job = await prisma.importJob.create({
       data: {
         userId: authUser.id!,
-        entityType: validatedInput.entityType,
-        fileName: validatedInput.fileName,
-        fileSize: validatedInput.fileSize,
+        entityType: entity,
+        fileName: input.data.fileName,
+        fileSize: input.data.fileSize,
         totalRows: rowCount,
         status: "processing",
         startedAt: new Date(),
       },
     });
 
-    // Fetch default reference records scoped to the importing user's org
-    const orgWhere = { organizationId: importOrgId };
-    const [
-      defaultManufacturer,
-      defaultStatus,
-      defaultLocation,
-      defaultSupplier,
-      defaultModel,
-      defaultAssetCategory,
-      defaultAccessoryCategory,
-      defaultConsumableCategory,
-      defaultLicenceCategory,
-    ] = await Promise.all([
-      prisma.manufacturer.findFirst({ where: orgWhere }),
-      prisma.statusType.findFirst({ where: orgWhere }),
-      prisma.location.findFirst({ where: orgWhere }),
-      prisma.supplier.findFirst({ where: orgWhere }),
-      prisma.model.findFirst({ where: orgWhere }),
-      prisma.assetCategoryType.findFirst({ where: orgWhere }),
-      prisma.accessorieCategoryType.findFirst({ where: orgWhere }),
-      prisma.consumableCategoryType.findFirst({ where: orgWhere }),
-      prisma.licenceCategoryType.findFirst({ where: orgWhere }),
-    ]);
-
-    const defaultRefs = {
-      manufacturerid: defaultManufacturer?.manufacturerid,
-      statustypeid: defaultStatus?.statustypeid,
-      locationid: defaultLocation?.locationid,
-      supplierid: defaultSupplier?.supplierid,
-      modelid: defaultModel?.modelid,
-      assetcategorytypeid: defaultAssetCategory?.assetcategorytypeid,
-      accessoriecategorytypeid:
-        defaultAccessoryCategory?.accessoriecategorytypeid,
-      consumablecategorytypeid:
-        defaultConsumableCategory?.consumablecategorytypeid,
-      licencecategorytypeid: defaultLicenceCategory?.licencecategorytypeid,
-    };
-
     // Imported users may only claim a reserved (super-admin) address when the
     // importer is a super-admin themselves. Resolved once, not per row.
     const callerIsSuperAdmin =
-      validatedInput.entityType === "user" && authUser.apiKeyId === undefined
+      entity === "user" && authUser.apiKeyId === undefined
         ? await isSuperAdmin(authUser)
         : false;
     // import:execute can be granted to a plain role; only an admin may mint
     // admins from the file.
-    const callerIsAdmin = isAdminActor(authUser);
+    const context: ImportContext = {
+      organizationId: importOrgId,
+      defaults,
+      callerIsSuperAdmin,
+      callerIsAdmin: isAdminActor(authUser),
+    };
 
     // Process rows (in a real app, this would be done asynchronously)
     const errors: { row: number; error: string }[] = [];
     let successCount = 0;
 
-    for (let i = 1; i < lines.length; i++) {
+    for (const [i, record] of records.entries()) {
       try {
-        const values = parseCSVLine(lines[i], delimiter);
-        const rowData = columnMapping
-          ? createRowObjectFromMapping(columnMapping, values)
-          : createRowObject(headers, values);
-
-        await createEntity(
-          validatedInput.entityType,
-          rowData,
-          authUser.id!,
-          importOrgId,
-          defaultRefs,
-          callerIsSuperAdmin,
-          callerIsAdmin,
-        );
+        if (record.problems.length > 0) {
+          throw new ImportRowError(record.problems.join(" "));
+        }
+        await createEntity(entity, record.values, context);
         successCount++;
       } catch (err) {
         const { message, unexpected } = describeRowError(err);
         if (unexpected) {
           logger.error("Import row failed", {
-            row: i + 1,
-            entityType: validatedInput.entityType,
+            row: record.line,
+            entityType: entity,
             error: err,
           });
         }
-        errors.push({ row: i + 1, error: message });
+        errors.push({ row: record.line, error: message });
       }
 
-      if (i % 10 === 0) {
+      if ((i + 1) % 10 === 0) {
         await prisma.importJob.update({
           where: { id: job.id },
           data: {
-            processedRows: i,
+            processedRows: i + 1,
             successCount,
             errorCount: errors.length,
           },
@@ -397,14 +347,24 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    if (successCount > 0) {
+      await Promise.all(
+        CACHE_PREFIXES[entity].map((prefix) =>
+          invalidateCacheByPrefix(prefix).catch(() => {}),
+        ),
+      );
+    }
+
+    const allFailed = errors.length === rowCount;
+
     // Finalize job
     const completedJob = await prisma.importJob.update({
       where: { id: job.id },
       data: {
-        processedRows: lines.length - 1,
+        processedRows: rowCount,
         successCount,
         errorCount: errors.length,
-        status: errors.length === lines.length - 1 ? "failed" : "completed",
+        status: allFailed ? "failed" : "completed",
         errors: errors.length > 0 ? errors : null,
         completedAt: new Date(),
       },
@@ -416,42 +376,39 @@ export async function POST(req: NextRequest) {
       entity: "ImportJob",
       entityId: job.id,
       details: {
-        entityType: validatedInput.entityType,
-        fileName: validatedInput.fileName,
-        totalRows: lines.length - 1,
+        entityType: entity,
+        fileName: input.data.fileName,
+        totalRows: rowCount,
         successCount,
         errorCount: errors.length,
       },
     });
 
     // Trigger webhook
-    const webhookEvent =
-      errors.length === lines.length - 1 ? "import.failed" : "import.completed";
+    const webhookEvent = allFailed ? "import.failed" : "import.completed";
     await triggerWebhook(
       webhookEvent,
       {
         jobId: job.id,
-        entityType: validatedInput.entityType,
-        totalRows: lines.length - 1,
+        entityType: entity,
+        totalRows: rowCount,
         successCount,
         errorCount: errors.length,
       },
       importOrgId,
     );
     notifyIntegrations(webhookEvent, {
-      entityType: validatedInput.entityType,
+      entityType: entity,
       successCount,
       errorCount: errors.length,
-      totalRows: lines.length - 1,
+      totalRows: rowCount,
     }).catch(logCatchError("Integration notification failed"));
 
     return NextResponse.json(completedJob, { status: 201 });
   } catch (error) {
+    if (error instanceof CsvError) return badRequest(error.message);
     const denied = apiErrorResponse(error);
     if (denied) return denied;
-    if (error instanceof z.ZodError) {
-      return NextResponse.json({ error: error.issues }, { status: 400 });
-    }
     logger.error("Error processing import", { error });
     return NextResponse.json(
       { error: "Failed to process import" },
@@ -462,136 +419,90 @@ export async function POST(req: NextRequest) {
 
 export async function OPTIONS(req: NextRequest) {
   const entityType = req.nextUrl.searchParams.get("entityType");
+  const entity = IMPORT_ENTITIES.find((known) => known === entityType);
 
-  if (!entityType || !ENTITY_FIELDS[entityType]) {
+  if (!entity) {
     return NextResponse.json({
-      availableEntities: Object.keys(ENTITY_FIELDS),
+      availableEntities: IMPORT_ENTITIES,
       entityFields: ENTITY_FIELDS,
     });
   }
 
   return NextResponse.json({
-    entityType,
-    fields: ENTITY_FIELDS[entityType],
-    requiredFields: getRequiredFields(entityType),
+    entityType: entity,
+    fields: ENTITY_FIELDS[entity],
+    requiredFields: REQUIRED_FIELDS[entity],
   });
 }
 
-/** Detect delimiter from the first line (comma, semicolon, or tab) */
-function detectDelimiter(line: string): string {
-  const counts: Record<string, number> = { ",": 0, ";": 0, "\t": 0 };
-  let inQuotes = false;
-  for (const char of line) {
-    if (char === '"') {
-      inQuotes = !inQuotes;
-    } else if (!inQuotes && char in counts) {
-      counts[char]++;
-    }
-  }
-  let best = ",";
-  let bestCount = 0;
-  for (const [delim, count] of Object.entries(counts)) {
-    if (count > bestCount) {
-      best = delim;
-      bestCount = count;
-    }
-  }
-  return best;
+interface ImportContext {
+  organizationId: string | null;
+  defaults: z.infer<typeof importDefaultsSchema>;
+  callerIsSuperAdmin: boolean;
+  callerIsAdmin: boolean;
 }
 
-function parseCSVLine(line: string, delimiter = ","): string[] {
-  const result: string[] = [];
-  let current = "";
-  let inQuotes = false;
-
-  for (let i = 0; i < line.length; i++) {
-    const char = line[i];
-
-    if (char === '"') {
-      inQuotes = !inQuotes;
-    } else if (char === delimiter && !inQuotes) {
-      result.push(current.trim());
-      current = "";
+/**
+ * The references of one row: its own columns, else the chosen defaults. Ids
+ * from the file must belong to the importing organization.
+ */
+async function rowReferences<Field extends Reference["field"]>(
+  entity: ImportEntity,
+  values: ImportValues,
+  { organizationId, defaults }: ImportContext,
+): Promise<Record<Field, string>> {
+  const references = REFERENCE_FIELDS[entity] ?? [];
+  const result: Record<string, string> = {};
+  const fromFile: Record<string, string> = {};
+  for (const { field, kind, label } of references) {
+    const own = values[field];
+    if (typeof own === "string") {
+      if (!z.guid().safeParse(own).success) {
+        throw new ImportRowError(foreignReferenceError(kind).error);
+      }
+      fromFile[kind] = own;
+      result[field] = own;
+    } else if (defaults[field]) {
+      result[field] = defaults[field];
     } else {
-      current += char;
+      throw new ImportRowError(
+        `No ${label} in this row. Fill the column or choose a default ${label}.`,
+      );
     }
   }
-
-  result.push(current.trim());
-  return result;
-}
-
-function createRowObject(
-  headers: string[],
-  values: string[],
-): Record<string, string> {
-  const obj: Record<string, string> = {};
-  headers.forEach((header, index) => {
-    if (values[index] !== undefined) {
-      obj[header.toLowerCase()] = values[index];
-    }
-  });
-  return obj;
-}
-
-/** Build a row object using explicit column mapping (field name → column index) */
-function createRowObjectFromMapping(
-  mapping: Record<string, number>,
-  values: string[],
-): Record<string, string> {
-  const obj: Record<string, string> = {};
-  for (const [field, colIndex] of Object.entries(mapping)) {
-    if (colIndex >= 0 && values[colIndex] !== undefined) {
-      obj[field] = values[colIndex];
-    }
-  }
-  return obj;
-}
-
-function getRequiredFields(entityType: string): string[] {
-  const required: Record<string, string[]> = {
-    asset: ["assetname", "assettag", "serialnumber"],
-    accessory: ["accessoriename", "accessorietag"],
-    consumable: ["consumablename"],
-    licence: [],
-    user: ["username", "firstname", "lastname"],
-    location: ["locationname"],
-  };
-  return required[entityType] || [];
+  const foreign = await findForeignReference(organizationId, fromFile);
+  if (foreign) throw new ImportRowError(foreignReferenceError(foreign).error);
+  return result as Record<Field, string>;
 }
 
 async function createEntity(
-  entityType: string,
-  data: Record<string, string>,
-  userId: string,
-  organizationId: string | null,
-  defaultRefs: Record<string, string | undefined>,
-  callerIsSuperAdmin: boolean,
-  callerIsAdmin: boolean,
+  entity: ImportEntity,
+  values: ImportValues,
+  context: ImportContext,
 ): Promise<void> {
+  const { organizationId, callerIsSuperAdmin, callerIsAdmin } = context;
   const now = new Date();
+  // readRows() parsed each typed field, so the type follows from the field.
+  const text = (field: string) => (values[field] ?? null) as string | null;
+  const number = (field: string) => (values[field] ?? null) as number | null;
+  const date = (field: string) => (values[field] ?? null) as Date | null;
+  const flag = (field: string) => (values[field] ?? null) as boolean | null;
 
-  switch (entityType) {
+  switch (entity) {
     case "asset":
       try {
         await withCapacity(organizationId, "assets", (tx) =>
           tx.asset.create({
             data: {
-              assetname: data.assetname,
-              assettag: data.assettag,
-              serialnumber: data.serialnumber,
-              specs: data.specs || null,
-              notes: data.notes || null,
-              purchaseprice: data.purchaseprice
-                ? parseFloat(data.purchaseprice)
-                : null,
-              purchasedate: data.purchasedate
-                ? new Date(data.purchasedate)
-                : null,
-              mobile: data.mobile ? data.mobile.toLowerCase() === "true" : null,
-              requestable: data.requestable
-                ? data.requestable.toLowerCase() === "true"
-                : null,
+              assetname: text("assetname")!,
+              assettag: text("assettag")!,
+              serialnumber: text("serialnumber")!,
+              specs: text("specs"),
+              notes: text("notes"),
+              purchaseprice: number("purchaseprice"),
+              purchasedate: date("purchasedate"),
+              mobile: flag("mobile"),
+              requestable: flag("requestable"),
               creation_date: now,
               organizationId,
             },
@@ -606,49 +517,23 @@ async function createEntity(
       break;
 
     case "accessory": {
-      const accManufacturer = data.manufacturerid || defaultRefs.manufacturerid;
-      const accStatus = data.statustypeid || defaultRefs.statustypeid;
-      const accCategory =
-        data.accessoriecategorytypeid || defaultRefs.accessoriecategorytypeid;
-      const accLocation = data.locationid || defaultRefs.locationid;
-      const accSupplier = data.supplierid || defaultRefs.supplierid;
-      const accModel = data.modelid || defaultRefs.modelid;
-      if (
-        !accManufacturer ||
-        !accStatus ||
-        !accCategory ||
-        !accLocation ||
-        !accSupplier ||
-        !accModel
-      ) {
-        throw new ImportRowError(
-          "Missing required reference data for accessory import. Ensure manufacturer, status type, accessory category, location, supplier, and model records exist.",
-        );
-      }
-      await assertRowReferences(organizationId, {
-        manufacturer: data.manufacturerid,
-        statusType: data.statustypeid,
-        accessoryCategory: data.accessoriecategorytypeid,
-        location: data.locationid,
-        supplier: data.supplierid,
-        model: data.modelid,
-      });
+      const references = await rowReferences<
+        | "manufacturerid"
+        | "supplierid"
+        | "statustypeid"
+        | "locationid"
+        | "modelid"
+        | "accessoriecategorytypeid"
+      >(entity, values, context);
       await prisma.accessories.create({
         data: {
-          accessoriename: data.accessoriename,
-          accessorietag: data.accessorietag || `ACC-${Date.now()}`,
-          purchaseprice: data.purchaseprice
-            ? parseFloat(data.purchaseprice)
-            : null,
-          purchasedate: data.purchasedate ? new Date(data.purchasedate) : null,
-          requestable: data.requestable === "true" || data.requestable === "1",
+          accessoriename: text("accessoriename")!,
+          accessorietag: text("accessorietag") ?? `ACC-${Date.now()}`,
+          purchaseprice: number("purchaseprice"),
+          purchasedate: date("purchasedate"),
+          requestable: flag("requestable") ?? false,
           creation_date: now,
-          manufacturerid: accManufacturer,
-          statustypeid: accStatus,
-          accessoriecategorytypeid: accCategory,
-          locationid: accLocation,
-          supplierid: accSupplier,
-          modelid: accModel,
+          ...references,
           organizationId,
         },
       });
@@ -656,33 +541,18 @@ async function createEntity(
     }
 
     case "consumable": {
-      const conManufacturer = data.manufacturerid || defaultRefs.manufacturerid;
-      const conCategory =
-        data.consumablecategorytypeid || defaultRefs.consumablecategorytypeid;
-      const conSupplier = data.supplierid || defaultRefs.supplierid;
-      if (!conManufacturer || !conCategory || !conSupplier) {
-        throw new ImportRowError(
-          "Missing required reference data for consumable import. Ensure manufacturer, consumable category, and supplier records exist.",
-        );
-      }
-      await assertRowReferences(organizationId, {
-        manufacturer: data.manufacturerid,
-        consumableCategory: data.consumablecategorytypeid,
-        supplier: data.supplierid,
-      });
+      const references = await rowReferences<
+        "manufacturerid" | "supplierid" | "consumablecategorytypeid"
+      >(entity, values, context);
       await prisma.consumable.create({
         data: {
-          consumablename: data.consumablename,
-          purchaseprice: data.purchaseprice
-            ? parseFloat(data.purchaseprice)
-            : null,
-          purchasedate: data.purchasedate ? new Date(data.purchasedate) : null,
-          quantity: data.quantity ? parseInt(data.quantity, 10) : 0,
-          minQuantity: data.minquantity ? parseInt(data.minquantity, 10) : 0,
+          consumablename: text("consumablename")!,
+          purchaseprice: number("purchaseprice"),
+          purchasedate: date("purchasedate"),
+          quantity: number("quantity") ?? 0,
+          minQuantity: number("minQuantity") ?? 0,
           creation_date: now,
-          consumablecategorytypeid: conCategory,
-          manufacturerid: conManufacturer,
-          supplierid: conSupplier,
+          ...references,
           organizationId,
         },
       });
@@ -690,21 +560,10 @@ async function createEntity(
     }
 
     case "licence": {
-      const licManufacturer = data.manufacturerid || defaultRefs.manufacturerid;
-      const licCategory =
-        data.licencecategorytypeid || defaultRefs.licencecategorytypeid;
-      const licSupplier = data.supplierid || defaultRefs.supplierid;
-      if (!licManufacturer || !licCategory || !licSupplier) {
-        throw new ImportRowError(
-          "Missing required reference data for licence import. Ensure manufacturer, licence category, and supplier records exist.",
-        );
-      }
-      await assertRowReferences(organizationId, {
-        manufacturer: data.manufacturerid,
-        licenceCategory: data.licencecategorytypeid,
-        supplier: data.supplierid,
-      });
-      const licKey = data.licencekey?.trim() ? data.licencekey.trim() : null;
+      const references = await rowReferences<
+        "manufacturerid" | "supplierid" | "licencecategorytypeid"
+      >(entity, values, context);
+      const licKey = text("licencekey");
       if (licKey && isMaskedLicenceKey(licKey)) {
         throw new ImportRowError(MASKED_LICENCE_KEY_MESSAGE);
       }
@@ -718,21 +577,15 @@ async function createEntity(
         data: {
           licencekey: sealedKey?.licencekey ?? null,
           licencekeyHash: sealedKey?.licencekeyHash ?? null,
-          licensedtoemail: data.licensedtoemail || null,
-          purchaseprice: data.purchaseprice
-            ? parseFloat(data.purchaseprice)
-            : null,
-          purchasedate: data.purchasedate ? new Date(data.purchasedate) : null,
-          expirationdate: data.expirationdate
-            ? new Date(data.expirationdate)
-            : null,
-          notes: data.notes || null,
-          requestable: data.requestable === "true" || data.requestable === "1",
-          seatCount: data.seatcount ? parseInt(data.seatcount, 10) : 1,
+          licensedtoemail: text("licensedtoemail"),
+          purchaseprice: number("purchaseprice"),
+          purchasedate: date("purchasedate"),
+          expirationdate: date("expirationdate"),
+          notes: text("notes"),
+          requestable: flag("requestable") ?? false,
+          seatCount: number("seatcount") ?? 1,
           creation_date: now,
-          licencecategorytypeid: licCategory,
-          manufacturerid: licManufacturer,
-          supplierid: licSupplier,
+          ...references,
           organizationId,
         },
       });
@@ -740,12 +593,14 @@ async function createEntity(
     }
 
     case "user": {
-      if (data.username && !isValidUsername(data.username)) {
-        throw new Error(USERNAME_AT_SIGN_MESSAGE);
+      const username = text("username");
+      if (username && !isValidUsername(username)) {
+        throw new ImportRowError(USERNAME_AT_SIGN_MESSAGE);
       }
       // A rejected address fails only this row; the import job records it.
-      const email = data.email
-        ? await assertEmailAssignable(data.email, { callerIsSuperAdmin })
+      const address = text("email");
+      const email = address
+        ? await assertEmailAssignable(address, { callerIsSuperAdmin })
         : null;
       const randomPassword = await bcrypt.hash(
         crypto.randomBytes(32).toString("hex"),
@@ -754,17 +609,15 @@ async function createEntity(
       const newUser = await withCapacity(organizationId, "users", (tx) =>
         tx.user.create({
           data: {
-            username: data.username || null,
+            username,
             email,
-            firstname: data.firstname,
-            lastname: data.lastname,
+            firstname: text("firstname")!,
+            lastname: text("lastname")!,
             password: randomPassword,
             // An importer without admin rights cannot create admins: the column
             // is ignored for them.
-            isadmin:
-              callerIsAdmin &&
-              (data.isadmin === "true" || data.isadmin === "1"),
-            canrequest: data.canrequest !== "false" && data.canrequest !== "0",
+            isadmin: callerIsAdmin && flag("isadmin") === true,
+            canrequest: flag("canrequest") ?? true,
             creation_date: now,
             organizationId,
           },
@@ -788,21 +641,16 @@ async function createEntity(
     case "location":
       await prisma.location.create({
         data: {
-          locationname: data.locationname,
-          street: data.street || null,
-          housenumber: data.housenumber || null,
-          city: data.city || null,
-          country: data.country || null,
+          locationname: text("locationname")!,
+          street: text("street"),
+          housenumber: text("housenumber"),
+          city: text("city"),
+          country: text("country"),
           creation_date: now,
           organizationId,
         },
       });
       break;
-
-    default:
-      throw new ImportRowError(
-        `Import not implemented for entity type: ${entityType}`,
-      );
   }
 }
 

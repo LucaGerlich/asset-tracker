@@ -1231,3 +1231,21 @@ export const userPermissionsSchema = z.object({
 
 /** The domain becomes part of https://<domain>.freshdesk.com. */
 export const FRESHDESK_DOMAIN = /^[a-z0-9-]{1,63}$/i;
+
+// CSV import: field name → column index; -1 marks a field without a column.
+export const importColumnMappingSchema = z.record(
+  z.string().min(1).max(100),
+  z.number().int().min(-1).max(1000),
+);
+
+// CSV import: the references the user chose for rows the file names none for.
+export const importDefaultsSchema = z.strictObject({
+  manufacturerid: z.guid().optional(),
+  supplierid: z.guid().optional(),
+  statustypeid: z.guid().optional(),
+  locationid: z.guid().optional(),
+  modelid: z.guid().optional(),
+  accessoriecategorytypeid: z.guid().optional(),
+  consumablecategorytypeid: z.guid().optional(),
+  licencecategorytypeid: z.guid().optional(),
+});

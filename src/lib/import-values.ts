@@ -7,7 +7,7 @@
 export type ValueKind = "money" | "integer" | "date" | "boolean";
 
 export type CellValue =
-  | { value: number | Date | boolean | null }
+  | { value: string | number | Date | boolean | null }
   | { error: string; ambiguous?: boolean };
 
 type Reading = number | Date;

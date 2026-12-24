@@ -4052,7 +4052,7 @@
       "post": {
         "tags": ["Import"],
         "summary": "Upload and process a CSV file",
-        "description": "Requires permission import:execute. At most 5 MB and 5000 rows.",
+        "description": "Requires permission import:execute. At most 5 MB and 5000 rows. UTF-8, UTF-16 or Windows-1252, separated by comma, semicolon or tab. A value that can be read in two ways, such as 1.299 or 03/04/2025, refuses the whole file unless its column settles the form.",
         "security": [
           {
             "cookieAuth": []
@@ -4086,6 +4086,10 @@
                   "columnMapping": {
                     "type": "string",
                     "description": "JSON object mapping field name to column index, -1 for unmapped"
+                  },
+                  "defaults": {
+                    "type": "string",
+                    "description": "JSON object of ids for references the file has no column for: manufacturerid, supplierid, statustypeid, locationid, modelid, accessoriecategorytypeid, consumablecategorytypeid, licencecategorytypeid. Accessories need all but the last two, consumables and licences need manufacturer, supplier and their category."
                   }
                 },
                 "required": ["file", "entityType"]
