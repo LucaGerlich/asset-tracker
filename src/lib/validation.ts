@@ -556,6 +556,8 @@ export const updateReservationSchema = z.object({
 export const listReservationsQuerySchema = z.object({
   assetId: uuidField.optional(),
   status: z.enum(RESERVATION_STATUSES).optional(),
+  /** Only the caller's own, also for approvers. */
+  mine: z.enum(["true", "false"]).optional(),
 });
 
 export const bulkCheckoutSchema = z

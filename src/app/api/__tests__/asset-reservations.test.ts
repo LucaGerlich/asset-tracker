@@ -472,6 +472,15 @@ describe("GET /api/asset/reservations: visibility", () => {
     expect(where).not.toHaveProperty("userId");
     expect(where).toHaveProperty("asset", { organizationId: ORG });
   });
+
+  it("shows an approver only their own when asked for them", async () => {
+    vi.mocked(requirePermission).mockResolvedValue(admin as never);
+    await GET(
+      createMockRequest("/api/asset/reservations?mine=true") as NextRequest,
+    );
+    const where = mockPrisma.assetReservation.findMany.mock.calls[0][0]?.where;
+    expect(where).toHaveProperty("userId", "admin-1");
+  });
 });
 
 describe("POST /api/asset/reservations: gates and records", () => {

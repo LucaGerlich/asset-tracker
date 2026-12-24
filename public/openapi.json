@@ -3485,6 +3485,15 @@
                 "completed"
               ]
             }
+          },
+          {
+            "name": "mine",
+            "in": "query",
+            "description": "true returns only your own, also with reservation:approve.",
+            "schema": {
+              "type": "string",
+              "enum": ["true", "false"]
+            }
           }
         ],
         "responses": {

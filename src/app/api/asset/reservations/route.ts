@@ -104,9 +104,10 @@ export async function GET(req: NextRequest) {
     const query = validateBody(listReservationsQuerySchema, {
       assetId: req.nextUrl.searchParams.get("assetId") ?? undefined,
       status: req.nextUrl.searchParams.get("status") ?? undefined,
+      mine: req.nextUrl.searchParams.get("mine") ?? undefined,
     });
     if (query instanceof NextResponse) return query;
-    const { assetId, status } = query;
+    const { assetId, status, mine } = query;
 
     // Tenant isolation: AssetReservation has no organizationId column, so scope
     // through the asset relation.
@@ -119,7 +120,10 @@ export async function GET(req: NextRequest) {
       asset: { organizationId: user.organizationId ?? null },
     };
     // Without reservation:approve a caller only sees their own reservations
-    if (!(await hasEffectivePermission(user, "reservation:approve"))) {
+    if (
+      mine === "true" ||
+      !(await hasEffectivePermission(user, "reservation:approve"))
+    ) {
       where.userId = user.id!;
     }
     if (assetId) {

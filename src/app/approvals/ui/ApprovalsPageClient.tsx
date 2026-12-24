@@ -27,6 +27,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
+import { StatusBadge } from "@/components/StatusBadge";
+import { requestDisplayStatus } from "@/lib/return-eligibility";
 import {
   Loader2,
   CheckCircle,
@@ -102,6 +104,7 @@ interface ItemRequest {
   status: string;
   notes: string | null;
   quantity: number;
+  endDate: string | null;
   approvedBy: string | null;
   approvedAt: string | null;
   createdAt: string;
@@ -461,55 +464,6 @@ export default function ApprovalsPageClient({
     }
   };
 
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case "pending":
-        return (
-          <Badge className="bg-secondary text-secondary-foreground dot-amber">
-            Pending
-          </Badge>
-        );
-      case "approved":
-        return (
-          <Badge className="bg-secondary text-secondary-foreground dot-green">
-            Approved
-          </Badge>
-        );
-      case "rejected":
-        return (
-          <Badge className="bg-secondary text-secondary-foreground dot-red">
-            Rejected
-          </Badge>
-        );
-      case "cancelled":
-        return (
-          <Badge className="bg-secondary text-secondary-foreground dot-gray">
-            Cancelled
-          </Badge>
-        );
-      case "return_pending":
-        return (
-          <Badge className="bg-secondary text-secondary-foreground dot-amber">
-            Return Pending
-          </Badge>
-        );
-      case "returned":
-        return (
-          <Badge className="bg-secondary text-secondary-foreground dot-blue">
-            Returned
-          </Badge>
-        );
-      case "overdue":
-        return (
-          <Badge className="bg-secondary text-secondary-foreground dot-red">
-            Overdue
-          </Badge>
-        );
-      default:
-        return <Badge variant="secondary">{status}</Badge>;
-    }
-  };
-
   const truncateId = (id: string) => {
     if (id.length <= 12) return id;
     return `${id.substring(0, 8)}...`;
@@ -596,7 +550,9 @@ export default function ApprovalsPageClient({
                       <TableCell>
                         {new Date(approval.createdAt).toLocaleDateString()}
                       </TableCell>
-                      <TableCell>{getStatusBadge(approval.status)}</TableCell>
+                      <TableCell>
+                        <StatusBadge status={approval.status} />
+                      </TableCell>
                       {canDecide && (
                         <TableCell>
                           {approval.status === "pending" &&
@@ -732,7 +688,9 @@ export default function ApprovalsPageClient({
                     <TableCell className="max-w-[200px] truncate">
                       {reservation.notes || "-"}
                     </TableCell>
-                    <TableCell>{getStatusBadge(reservation.status)}</TableCell>
+                    <TableCell>
+                      <StatusBadge status={reservation.status} />
+                    </TableCell>
                     {canDecide && (
                       <TableCell>
                         {reservation.status === "pending" &&
@@ -878,7 +836,9 @@ export default function ApprovalsPageClient({
                     <TableCell>
                       {new Date(ir.createdAt).toLocaleDateString()}
                     </TableCell>
-                    <TableCell>{getStatusBadge(ir.status)}</TableCell>
+                    <TableCell>
+                      <StatusBadge status={requestDisplayStatus(ir)} />
+                    </TableCell>
                     {canDecide && (
                       <TableCell>
                         {ir.status === "pending" && mayDecide(ir.userId) && (

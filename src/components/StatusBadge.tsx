@@ -19,7 +19,9 @@ const statusTone: Record<string, Tone> = {
   pending: "amber",
   processing: "amber",
   in_progress: "amber",
+  return_pending: "amber",
   inactive: "gray",
+  cancelled: "gray",
   retired: "gray",
   expired: "gray",
   rejected: "red",
@@ -27,6 +29,7 @@ const statusTone: Record<string, Tone> = {
   overdue: "red",
   available: "blue",
   ready: "blue",
+  returned: "blue",
 };
 
 const toneClass: Record<Tone, string> = {
