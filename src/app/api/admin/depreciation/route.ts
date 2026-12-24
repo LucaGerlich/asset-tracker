@@ -4,6 +4,7 @@ import {
   requireNotDemoMode,
   requireWritableOrg,
 } from "@/lib/api-auth";
+import { isUniqueViolation } from "@/lib/asset-duplicate";
 import { apiErrorResponse } from "@/lib/errors";
 import { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITIES } from "@/lib/audit-log";
 import { invalidateCacheByPrefix } from "@/lib/cache";
@@ -51,13 +52,20 @@ export async function PUT(request: NextRequest) {
     }
 
     const data = { ...settings, updatedAt: new Date() };
-    const saved = await prisma.depreciation_settings.upsert({
-      where: {
-        categoryId: category.assetcategorytypeid,
-        assetCategoryType: { organizationId: orgId },
-      },
-      create: { ...data, categoryId: category.assetcategorytypeid },
-      update: data,
+    const save = () =>
+      prisma.depreciation_settings.upsert({
+        where: {
+          categoryId: category.assetcategorytypeid,
+          assetCategoryType: { organizationId: orgId },
+        },
+        create: { ...data, categoryId: category.assetcategorytypeid },
+        update: data,
+      });
+    // With the organization filter Prisma reads first and then writes, so of two
+    // parallel first saves one finds the other's row only on a second run.
+    const saved = await save().catch((error: unknown) => {
+      if (isUniqueViolation(error)) return save();
+      throw error;
     });
 
     await Promise.all([

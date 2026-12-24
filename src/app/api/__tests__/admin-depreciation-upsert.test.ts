@@ -83,6 +83,18 @@ describe("PUT /api/admin/depreciation", () => {
     );
   });
 
+  it("changes the setting that a parallel first save has just created", async () => {
+    mockPrisma.depreciation_settings.upsert.mockRejectedValueOnce(
+      Object.assign(new Error("Unique constraint failed"), { code: "P2002" }),
+    );
+
+    const res = await put();
+
+    expect(res.status).toBe(200);
+    const [first, second] = mockPrisma.depreciation_settings.upsert.mock.calls;
+    expect(second).toEqual(first);
+  });
+
   it("answers 404 for a category of another organization", async () => {
     mockPrisma.assetCategoryType.findFirst.mockResolvedValue(null);
 
