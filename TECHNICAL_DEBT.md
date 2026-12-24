@@ -108,6 +108,12 @@ Global settings live in the shared `system_settings` table (super-admin routes u
 Items 35 and the custom field half of 68, plus depreciation settings from item 57
 (details in CHANGELOG). Kits can still be given custom fields that no page shows.
 
+## FIXED in v0.21.10 (2026-12-24)
+
+Item 79 and most of item 53, plus CSV import and export, user accounts, temporary
+access, and the personal data export and removal (details in CHANGELOG 0.21.10). What
+it left open is items 134-136.
+
 ## FIXED in v0.21.9 (2026-12-24)
 
 Item 118, plus rights without a role, requests and returns, stock, kits, transfers
@@ -533,7 +539,10 @@ heuristic (item 74). File:line references are from the tree at the end of Phase 
 
 ### Named out of scope in the spec
 
-53. **LDAP sync is not organization-aware (high)** (`lib/ldap.ts:266`, `:334`, `:351`;
+53. _Narrowed in v0.21.10: a sync started for one organization only touches its own
+    users, a username that is already in use is skipped and logged, and the last
+    administrator stays. Open: the scheduled sync still runs without an organization._
+    **LDAP sync is not organization-aware (high)** (`lib/ldap.ts:266`, `:334`, `:351`;
     `api/cron/ldap-sync/route.ts:31`). The existing-user lookup is
     `findFirst({ OR: [{ externalId }, { username }] })` with no org filter, so a
     directory entry whose username equals a user of another org overwrites that user's
@@ -798,7 +807,8 @@ toStatusId])` is global. _Recommended:_ add a nullable `organizationId`, backfil
     on read-only filesystems (Vercel) and diverges between instances.
     _Recommended:_ per-organization retention in `Organization.settings` or
     `system_settings`, applied per organization by the cron; keep a platform minimum.
-79. **The service worker caches authenticated page HTML across users (medium)**
+79. _FIXED in v0.21.10: pages are no longer cached; offline shows a static page._
+    **The service worker caches authenticated page HTML across users (medium)**
     (`public/sw.js:198-228`, cache `asset-tracker-v2`). Navigation responses are cached
     and not cleared on sign-out, so a second user of a shared browser can see the first
     user's cached pages offline. Pre-existing and outside the offline queue's scope (P0-6).
@@ -1036,6 +1046,17 @@ planned upgrade (`better-auth` 1.7 is item 91, `maplibre-gl` 6 is item 92):
 133. **Returned check-outs lose a deleted location (low):** only open check-outs keep a
      location from being deleted; the target of finished ones is emptied. Fix if the
      history matters: archive locations instead of deleting them.
+
+134. **CSV import accepts users without an email address (decision, low):** the user form
+     and the API require one, the import does not, so that directory exports can be
+     loaded. Such a user cannot get mails or reset a password.
+
+135. **Overlapping job runs can queue a mail twice (low):** the access expiry reminders
+     check for an earlier mail and then queue a new one in two steps. Only runs at the
+     same moment are affected. Fix: claim the reminder before queueing it.
+
+136. **Removing personal data is slow with large logs (low):** about half a minute when
+     35,000 log rows name the person. Fix if it matters: work in batches in a job.
 
 ## Repository loose ends (2026-09-07)
 

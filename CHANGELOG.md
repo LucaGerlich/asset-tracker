@@ -8,9 +8,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
-- Every new account needs an email address, in the user form and in the API.
-- "Invite only" now sends the user a link to set a password, the same link the
-  other modes send.
 - The audit log can undo updates of assets, accessories, licences, consumables
   and components, for people who may edit the item. Only the fields that change
   wrote are set back, under the same rules as an edit, and nothing is written if
@@ -47,6 +44,99 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   different time zones.
 - The audit coverage on the compliance page counts only items of the inventory
   and is at most 100 percent.
+- The audit log now records tickets, comments, maintenance work and every
+  assignment and return. The history of an item and of a person shows these
+  assignments with names.
+- On a phone the audit scan lists show the full item row: name and tag, with the
+  buttons on a line of their own.
+- A completed audit keeps the names and tags the assets had when it was
+  completed.
+- During a scan an item whose asset was deleted says so, in the list and when
+  its tag is typed in.
+- A comment on a ticket shows as a comment in the history instead of as a new
+  ticket.
+- A component handed out with a kit is recorded on the asset it goes into, not
+  in the history of the person.
+- Deleting an asset keeps its audit entries with name, tag and result, so the
+  figures of completed campaigns stay as they were.
+- Completing an audit asks first, says how many items were not scanned and
+  marks them as missing. During a scan an item can be marked as moved, with the
+  location where it was found, or as missing. A completed campaign no longer
+  changes.
+- Audit campaigns and asset templates offer locations, categories and the
+  other references by name instead of asking for internal ids, and a campaign
+  switched back to all assets can be created.
+- Monthly, quarterly and yearly maintenance keeps the day it started with: a
+  series on the 31st returns to the 31st after a shorter month.
+- Overdue maintenance is announced by email to the assigned person, or to the
+  administrators when nobody is assigned, and then weekly until it is done.
+- Maintenance due today shows as due today instead of overdue.
+- The navigation leads to the tickets of the application (My Tickets, also in
+  the mobile menu), and administrators find Ticket Management there. The
+  Freshdesk page lists its tickets again and is linked from My Tickets.
+- An open ticket window shows new comments and changes as soon as they are
+  saved, and picks up replies from others when you come back to it.
+- Ticket Management has a column for cancelled tickets, and a ticket with an
+  unknown status appears under New.
+- A workflow rule that changes a status checks it against the status the asset
+  has at that moment.
+- The history of accessories, licences and components names statuses, models,
+  categories, locations and people instead of showing their IDs.
+- Saving a component that somebody else changed in the meantime asks to reload,
+  like the other items do.
+- The history of licences, consumables and components shows the old and new
+  values of an edit.
+- Advanced search applies every filter, also two on the same field. Date
+  filters compare whole days (UTC), and custom number and date fields compare as
+  numbers and dates.
+- The cost breakdown report adds up categories that share a name.
+- Report subscriptions go by calendar days (UTC): a daily report goes out on
+  every run of the job, a weekly one on the same weekday and a monthly one once a
+  month, also after the job ran early, late or not at all for a while.
+- DYMO Connect is reachable from the app, so DYMO label printers can be found.
+- A link to a filtered list opens with its own filters; a default saved view
+  applies only when the address has none.
+- Dates in the history of an item and on a person's page no longer make the page
+  render a second time when the browser is in another time zone than the server.
+- A report subscription is sent once per due day, also when two runs of the job
+  overlap.
+- Older history entries that list only the changed field names no longer show
+  them as changed values.
+- Advanced search answers a number or date too large to compare with a message
+  that names the field.
+- History timelines name the people who got or returned an item only to those who
+  may view users, hand out that item or view audit logs, and always for your own
+  items. Maintenance appears with the right to edit assets, and other kinds of
+  records show their details only with the right to view audit logs.
+- Webhooks now receive asset assigned and unassigned, licence expiring, LDAP
+  sync completed and SSO sign-in events.
+- Rules for Asset Status Change run after every change of an asset's status,
+  however it is made. Changes made by a rule start no further rules.
+- Automation rules act once per record and due date, and again for low stock
+  after it has recovered. A failed action is tried again on the next run.
+- Automation rules collect what each action needs and send mails, notify a
+  person, change a status, create a ticket or post to a chosen webhook. Older
+  rules with missing details are marked as incomplete until they are edited.
+  An action whose chosen record is gone is marked and skipped; the others run.
+- An automation rule counts a run only when something was done, and shows its
+  last error in the list.
+- Custom fields are on the create and edit forms and detail pages of all five
+  kinds and in Advanced Search, and their values are deleted with the item.
+- Admin Settings, Depreciation lists every asset category, so each can get a
+  method, useful life and salvage value.
+- Depreciation counts from the purchase date in every place, the forecast uses
+  the category's method and double declining balance ends at the salvage value.
+
+## [0.21.10] - 2026-12-24
+
+### Changed
+
+- Every new account needs an email address, in the user form and in the API. The
+  CSV import still accepts users without one.
+- "Invite only" now sends the user a link to set a password, the same link the
+  other modes send.
+
+### Fixed
 
 - CSV import reads quoted fields with quotes and line breaks correctly, and files saved as Windows-1252 or UTF-16 keep their umlauts.
 - CSV import reads German and ISO numbers, dates and yes/no values. A value that could mean two things is refused instead of guessed, and every failed row names its row number and field.
@@ -155,88 +245,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   webhook deliveries that belong to no organization after 90 days.
 - Two people changing the same request, check-out or user at the same moment get
   a message to try again in every case.
-- The audit log now records tickets, comments, maintenance work and every
-  assignment and return. The history of an item and of a person shows these
-  assignments with names.
-- On a phone the audit scan lists show the full item row: name and tag, with the
-  buttons on a line of their own.
-- A completed audit keeps the names and tags the assets had when it was
-  completed.
-- During a scan an item whose asset was deleted says so, in the list and when
-  its tag is typed in.
-- A comment on a ticket shows as a comment in the history instead of as a new
-  ticket.
-- A component handed out with a kit is recorded on the asset it goes into, not
-  in the history of the person.
-- Deleting an asset keeps its audit entries with name, tag and result, so the
-  figures of completed campaigns stay as they were.
-- Completing an audit asks first, says how many items were not scanned and
-  marks them as missing. During a scan an item can be marked as moved, with the
-  location where it was found, or as missing. A completed campaign no longer
-  changes.
-- Audit campaigns and asset templates offer locations, categories and the
-  other references by name instead of asking for internal ids, and a campaign
-  switched back to all assets can be created.
-- Monthly, quarterly and yearly maintenance keeps the day it started with: a
-  series on the 31st returns to the 31st after a shorter month.
-- Overdue maintenance is announced by email to the assigned person, or to the
-  administrators when nobody is assigned, and then weekly until it is done.
-- Maintenance due today shows as due today instead of overdue.
-- The navigation leads to the tickets of the application (My Tickets, also in
-  the mobile menu), and administrators find Ticket Management there. The
-  Freshdesk page lists its tickets again and is linked from My Tickets.
-- An open ticket window shows new comments and changes as soon as they are
-  saved, and picks up replies from others when you come back to it.
-- Ticket Management has a column for cancelled tickets, and a ticket with an
-  unknown status appears under New.
-- A workflow rule that changes a status checks it against the status the asset
-  has at that moment.
-- The history of accessories, licences and components names statuses, models,
-  categories, locations and people instead of showing their IDs.
-- Saving a component that somebody else changed in the meantime asks to reload,
-  like the other items do.
-- The history of licences, consumables and components shows the old and new
-  values of an edit.
-- Advanced search applies every filter, also two on the same field. Date
-  filters compare whole days (UTC), and custom number and date fields compare as
-  numbers and dates.
-- The cost breakdown report adds up categories that share a name.
-- Report subscriptions go by calendar days (UTC): a daily report goes out on
-  every run of the job, a weekly one on the same weekday and a monthly one once a
-  month, also after the job ran early, late or not at all for a while.
-- DYMO Connect is reachable from the app, so DYMO label printers can be found.
-- A link to a filtered list opens with its own filters; a default saved view
-  applies only when the address has none.
-- Dates in the history of an item and on a person's page no longer make the page
-  render a second time when the browser is in another time zone than the server.
-- A report subscription is sent once per due day, also when two runs of the job
-  overlap.
-- Older history entries that list only the changed field names no longer show
-  them as changed values.
-- Advanced search answers a number or date too large to compare with a message
-  that names the field.
-- History timelines name the people who got or returned an item only to those who
-  may view users, hand out that item or view audit logs, and always for your own
-  items. Maintenance appears with the right to edit assets, and other kinds of
-  records show their details only with the right to view audit logs.
-- Webhooks now receive asset assigned and unassigned, licence expiring, LDAP
-  sync completed and SSO sign-in events.
-- Rules for Asset Status Change run after every change of an asset's status,
-  however it is made. Changes made by a rule start no further rules.
-- Automation rules act once per record and due date, and again for low stock
-  after it has recovered. A failed action is tried again on the next run.
-- Automation rules collect what each action needs and send mails, notify a
-  person, change a status, create a ticket or post to a chosen webhook. Older
-  rules with missing details are marked as incomplete until they are edited.
-  An action whose chosen record is gone is marked and skipped; the others run.
-- An automation rule counts a run only when something was done, and shows its
-  last error in the list.
-- Custom fields are on the create and edit forms and detail pages of all five
-  kinds and in Advanced Search, and their values are deleted with the item.
-- Admin Settings, Depreciation lists every asset category, so each can get a
-  method, useful life and salvage value.
-- Depreciation counts from the purchase date in every place, the forecast uses
-  the category's method and double declining balance ends at the salvage value.
 
 ## [0.21.9] - 2026-12-24
 
