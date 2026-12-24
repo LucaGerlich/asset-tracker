@@ -58,6 +58,9 @@ export default function AccessoriesTable({
   locations,
   suppliers,
   isAdmin = true,
+  canCreate = false,
+  canEdit = false,
+  canDelete = false,
   currentUserId: _currentUserId = null,
   userAccessoires: _userAccessoires = [],
 }) {
@@ -331,7 +334,7 @@ export default function AccessoriesTable({
         const accCanRequest = item.requestable || accIsAvailable;
         return (
           <div className="flex items-center gap-2">
-            {isAdmin && (
+            {canEdit && (
               <Button
                 className="text-muted-foreground h-6 w-6 cursor-pointer text-lg hover:opacity-80"
                 size="icon"
@@ -361,7 +364,7 @@ export default function AccessoriesTable({
                     View Details
                   </Link>
                 </DropdownMenuItem>
-                {isAdmin && (
+                {canEdit && (
                   <DropdownMenuItem asChild>
                     <Link href={`/accessories/${item.accessorieid}/edit`}>
                       <EditIcon className="mr-2 h-4 w-4" />
@@ -383,7 +386,7 @@ export default function AccessoriesTable({
                     Request
                   </DropdownMenuItem>
                 )}
-                {isAdmin && (
+                {canDelete && (
                   <DropdownMenuItem
                     className="text-destructive focus:text-destructive"
                     onClick={() => {
@@ -410,7 +413,7 @@ export default function AccessoriesTable({
       {/* Header: title + create button */}
       <div className="flex items-center justify-between">
         <h1 className="text-title">Accessories</h1>
-        {isAdmin && (
+        {canCreate && (
           <Button asChild>
             <Link href="/accessories/create">
               <PlusIcon className="mr-2 h-4 w-4" />
@@ -529,11 +532,11 @@ export default function AccessoriesTable({
         emptyMessage="No accessories found"
         mobileCardView={true}
         storageKey="columns:accessories"
-        selectable={isAdmin}
+        selectable={canDelete}
         selectedKeys={selectedKeys}
         onSelectionChange={setSelectedKeys}
         bulkActions={
-          isAdmin ? (
+          canDelete ? (
             <Button
               variant="destructive"
               size="sm"

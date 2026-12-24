@@ -25,6 +25,8 @@ export default function AssetDetailActions({
   asset,
   users,
   userAssets,
+  canAssign,
+  canDuplicate,
   onAssigned,
 }) {
   const router = useRouter();
@@ -90,16 +92,20 @@ export default function AssetDetailActions({
 
   return (
     <div className="flex gap-2">
-      <Button variant="outline" onClick={() => setAssignOpen(true)}>
-        Assign User
-      </Button>
+      {canAssign && (
+        <Button variant="outline" onClick={() => setAssignOpen(true)}>
+          Assign User
+        </Button>
+      )}
       <Button variant="outline" onClick={() => setQrOpen(true)}>
         Show QR Code
       </Button>
-      <Button variant="outline" onClick={handleDuplicate}>
-        <Copy className="mr-2 h-4 w-4" />
-        Duplicate
-      </Button>
+      {canDuplicate && (
+        <Button variant="outline" onClick={handleDuplicate}>
+          <Copy className="mr-2 h-4 w-4" />
+          Duplicate
+        </Button>
+      )}
 
       <Dialog open={assignOpen} onOpenChange={setAssignOpen}>
         <DialogContent>

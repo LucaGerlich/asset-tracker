@@ -92,6 +92,9 @@ export default async function Page() {
           manufacturers={manufacturers}
           suppliers={suppliers}
           isAdmin={isAdmin}
+          canCreate={ctx?.permissions.has("license:create") ?? false}
+          canEdit={ctx?.permissions.has("license:edit") ?? false}
+          canDelete={ctx?.permissions.has("license:delete") ?? false}
         />
       </Suspense>
     </div>

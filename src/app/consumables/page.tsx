@@ -75,6 +75,9 @@ export default async function Page() {
           manufacturers={manufacturers}
           suppliers={suppliers}
           isAdmin={isAdmin}
+          canCreate={ctx?.permissions.has("consumable:create") ?? false}
+          canEdit={ctx?.permissions.has("consumable:edit") ?? false}
+          canDelete={ctx?.permissions.has("consumable:delete") ?? false}
         />
       </Suspense>
     </div>

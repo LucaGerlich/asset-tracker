@@ -62,6 +62,9 @@ interface LicencesTableProps {
 
   suppliers: any[];
   isAdmin?: boolean;
+  canCreate?: boolean;
+  canEdit?: boolean;
+  canDelete?: boolean;
 }
 
 export default function LicencesTable({
@@ -70,6 +73,9 @@ export default function LicencesTable({
   manufacturers,
   suppliers,
   isAdmin = true,
+  canCreate = false,
+  canEdit = false,
+  canDelete = false,
 }: LicencesTableProps) {
   // -- URL-synced state for shareable filter / pagination URLs --
   const [urlState, setUrlState] = useUrlState({
@@ -304,65 +310,72 @@ export default function LicencesTable({
       case "expirationdate":
         return formatDate(item.expirationdate);
       case "actions":
-        if (!isAdmin) {
-          const isRequestable = item.requestable;
-          const isUnassigned = !item.licensedtoemail;
-          if (isRequestable && isUnassigned) {
-            return (
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => {
-                  setRequestingLicence({
-                    id: item.licenceid,
-                    name: item.licencekey || item.licenceid,
-                  });
-                  setRequestDialogOpen(true);
-                }}
-              >
-                <CalendarPlusIcon className="mr-2 h-4 w-4" />
-                Request
-              </Button>
-            );
-          }
-          return <span className="text-muted-foreground text-xs">-</span>;
+        // Requesting is for everyone but administrators, who hand out directly.
+        const requestButton =
+          !isAdmin && item.requestable && !item.licensedtoemail ? (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setRequestingLicence({
+                  id: item.licenceid,
+                  name: item.licencekey || item.licenceid,
+                });
+                setRequestDialogOpen(true);
+              }}
+            >
+              <CalendarPlusIcon className="mr-2 h-4 w-4" />
+              Request
+            </Button>
+          ) : null;
+        if (!canEdit && !canDelete) {
+          return (
+            requestButton ?? (
+              <span className="text-muted-foreground text-xs">-</span>
+            )
+          );
         }
         return (
           <div className="flex items-center gap-2">
-            <Button
-              className="text-muted-foreground h-6 w-6 cursor-pointer text-lg hover:opacity-80"
-              size="icon"
-              variant="ghost"
-              asChild
-            >
-              <Link href={`/licences/${item.licenceid}/edit`}>
-                <EditIcon />
-              </Link>
-            </Button>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  aria-label="More actions"
-                  className="text-muted-foreground h-6 w-6 cursor-pointer text-lg hover:opacity-80"
-                  size="icon"
-                  variant="ghost"
-                >
-                  <MoreVertical />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem
-                  className="text-destructive focus:text-destructive"
-                  onClick={() => {
-                    setSelectedLicence(item);
-                    setIsDeleteModalOpen(true);
-                  }}
-                >
-                  <DeleteIcon className="mr-2 h-4 w-4" />
-                  Delete Item
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            {requestButton}
+            {canEdit && (
+              <Button
+                className="text-muted-foreground h-6 w-6 cursor-pointer text-lg hover:opacity-80"
+                size="icon"
+                variant="ghost"
+                asChild
+              >
+                <Link href={`/licences/${item.licenceid}/edit`}>
+                  <EditIcon />
+                </Link>
+              </Button>
+            )}
+            {canDelete && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    aria-label="More actions"
+                    className="text-muted-foreground h-6 w-6 cursor-pointer text-lg hover:opacity-80"
+                    size="icon"
+                    variant="ghost"
+                  >
+                    <MoreVertical />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem
+                    className="text-destructive focus:text-destructive"
+                    onClick={() => {
+                      setSelectedLicence(item);
+                      setIsDeleteModalOpen(true);
+                    }}
+                  >
+                    <DeleteIcon className="mr-2 h-4 w-4" />
+                    Delete Item
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
           </div>
         );
       default:
@@ -375,7 +388,7 @@ export default function LicencesTable({
       <div className="flex flex-col gap-4">
         <div className="flex items-center justify-between">
           <h1 className="text-title">Licences</h1>
-          {isAdmin && (
+          {canCreate && (
             <Button asChild>
               <Link href="/licences/create">
                 <PlusIcon className="mr-2 h-4 w-4" />
@@ -512,11 +525,11 @@ export default function LicencesTable({
         emptyMessage="No licences found"
         mobileCardView={true}
         storageKey="columns:licences"
-        selectable={isAdmin}
+        selectable={canDelete}
         selectedKeys={selectedKeys}
         onSelectionChange={setSelectedKeys}
         bulkActions={
-          isAdmin ? (
+          canDelete ? (
             <Button
               variant="destructive"
               size="sm"

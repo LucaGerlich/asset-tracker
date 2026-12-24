@@ -45,7 +45,7 @@ function getExpiryStatus(expirationdate: string | null): {
 
 export default async function Page(props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
-  await requirePageAccess({ permission: "license:view" });
+  const ctx = await requirePageAccess({ permission: "license:view" });
 
   let licenceRaw;
   try {
@@ -138,12 +138,14 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
           </div>
           <div className="flex items-center gap-2">
             <Badge variant={expiryStatus.variant}>{expiryStatus.label}</Badge>
-            <Link
-              href={`/licences/${licence.licenceid}/edit`}
-              className="bg-primary text-primary-foreground rounded-md px-3 py-1.5 text-sm font-medium hover:opacity-90"
-            >
-              Edit
-            </Link>
+            {ctx.permissions.has("license:edit") && (
+              <Link
+                href={`/licences/${licence.licenceid}/edit`}
+                className="bg-primary text-primary-foreground rounded-md px-3 py-1.5 text-sm font-medium hover:opacity-90"
+              >
+                Edit
+              </Link>
+            )}
           </div>
         </div>
         <Separator className="my-4" />

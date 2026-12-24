@@ -50,7 +50,12 @@ export function matchesStatusFilter(
  * current holder so that an existing assignment stays readable.
  */
 export function assignableUsers<
-  T extends { userid: string; isActive?: boolean | null },
+  T extends {
+    userid: string;
+    firstname?: string | null;
+    lastname?: string | null;
+    isActive?: boolean | null;
+  },
 >(users: T[], holderId?: string | null): T[] {
   return users.filter((user) => isUserActive(user) || user.userid === holderId);
 }

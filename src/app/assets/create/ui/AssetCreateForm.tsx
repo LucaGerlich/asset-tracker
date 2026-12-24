@@ -37,6 +37,7 @@ export default function AssetCreateForm({
   statuses: initialStatuses,
   suppliers: initialSuppliers,
   users,
+  canAssign,
 }) {
   // Mutable option lists for quick-create
   const [categoryOptions, setCategoryOptions] = useState<QuickCreateOption[]>(
@@ -306,15 +307,17 @@ export default function AssetCreateForm({
             >
               {submitting ? "Creating..." : "Create"}
             </Button>
-            <Button
-              variant="default"
-              className="w-full sm:w-auto"
-              disabled={submitting || assettagTaken || serialTaken}
-              type="button"
-              onClick={() => onSubmit({ preventDefault: () => {} }, true)}
-            >
-              {submitting ? "Creating..." : "Create & Assign"}
-            </Button>
+            {canAssign && (
+              <Button
+                variant="default"
+                className="w-full sm:w-auto"
+                disabled={submitting || assettagTaken || serialTaken}
+                type="button"
+                onClick={() => onSubmit({ preventDefault: () => {} }, true)}
+              >
+                {submitting ? "Creating..." : "Create & Assign"}
+              </Button>
+            )}
           </div>
         </div>
 
@@ -782,15 +785,17 @@ export default function AssetCreateForm({
           >
             {submitting ? "Creating..." : "Create"}
           </Button>
-          <Button
-            variant="default"
-            className="w-full sm:w-auto"
-            disabled={submitting || assettagTaken || serialTaken}
-            type="button"
-            onClick={() => onSubmit({ preventDefault: () => {} }, true)}
-          >
-            {submitting ? "Creating..." : "Create & Assign"}
-          </Button>
+          {canAssign && (
+            <Button
+              variant="default"
+              className="w-full sm:w-auto"
+              disabled={submitting || assettagTaken || serialTaken}
+              type="button"
+              onClick={() => onSubmit({ preventDefault: () => {} }, true)}
+            >
+              {submitting ? "Creating..." : "Create & Assign"}
+            </Button>
+          )}
         </div>
       </form>
 

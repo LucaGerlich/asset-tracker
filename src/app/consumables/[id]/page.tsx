@@ -30,7 +30,8 @@ export const metadata = {
 
 export default async function Page(props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
-  await requirePageAccess({ permission: "consumable:view" });
+  const ctx = await requirePageAccess({ permission: "consumable:view" });
+  const canEdit = ctx.permissions.has("consumable:edit");
   let consumableRaw;
   try {
     consumableRaw = await getConsumableById(params.id);
@@ -95,7 +96,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
     },
   });
 
-  const users = await getUserOptions();
+  const users = canEdit ? await getUserOptions() : [];
 
   const stockStatus = (() => {
     const qty = consumable.quantity ?? 0;
@@ -143,12 +144,14 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
                 In Stock
               </span>
             )}
-            <Link
-              href={`/consumables/${consumable.consumableid}/edit`}
-              className="bg-primary text-primary-foreground rounded-md px-3 py-1.5 text-sm font-medium hover:opacity-90"
-            >
-              Edit
-            </Link>
+            {canEdit && (
+              <Link
+                href={`/consumables/${consumable.consumableid}/edit`}
+                className="bg-primary text-primary-foreground rounded-md px-3 py-1.5 text-sm font-medium hover:opacity-90"
+              >
+                Edit
+              </Link>
+            )}
           </div>
         </div>
         <Separator className="my-4" />
@@ -256,6 +259,9 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
                 user: c.user,
               }))}
               hasStockAlert={!!stockAlert}
+              canEdit={canEdit}
+              // Stock alerts are an administrator's setting.
+              canSetAlert={ctx.isAdmin}
             />
           </section>
         </div>

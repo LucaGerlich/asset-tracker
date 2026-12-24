@@ -35,7 +35,9 @@ export default function AssetDetailHeader({
   statuses,
   users,
   userAssets,
-  isAdmin = true,
+  isAdmin,
+  canEdit,
+  canCreate,
 }) {
   const [statusId, setStatusId] = useState(asset.statustypeid || null);
   const [requestOpen, setRequestOpen] = useState(false);
@@ -82,7 +84,7 @@ export default function AssetDetailHeader({
           open={requestOpen}
           onOpenChange={setRequestOpen}
         />
-        {isAdmin && (
+        {canEdit && (
           <Link
             href={`/assets/${asset.assetid}/edit`}
             className="bg-primary text-primary-foreground rounded-md px-3 py-1.5 text-sm font-medium hover:opacity-90"
@@ -90,14 +92,14 @@ export default function AssetDetailHeader({
             Edit
           </Link>
         )}
-        {isAdmin && (
-          <AssetDetailActions
-            asset={asset}
-            users={users}
-            userAssets={userAssets}
-            onAssigned={() => active && setStatusId(active.statustypeid)}
-          />
-        )}
+        <AssetDetailActions
+          asset={asset}
+          users={users}
+          userAssets={userAssets}
+          canAssign={isAdmin}
+          canDuplicate={canCreate}
+          onAssigned={() => active && setStatusId(active.statustypeid)}
+        />
       </div>
     </div>
   );
