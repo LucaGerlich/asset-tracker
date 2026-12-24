@@ -40,6 +40,8 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
   });
   // Another person's profile and settings open for admins only
   const canManageProfile = viewer.isAdmin || viewer.userId === params.id;
+  const canAssignAccessories = viewer.isAdmin;
+  const canAssignLicences = viewer.permissions.has("license:assign");
   let user;
   try {
     user = await getUserById(params.id);
@@ -444,10 +446,10 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
           user={user}
           accessories={myAccessories}
           licences={myLicences}
-          allAccessories={allAccessories}
-          allLicences={licences}
-          canAssignAccessories={viewer.isAdmin}
-          canAssignLicences={viewer.permissions.has("license:assign")}
+          allAccessories={canAssignAccessories ? allAccessories : []}
+          allLicences={canAssignLicences ? licences : []}
+          canAssignAccessories={canAssignAccessories}
+          canAssignLicences={canAssignLicences}
         />
 
         <Separator className="my-6" />

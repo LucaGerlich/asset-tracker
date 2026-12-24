@@ -147,6 +147,7 @@ import ApprovalsPage from "@/app/approvals/page";
 import ReservationsPage from "@/app/reservations/page";
 import { getReservations } from "@/app/reservations/data";
 import AssetsPage from "@/app/assets/page";
+import { getAccessories, getLicences } from "@/lib/data";
 import MaintenancePage from "@/app/maintenance/page";
 import UserPage from "@/app/user/[id]/page";
 import ComponentsPage from "@/app/components/page";
@@ -241,6 +242,12 @@ describe("reservations page", () => {
 
 describe("user page", () => {
   it("offers no assignment or profile action to a view-only role", async () => {
+    vi.mocked(getAccessories).mockResolvedValueOnce([
+      { accessorieid: "acc-1", purchaseprice: null },
+    ] as never);
+    vi.mocked(getLicences).mockResolvedValueOnce([
+      { licenceid: "lic-1", licencekey: null, purchaseprice: null },
+    ] as never);
     viewer(["user:view"]);
 
     const tree = await UserPage(params("user-2"));
@@ -248,6 +255,8 @@ describe("user page", () => {
     expect(propsOf(tree, "UserResources")).toMatchObject({
       canAssignAccessories: false,
       canAssignLicences: false,
+      allAccessories: [],
+      allLicences: [],
     });
     expect(linksOf(tree)).not.toContain("/user/user-2/edit");
     expect(linksOf(tree)).not.toContain("/user/user-2/settings");
