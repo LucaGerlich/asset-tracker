@@ -99,6 +99,7 @@ describe("processAccessExpiry 7-day warning fires once", () => {
 
 describe("processAccessExpiry admin notice", () => {
   it("shows the name as text in the mail and plainly in the subject", async () => {
+    mockPrisma.user.updateMany.mockResolvedValue({ count: 1 });
     mockPrisma.user.findMany
       .mockResolvedValueOnce([
         {

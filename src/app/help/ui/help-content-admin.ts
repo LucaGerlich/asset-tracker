@@ -24,7 +24,7 @@ export const adminSections: HelpSection[] = [
       {
         question: "What are temporary access grants?",
         answer:
-          "Set Access Expires on a user account. From that time on the user cannot sign in or use the API, a daily job then deactivates the account, and warning emails go out 7 days and 1 day before to the user and the organization's admins. This suits contractors and temporary staff. You cannot set it on your own account, and at least one administrator always stays without an expiry date.",
+          "Set Access Expires on a user account. From that time on the user cannot sign in or use the API, a daily job then deactivates the account, and warning emails go out 7 days and 1 day before to the user and the organization's admins. This suits contractors and temporary staff. You cannot set it on your own account, and at least one administrator always stays without an expiry date. Should the access of the only remaining administrator run out, the daily job removes the date instead and tells them by email.",
         links: [{ label: "Users", href: "/user" }],
       },
       {
