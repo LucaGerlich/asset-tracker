@@ -27,6 +27,7 @@ export async function GET(request: NextRequest) {
 
     const where: Record<string, unknown> = {
       userId: user.id!,
+      dismissedAt: null,
     };
 
     if (status && status !== "all") {
@@ -41,6 +42,7 @@ export async function GET(request: NextRequest) {
     const unreadCount = await prisma.notification_queue.count({
       where: {
         userId: user.id!,
+        dismissedAt: null,
         readAt: null,
       },
     });
@@ -103,7 +105,8 @@ export async function GET(request: NextRequest) {
   }
 }
 
-// DELETE /api/notifications - Delete all notifications for the current user
+// DELETE /api/notifications - Clear the current user's notifications. The rows
+// stay: they are also the mail queue and the record of sent reminders.
 export async function DELETE(_request: NextRequest) {
   try {
     const demoBlock = requireNotDemoMode();
@@ -112,8 +115,9 @@ export async function DELETE(_request: NextRequest) {
     const user = await requireApiAuth();
     await requireWritableOrg(user);
 
-    await prisma.notification_queue.deleteMany({
-      where: { userId: user.id! },
+    await prisma.notification_queue.updateMany({
+      where: { userId: user.id!, dismissedAt: null },
+      data: { dismissedAt: new Date() },
     });
 
     return NextResponse.json({ success: true });

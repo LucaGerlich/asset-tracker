@@ -914,6 +914,8 @@ model notification_queue {
   sentAt      DateTime? @db.Timestamp(6)
   // Bell state, independent of the email status above.
   readAt      DateTime? @db.Timestamp(6)
+  // Cleared from the bell. The row stays for sending and de-duplication.
+  dismissedAt DateTime? @db.Timestamp(6)
   // Set when a processor claims the row (pending -> sending).
   claimedAt   DateTime? @db.Timestamp(6)
   createdAt   DateTime  @default(now()) @db.Timestamp(6)

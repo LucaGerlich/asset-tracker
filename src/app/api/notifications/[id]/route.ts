@@ -38,6 +38,7 @@ export async function PATCH(
       where: {
         id,
         userId: user.id!,
+        dismissedAt: null,
       },
     });
 
@@ -65,7 +66,7 @@ export async function PATCH(
   }
 }
 
-// DELETE /api/notifications/[id] - Delete a specific notification
+// DELETE /api/notifications/[id] - Dismiss a specific notification
 export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
@@ -84,6 +85,7 @@ export async function DELETE(
       where: {
         id,
         userId: user.id!,
+        dismissedAt: null,
       },
     });
 
@@ -94,8 +96,9 @@ export async function DELETE(
       );
     }
 
-    await prisma.notification_queue.delete({
+    await prisma.notification_queue.update({
       where: { id },
+      data: { dismissedAt: new Date() },
     });
 
     return NextResponse.json({ success: true });
