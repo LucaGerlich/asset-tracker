@@ -45,7 +45,7 @@ import { toast } from "sonner";
 
 const ROWS_PER_PAGE_OPTIONS = ["10", "20", "50", "100"];
 
-export default function LocationsTable({ items }) {
+export default function LocationsTable({ items, canManage }) {
   const [searchValue, setSearchValue] = useState("");
   const [countryFilter, setCountryFilter] = useState("all");
   const [rowsPerPage, setRowsPerPage] = useState(
@@ -223,12 +223,20 @@ export default function LocationsTable({ items }) {
                   <MapPin className="text-muted-foreground/50 h-3.5 w-3.5" />
                 </span>
               )}
-              <Link
-                href={`/locations/${item.locationid}/edit`}
-                className={`hover:text-primary hover:underline ${depth === 0 && hasChildren ? "font-medium" : ""}`}
-              >
-                {item.locationname ?? "(unnamed)"}
-              </Link>
+              {canManage ? (
+                <Link
+                  href={`/locations/${item.locationid}/edit`}
+                  className={`hover:text-primary hover:underline ${depth === 0 && hasChildren ? "font-medium" : ""}`}
+                >
+                  {item.locationname ?? "(unnamed)"}
+                </Link>
+              ) : (
+                <span
+                  className={depth === 0 && hasChildren ? "font-medium" : ""}
+                >
+                  {item.locationname ?? "(unnamed)"}
+                </span>
+              )}
               {hasChildren && (
                 <span className="text-muted-foreground text-xs">
                   ({children.length})
@@ -243,7 +251,7 @@ export default function LocationsTable({ items }) {
           </TableCell>
           <TableCell>{item.city ?? "-"}</TableCell>
           <TableCell>{item.country ?? "-"}</TableCell>
-          <TableCell>{renderActions(item)}</TableCell>
+          {canManage && <TableCell>{renderActions(item)}</TableCell>}
         </TableRow>
         {isExpanded &&
           children.map((child) => renderLocationRow(child, depth + 1))}
@@ -256,12 +264,14 @@ export default function LocationsTable({ items }) {
       {/* Header */}
       <div className="flex items-center justify-between">
         <h1 className="text-title">Locations</h1>
-        <Button asChild>
-          <Link href="/locations/create">
-            <PlusIcon className="mr-2 h-4 w-4" />
-            Create
-          </Link>
-        </Button>
+        {canManage && (
+          <Button asChild>
+            <Link href="/locations/create">
+              <PlusIcon className="mr-2 h-4 w-4" />
+              Create
+            </Link>
+          </Button>
+        )}
       </div>
 
       {/* Search + filters */}
@@ -333,14 +343,14 @@ export default function LocationsTable({ items }) {
               <TableHead>Street</TableHead>
               <TableHead>City</TableHead>
               <TableHead>Country</TableHead>
-              <TableHead className="w-24">Actions</TableHead>
+              {canManage && <TableHead className="w-24">Actions</TableHead>}
             </TableRow>
           </TableHeader>
           <TableBody>
             {paginatedItems.length === 0 ? (
               <TableRow>
                 <TableCell
-                  colSpan={5}
+                  colSpan={canManage ? 5 : 4}
                   className="text-muted-foreground h-24 text-center"
                 >
                   No locations found

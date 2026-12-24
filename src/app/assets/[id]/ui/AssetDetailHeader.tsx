@@ -41,15 +41,12 @@ export default function AssetDetailHeader({
   canCreate,
 }) {
   const mayRequest = usePermissions().canRequest();
-  const [statusId, setStatusId] = useState(asset.statustypeid || null);
   const [requestOpen, setRequestOpen] = useState(false);
   const statusName = useMemo(
-    () => statuses.find((s) => s.statustypeid === statusId)?.statustypename,
-    [statuses, statusId],
-  );
-  const active = useMemo(
-    () => statuses.find((s) => s.statustypename?.toLowerCase() === "active"),
-    [statuses],
+    () =>
+      statuses.find((s) => s.statustypeid === asset.statustypeid)
+        ?.statustypename,
+    [statuses, asset.statustypeid],
   );
   const isAvailable = statusName?.toLowerCase().includes("available");
   const canRequest =
@@ -101,7 +98,6 @@ export default function AssetDetailHeader({
           userAssets={userAssets}
           canAssign={isAdmin}
           canDuplicate={canCreate}
-          onAssigned={() => active && setStatusId(active.statustypeid)}
         />
       </div>
     </div>

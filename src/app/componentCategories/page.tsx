@@ -1,4 +1,5 @@
 import Breadcrumb from "@/components/Breadcrumb";
+import { getOrganizationContext } from "@/lib/organization-context";
 import ComponentCategoriesTable from "../../ui/componentCategories/ComponentCategoriesTable";
 import { getComponentCategories } from "@/lib/data";
 
@@ -8,6 +9,7 @@ export const metadata = {
 };
 
 export default async function Page() {
+  const ctx = await getOrganizationContext();
   const categoriesRaw = await getComponentCategories();
   const categories = categoriesRaw.map((item) => ({
     ...item,
@@ -20,7 +22,12 @@ export default async function Page() {
           { label: "Component Categories", href: "/componentCategories" },
         ]}
       />
-      <ComponentCategoriesTable items={categories} />
+      <ComponentCategoriesTable
+        items={categories}
+        canCreate={ctx?.permissions.has("component:create") ?? false}
+        canEdit={ctx?.permissions.has("component:edit") ?? false}
+        canDelete={ctx?.permissions.has("component:delete") ?? false}
+      />
     </div>
   );
 }

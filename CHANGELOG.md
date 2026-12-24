@@ -8,6 +8,41 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Every new account needs an email address, in the user form and in the API.
+- "Invite only" now sends the user a link to set a password, the same link the
+  other modes send.
+
+### Fixed
+
+- The user form marks its required fields, names the field that is wrong and
+  asks for passwords of at least 12 characters.
+- With "Generate password", the password shown in the form is now the one that
+  is set.
+- Users created through the API can request items unless `canrequest` is false.
+- A pending invitation for an account that has no password yet can now be
+  accepted from its link, which sets the name and password.
+- Another user's settings page no longer shows controls that act on your own
+  account. It says that settings are personal, and the user page links to it
+  only for yourself.
+- Directory (LDAP) users can turn on two-factor sign-in: they are asked for
+  their password.
+- Clearing a user's Language or username now saves the empty value. An email
+  address cannot be removed, only replaced, and the message says so.
+- Choosing a username that is already taken now says so instead of failing with
+  a server error.
+- The description of a role can be removed.
+- The invitation and password reset forms ask for at least 12 characters, as the
+  server does.
+- The sign-in page confirms that an invitation was accepted.
+- The user list shows a new name or account as soon as an invitation is
+  accepted.
+- Accepting an invitation allows at most 100 characters for the first and last
+  name, like the user forms.
+
+## [0.21.9] - 2026-12-24
+
+### Changed
+
 - You can no longer approve your own purchase request unless you are an
   administrator.
 - Deciding a purchase request that was already decided answers 409.
@@ -19,6 +54,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   refusals as a check-out. A transfer to whoever already holds it is refused.
 - Items can no longer be handed to deactivated users.
 - Every change of an asset's status follows the configured status workflow.
+  Check-out, check-in, transfer and approved requests set the status themselves
+  and are not restricted by the workflow.
 - A category, location, manufacturer, supplier, model or status that components,
   asset templates or open check-outs still use cannot be deleted.
 - Lowering a component's total or a licence's seats below what is in use is
@@ -36,13 +73,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The "may request items" setting now applies to new item requests and
   reservations. Users created through the API without it are allowed.
 - Approving a licence request takes a free seat and leaves the current holder.
+- The person a licence names counts as one of its seats, so a licence is never
+  given to more people than it has seats.
 - "Overdue" is no longer a request status. An overdue request stays approved and
   the reminder is sent once.
 - Deciding an approval that was already decided answers 409.
 - A licence page shows who holds the licence to people who may assign it.
-- Every new account needs an email address, in the user form and in the API.
-- "Invite only" now sends the user a link to set a password, the same link the
-  other modes send.
 
 ### Fixed
 
@@ -110,30 +146,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Items are handed out and reservations approved only for active people.
   Erasing a person cancels their pending requests and upcoming reservations.
 - Retired, lost and broken assets cannot be reserved.
-- The user form marks its required fields, names the field that is wrong and
-  asks for passwords of at least 12 characters.
-- With "Generate password", the password shown in the form is now the one that
-  is set.
-- Users created through the API can request items unless `canrequest` is false.
-- A pending invitation for an account that has no password yet can now be
-  accepted from its link, which sets the name and password.
-- Another user's settings page no longer shows controls that act on your own
-  account. It says that settings are personal, and the user page links to it
-  only for yourself.
-- Directory (LDAP) users can turn on two-factor sign-in: they are asked for
-  their password.
-- Clearing a user's Language or username now saves the empty value. An email
-  address cannot be removed, only replaced, and the message says so.
-- Choosing a username that is already taken now says so instead of failing with
-  a server error.
-- The description of a role can be removed.
-- The invitation and password reset forms ask for at least 12 characters, as the
-  server does.
-- The sign-in page confirms that an invitation was accepted.
-- The user list shows a new name or account as soon as an invitation is
-  accepted.
-- Accepting an invitation allows at most 100 characters for the first and last
-  name, like the user forms.
+- The My Requests widget on the dashboard shows a loan past its end date as
+  overdue.
+- The asset and consumable pages show the new status, holder, stock and
+  check-out history right after a change, without reloading the page.
+- The asset history shows status, model, location, supplier, manufacturer and
+  category by name, also for older entries.
+- A supplier named on a purchase order or purchase request line, and a location
+  with sub-locations, can no longer be deleted.
+- Accessory, consumable and component pages offer photo upload and removal only
+  to people who may edit the item.
+- The catalogue lists, such as locations, suppliers and categories, show
+  create, edit and delete only to people who may use them.
+- The printable report shows names exactly as entered, and its print button
+  works.
 
 ### Removed
 

@@ -1,5 +1,7 @@
 "use client";
 
+import { StatusBadge } from "@/components/StatusBadge";
+import { requestDisplayStatus } from "@/lib/return-eligibility";
 import { ListSkeleton } from "@/components/skeletons/ListSkeleton";
 import { SkeletonRegion } from "@/components/skeletons/SkeletonRegion";
 import { StatCardSkeleton } from "@/components/skeletons/StatCardSkeleton";
@@ -506,13 +508,14 @@ function entityTypeBadgeClass(entityType: string): string {
   }
 }
 
-function MyRequestsWidget() {
+export function MyRequestsWidget() {
   const [items, setItems] = useState<
     Array<{
       id: string;
       entityType: string;
       entityName: string;
       status: string;
+      endDate?: string | null;
       createdAt: string;
     }>
   >([]);
@@ -547,8 +550,8 @@ function MyRequestsWidget() {
               <p className="truncate text-sm font-medium">{r.entityName}</p>
             </div>
           </div>
-          <span className="bg-secondary text-secondary-foreground ml-2 shrink-0 rounded-full px-2 py-0.5 text-xs">
-            {r.status}
+          <span className="ml-2 shrink-0">
+            <StatusBadge status={requestDisplayStatus(r)} />
           </span>
         </li>
       ))}

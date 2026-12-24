@@ -1,4 +1,5 @@
 import Breadcrumb from "@/components/Breadcrumb";
+import { getOrganizationContext } from "@/lib/organization-context";
 import ModelsTable from "../../ui/models/ModelsTable";
 import { getModel } from "@/lib/data";
 
@@ -8,6 +9,7 @@ export const metadata = {
 };
 
 export default async function Page() {
+  const ctx = await getOrganizationContext();
   const modelsRaw = await getModel();
   const models = modelsRaw.map((item) => ({
     ...item,
@@ -20,7 +22,7 @@ export default async function Page() {
           { label: "Models", href: "/models" },
         ]}
       />
-      <ModelsTable items={models} />
+      <ModelsTable items={models} canManage={ctx?.isAdmin ?? false} />
     </div>
   );
 }

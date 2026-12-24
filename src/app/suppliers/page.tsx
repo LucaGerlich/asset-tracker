@@ -1,4 +1,5 @@
 import Breadcrumb from "@/components/Breadcrumb";
+import { getOrganizationContext } from "@/lib/organization-context";
 import SuppliersTable from "../../ui/suppliers/SuppliersTable";
 import { getSuppliers } from "@/lib/data";
 
@@ -8,6 +9,7 @@ export const metadata = {
 };
 
 export default async function Page() {
+  const ctx = await getOrganizationContext();
   const suppliersRaw = await getSuppliers();
   const suppliers = suppliersRaw.map((item) => ({
     ...item,
@@ -31,7 +33,7 @@ export default async function Page() {
           { label: "Suppliers", href: "/suppliers" },
         ]}
       />
-      <SuppliersTable items={suppliers} />
+      <SuppliersTable items={suppliers} canManage={ctx?.isAdmin ?? false} />
     </div>
   );
 }

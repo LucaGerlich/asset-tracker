@@ -13,7 +13,7 @@ import { useConfirm } from "@/components/ConfirmDialog";
 
 const ROWS_PER_PAGE_OPTIONS = ["10", "20", "50", "100"];
 
-export default function ModelsTable({ items }) {
+export default function ModelsTable({ items, canManage }) {
   const confirmAction = useConfirm();
   const router = useRouter();
   const [searchValue, setSearchValue] = useState("");
@@ -68,7 +68,7 @@ export default function ModelsTable({ items }) {
   const columns = [
     { key: "modelname", label: "Model Name" },
     { key: "modelnumber", label: "Model Number" },
-    { key: "actions", label: "" },
+    ...(canManage ? [{ key: "actions", label: "" }] : []),
   ];
 
   const renderCell = (item, columnKey) => {
@@ -80,19 +80,23 @@ export default function ModelsTable({ items }) {
       case "actions":
         return (
           <div className="flex justify-end gap-1">
-            <Link href={`/models/${item.modelid}/edit`}>
-              <Button aria-label="Edit" variant="ghost" size="sm">
-                <Edit className="h-4 w-4" />
+            {canManage && (
+              <Link href={`/models/${item.modelid}/edit`}>
+                <Button aria-label="Edit" variant="ghost" size="sm">
+                  <Edit className="h-4 w-4" />
+                </Button>
+              </Link>
+            )}
+            {canManage && (
+              <Button
+                aria-label="Delete"
+                variant="ghost"
+                size="sm"
+                onClick={() => handleDelete(item.modelid)}
+              >
+                <Trash2 className="h-4 w-4" />
               </Button>
-            </Link>
-            <Button
-              aria-label="Delete"
-              variant="ghost"
-              size="sm"
-              onClick={() => handleDelete(item.modelid)}
-            >
-              <Trash2 className="h-4 w-4" />
-            </Button>
+            )}
           </div>
         );
       default:
@@ -120,12 +124,14 @@ export default function ModelsTable({ items }) {
             />
           </div>
           <div className="flex flex-wrap gap-3">
-            <Button asChild>
-              <Link href="/models/create">
-                <PlusIcon className="mr-2 h-4 w-4" />
-                Create
-              </Link>
-            </Button>
+            {canManage && (
+              <Button asChild>
+                <Link href="/models/create">
+                  <PlusIcon className="mr-2 h-4 w-4" />
+                  Create
+                </Link>
+              </Button>
+            )}
           </div>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3">

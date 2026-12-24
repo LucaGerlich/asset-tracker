@@ -311,7 +311,11 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
         <Separator className="my-6" />
 
         <div className="mb-6">
-          <EntityAttachments entityType="component" entityId={component.id} />
+          <EntityAttachments
+            entityType="component"
+            entityId={component.id}
+            readOnly={!canEdit}
+          />
         </div>
 
         <div>

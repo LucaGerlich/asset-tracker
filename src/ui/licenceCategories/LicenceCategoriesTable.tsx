@@ -13,7 +13,7 @@ import { useConfirm } from "@/components/ConfirmDialog";
 
 const ROWS_PER_PAGE_OPTIONS = ["10", "20", "50", "100"];
 
-export default function LicenceCategoriesTable({ items }) {
+export default function LicenceCategoriesTable({ items, canManage }) {
   const confirmAction = useConfirm();
   const router = useRouter();
   const [searchValue, setSearchValue] = useState("");
@@ -72,7 +72,7 @@ export default function LicenceCategoriesTable({ items }) {
 
   const columns = [
     { key: "licencecategorytypename", label: "Category Name" },
-    { key: "actions", label: "" },
+    ...(canManage ? [{ key: "actions", label: "" }] : []),
   ];
 
   const renderCell = (item, columnKey) => {
@@ -82,21 +82,25 @@ export default function LicenceCategoriesTable({ items }) {
       case "actions":
         return (
           <div className="flex justify-end gap-1">
-            <Link
-              href={`/licenceCategories/${item.licencecategorytypeid}/edit`}
-            >
-              <Button aria-label="Edit" variant="ghost" size="sm">
-                <Edit className="h-4 w-4" />
+            {canManage && (
+              <Link
+                href={`/licenceCategories/${item.licencecategorytypeid}/edit`}
+              >
+                <Button aria-label="Edit" variant="ghost" size="sm">
+                  <Edit className="h-4 w-4" />
+                </Button>
+              </Link>
+            )}
+            {canManage && (
+              <Button
+                aria-label="Delete"
+                variant="ghost"
+                size="sm"
+                onClick={() => handleDelete(item.licencecategorytypeid)}
+              >
+                <Trash2 className="h-4 w-4" />
               </Button>
-            </Link>
-            <Button
-              aria-label="Delete"
-              variant="ghost"
-              size="sm"
-              onClick={() => handleDelete(item.licencecategorytypeid)}
-            >
-              <Trash2 className="h-4 w-4" />
-            </Button>
+            )}
           </div>
         );
       default:
@@ -124,12 +128,14 @@ export default function LicenceCategoriesTable({ items }) {
             />
           </div>
           <div className="flex flex-wrap gap-3">
-            <Button asChild>
-              <Link href="/licenceCategories/create">
-                <PlusIcon className="mr-2 h-4 w-4" />
-                Create
-              </Link>
-            </Button>
+            {canManage && (
+              <Button asChild>
+                <Link href="/licenceCategories/create">
+                  <PlusIcon className="mr-2 h-4 w-4" />
+                  Create
+                </Link>
+              </Button>
+            )}
           </div>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3">

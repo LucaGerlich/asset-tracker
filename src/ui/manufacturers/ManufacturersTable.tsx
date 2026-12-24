@@ -51,7 +51,7 @@ function getYear(value) {
   return date.getFullYear();
 }
 
-export default function ManufacturersTable({ items }) {
+export default function ManufacturersTable({ items, canManage }) {
   const [searchValue, setSearchValue] = useState("");
   const [yearFilter, setYearFilter] = useState("all");
   const [rowsPerPage, setRowsPerPage] = useState(
@@ -96,7 +96,7 @@ export default function ManufacturersTable({ items }) {
   const columns = [
     { key: "manufacturername", label: "Name" },
     { key: "creation_date", label: "Created" },
-    { key: "actions", label: "Actions" },
+    ...(canManage ? [{ key: "actions", label: "Actions" }] : []),
   ];
 
   const handleDelete = async (manufacturerId: string) => {
@@ -133,13 +133,15 @@ export default function ManufacturersTable({ items }) {
   const renderCell = (item, columnKey) => {
     switch (columnKey) {
       case "manufacturername":
-        return (
+        return canManage ? (
           <Link
             href={`/manufacturers/${item.manufacturerid}/edit`}
             className="text-primary font-medium hover:underline"
           >
             {item.manufacturername}
           </Link>
+        ) : (
+          <span className="font-medium">{item.manufacturername}</span>
         );
       case "creation_date":
         return formatDate(item.creation_date);
@@ -226,12 +228,14 @@ export default function ManufacturersTable({ items }) {
                 ))}
               </SelectContent>
             </Select>
-            <Button asChild>
-              <Link href="/manufacturers/create">
-                <PlusIcon className="mr-2 h-4 w-4" />
-                Create
-              </Link>
-            </Button>
+            {canManage && (
+              <Button asChild>
+                <Link href="/manufacturers/create">
+                  <PlusIcon className="mr-2 h-4 w-4" />
+                  Create
+                </Link>
+              </Button>
+            )}
           </div>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3">
