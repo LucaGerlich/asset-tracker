@@ -85,6 +85,10 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
         department: {
           select: { id: true, name: true },
         },
+        purchaseOrders: {
+          select: { id: true, poNumber: true, status: true },
+          orderBy: { poNumber: "asc" },
+        },
       },
     });
 

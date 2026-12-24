@@ -111,7 +111,11 @@ function getStatusBadge(status: string) {
   }
 }
 
-export default function PurchaseOrderDetail() {
+export default function PurchaseOrderDetail({
+  canReceive,
+}: {
+  canReceive: boolean;
+}) {
   const params = useParams();
   const orderId = params.id as string;
 
@@ -282,7 +286,8 @@ export default function PurchaseOrderDetail() {
             <Download className="mr-2 h-4 w-4" />
             Download PDF
           </Button>
-          {hasOutstandingItems &&
+          {canReceive &&
+            hasOutstandingItems &&
             order.status !== "received" &&
             order.status !== "cancelled" && (
               <Button onClick={openReceiptDialog}>
