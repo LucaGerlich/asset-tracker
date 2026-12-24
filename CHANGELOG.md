@@ -15,6 +15,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   organizations, view and edit settings) are no longer offered for roles and API
   keys. Stored roles and keys that list them keep working.
 - API keys can be given the procurement scopes.
+- Reservation days are calendar days in UTC and both ends are included, so a
+  reservation can last a single day.
+- New reservations and item requests cannot lie in the past.
+- Only an administrator can decide their own item request, return, reservation
+  or approval.
+- The "may request items" setting now applies to new item requests and
+  reservations. Users created through the API without it are allowed.
+- Approving a licence request takes a free seat and leaves the current holder.
+- "Overdue" is no longer a request status. An overdue request stays approved and
+  the reminder is sent once.
+- Deciding an approval that was already decided answers 409.
 
 ### Fixed
 
@@ -46,6 +57,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - API keys with the Users read scope can list users.
 - The help answer about depreciation says which categories can be set up today.
 - The project page on GitHub Pages builds again.
+- Overdue items can be returned and requested again.
+- Consumables, and items an administrator took back, can be requested again.
+  Deleting an accessory, consumable or licence removes its requests.
+- Items assigned to you directly can be returned.
+- Items are handed out and reservations approved only for active people.
+  Erasing a person cancels their pending requests and upcoming reservations.
+- Retired, lost and broken assets cannot be reserved.
 
 ### Removed
 

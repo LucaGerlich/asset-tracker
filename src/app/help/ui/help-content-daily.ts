@@ -150,7 +150,7 @@ export const dailySections: HelpSection[] = [
       {
         question: "How do I request an item?",
         answer:
-          "Click Request on an asset page, or in the list of assets, accessories, consumables or licences. The button appears only for items that can be requested, and not for admins. Add a quantity, dates and notes where the form offers them, then click Submit Request. View My Requests shows the status.",
+          "Click Request on an asset page, or in the list of assets, accessories, consumables or licences. The button appears only for items that can be requested, not for admins, and only if an admin lets you request items. Add a quantity, dates and notes where the form offers them (dates cannot lie in the past), then click Submit Request. View My Requests shows the status.",
         links: [
           {
             label: "My requests",
@@ -162,7 +162,7 @@ export const dailySections: HelpSection[] = [
       {
         question: "How are requests approved?",
         answer:
-          "Admins and roles with the approval right, such as Asset Manager, review requests on the Approvals page and click Approve or Reject, with optional notes. Approving an item request assigns the item right away, and a consumable is taken from stock. It also needs the right to hand out that kind of item. You are notified of the decision.",
+          "Admins and roles with the approval right, such as Asset Manager, review requests on the Approvals page and click Approve or Reject, with optional notes. Approving an item request assigns the item right away: a licence takes a free seat, and a consumable is taken from stock. It also needs the right to hand out that kind of item. Only an admin can approve or reject their own request. You are notified of the decision.",
         links: [
           {
             label: "Approvals",
@@ -174,7 +174,7 @@ export const dailySections: HelpSection[] = [
       {
         question: "How do I return an item?",
         answer:
-          "For an item you received through an approved request, choose Return Asset, Return Accessory or Return Licence in My Item Requests on the Reservations page. Assets can also be returned from the asset page. The request shows as return pending until an approver clicks Confirm Collection, and the item stays with you until then. If an admin assigned the item to you directly, ask an admin to check it in.",
+          "For an item you received through an approved request, choose Return Asset, Return Accessory or Return Licence in My Item Requests on the Reservations page. Assets can also be returned from the asset page. The request shows as return pending until an approver clicks Confirm Collection, and the item stays with you until then. An asset an admin assigned to you directly can be returned from the asset page in the same way. Consumables are used up and are not returned.",
         links: [
           {
             label: "Reservations",
@@ -187,7 +187,7 @@ export const dailySections: HelpSection[] = [
         question: "How do I reserve an asset?",
         permission: "reservation:create",
         answer:
-          "Open the asset and click Request Reservation in the Reservations section. Enter Start Date, End Date and optional Notes, then click Submit Request. An approval blocks the dates, but the asset is handed over with a normal check-out. Assets marked as not requestable cannot be reserved. You can cancel your reservation on the asset page.",
+          "Open the asset and click Request Reservation in the Reservations section. Enter Start Date, End Date and optional Notes, then click Submit Request. Both days are part of the booking, so start and end can be the same day, and neither can lie in the past. An approval blocks the dates, but the asset is handed over with a normal check-out. Assets marked as not requestable, and retired, lost or broken assets, cannot be reserved. The button shows only if you may request items. You can cancel your reservation on the asset page.",
         links: [{ label: "Assets", href: "/assets" }],
       },
       {

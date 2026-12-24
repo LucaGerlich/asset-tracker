@@ -3548,7 +3548,7 @@
       "post": {
         "tags": ["Reservations"],
         "summary": "Create a reservation",
-        "description": "Requires permission reservation:create. The asset must be requestable.",
+        "description": "Requires permission reservation:create and, unless you are an administrator, the right to request items. The asset must be requestable and not in a blocking status. Days are calendar days in UTC and both are included, so startDate may equal endDate. Neither may be before today.",
         "security": [
           {
             "cookieAuth": []
@@ -3651,7 +3651,7 @@
       "put": {
         "tags": ["Reservations"],
         "summary": "Approve, reject, cancel or complete a reservation",
-        "description": "Session only: API keys get 403. Approve, reject and complete need reservation:approve. The owner or an approver can cancel. Pending can become approved, rejected or cancelled; approved can become cancelled or completed.",
+        "description": "Session only: API keys get 403. Approve, reject and complete need reservation:approve. The owner or an approver can cancel. Only an administrator can approve or reject their own reservation. Approval answers 409 when the person is deactivated or the asset is in a blocking status. Pending can become approved, rejected or cancelled; approved can become cancelled or completed.",
         "security": [
           {
             "cookieAuth": []
@@ -6466,7 +6466,7 @@
       "delete": {
         "tags": ["Licences"],
         "summary": "Remove the licence holder",
-        "description": "Requires permission license:assign.",
+        "description": "Requires permission license:assign. Without userId the assigned user is cleared. With userId that person's assignment and seat end.",
         "security": [
           {
             "cookieAuth": []
@@ -6483,6 +6483,10 @@
                 "type": "object",
                 "properties": {
                   "licenceId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "userId": {
                     "type": "string",
                     "format": "uuid"
                   }
@@ -6899,7 +6903,7 @@
                   },
                   "canrequest": {
                     "type": "boolean",
-                    "default": false
+                    "default": true
                   },
                   "lan": {
                     "type": "string",
