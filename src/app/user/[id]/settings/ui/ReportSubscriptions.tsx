@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDay } from "@/lib/calendar-days";
 import { ListSkeleton } from "@/components/skeletons/ListSkeleton";
 import { useEffect, useState, useCallback } from "react";
 import { Button } from "@/components/ui/button";
@@ -234,11 +235,7 @@ export default function ReportSubscriptions() {
                   <p className="text-muted-foreground text-xs">
                     {freqLabel}
                     {schedule.nextRunAt && (
-                      <>
-                        {" "}
-                        &middot; Next:{" "}
-                        {new Date(schedule.nextRunAt).toLocaleDateString()}
-                      </>
+                      <> &middot; Next: {formatDay(schedule.nextRunAt)}</>
                     )}
                   </p>
                 </div>

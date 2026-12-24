@@ -113,6 +113,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   filters compare whole days (UTC), and custom number and date fields compare as
   numbers and dates.
 - The cost breakdown report adds up categories that share a name.
+- Report subscriptions go by calendar days (UTC): a daily report goes out on
+  every run of the job, a weekly one on the same weekday and a monthly one once a
+  month, also after the job ran early, late or not at all for a while.
 
 ## [0.21.9] - 2026-12-24
 

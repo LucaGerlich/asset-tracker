@@ -1,11 +1,14 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 vi.mock("@/lib/prisma");
 vi.mock("@/lib/logger");
 vi.mock("@/lib/email", () => ({ queueEmail: vi.fn() }));
 vi.mock("@/lib/url", () => ({ getBaseUrl: () => "https://app.example.com" }));
 
-import { processScheduledReports } from "@/lib/scheduled-reports";
+import {
+  computeNextRunAt,
+  processScheduledReports,
+} from "@/lib/scheduled-reports";
 import prisma from "@/lib/prisma";
 import { queueEmail } from "@/lib/email";
 
@@ -84,5 +87,102 @@ describe("processScheduledReports organization binding", () => {
     await processScheduledReports();
 
     expect(mockQueueEmail).not.toHaveBeenCalled();
+  });
+});
+
+describe("subscriptions run on calendar days (UTC)", () => {
+  interface Row {
+    frequency: string;
+    nextRunAt: Date;
+  }
+
+  /** Runs the job once a time and returns the days it sent the report on. */
+  async function sendsOn(row: Row, runs: string[]): Promise<string[]> {
+    const state = { ...row };
+    const sent: string[] = [];
+    mockPrisma.reportSchedule.findMany.mockImplementation((async (args: {
+      where: { nextRunAt: { lt: Date } };
+    }) =>
+      state.nextRunAt < args.where.nextRunAt.lt
+        ? [{ ...schedule("org-a", "org-a"), ...state }]
+        : []) as never);
+    mockPrisma.reportSchedule.update.mockImplementation((async (args: {
+      data: { nextRunAt: Date };
+    }) => {
+      state.nextRunAt = args.data.nextRunAt;
+      return {};
+    }) as never);
+
+    for (const run of runs) {
+      vi.setSystemTime(new Date(run));
+      const before = mockQueueEmail.mock.calls.length;
+      await processScheduledReports();
+      if (mockQueueEmail.mock.calls.length > before) {
+        sent.push(run.slice(0, 10));
+      }
+    }
+    return sent;
+  }
+
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  const RUNS = [
+    "2026-03-02T07:00:00.400Z",
+    "2026-03-03T06:59:30Z",
+    "2026-03-03T07:30:00Z",
+    "2026-03-04T07:00:00Z",
+  ];
+
+  it("sends a daily report once on every run day", async () => {
+    const row = {
+      frequency: "daily",
+      nextRunAt: computeNextRunAt("daily", new Date("2026-03-01T15:20:00Z")),
+    };
+
+    expect(await sendsOn(row, RUNS)).toEqual([
+      "2026-03-02",
+      "2026-03-03",
+      "2026-03-04",
+    ]);
+  });
+
+  it("takes a time of day stored earlier as that day", async () => {
+    const row = {
+      frequency: "daily",
+      nextRunAt: new Date("2026-03-02T15:20:00Z"),
+    };
+
+    expect(await sendsOn(row, RUNS.slice(0, 1))).toEqual(["2026-03-02"]);
+  });
+
+  it("sends a weekly report on the same weekday, once after an outage", async () => {
+    const row = { frequency: "weekly", nextRunAt: new Date("2026-03-02") };
+
+    expect(
+      await sendsOn(row, [
+        "2026-03-02T07:00:00Z",
+        "2026-03-08T07:00:00Z",
+        "2026-03-09T06:00:00Z",
+        // Down on the 16th and 23rd.
+        "2026-03-26T07:00:00Z",
+        "2026-03-27T07:00:00Z",
+        "2026-03-30T07:00:00Z",
+      ]),
+    ).toEqual(["2026-03-02", "2026-03-09", "2026-03-26", "2026-03-30"]);
+  });
+
+  it("sends a monthly report once a month, also from the 31st", async () => {
+    const row = { frequency: "monthly", nextRunAt: new Date("2026-01-31") };
+
+    expect(
+      await sendsOn(row, [
+        "2026-01-31T07:00:00Z",
+        "2026-02-27T07:00:00Z",
+        "2026-02-28T07:00:00Z",
+        "2026-03-27T07:00:00Z",
+        "2026-03-28T07:00:00Z",
+      ]),
+    ).toEqual(["2026-01-31", "2026-02-28", "2026-03-28"]);
   });
 });
