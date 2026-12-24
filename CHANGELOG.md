@@ -66,6 +66,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The webhook list shows webhooks without an organization only to super admins.
 - The Intune sync uses and creates the manufacturers, models and asset
   categories of its own organization.
+- Item and person names appear in mails exactly as typed, also when they contain
+  characters such as <, & or quotes.
 
 ## [0.21.9] - 2026-12-24
 

@@ -196,3 +196,26 @@ describe("GET /api/cron/overdue-returns", () => {
     );
   });
 });
+
+describe("GET /api/cron/overdue-returns mail text", () => {
+  it("shows item and person names as text in the body only", async () => {
+    mockPrisma.asset.findUnique.mockResolvedValue({
+      assetname: "<i>Laptop</i>",
+    } as never);
+    const request = overdueRequest("1");
+    request.user.firstname = "Ann & Co";
+    mockPrisma.itemRequest.findMany.mockResolvedValue([request] as never);
+
+    await GET(cronRequest());
+
+    const mails = mockPrisma.notification_queue.create.mock.calls.map(
+      (call) => call[0].data,
+    );
+    for (const mail of mails) {
+      expect(mail.subject).toContain("<i>Laptop</i>");
+      expect(mail.body).toContain("&lt;i&gt;Laptop&lt;/i&gt;");
+      expect(mail.body).not.toContain("<i>");
+    }
+    expect(mails[1].body).toContain("Ann &amp; Co");
+  });
+});

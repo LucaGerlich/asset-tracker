@@ -8,6 +8,7 @@
  * data.
  */
 
+import { escapeHtml } from "@/lib/html-escape";
 import { isStatusChangeAllowed } from "@/lib/status-transitions";
 import { TICKET_PRIORITIES } from "@/lib/validation";
 import { z } from "zod";
@@ -102,10 +103,12 @@ function evaluateConditions(
 function resolveTemplate(
   template: string,
   data: Record<string, unknown>,
+  // Pass escapeHtml where the result is an HTML body.
+  encode: (value: string) => string = (value) => value,
 ): string {
   return template.replace(/\{\{(\w+(?:\.\w+)*)\}\}/g, (_, key) => {
     const val = getNestedValue(data, key);
-    return val !== undefined && val !== null ? String(val) : "";
+    return val !== undefined && val !== null ? encode(String(val)) : "";
   });
 }
 
@@ -175,7 +178,11 @@ async function executeAction(
         throw new Error("send_email recipient is not a valid email address");
       }
       const subject = resolveTemplate(action.config.subject as string, data);
-      const body = resolveTemplate(action.config.body as string, data);
+      const body = resolveTemplate(
+        action.config.body as string,
+        data,
+        escapeHtml,
+      );
       await queueEmail(null, "workflow", to, subject, body);
       break;
     }
@@ -186,7 +193,11 @@ async function executeAction(
         organizationId,
       );
       if (user.email) {
-        const message = resolveTemplate(action.config.message as string, data);
+        const message = resolveTemplate(
+          action.config.message as string,
+          data,
+          escapeHtml,
+        );
         await queueEmail(
           user.userid,
           "workflow_notification",

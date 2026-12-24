@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { escapeHtml } from "@/lib/html-escape";
 import { isValidCronAuth } from "@/lib/cron-auth";
 import prisma from "@/lib/prisma";
 import { logger } from "@/lib/logger";
@@ -126,7 +127,7 @@ async function processOverdueRequest(
         type: "overdue_return",
         recipient: request.user.email || "",
         subject: `Overdue: Please return ${entityName}`,
-        body: `Your loan of ${entityName} was due on ${due}. Please return it as soon as possible.`,
+        body: `Your loan of ${escapeHtml(entityName)} was due on ${escapeHtml(due)}. Please return it as soon as possible.`,
         status: "pending",
       },
     });
@@ -138,7 +139,7 @@ async function processOverdueRequest(
           type: "overdue_return_admin",
           recipient: admin.email || "",
           subject: `Overdue item: ${entityName}`,
-          body: `${request.user.firstname} ${request.user.lastname} has not returned ${entityName} (due ${due}). Please follow up.`,
+          body: `${escapeHtml(`${request.user.firstname} ${request.user.lastname}`)} has not returned ${escapeHtml(entityName)} (due ${escapeHtml(due)}). Please follow up.`,
           status: "pending",
         },
       });
