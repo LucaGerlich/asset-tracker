@@ -12,6 +12,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { HoldingsWarning } from "@/components/HoldingsWarning";
+import type { Holding } from "@/lib/user-holdings";
 
 export default function RemovePersonalDataButton({
   userId,
@@ -23,16 +25,26 @@ export default function RemovePersonalDataButton({
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  // Filled when the server asks for a confirmation.
+  const [holdings, setHoldings] = useState<Holding[]>([]);
 
   const remove = async () => {
     setBusy(true);
     try {
       const res = await fetch(
         `/api/admin/gdpr/anonymize/${encodeURIComponent(userId)}`,
-        { method: "POST" },
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ confirmHoldings: holdings.length > 0 }),
+        },
       );
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
+        if (res.status === 409 && err.holdings) {
+          setHoldings(err.holdings);
+          return;
+        }
         throw new Error(err?.error || "Failed to remove personal data");
       }
       toast.success("Personal data removed");
@@ -58,7 +70,13 @@ export default function RemovePersonalDataButton({
       >
         Remove personal data
       </Button>
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog
+        open={open}
+        onOpenChange={(next) => {
+          setOpen(next);
+          if (!next) setHoldings([]);
+        }}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Remove personal data</DialogTitle>
@@ -69,11 +87,15 @@ export default function RemovePersonalDataButton({
               instead.
             </DialogDescription>
           </DialogHeader>
+          <HoldingsWarning holdings={holdings} />
           <DialogFooter>
             <Button
               type="button"
               variant="ghost"
-              onClick={() => setOpen(false)}
+              onClick={() => {
+                setOpen(false);
+                setHoldings([]);
+              }}
               disabled={busy}
             >
               Cancel
@@ -84,7 +106,11 @@ export default function RemovePersonalDataButton({
               onClick={remove}
               disabled={busy}
             >
-              {busy ? "Removing..." : "Remove personal data"}
+              {busy
+                ? "Removing..."
+                : holdings.length > 0
+                  ? "Remove anyway"
+                  : "Remove personal data"}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -354,7 +354,12 @@ beforeEach(async () => {
     where: { userid?: string };
   }) => {
     if (where.userid === TARGET_ID)
-      return { userid: TARGET_ID, organizationId: "org-uuid-001" };
+      return {
+        userid: TARGET_ID,
+        firstname: "Tina",
+        lastname: "Target",
+        organizationId: "org-uuid-001",
+      };
     if (where.userid === "invited-user") return { isActive: true };
     return null;
   }) as never);

@@ -40,10 +40,14 @@ function target(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function anonymize(userId = TARGET_ID) {
-  return POST(new Request("http://localhost/api/admin/gdpr/anonymize/x"), {
-    params: Promise.resolve({ userId }),
-  });
+function anonymize(userId = TARGET_ID, body?: Record<string, unknown>) {
+  return POST(
+    new Request("http://localhost/api/admin/gdpr/anonymize/x", {
+      method: "POST",
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    }),
+    { params: Promise.resolve({ userId }) },
+  );
 }
 
 beforeEach(() => {
@@ -194,7 +198,8 @@ describe("POST /api/admin/gdpr/anonymize/[userId]", () => {
       statustypeid: "available",
     } as never);
 
-    expect((await anonymize()).status).toBe(200);
+    const confirmed = { confirmHoldings: true };
+    expect((await anonymize(TARGET_ID, confirmed)).status).toBe(200);
 
     expect(mockPrisma.itemRequest.updateMany).toHaveBeenCalledWith({
       where: { userId: TARGET_ID, status: "pending" },
@@ -213,6 +218,51 @@ describe("POST /api/admin/gdpr/anonymize/[userId]", () => {
         ],
       },
       data: { status: "cancelled" },
+    });
+  });
+
+  it("answers 409 with what the person holds until it is confirmed", async () => {
+    mockPrisma.userAssets.findMany.mockResolvedValueOnce([
+      { asset: { assetname: "Laptop", assettag: "A-1" } },
+    ] as never);
+
+    const refused = await parseResponse<{ holdings: unknown }>(
+      await anonymize(),
+    );
+
+    expect(refused.status).toBe(409);
+    expect(refused.body.holdings).toEqual([
+      { kind: "Asset", label: "Laptop (A-1)" },
+    ]);
+    expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+
+    const confirmed = await anonymize(TARGET_ID, { confirmHoldings: true });
+    expect(confirmed.status).toBe(200);
+    expect(mockPrisma.userAssets.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it("removes invitations and mail, and redacts free text naming the person", async () => {
+    mockPrisma.tickets.findMany.mockResolvedValueOnce([
+      { id: "t-1", title: "Laptop for Tina Target", description: null },
+    ] as never);
+
+    expect((await anonymize()).status).toBe(200);
+
+    const address = { equals: "Tina@Example.com", mode: "insensitive" };
+    expect(mockPrisma.teamInvitation.deleteMany).toHaveBeenCalledWith({
+      where: { organizationId: ADMIN_ORG, email: address },
+    });
+    expect(mockPrisma.notification_queue.deleteMany).toHaveBeenCalledWith({
+      where: { OR: [{ userId: TARGET_ID }, { recipient: address }] },
+    });
+    expect(mockPrisma.tickets.updateMany).toHaveBeenCalledWith({
+      where: {
+        AND: [
+          { user_tickets_createdByTouser: { organizationId: ADMIN_ORG } },
+          { id: "t-1" },
+        ],
+      },
+      data: { title: "Laptop for [Deleted] User" },
     });
   });
 });

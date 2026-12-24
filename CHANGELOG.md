@@ -65,6 +65,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   logs a username that is already in use, and keeps the last administrator.
 - The installed app keeps no signed-in pages. Without a connection it shows the
   offline page, and changes made offline are still queued.
+- The personal data export covers every record that holds the person, without
+  passwords, tokens, licence keys or other people's email addresses.
+- Removing personal data also deletes invitations and queued emails, and takes
+  the name and email address out of tickets, notes and logs.
+- Removing personal data first lists what the person still holds or has open,
+  and continues only after you confirm it.
 
 ## [0.21.9] - 2026-12-24
 

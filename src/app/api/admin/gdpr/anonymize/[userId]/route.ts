@@ -12,7 +12,14 @@ import { logger } from "@/lib/logger";
 import { recordSuccessfulLogin } from "@/lib/account-lockout";
 import { getOrganizationContext } from "@/lib/organization-context";
 import { ANONYMIZED_EMAIL_DOMAIN } from "@/lib/user-status";
-import { cancelOpenBookings, invalidateItemCaches } from "@/lib/request-items";
+import { cancelOpenBookings } from "@/lib/request-items";
+import { clearCache } from "@/lib/cache";
+import { erasePersonalData } from "@/lib/personal-data-erasure";
+import { findHoldings } from "@/lib/user-holdings";
+import { anonymizeUserSchema, validateBody } from "@/lib/validation";
+
+/** Every table that can name a person is searched: more than the default 5s. */
+const ERASURE_TRANSACTION = { maxWait: 10_000, timeout: 120_000 };
 
 interface RouteParams {
   params: Promise<{ userId: string }>;
@@ -82,6 +89,27 @@ export async function POST(req: Request, { params }: RouteParams) {
       );
     }
 
+    // The body is optional: without it nothing is confirmed.
+    const body = validateBody(
+      anonymizeUserSchema,
+      await req.json().catch(() => ({})),
+    );
+    if (body instanceof NextResponse) return body;
+
+    // Removing the name does not take anything back, so whoever held it could
+    // no longer be found afterwards.
+    const holdings = body.confirmHoldings ? [] : await findHoldings(userId);
+    if (holdings.length > 0) {
+      return NextResponse.json(
+        {
+          error:
+            "This user still holds items or has open requests. Return them first, or confirm the removal.",
+          holdings,
+        },
+        { status: 409 },
+      );
+    }
+
     const anonymizedEmail = `deleted-${randomUUID()}@${ANONYMIZED_EMAIL_DOMAIN}`;
 
     await prisma.$transaction(async (tx) => {
@@ -97,6 +125,9 @@ export async function POST(req: Request, { params }: RouteParams) {
           isActive: false,
           password: null,
           twoFactorEnabled: false,
+          lan: null,
+          image: null,
+          emailVerified: false,
           // Detach from any directory so a re-sync cannot match this row.
           externalId: null,
           ldapDN: null,
@@ -132,66 +163,17 @@ export async function POST(req: Request, { params }: RouteParams) {
 
       await cancelOpenBookings(tx, userId, orgId);
 
-      // 2. Delete user preferences
-      await tx.user_preferences.deleteMany({
-        where: { userId },
+      await erasePersonalData(tx, {
+        userId,
+        organizationId: orgId,
+        email: targetUser.email,
+        firstname: targetUser.firstname,
+        lastname: targetUser.lastname,
       });
+    }, ERASURE_TRANSACTION);
 
-      // 3. Anonymize audit logs: remove PII from details but keep log entries
-      const userAuditLogs = await tx.audit_logs.findMany({
-        where: { userId },
-        select: { id: true, details: true },
-      });
-
-      for (const log of userAuditLogs) {
-        let sanitizedDetails: string | null = null;
-        if (log.details) {
-          try {
-            const parsed = JSON.parse(log.details);
-            const piiFields = [
-              "email",
-              "firstname",
-              "lastname",
-              "username",
-              "name",
-              "fullName",
-              "phone",
-              "address",
-              // The free-text note of a status change.
-              "comment",
-            ];
-            for (const field of piiFields) {
-              if (field in parsed) {
-                parsed[field] = "[REDACTED]";
-              }
-            }
-            // Also handle nested changes object
-            if (parsed.changes && typeof parsed.changes === "object") {
-              for (const field of piiFields) {
-                if (field in parsed.changes) {
-                  parsed.changes[field] = "[REDACTED]";
-                }
-              }
-            }
-            sanitizedDetails = JSON.stringify(parsed);
-          } catch {
-            sanitizedDetails = "[REDACTED]";
-          }
-        }
-
-        await tx.audit_logs.update({
-          where: { id: log.id },
-          data: {
-            details: sanitizedDetails,
-            userAgent: null,
-            ipAddress: null,
-          },
-        });
-      }
-    });
-
-    // A cancelled request can change an asset's status.
-    await invalidateItemCaches("asset");
+    // Names were changed in records of many kinds, so every cached list is stale.
+    await clearCache();
 
     // Lockout rows live in a raw-SQL table outside the Prisma models, so they
     // are cleared right after the transaction. They are keyed by the sign-in
