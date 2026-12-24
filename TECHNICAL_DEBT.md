@@ -103,10 +103,11 @@ Global settings live in the shared `system_settings` table (super-admin routes u
 
 ---
 
-## FIXED in v0.22.0
+## FIXED in v0.22.0 (2026-12-24)
 
-Items 35 and the custom field half of 68, plus depreciation settings from item 57
-(details in CHANGELOG). Kits can still be given custom fields that no page shows.
+Items 25, 26, 28, 35, 67, 129-132 and 135, the custom field half of 68 and the
+depreciation settings from item 57, plus tickets, maintenance, audits, automation,
+reports and search (details in CHANGELOG 0.22.0). What it left open is items 137-140.
 
 ## FIXED in v0.21.10 (2026-12-24)
 
@@ -416,8 +417,8 @@ migrates (item 7).
 
 23. Global search only covers asset/user/consumable (registry advertises more).
 24. i18n infrastructure unwired; language selector persists a preference nothing reads.
-25. `notifyAssetAssignment` / `notifyAssetUnassignment` never called.
-26. Audit-log gaps: user UPDATE, licence assign/unassign, status change.
+25. **FIXED in v0.22.0.** `notifyAssetAssignment` / `notifyAssetUnassignment` never called.
+26. **FIXED in v0.22.0.** Audit-log gaps: user UPDATE, licence assign/unassign, status change.
 27. Export coverage: components/kits; the Help page describes a non-existent button.
 28. **FIXED in v0.22.0.** Webhook registry advertised six events that were never sent. Five are
     sent now; `eula.accepted` is no longer offered, since no acceptance flow is enforced.
@@ -1035,13 +1036,13 @@ planned upgrade (`better-auth` 1.7 is item 91, `maplibre-gl` 6 is item 92):
 
 ### Left open by 0.21.9
 
-129. **FIXED after v0.21.9: two people can overwrite each other's component changes.** Component updates compare `_expectedVersion` like the other items.
+129. **FIXED in v0.22.0: two people can overwrite each other's component changes.** Component updates compare `_expectedVersion` like the other items.
 
-130. **FIXED after v0.21.9: two writers of a status do not take the asset lock.** The undo of a change and the workflow engine lock the asset before the status check.
+130. **FIXED in v0.22.0: two writers of a status do not take the asset lock.** The undo of a change and the workflow engine lock the asset before the status check.
 
-131. **FIXED after v0.21.9: asset page renders dates twice.** Dates that a client component renders on the server are written by `LocalDate`, which formats them in the browser.
+131. **FIXED in v0.22.0: asset page renders dates twice.** Dates that a client component renders on the server are written by `LocalDate`, which formats them in the browser.
 
-132. **FIXED after v0.21.9: accessory history shows IDs.** The history names the references of every item type.
+132. **FIXED in v0.22.0: accessory history shows IDs.** The history names the references of every item type.
 
 133. **Returned check-outs lose a deleted location (low):** only open check-outs keep a
      location from being deleted; the target of finished ones is emptied. Fix if the
@@ -1057,6 +1058,20 @@ planned upgrade (`better-auth` 1.7 is item 91, `maplibre-gl` 6 is item 92):
 
 136. **Removing personal data is slow with large logs (low):** about half a minute when
      35,000 log rows name the person. Fix if it matters: work in batches in a job.
+
+137. **An optional choice field cannot be cleared (low):** a custom field of the type
+     "select" has no empty choice in the forms (`CustomFieldsSection.tsx`). Fix: offer
+     one when the field is not required.
+
+138. **A depreciation setting can be changed but not removed (low):** a category that
+     got one by mistake keeps depreciating. Fix: a remove action next to the form.
+
+139. **The entry for a new item does not list its custom fields (low):** later changes
+     are recorded with old and new value, the values given on creation are not.
+
+140. **A killed process loses the events of one asset (low):** waiting changes are taken
+     one asset at a time and deleted before the rules and webhooks run. Fix if it
+     matters: mark them as taken and delete them afterwards.
 
 ## Repository loose ends (2026-09-07)
 

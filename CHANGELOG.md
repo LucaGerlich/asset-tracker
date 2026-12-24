@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-24
+
 ### Changed
 
 - The audit log can undo updates of assets, accessories, licences, consumables
