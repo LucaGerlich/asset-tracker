@@ -111,6 +111,9 @@ async function changeStatus(
     ) {
       throw new ActionError("The status workflow does not allow this change.");
     }
+    // A change made by a rule starts no rules, or two rules could undo each
+    // other for ever. The database trigger reads this setting.
+    await tx.$executeRaw`SELECT set_config('app.skip_status_events', 'on', true)`;
     await tx.asset.updateMany({
       where: { assetid: assetId, organizationId },
       data: { statustypeid: statusId, change_date: new Date() },

@@ -516,6 +516,7 @@ export const TABLES_WITHOUT_PERSONAL_DATA: Record<string, string> = {
   Role: "role names and rights",
   StockAlert: "stock thresholds",
   AutomationActionMark: "which rule has acted on which record",
+  AssetEvent: "asset changes waiting to be processed",
   accessorieCategoryType: "category names",
   assetCategoryType: "category names",
   consumableCategoryType: "category names",

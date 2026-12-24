@@ -20,6 +20,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Rules for Asset Status Change run after every change of an asset's status,
+  however it is made. Changes made by a rule start no further rules.
 - Automation rules act once per record and due date, and again for low stock
   after it has recovered. A failed action is tried again on the next run.
 - Automation rules collect what each action needs and send mails, notify a
