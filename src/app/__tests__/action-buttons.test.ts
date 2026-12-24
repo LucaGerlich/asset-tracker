@@ -1,6 +1,12 @@
 // @vitest-environment happy-dom
 import { createElement, type ReactElement } from "react";
-import { cleanup, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/auth-client", () => ({
@@ -20,6 +26,7 @@ import KitsTable from "@/app/kits/ui/KitsTable";
 import AuditCampaignsTable from "@/app/audits/ui/AuditCampaignsTable";
 import AuditCampaignActions from "@/app/audits/[id]/ui/AuditCampaignActions";
 import { ConfirmProvider } from "@/components/ConfirmDialog";
+import DepartmentsTab from "@/app/admin/settings/ui/DepartmentsTab";
 import UserResources from "@/app/user/[id]/ui/UserResources";
 
 const person = {
@@ -62,11 +69,19 @@ function itemRequest(entityType: string, status = "pending") {
 function serve(routes: Record<string, unknown>) {
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (url: string) => {
+    vi.fn(async (url: string, _init?: RequestInit) => {
       const path = url.split("?")[0];
       return { ok: true, json: async () => routes[path] ?? [] };
     }),
   );
+}
+
+/** JSON body of the first write the component sent. */
+function savedBody(): unknown {
+  const write = vi
+    .mocked(fetch)
+    .mock.calls.find(([, init]) => init?.method === "PUT");
+  return write ? JSON.parse(String(write[1]?.body)) : undefined;
 }
 
 const buttons = (name: string) => screen.queryAllByRole("button", { name });
@@ -279,5 +294,30 @@ describe.each([false, true])("inventory actions allowed=%s", (allowed) => {
     expect(buttons("Activate")).toHaveLength(count);
     expect(buttons("Complete")).toHaveLength(count);
     expect(links(/Start Scan/)).toHaveLength(count);
+  });
+});
+
+describe("department form", () => {
+  it("saves 'no parent' as null", async () => {
+    serve({
+      "/api/departments": [
+        {
+          id: "d-1",
+          name: "Support",
+          description: null,
+          organizationId: "org-1",
+          parentId: null,
+          _count: { users: 0 },
+        },
+      ],
+      "/api/organizations": [{ id: "org-1", name: "Org" }],
+    });
+    withConfirm(createElement(DepartmentsTab));
+    await screen.findByText("Support");
+
+    fireEvent.click(screen.getByRole("button", { name: "Edit department" }));
+    fireEvent.click(screen.getByRole("button", { name: "Update" }));
+
+    await waitFor(() => expect(savedBody()).toMatchObject({ parentId: null }));
   });
 });

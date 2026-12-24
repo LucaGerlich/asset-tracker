@@ -266,3 +266,26 @@ describe("applyDepartmentScopeToUsers", () => {
     expect(result).toHaveProperty("departmentId");
   });
 });
+
+describe("getDepartmentAndDescendants with a cycle in stored data", () => {
+  // Bounded so that a walk that never ends fails the test instead of the run
+  it("visits every department once and ends", { timeout: 2000 }, async () => {
+    let reads = 0;
+    const row = (id: string, parentId: string) => ({
+      id,
+      get parentId() {
+        if (++reads > 100) throw new Error("the walk does not end");
+        return parentId;
+      },
+    });
+    mockPrisma.department.findMany.mockResolvedValue([
+      row("dept-1", "dept-2"),
+      row("dept-2", "dept-1"),
+      row("dept-3", "dept-2"),
+    ] as never);
+
+    const ids = await getDepartmentAndDescendants("dept-1");
+
+    expect(ids).toEqual(["dept-1", "dept-2", "dept-3"]);
+  });
+});
