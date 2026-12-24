@@ -2,6 +2,7 @@ import type { AssetCheckout, Prisma, userAssets } from "@prisma/client";
 import { ACTIVE_CHECKOUT_STATUSES } from "@/lib/asset-checkout";
 import { findStatusId, isBlockingStatus, STATUS } from "@/lib/asset-status";
 import { lockItem } from "@/lib/item-lock";
+import { checkRecipient, type RecipientRefusal } from "@/lib/item-recipient";
 
 type Tx = Prisma.TransactionClient;
 
@@ -13,8 +14,7 @@ export type CheckoutTarget =
 export type CheckOutRefusal =
   | "not_found"
   | "blocked_status"
-  | "inactive_user"
-  | "foreign_user"
+  | RecipientRefusal
   | "already_assigned"
   | "reserved";
 
@@ -107,12 +107,8 @@ export async function checkOutAsset(
 
   const targetUserId = target.type === "user" ? target.userId : null;
   if (targetUserId) {
-    const user = await tx.user.findFirst({
-      where: { userid: targetUserId, organizationId },
-      select: { isActive: true },
-    });
-    if (!user) return refuse("foreign_user");
-    if (!user.isActive) return refuse("inactive_user");
+    const refusal = await checkRecipient(tx, targetUserId, organizationId);
+    if (refusal) return refuse(refusal);
   }
 
   const activeCheckout = await tx.assetCheckout.findFirst({
