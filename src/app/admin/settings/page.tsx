@@ -9,7 +9,7 @@ import { HIDDEN_SETTING_KEY_PREFIXES, MASKED_VALUE } from "@/lib/settings-keys";
 import { getEnvEmailConfig } from "@/lib/env-email-config";
 import {
   getCustomFields,
-  getDepreciationSettings,
+  getDepreciationCategories,
   getStatusTypes,
   getUsers,
 } from "./data";
@@ -107,7 +107,7 @@ export default async function Page() {
     emailTemplates,
     labelTemplates,
     customFields,
-    depreciationSettings,
+    depreciationCategories,
     statuses,
   ] = await Promise.all([
     // Only super-admins see platform settings; everyone else gets none.
@@ -120,7 +120,7 @@ export default async function Page() {
       : Promise.resolve<EmailTemplates>([]),
     getLabelTemplates(adminUser?.organizationId ?? null),
     getCustomFields(adminUser?.organizationId ?? null),
-    getDepreciationSettings(adminUser?.organizationId ?? null),
+    getDepreciationCategories(adminUser?.organizationId ?? null),
     getStatusTypes(adminUser?.organizationId ?? null),
   ]);
 
@@ -141,7 +141,7 @@ export default async function Page() {
         emailTemplates={emailTemplates}
         labelTemplates={labelTemplates}
         customFields={customFields}
-        depreciationSettings={depreciationSettings}
+        depreciationCategories={depreciationCategories}
         envEmailConfig={envEmailConfig}
         statuses={statuses}
         isSuperAdmin={isSuperAdminUser}
