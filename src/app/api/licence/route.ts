@@ -41,6 +41,7 @@ import {
 import { logger } from "@/lib/logger";
 import { triggerWebhook } from "@/lib/webhooks";
 import { conflictResponse } from "@/lib/concurrency";
+import { closeLostRequests } from "@/lib/request-items";
 
 const LICENCE_SORT_FIELDS = ["creation_date"];
 
@@ -400,38 +401,47 @@ export async function PUT(req: NextRequest) {
     }
     const sealed = trimmedKey ? sealLicenceKey(trimmedKey) : null;
 
-    const updated = await prisma.licence.update({
-      where: { licenceid },
-      data: {
-        ...(licencekey !== undefined && {
-          licencekey: sealed?.licencekey ?? null,
-          licencekeyHash: sealed?.licencekeyHash ?? null,
-        }),
-        ...(licenceduserid !== undefined && {
-          licenceduserid: licenceduserid ?? null,
-        }),
-        ...(licensedtoemail !== undefined && {
-          licensedtoemail: licensedtoemail ?? null,
-        }),
-        ...(purchaseprice !== undefined && {
-          purchaseprice: purchaseprice ?? null,
-        }),
-        ...(purchasedate !== undefined && {
-          purchasedate: purchasedate ? new Date(purchasedate) : null,
-        }),
-        ...(expirationdate !== undefined && {
-          expirationdate: expirationdate ? new Date(expirationdate) : null,
-        }),
-        ...(notes !== undefined && { notes: notes ?? null }),
-        ...(requestable !== undefined && { requestable: requestable ?? null }),
-        ...(licencecategorytypeid !== undefined && { licencecategorytypeid }),
-        ...(manufacturerid !== undefined && { manufacturerid }),
-        ...(supplierid !== undefined && { supplierid }),
-        ...(seatCount !== undefined &&
-          typeof seatCount === "number" &&
-          seatCount >= 1 && { seatCount }),
-        change_date: new Date(),
-      },
+    const updated = await prisma.$transaction(async (tx) => {
+      const saved = await tx.licence.update({
+        where: { licenceid },
+        data: {
+          ...(licencekey !== undefined && {
+            licencekey: sealed?.licencekey ?? null,
+            licencekeyHash: sealed?.licencekeyHash ?? null,
+          }),
+          ...(licenceduserid !== undefined && {
+            licenceduserid: licenceduserid ?? null,
+          }),
+          ...(licensedtoemail !== undefined && {
+            licensedtoemail: licensedtoemail ?? null,
+          }),
+          ...(purchaseprice !== undefined && {
+            purchaseprice: purchaseprice ?? null,
+          }),
+          ...(purchasedate !== undefined && {
+            purchasedate: purchasedate ? new Date(purchasedate) : null,
+          }),
+          ...(expirationdate !== undefined && {
+            expirationdate: expirationdate ? new Date(expirationdate) : null,
+          }),
+          ...(notes !== undefined && { notes: notes ?? null }),
+          ...(requestable !== undefined && {
+            requestable: requestable ?? null,
+          }),
+          ...(licencecategorytypeid !== undefined && { licencecategorytypeid }),
+          ...(manufacturerid !== undefined && { manufacturerid }),
+          ...(supplierid !== undefined && { supplierid }),
+          ...(seatCount !== undefined &&
+            typeof seatCount === "number" &&
+            seatCount >= 1 && { seatCount }),
+          change_date: new Date(),
+        },
+      });
+      // A replaced or removed holder no longer has the licence on request.
+      if (licenceduserid !== undefined) {
+        await closeLostRequests(tx, "licence", licenceid);
+      }
+      return saved;
     });
 
     await createAuditLog({

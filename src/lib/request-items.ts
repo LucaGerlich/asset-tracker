@@ -128,6 +128,32 @@ export async function closeHeldRequests(
   });
 }
 
+/**
+ * Closes approved or returning requests of people who no longer hold the item,
+ * for hand-overs that replace a holder rather than take the item back.
+ */
+export async function closeLostRequests(
+  tx: Tx,
+  entityType: string,
+  entityId: string,
+): Promise<void> {
+  // A consumable is never held: its approved requests are history.
+  if (entityType === "consumable") return;
+  const open = await tx.itemRequest.findMany({
+    where: {
+      entityType,
+      entityId,
+      status: { in: ["approved", "return_pending"] },
+    },
+    select: { userId: true },
+  });
+  for (const { userId } of open) {
+    if (!(await holdsItem(tx, entityType, entityId, userId))) {
+      await closeHeldRequests(tx, { entityType, entityId, userId });
+    }
+  }
+}
+
 /** Cached lists (src/lib/data.ts) that a request flow changes, per entity type. */
 const ITEM_CACHE_KEYS: Record<string, readonly string[]> = {
   asset: ["assets_all", "user_assets_all"],

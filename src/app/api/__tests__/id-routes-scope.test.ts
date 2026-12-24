@@ -360,6 +360,10 @@ describe("PUT /api/userAssets/update", () => {
     );
 
   beforeEach(() => {
+    // An earlier block replaces the transaction with its array form.
+    mockPrisma.$transaction.mockImplementation((async (
+      run: (tx: typeof mockPrisma) => unknown,
+    ) => run(mockPrisma)) as never);
     mockPrisma.userAssets.findFirst.mockImplementation((async ({
       where,
     }: {

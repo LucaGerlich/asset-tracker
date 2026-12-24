@@ -29,6 +29,7 @@ import {
   MAY_NOT_REQUEST_MESSAGE,
   OWN_DECISION_MESSAGE,
   assertCanBeRequested,
+  closeLostRequests,
   closedStatuses,
   handOutItem,
   holdsItem,
@@ -216,7 +217,8 @@ export async function GET(req: NextRequest) {
 
 /**
  * The holder asks to give an item back and an approver confirms it. Their
- * request moves on; an item assigned directly gets a row of its own.
+ * approved request moves on; an item assigned directly gets a row of its own,
+ * and a request still waiting for it is cancelled.
  */
 function openReturn(
   entityType: string,
@@ -236,24 +238,25 @@ function openReturn(
     if (open?.status === "return_pending") {
       throw refuse(409, "You already asked to return this item");
     }
-    if (
-      open?.status !== "approved" &&
-      !(await holdsItem(tx, entityType, entityId, userId))
-    ) {
+    if (!(await holdsItem(tx, entityType, entityId, userId))) {
       throw refuse(409, "This item is not assigned to you");
     }
     const data = { status: "return_pending", updatedAt: new Date() };
-    if (!open) {
-      return tx.itemRequest.create({ data: { ...item, ...data } });
+    if (open) {
+      // The item was assigned directly while the request was still waiting:
+      // there is nothing left to decide, and the return is a row of its own.
+      const next =
+        open.status === "pending" ? { ...data, status: "cancelled" } : data;
+      const moved = await tx.itemRequest.updateMany({
+        where: { id: open.id, status: open.status },
+        data: next,
+      });
+      if (moved.count !== 1) {
+        throw refuse(409, "This request changed, please refresh and try again");
+      }
+      if (open.status !== "pending") return { ...open, ...next };
     }
-    const moved = await tx.itemRequest.updateMany({
-      where: { ...item, status: open.status },
-      data,
-    });
-    if (moved.count !== 1) {
-      throw refuse(409, "This request changed, please refresh and try again");
-    }
-    return { ...open, ...data };
+    return tx.itemRequest.create({ data: { ...item, ...data } });
   });
 }
 
@@ -318,6 +321,13 @@ export async function POST(req: NextRequest) {
     const organizationId = orgId ?? null;
     let request;
     try {
+      // Whoever lost the item without a return must not stand in the way of
+      // the next request. Committed on its own, so a refusal keeps it.
+      await prisma.$transaction(async (tx) => {
+        await lockRequestedItem(tx, entityType, entityId, organizationId);
+        await closeLostRequests(tx, entityType, entityId);
+      });
+
       if (initialStatus === "return_pending") {
         request = await openReturn(
           entityType,

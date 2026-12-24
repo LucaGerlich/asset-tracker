@@ -8,6 +8,7 @@ import {
 import { apiErrorResponse } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import { invalidateCacheByPrefix } from "@/lib/cache";
+import { closeLostRequests } from "@/lib/request-items";
 
 export async function PUT(req: NextRequest) {
   try {
@@ -47,7 +48,7 @@ export async function PUT(req: NextRequest) {
     const [assignment, newHolder] = await Promise.all([
       prisma.userAssets.findFirst({
         where: { userassetsid: userAssetsId, asset: { organizationId: orgId } },
-        select: { userassetsid: true },
+        select: { userassetsid: true, assetid: true },
       }),
       prisma.user.findFirst({
         where: { userid: userId, organizationId: orgId },
@@ -60,14 +61,13 @@ export async function PUT(req: NextRequest) {
       });
     }
 
-    const updatedUserAsset = await prisma.userAssets.update({
-      where: {
-        userassetsid: userAssetsId,
-      },
-      data: {
-        userid: userId,
-        change_date: new Date(),
-      },
+    const updatedUserAsset = await prisma.$transaction(async (tx) => {
+      const saved = await tx.userAssets.update({
+        where: { userassetsid: userAssetsId },
+        data: { userid: userId, change_date: new Date() },
+      });
+      await closeLostRequests(tx, "asset", assignment.assetid);
+      return saved;
     });
 
     await invalidateCacheByPrefix("user_assets_all").catch(() => {});
