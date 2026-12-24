@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- Developer documentation: `CONTRIBUTING.md` replaces the outdated developer guide,
+  the security guide now covers tenant isolation only, and the pull request
+  template lists the current checks.
+
+### Removed
+
+- Outdated development notes and the v0.7.0 test script.
+
 ## [0.21.5] - 2026-12-24
 
 ### Fixed
