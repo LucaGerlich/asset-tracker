@@ -152,6 +152,33 @@ export const DEFAULT_ROLES = {
   },
 } as const;
 
+/** What a user's permissions are derived from: the admin flag and the roles. */
+export interface PermissionSource {
+  isadmin: boolean;
+  roles: { role: { permissions: string[] } }[];
+}
+
+/**
+ * The one rule for what a user may do, shared by the API guards and the server
+ * pages: admins hold everything, a user without any role holds the default
+ * "user" permissions, and stored strings that are not permissions are ignored.
+ */
+export function resolvePermissions(user: PermissionSource): Set<Permission> {
+  if (user.isadmin) {
+    return new Set(Object.keys(PERMISSIONS) as Permission[]);
+  }
+
+  if (user.roles.length === 0) {
+    return new Set(DEFAULT_ROLES.user.permissions);
+  }
+
+  return new Set(
+    user.roles
+      .flatMap((userRole) => userRole.role.permissions)
+      .filter((perm): perm is Permission => perm in PERMISSIONS),
+  );
+}
+
 /**
  * Get all permissions for a user, including admin override
  */
@@ -169,32 +196,7 @@ export async function getUserPermissions(
     },
   });
 
-  if (!userWithRoles) {
-    return new Set();
-  }
-
-  // Admin users get all permissions
-  if (userWithRoles.isadmin) {
-    return new Set(Object.keys(PERMISSIONS) as Permission[]);
-  }
-
-  const permissions = new Set<Permission>();
-
-  if (userWithRoles.roles.length === 0) {
-    // No roles assigned — fall back to default "user" permissions
-    DEFAULT_ROLES.user.permissions.forEach((perm) => permissions.add(perm));
-    return permissions;
-  }
-
-  userWithRoles.roles.forEach((userRole) => {
-    userRole.role.permissions.forEach((perm) => {
-      if (perm in PERMISSIONS) {
-        permissions.add(perm as Permission);
-      }
-    });
-  });
-
-  return permissions;
+  return userWithRoles ? resolvePermissions(userWithRoles) : new Set();
 }
 
 /**

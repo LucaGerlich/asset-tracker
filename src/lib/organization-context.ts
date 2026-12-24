@@ -4,6 +4,7 @@ import { cache } from "react";
 import { apiKeyFromHeaders } from "./api-key-header";
 import prisma from "./prisma";
 import { resolveOrgAccess } from "./org-access";
+import { getUserPermissions, resolvePermissions } from "./rbac";
 import type { OrgStatus } from "./org-suspension";
 import type { Entitlements } from "./entitlements-shared";
 
@@ -138,7 +139,6 @@ export const getOrganizationContext = cache(
     // An API key never acts as an admin and never exceeds its scopes: it holds
     // the scopes its owner still has (same rule as requirePermission).
     if (apiKeyScopes !== undefined) {
-      const { getUserPermissions } = await import("./rbac");
       const ownerPermissions = await getUserPermissions(user.userid);
       return toContext(
         user,
@@ -149,21 +149,12 @@ export const getOrganizationContext = cache(
       );
     }
 
-    // Collect permissions from roles
-    const permissions = new Set<string>();
-    user.roles.forEach((userRole) => {
-      userRole.role.permissions.forEach((perm) => {
-        permissions.add(perm);
-      });
-    });
-
-    // Admins have all permissions
-    if (user.isadmin) {
-      const { PERMISSIONS } = await import("./rbac");
-      Object.keys(PERMISSIONS).forEach((perm) => permissions.add(perm));
-    }
-
-    return toContext(user, permissions, user.isadmin, sessionStartedAt);
+    return toContext(
+      user,
+      resolvePermissions(user),
+      user.isadmin,
+      sessionStartedAt,
+    );
   },
 );
 
