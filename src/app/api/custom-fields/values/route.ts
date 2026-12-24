@@ -30,20 +30,23 @@ const PERMISSION_PREFIX = {
 /**
  * Values belong to their record: changing them needs the right to edit it.
  * The create forms save values right after creating the record, so the create
- * right is enough as long as the record has no values yet.
+ * right is enough as long as the record has no values yet. Returns whether the
+ * caller may overwrite values, throws when they may not write at all.
  */
-async function assertMayWriteValues(
+async function requireValueWriteAccess(
   user: AuthUser,
   entityType: keyof typeof PERMISSION_PREFIX,
   entityId: string,
-): Promise<void> {
+): Promise<{ mayOverwrite: boolean }> {
   const prefix = PERMISSION_PREFIX[entityType];
-  if (await hasEffectivePermission(user, `${prefix}:edit`)) return;
+  if (await hasEffectivePermission(user, `${prefix}:edit`)) {
+    return { mayOverwrite: true };
+  }
   if (
     (await hasEffectivePermission(user, `${prefix}:create`)) &&
     (await prisma.custom_field_values.count({ where: { entityId } })) === 0
   ) {
-    return;
+    return { mayOverwrite: false };
   }
   throw new ForbiddenError(
     "insufficient_permission",
@@ -181,7 +184,11 @@ export async function POST(request: NextRequest) {
     if (!entityOwned) {
       return NextResponse.json({ error: "Entity not found" }, { status: 404 });
     }
-    await assertMayWriteValues(user, entityType, entityId);
+    const { mayOverwrite } = await requireValueWriteAccess(
+      user,
+      entityType,
+      entityId,
+    );
 
     // Every field must be an active definition of this organization for this
     // entity type. The request is all-or-nothing: one unknown field rejects it.
@@ -226,10 +233,8 @@ export async function POST(request: NextRequest) {
           value,
           updatedAt: new Date(),
         },
-        update: {
-          value,
-          updatedAt: new Date(),
-        },
+        // An empty update keeps a value that someone saved in the meantime.
+        update: mayOverwrite ? { value, updatedAt: new Date() } : {},
       });
 
       count++;

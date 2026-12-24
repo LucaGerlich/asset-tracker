@@ -496,6 +496,10 @@ describe("POST /api/custom-fields/values", () => {
     expect(mockPrisma.custom_field_values.count).toHaveBeenCalledWith({
       where: { entityId: ENTITY_ID },
     });
+    // A value saved in the meantime is never overwritten.
+    expect(
+      mockPrisma.custom_field_values.upsert.mock.calls[0][0].update,
+    ).toEqual({});
   });
 
   it("refuses that caller once the record has values", async () => {
