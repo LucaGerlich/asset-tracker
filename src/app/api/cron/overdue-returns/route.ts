@@ -2,12 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { isValidCronAuth } from "@/lib/cron-auth";
 import prisma from "@/lib/prisma";
 import { logger } from "@/lib/logger";
+import { processEmailQueue } from "@/lib/email";
 import { presentLicenceKey } from "@/lib/licence-key";
 import { notifyOverdueCheckouts } from "@/lib/overdue-checkouts";
 import { formatDay, utcDay } from "@/lib/calendar-days";
 import { closeHeldRequests, holdsItem } from "@/lib/request-items";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 export async function GET(req: NextRequest) {
   // Verify cron secret
@@ -45,6 +47,8 @@ export async function GET(req: NextRequest) {
     } catch (error) {
       logger.error("Overdue returns: checkout scan failed", { error });
     }
+
+    await processEmailQueue({ queuedSince: now.getTime() });
 
     logger.info("Overdue returns cron completed", {
       overdueCount: overdueRequests.length,

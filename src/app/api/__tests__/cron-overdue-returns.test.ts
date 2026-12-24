@@ -3,6 +3,10 @@ import { NextRequest } from "next/server";
 
 vi.mock("@/lib/prisma");
 vi.mock("@/lib/logger");
+vi.mock("@/lib/email", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/email")>()),
+  processEmailQueue: vi.fn(),
+}));
 vi.mock("@/lib/cron-auth", () => ({ isValidCronAuth: vi.fn(() => true) }));
 
 import { GET } from "@/app/api/cron/overdue-returns/route";
