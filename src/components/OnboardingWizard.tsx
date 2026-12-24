@@ -38,25 +38,25 @@ const STEPS = [
     icon: Package,
     title: "Asset Management",
     description:
-      "Create and track assets with detailed information including serial numbers, purchase dates, warranties, and custom fields. You can also manage accessories, software licences, and consumables — all linked to your asset inventory.",
+      "Create and track assets with detailed information including serial numbers, purchase dates, warranties, and custom fields. You can also manage accessories, software licences, consumables, and components.",
   },
   {
     icon: PanelLeft,
     title: "Navigation & Organization",
     description:
-      "Use the sidebar to navigate between sections: Inventory for all your items, Categories to organize them, Tools for imports and QR scanning, and Administration for users, departments, and system settings.",
+      "Use the sidebar to move around: Overview for the dashboard, assets, and accessories, Inventory for consumables, components, and licences, Categories to organize them, Tools for reservations, imports, and QR scanning, and Administration for reports and settings. Which entries you see depends on your permissions.",
   },
   {
     icon: QrCode,
     title: "QR Codes & Scanning",
     description:
-      "Generate QR code labels for any asset and scan them with your mobile device for instant lookup. Use the bulk QR generator to print label sheets, perfect for physical inventory management.",
+      "Each asset has a QR code that you can scan with your mobile device for quick lookup. Admins can select assets in the list and use Bulk Edit to download a QR sheet or print labels.",
   },
   {
     icon: BarChart3,
     title: "Reports & Administration",
     description:
-      "Run detailed reports on asset value, depreciation, warranty status, and more. Export data to Excel, set up maintenance workflows, manage user roles and permissions, and configure system-wide settings from the admin panel.",
+      "Run detailed reports on asset value, depreciation, warranty status, and more. Export data to Excel, plan maintenance, set up automation rules, manage user roles and permissions, and configure system-wide settings from the admin panel.",
   },
 ];
 

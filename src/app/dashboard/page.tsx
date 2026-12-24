@@ -189,7 +189,7 @@ export default async function DashboardPage() {
       <DismissibleHelpTip id="dashboard-welcome">
         Welcome to your dashboard! Here you can see a quick overview of your
         assets, accessories, and users. Use the sidebar to navigate to specific
-        sections, or click the stat cards below to jump to detailed views.
+        sections.
       </DismissibleHelpTip>
       <div className="mt-6 grid grid-cols-1 gap-4 sm:mt-8 sm:gap-6 lg:grid-cols-2">
         <AssetStatusChart data={chartData} title="Asset Status" />
