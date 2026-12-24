@@ -238,14 +238,14 @@ export const dailySections: HelpSection[] = [
       {
         question: "How do I create a ticket?",
         answer:
-          "Open My Tickets from the user menu and click New Ticket. Enter a Title, a Description and a Priority, then click Create Ticket. Your organization's admins are notified. Open one of your tickets to read updates and use Add Comment.",
+          "Open My Tickets from the navigation or the user menu and click New Ticket. Enter a Title, a Description and a Priority, then click Create Ticket. Your organization's admins are notified. Open one of your tickets to read updates and use Add Comment.",
         links: [{ label: "My Tickets", href: "/user/tickets" }],
       },
       {
         question: "How do admins handle tickets?",
         adminOnly: true,
         answer:
-          "The Ticket Management board shows tickets as New, In Progress and Completed. Open a ticket to set Status and Priority, choose Assign To and add comments. The creator is notified when the status changes, and the assignee when a ticket is assigned.",
+          "The Ticket Management board, under Administration, shows tickets as New, In Progress, Completed and Cancelled. Open a ticket to set Status and Priority, choose Assign To and add comments. The creator is notified when the status changes, and the assignee when a ticket is assigned.",
         links: [{ label: "Ticket Management", href: "/admin/tickets" }],
       },
     ],
