@@ -125,7 +125,7 @@ function logFailure(error: unknown, assetId?: string): void {
  * One asset at a time, so that a process that ends in between leaves the rest
  * for the next run.
  */
-export async function dispatchAssetEvents(): Promise<Results> {
+async function processWaitingAssets(): Promise<Results> {
   const results: Results = [];
   try {
     // Rows written from here on have a run of their own, so this one ends.
@@ -150,4 +150,16 @@ export async function dispatchAssetEvents(): Promise<Results> {
     logFailure(error);
   }
   return results;
+}
+
+let previous: Promise<unknown> = Promise.resolve();
+
+/**
+ * Every write of a request asks for a run of its own. They take turns, so that
+ * the first handles everything with one rule run and the others find nothing.
+ */
+export function dispatchAssetEvents(): Promise<Results> {
+  const next = previous.then(processWaitingAssets);
+  previous = next;
+  return next;
 }

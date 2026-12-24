@@ -8,7 +8,7 @@ vi.mock("@/lib/workflow-engine", () => ({
 }));
 
 import prisma from "@/lib/prisma";
-import { processWorkflowTrigger } from "@/lib/workflow-engine";
+import { newWorkflowRun, processWorkflowTrigger } from "@/lib/workflow-engine";
 import { logger } from "@/lib/logger";
 import { dispatchAssetEvents } from "@/lib/asset-events";
 import { writesAssetEvents } from "@/lib/asset-event-writes";
@@ -137,6 +137,22 @@ describe("dispatchAssetEvents", () => {
 
     expect(results).toHaveLength(1);
     expect(logger.error).toHaveBeenCalledTimes(1);
+  });
+
+  it("runs one at a time, so the changes of a request share one rule run", async () => {
+    waiting(change(1, "s1", "s2"), {
+      ...change(2, "s1", "s2"),
+      assetId: "asset-2",
+    });
+    mockPrisma.asset.findMany.mockImplementation((async () => [
+      { assetid: "asset-1", assetname: "Laptop", assettag: "T1" },
+      { assetid: "asset-2", assetname: "Screen", assettag: "T2" },
+    ]) as never);
+
+    await Promise.all([dispatchAssetEvents(), dispatchAssetEvents()]);
+
+    expect(process_).toHaveBeenCalledTimes(2);
+    expect(newWorkflowRun).toHaveBeenCalledTimes(1);
   });
 
   it("leaves rows written while it runs to the next run", async () => {
