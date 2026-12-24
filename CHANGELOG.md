@@ -6,9 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.21.10] - 2026-12-24
+
 ### Changed
 
-- Every new account needs an email address, in the user form and in the API.
+- Every new account needs an email address, in the user form and in the API. The
+  CSV import still accepts users without one.
 - "Invite only" now sends the user a link to set a password, the same link the
   other modes send.
 
