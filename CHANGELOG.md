@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Security
+
+- A request that carries an API key is handled entirely as that key. Before,
+  a session cookie sent along with it could decide which organization the
+  request worked on.
+- User records loaded from the database no longer include the password hash
+  unless the code asks for it, and the component details return only the name
+  of the person who checked a component out.
+
 ## [0.21.4] - 2026-12-15
 
 ### Changed
