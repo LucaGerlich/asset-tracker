@@ -28,7 +28,7 @@ cat >> .env <<EOF
 
 # Docker Compose install
 POSTGRES_PASSWORD=$DB_PASSWORD
-DATABASE_URL=postgresql://assettracker:$DB_PASSWORD@db:5432/assettracker
+DATABASE_URL=postgresql://assettracker:$DB_PASSWORD@db:5432/assettracker?schema=assettool
 DB_PORT=127.0.0.1:5432
 BETTER_AUTH_URL=http://localhost:3000
 BETTER_AUTH_SECRET=$(openssl rand -base64 32)
@@ -77,7 +77,7 @@ See [Cron jobs](#cron-jobs). Without them, no scheduled notifications, reports o
 
 ### External database
 
-Set `DATABASE_URL` in `.env` to your database and start without the bundled one:
+Set `DATABASE_URL` in `.env` to your database, ending in `?schema=assettool`, and start without the bundled one:
 
 ```bash
 docker compose --profile app-only up -d --build
@@ -103,8 +103,9 @@ After a change, run `docker compose --profile with-db up -d` to apply it.
 
 ### Database schema
 
-The app uses the PostgreSQL schema `assettool`. To use another one, set `DB_SCHEMA` (for example
-`public`) **before the first build**. The image, the migrations and the running app must use the
+The app uses the PostgreSQL schema `assettool`. `DATABASE_URL` must end with `?schema=assettool`,
+otherwise migrating an empty database fails with error `P1014`. To use another schema, set
+`DB_SCHEMA` (for example `public`) and the same `?schema=` value **before the first build**. The image, the migrations and the running app must use the
 same value, and Compose passes it to all three. Do not change it on an existing database.
 
 ### Values fixed at build time
@@ -258,7 +259,8 @@ docker compose run --rm migrate
 ## Vercel
 
 1. Fork the repository and import it in Vercel. The framework preset is Next.js.
-2. Create a PostgreSQL 16 database.
+2. Create a PostgreSQL 16 database. End `DATABASE_URL` with `?schema=assettool`
+   (see [Database schema](#database-schema)).
 3. Add these variables for Production: `DATABASE_URL`, `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`,
    `ENCRYPTION_KEY`, `CRON_SECRET`.
 4. Use S3 or Azure [file storage](#file-storage). Files on Vercel's disk do not persist.
@@ -282,7 +284,9 @@ cd asset-tracker
 cp .env.example .env
 ```
 
-Edit `.env`: set `DATABASE_URL` (host `localhost`), `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`,
+Edit `.env`: set `DATABASE_URL`
+(`postgresql://assettracker:choose-a-password@localhost:5432/assettracker?schema=assettool`),
+`BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`,
 `ENCRYPTION_KEY` and `CRON_SECRET`. `.env.example` shows how to generate the secrets. Then:
 
 ```bash

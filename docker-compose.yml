@@ -38,7 +38,7 @@ services:
       - path: .env
         required: false
     environment:
-      DATABASE_URL: ${DATABASE_URL:-postgresql://assettracker:assettracker@db:5432/assettracker}
+      DATABASE_URL: ${DATABASE_URL:-postgresql://assettracker:assettracker@db:5432/assettracker?schema=${DB_SCHEMA:-assettool}}
     command: ["bunx", "prisma", "migrate", "deploy"]
     depends_on:
       db:
@@ -66,7 +66,7 @@ services:
       - path: .env
         required: false
     environment:
-      DATABASE_URL: ${DATABASE_URL:-postgresql://assettracker:assettracker@db:5432/assettracker}
+      DATABASE_URL: ${DATABASE_URL:-postgresql://assettracker:assettracker@db:5432/assettracker?schema=${DB_SCHEMA:-assettool}}
       NODE_ENV: production
     ports:
       - "${APP_PORT:-3000}:3000"
@@ -90,7 +90,7 @@ services:
     container_name: assettracker-app-dev
     restart: unless-stopped
     environment:
-      DATABASE_URL: ${DATABASE_URL:-postgresql://assettracker:assettracker@db:5432/assettracker}
+      DATABASE_URL: ${DATABASE_URL:-postgresql://assettracker:assettracker@db:5432/assettracker?schema=${DB_SCHEMA:-assettool}}
       NODE_ENV: development
     ports:
       - "${APP_PORT:-3000}:3000"

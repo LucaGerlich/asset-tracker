@@ -12,6 +12,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - The Docker image builds again (the type check could not find the shared test
   helpers).
+- A new database can be migrated into the `assettool` schema: end
+  `DATABASE_URL` with `?schema=assettool`.
 - Docker Compose passes `.env` to the app, so authentication, encryption and
   cron secrets now reach it. `DB_SCHEMA` is the same for build, migrations and
   runtime.

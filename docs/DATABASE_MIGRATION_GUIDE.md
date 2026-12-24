@@ -12,7 +12,8 @@ The move is: stop the app, `pg_dump`, restore into an empty database, point `DAT
   keys and stored integration credentials. `BETTER_AUTH_SECRET` protects MFA secrets and backup codes.
   With different values that data cannot be read.
 - The old `DB_SCHEMA` value (default `assettool`). Use the same one on the new install. The dump
-  keeps the schema names.
+  keeps the schema names. The app's `DATABASE_URL` ends in `?schema=<DB_SCHEMA>`. Remove that part
+  for `psql`, `pg_dump` and `pg_restore`, which reject it.
 - If the database was used in cloud mode, `system_settings` carries a marker. The app then refuses to
   start without `CONTROL_PLANE_SECRET`.
 - A maintenance window.
@@ -68,7 +69,7 @@ Replace `assettool` with your `DB_SCHEMA`.
 SELECT count(*) FROM assettool."user";
 SELECT count(*) FROM assettool.asset;
 SELECT count(*) FROM assettool.organizations;
-SELECT count(*) FROM _prisma_migrations WHERE finished_at IS NOT NULL;
+SELECT count(*) FROM assettool._prisma_migrations WHERE finished_at IS NOT NULL;
 ```
 
 The `cache` and `rate_limits` tables may be empty. That is fine.

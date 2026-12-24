@@ -173,7 +173,8 @@ bun install
 cp .env.example .env
 ```
 
-Set `DATABASE_URL`, `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`, `ENCRYPTION_KEY` and `CRON_SECRET` in `.env`, then:
+Set `DATABASE_URL` (ending in `?schema=assettool`), `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`,
+`ENCRYPTION_KEY` and `CRON_SECRET` in `.env`, then:
 
 ```bash
 node prisma/set-schema.mjs
