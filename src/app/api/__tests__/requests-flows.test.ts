@@ -67,7 +67,7 @@ const MANAGER_PERMISSIONS = new Set<string>([
 const stored = (status: string, overrides: Record<string, unknown> = {}) => ({
   id: "req-1",
   entityType: "asset",
-  entityId: "asset-1",
+  entityId: "cccccccc-cccc-4ccc-8ccc-000000000004",
   userId: "user-1",
   status,
   quantity: 1,
@@ -87,7 +87,11 @@ const post = (body: Record<string, unknown>) =>
   POST(
     createMockRequest("/api/requests", {
       method: "POST",
-      body: { entityType: "asset", entityId: "asset-1", ...body },
+      body: {
+        entityType: "asset",
+        entityId: "cccccccc-cccc-4ccc-8ccc-000000000004",
+        ...body,
+      },
     }) as NextRequest,
   );
 
@@ -147,7 +151,7 @@ describe("POST /api/requests: queue and availability", () => {
     expect(lockItem).toHaveBeenCalledWith(
       expect.anything(),
       "asset",
-      "asset-1",
+      "cccccccc-cccc-4ccc-8ccc-000000000004",
       ORG,
     );
   });
@@ -188,7 +192,7 @@ describe("POST /api/requests: queue and availability", () => {
     mockPrisma.consumable.findFirst.mockResolvedValue({ quantity: 2 } as never);
     const res = await post({
       entityType: "consumable",
-      entityId: "cons-1",
+      entityId: "cccccccc-cccc-4ccc-8ccc-000000000006",
       quantity: 3,
     });
     expect(res.status).toBe(409);
@@ -222,7 +226,7 @@ describe("POST /api/requests: asking to return", () => {
     expect(mockPrisma.itemRequest.updateMany).toHaveBeenCalledWith({
       where: {
         entityType: "asset",
-        entityId: "asset-1",
+        entityId: "cccccccc-cccc-4ccc-8ccc-000000000004",
         userId: "user-1",
         status: "approved",
       },
@@ -252,7 +256,7 @@ describe("PUT /api/requests: approval", () => {
     expect(checkOutAsset).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({
-        assetId: "asset-1",
+        assetId: "cccccccc-cccc-4ccc-8ccc-000000000004",
         organizationId: ORG,
         actorId: "admin-1",
         target: { type: "user", userId: "user-1" },
@@ -287,7 +291,7 @@ describe("PUT /api/requests: approval", () => {
     mockPrisma.itemRequest.findUnique.mockResolvedValue(
       stored("pending", {
         entityType: "accessory",
-        entityId: "acc-1",
+        entityId: "cccccccc-cccc-4ccc-8ccc-000000000005",
       }) as never,
     );
     vi.mocked(requireApiAuth).mockResolvedValue(admin as never);
@@ -303,7 +307,10 @@ describe("PUT /api/requests: approval", () => {
 
   it("answers 409 when a licence has no free seat", async () => {
     mockPrisma.itemRequest.findUnique.mockResolvedValue(
-      stored("pending", { entityType: "licence", entityId: "lic-1" }) as never,
+      stored("pending", {
+        entityType: "licence",
+        entityId: "cccccccc-cccc-4ccc-8ccc-000000000007",
+      }) as never,
     );
     vi.mocked(requireApiAuth).mockResolvedValue(admin as never);
     mockPrisma.licence.findFirst.mockResolvedValue({
@@ -322,7 +329,10 @@ describe("PUT /api/requests: approval", () => {
 
   it("assigns a licence while a seat is free", async () => {
     mockPrisma.itemRequest.findUnique.mockResolvedValue(
-      stored("pending", { entityType: "licence", entityId: "lic-1" }) as never,
+      stored("pending", {
+        entityType: "licence",
+        entityId: "cccccccc-cccc-4ccc-8ccc-000000000007",
+      }) as never,
     );
     vi.mocked(requireApiAuth).mockResolvedValue(admin as never);
     mockPrisma.licence.findFirst.mockResolvedValue({
@@ -337,7 +347,7 @@ describe("PUT /api/requests: approval", () => {
 
     expect(res.status).toBe(200);
     expect(mockPrisma.licence.update).toHaveBeenCalledWith({
-      where: { licenceid: "lic-1" },
+      where: { licenceid: "cccccccc-cccc-4ccc-8ccc-000000000007" },
       data: { licenceduserid: "user-1" },
     });
   });
@@ -346,7 +356,7 @@ describe("PUT /api/requests: approval", () => {
     mockPrisma.itemRequest.findUnique.mockResolvedValue(
       stored("pending", {
         entityType: "consumable",
-        entityId: "cons-1",
+        entityId: "cccccccc-cccc-4ccc-8ccc-000000000006",
         quantity: 5,
       }) as never,
     );
@@ -477,7 +487,7 @@ describe("PUT /api/requests: completing a return", () => {
       expect(checkInAsset).toHaveBeenCalledWith(
         expect.anything(),
         expect.objectContaining({
-          assetId: "asset-1",
+          assetId: "cccccccc-cccc-4ccc-8ccc-000000000004",
           organizationId: ORG,
           userId: "user-1",
         }),
@@ -496,7 +506,7 @@ describe("PUT /api/requests: return with a waiting request", () => {
     const res = await put({ status: "returned" });
     expect(res.status).toBe(200);
     expect(mockPrisma.asset.update).toHaveBeenCalledWith({
-      where: { assetid: "asset-1" },
+      where: { assetid: "cccccccc-cccc-4ccc-8ccc-000000000004" },
       data: expect.objectContaining({ statustypeid: "status-1" }),
     });
   });
@@ -507,13 +517,16 @@ describe("POST /api/requests/self-return", () => {
     selfReturn(
       createMockRequest("/api/requests/self-return", {
         method: "POST",
-        body: { entityType: "asset", entityId: "asset-1" },
+        body: {
+          entityType: "asset",
+          entityId: "cccccccc-cccc-4ccc-8ccc-000000000004",
+        },
       }),
     );
 
   beforeEach(() => {
     mockPrisma.asset.findFirst.mockResolvedValue({
-      assetid: "asset-1",
+      assetid: "cccccccc-cccc-4ccc-8ccc-000000000004",
     } as never);
     mockPrisma.userAssets.findFirst.mockResolvedValue({
       userassetsid: "ua-1",
@@ -537,7 +550,10 @@ describe("POST /api/requests/self-return", () => {
     });
     expect(checkInAsset).toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({ assetId: "asset-1", userId: "user-1" }),
+      expect.objectContaining({
+        assetId: "cccccccc-cccc-4ccc-8ccc-000000000004",
+        userId: "user-1",
+      }),
     );
   });
 
@@ -548,13 +564,13 @@ describe("POST /api/requests/self-return", () => {
     mockPrisma.itemRequest.count.mockResolvedValue(1);
     // checkInAsset is mocked: the asset reads as Available afterwards.
     mockPrisma.asset.findFirst.mockResolvedValue({
-      assetid: "asset-1",
+      assetid: "cccccccc-cccc-4ccc-8ccc-000000000004",
       statusType: { statustypename: "Available" },
     } as never);
     const res = await selfReturnAsset();
     expect(res.status).toBe(200);
     expect(mockPrisma.asset.update).toHaveBeenCalledWith({
-      where: { assetid: "asset-1" },
+      where: { assetid: "cccccccc-cccc-4ccc-8ccc-000000000004" },
       data: expect.objectContaining({ statustypeid: "status-1" }),
     });
     expect(mockPrisma.statusType.findFirst).toHaveBeenCalledWith(

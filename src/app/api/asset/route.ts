@@ -265,12 +265,11 @@ export async function PUT(req: NextRequest) {
     if (demoBlock) return demoBlock;
     const user = await requirePermission("asset:edit");
     await requireWritableOrg(user);
-    const body = await req.json();
-    const { _expectedVersion, ...bodyWithoutVersion } = body;
-    const validated = validateBody(updateAssetSchema, bodyWithoutVersion);
+    const body = (await req.json()) ?? {};
+    const validated = validateBody(updateAssetSchema, body);
     if (validated instanceof NextResponse) return validated;
 
-    const { assetid, ...data } = validated;
+    const { assetid, _expectedVersion, ...data } = validated;
 
     const orgCtx = await getOrganizationContext();
     const orgId = orgCtx?.organization?.id;

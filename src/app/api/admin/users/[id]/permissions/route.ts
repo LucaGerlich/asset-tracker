@@ -31,7 +31,7 @@ export async function PATCH(
     const user = await requireApiAdmin();
     await requireWritableOrg(user);
     const { id } = await params;
-    const body = await req.json();
+    const body = (await req.json()) ?? {};
     const { isadmin, canrequest } = body;
 
     if (!id) {

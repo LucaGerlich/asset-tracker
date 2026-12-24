@@ -8,6 +8,11 @@ import {
 import { apiErrorResponse } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import { transitionsOfOrganization } from "@/lib/status-transitions";
+import {
+  validateBody,
+  idSchema,
+  statusTransitionSchema,
+} from "@/lib/validation";
 
 export async function GET() {
   try {
@@ -54,20 +59,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { fromStatusId, toStatusId, requiredRole, notifyOnTransition } =
-      await req.json();
-
-    if (
-      typeof fromStatusId !== "string" ||
-      typeof toStatusId !== "string" ||
-      !fromStatusId ||
-      !toStatusId
-    ) {
-      return NextResponse.json(
-        { error: "fromStatusId and toStatusId required" },
-        { status: 400 },
-      );
-    }
+    const data = validateBody(statusTransitionSchema, await req.json());
+    if (data instanceof NextResponse) return data;
+    const { fromStatusId, toStatusId, requiredRole, notifyOnTransition } = data;
 
     if (fromStatusId === toStatusId) {
       return NextResponse.json(
@@ -138,10 +132,9 @@ export async function DELETE(req: NextRequest) {
       );
     }
 
-    const { id } = await req.json();
-    if (typeof id !== "string" || !id) {
-      return NextResponse.json({ error: "id required" }, { status: 400 });
-    }
+    const data = validateBody(idSchema, await req.json());
+    if (data instanceof NextResponse) return data;
+    const { id } = data;
 
     // One scoped statement: a transition of another organization matches
     // nothing, so it is neither deleted nor distinguishable from a missing one.

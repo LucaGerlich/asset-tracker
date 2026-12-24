@@ -184,13 +184,14 @@ describe("POST /api/audits", () => {
 describe("DELETE /api/audits", () => {
   it("deletes a campaign and returns 200", async () => {
     mockPrisma.auditCampaign.findFirst.mockResolvedValue({
+      id: "cccccccc-cccc-4ccc-8ccc-000000000100",
       name: "Q1 2026 Audit",
     } as any);
     mockPrisma.auditCampaign.delete.mockResolvedValue(mockCampaign as any);
 
     const req = createMockRequest("/api/audits", {
       method: "DELETE",
-      body: { id: "campaign-uuid-001" },
+      body: { id: "cccccccc-cccc-4ccc-8ccc-000000000100" },
     });
     const res = await DELETE(req);
     const { status, body } = await parseResponse<any>(res);
@@ -198,7 +199,12 @@ describe("DELETE /api/audits", () => {
     expect(status).toBe(200);
     expect(body.message).toBe("Audit campaign deleted successfully");
     expect(mockPrisma.auditCampaign.delete).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: "campaign-uuid-001" } }),
+      expect.objectContaining({
+        where: {
+          id: "cccccccc-cccc-4ccc-8ccc-000000000100",
+          organizationId: "org-uuid-001",
+        },
+      }),
     );
   });
 
@@ -207,7 +213,7 @@ describe("DELETE /api/audits", () => {
 
     const req = createMockRequest("/api/audits", {
       method: "DELETE",
-      body: { id: "nonexistent" },
+      body: { id: "cccccccc-cccc-4ccc-8ccc-000000000999" },
     });
     const res = await DELETE(req);
     const { status, body } = await parseResponse<any>(res);
@@ -225,6 +231,6 @@ describe("DELETE /api/audits", () => {
     const { status, body } = await parseResponse<any>(res);
 
     expect(status).toBe(400);
-    expect(body.error).toBe("Campaign ID is required");
+    expect(body.error).toBe("Validation failed");
   });
 });

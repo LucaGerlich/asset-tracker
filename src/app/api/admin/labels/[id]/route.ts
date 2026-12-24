@@ -7,6 +7,7 @@ import {
 } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import { logger } from "@/lib/logger";
+import { validateBody, updateLabelTemplateSchema } from "@/lib/validation";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -34,7 +35,8 @@ export async function PUT(req: Request, { params }: RouteParams) {
       );
     }
     const orgId = user.organizationId;
-    const body = await req.json();
+    const data = validateBody(updateLabelTemplateSchema, await req.json());
+    if (data instanceof NextResponse) return data;
     const {
       name,
       width,
@@ -44,17 +46,21 @@ export async function PUT(req: Request, { params }: RouteParams) {
       includeLogo,
       fields,
       isDefault,
-    } = body;
+    } = data;
 
     if (isDefault) {
       await prisma.label_templates.updateMany({
-        where: { isDefault: true, organizationId: orgId, NOT: { id } },
+        where: {
+          isDefault: true,
+          organizationId: orgId,
+          NOT: { id: existing.id },
+        },
         data: { isDefault: false, updatedAt: new Date() },
       });
     }
 
     const template = await prisma.label_templates.update({
-      where: { id },
+      where: { id: existing.id, organizationId: orgId },
       data: {
         ...(name !== undefined && { name }),
         ...(width !== undefined && { width }),

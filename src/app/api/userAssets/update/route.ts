@@ -16,7 +16,7 @@ export async function PUT(req: NextRequest) {
 
     const admin = await requireApiAdmin();
     await requireWritableOrg(admin);
-    const { userAssetsId, userId } = await req.json();
+    const { userAssetsId, userId } = (await req.json()) ?? {};
 
     if (!userAssetsId || !userId) {
       logger.error("Missing userAssetsId or userId", {

@@ -17,7 +17,7 @@ export async function POST(req: Request) {
     const user = await requireSuperAdmin();
     await requireWritableOrg(user);
 
-    const body = await req.json();
+    const body = (await req.json()) ?? {};
     const {
       companyName,
       companyLogo,

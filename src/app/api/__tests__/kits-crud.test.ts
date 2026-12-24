@@ -53,7 +53,7 @@ const mockPrisma = vi.mocked(prisma, true);
 const mockRequirePermission = vi.mocked(requirePermission);
 
 const mockKit = {
-  id: "kit-uuid-001",
+  id: "cccccccc-cccc-4ccc-8ccc-000000000002",
   name: "Developer Kit",
   description: "Standard dev setup",
   isActive: true,
@@ -63,7 +63,7 @@ const mockKit = {
   items: [
     {
       id: "item-1",
-      kitId: "kit-uuid-001",
+      kitId: "cccccccc-cccc-4ccc-8ccc-000000000002",
       entityType: "asset_category",
       entityId: "550e8400-e29b-41d4-a716-446655440000",
       quantity: 1,
@@ -167,7 +167,7 @@ describe("PUT /api/kits", () => {
 
     const req = createMockRequest("/api/kits", {
       method: "PUT",
-      body: { id: "kit-uuid-001", name: "Updated Kit" },
+      body: { id: "cccccccc-cccc-4ccc-8ccc-000000000002", name: "Updated Kit" },
     });
     const res = await PUT(req);
     const { status, body } = await parseResponse<any>(res);
@@ -175,7 +175,12 @@ describe("PUT /api/kits", () => {
     expect(status).toBe(200);
     expect(body.name).toBe("Updated Kit");
     expect(mockPrisma.kit.update).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: "kit-uuid-001" } }),
+      expect.objectContaining({
+        where: {
+          id: "cccccccc-cccc-4ccc-8ccc-000000000002",
+          organizationId: "org-uuid-001",
+        },
+      }),
     );
   });
 
@@ -188,7 +193,7 @@ describe("PUT /api/kits", () => {
     const { status, body } = await parseResponse<any>(res);
 
     expect(status).toBe(400);
-    expect(body.error).toBe("Kit ID is required");
+    expect(body.error).toBe("Validation failed");
   });
 });
 
@@ -198,13 +203,14 @@ describe("PUT /api/kits", () => {
 describe("DELETE /api/kits", () => {
   it("deletes a kit and returns 200", async () => {
     mockPrisma.kit.findFirst.mockResolvedValue({
+      id: "cccccccc-cccc-4ccc-8ccc-000000000002",
       name: "Developer Kit",
     } as any);
     mockPrisma.kit.delete.mockResolvedValue(mockKit as any);
 
     const req = createMockRequest("/api/kits", {
       method: "DELETE",
-      body: { id: "kit-uuid-001" },
+      body: { id: "cccccccc-cccc-4ccc-8ccc-000000000002" },
     });
     const res = await DELETE(req);
     const { status, body } = await parseResponse<any>(res);
@@ -212,7 +218,12 @@ describe("DELETE /api/kits", () => {
     expect(status).toBe(200);
     expect(body.message).toBe("Kit deleted successfully");
     expect(mockPrisma.kit.delete).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: "kit-uuid-001" } }),
+      expect.objectContaining({
+        where: {
+          id: "cccccccc-cccc-4ccc-8ccc-000000000002",
+          organizationId: "org-uuid-001",
+        },
+      }),
     );
   });
 
@@ -221,7 +232,7 @@ describe("DELETE /api/kits", () => {
 
     const req = createMockRequest("/api/kits", {
       method: "DELETE",
-      body: { id: "nonexistent" },
+      body: { id: "cccccccc-cccc-4ccc-8ccc-000000000999" },
     });
     const res = await DELETE(req);
     const { status, body } = await parseResponse<any>(res);

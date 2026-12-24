@@ -8,6 +8,7 @@ import { apiErrorResponse } from "@/lib/errors";
 import prisma from "@/lib/prisma";
 import { getOrgStorage } from "@/lib/storage";
 import { deleteThumbnails } from "@/lib/storage/thumbnails";
+import { validateBody, primaryAttachmentSchema } from "@/lib/validation";
 
 export async function DELETE(
   req: NextRequest,
@@ -79,8 +80,9 @@ export async function PATCH(
     await requireWritableOrg(user);
 
     const { id } = await params;
-    const body = await req.json();
-    const { isPrimary } = body;
+    const data = validateBody(primaryAttachmentSchema, await req.json());
+    if (data instanceof NextResponse) return data;
+    const { isPrimary } = data;
 
     const orgId = user.organizationId;
     if (!orgId) {
@@ -109,7 +111,7 @@ export async function PATCH(
     }
 
     const updated = await prisma.asset_attachments.update({
-      where: { id },
+      where: { id: attachment.id },
       data: { isPrimary },
     });
 

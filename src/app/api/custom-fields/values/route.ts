@@ -16,7 +16,11 @@ import { allowsFeature } from "@/lib/entitlements-shared";
 import { apiErrorResponse, ForbiddenError } from "@/lib/errors";
 import prisma from "@/lib/prisma";
 import { verifyEntityOrgOwnership } from "@/lib/organization-context";
-import { isGuid } from "@/lib/validation";
+import {
+  customFieldValuesSchema,
+  isGuid,
+  validateBody,
+} from "@/lib/validation";
 
 /** Permission prefix of each record type that can carry custom fields. */
 const PERMISSION_PREFIX = {
@@ -158,22 +162,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const body = await request.json();
-    const { entityId, entityType, values } = body;
-
-    if (!entityId || !entityType || !values) {
-      return NextResponse.json(
-        { error: "entityId, entityType, and values are required" },
-        { status: 400 },
-      );
-    }
-
-    if (typeof values !== "object" || Array.isArray(values)) {
-      return NextResponse.json(
-        { error: "values must be an object keyed by field id" },
-        { status: 400 },
-      );
-    }
+    const data = validateBody(customFieldValuesSchema, await request.json());
+    if (data instanceof NextResponse) return data;
+    const { entityId, entityType, values } = data;
 
     // Verify entity belongs to user's organization
     const entityOwned = await verifyEntityOrgOwnership(
