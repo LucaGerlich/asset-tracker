@@ -117,6 +117,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   every run of the job, a weekly one on the same weekday and a monthly one once a
   month, also after the job ran early, late or not at all for a while.
 - DYMO Connect is reachable from the app, so DYMO label printers can be found.
+- A link to a filtered list opens with its own filters; a default saved view
+  applies only when the address has none.
 
 ## [0.21.9] - 2026-12-24
 

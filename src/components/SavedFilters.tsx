@@ -63,10 +63,11 @@ export default function SavedFilters({
     fetchFilters();
   }, [fetchFilters]);
 
-  // Apply default filter on mount
+  // Apply default filter on mount. An address with parameters is a link to
+  // exactly that list, so it wins.
   useEffect(() => {
     const defaultFilter = savedFilters.find((f) => f.isDefault);
-    if (defaultFilter) {
+    if (defaultFilter && !window.location.search) {
       try {
         const parsed = JSON.parse(defaultFilter.filters);
         onApplyFilter(parsed);
