@@ -1,4 +1,5 @@
 import Breadcrumb from "@/components/Breadcrumb";
+import { getOrganizationContext } from "@/lib/organization-context";
 import LocationsTable from "../../ui/locations/LocationsTable";
 import { getLocation } from "@/lib/data";
 
@@ -8,6 +9,7 @@ export const metadata = {
 };
 
 export default async function Page() {
+  const ctx = await getOrganizationContext();
   const locations = await getLocation();
   return (
     <div>
@@ -17,7 +19,7 @@ export default async function Page() {
           { label: "Locations", href: "/locations" },
         ]}
       />
-      <LocationsTable items={locations} />
+      <LocationsTable items={locations} canManage={ctx?.isAdmin ?? false} />
     </div>
   );
 }

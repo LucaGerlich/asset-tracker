@@ -324,6 +324,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
           <EntityAttachments
             entityType="consumable"
             entityId={consumable.consumableid}
+            readOnly={!ctx.permissions.has("consumable:edit")}
           />
         </div>
 

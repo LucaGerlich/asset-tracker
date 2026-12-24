@@ -319,6 +319,22 @@ const textOf = (tree: ReactNode): string => {
   );
 };
 
+describe.each([
+  ["accessory", AccessoryPage],
+  ["consumable", ConsumablePage],
+])("%s photos", (entity, page) => {
+  it.each([
+    ["view", true],
+    ["edit", false],
+  ])("with %s are read only: %s", async (right, readOnly) => {
+    viewer([`${entity}:view`, `${entity}:${right}`]);
+
+    expect(
+      propsOf(await page(params("x-1")), "EntityAttachments"),
+    ).toMatchObject({ readOnly });
+  });
+});
+
 describe("kit page", () => {
   it("names its items, links to them and says when one is gone", async () => {
     viewer(["kit:view"]);

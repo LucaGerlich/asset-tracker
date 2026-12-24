@@ -1,6 +1,7 @@
 "use client";
 
 import { csvLine } from "@/lib/export-values";
+import { printRow } from "./print-row";
 import { ChartSkeleton } from "@/components/skeletons/ChartSkeleton";
 import { DashboardSkeleton } from "@/components/skeletons/DashboardSkeleton";
 import { SkeletonRegion } from "@/components/skeletons/SkeletonRegion";
@@ -575,30 +576,32 @@ export default function ReportsPage({
           </thead>
           <tbody>
             ${data.rawData.assets
-              .map(
-                (asset) => `
-              <tr>
-                <td>${asset.name}</td>
-                <td>${asset.tag}</td>
-                <td>${asset.serial}</td>
-                <td>${asset.category}</td>
-                <td>${asset.status}</td>
-                <td>${asset.location}</td>
-                <td>${formatCurrency(asset.purchasePrice ?? 0)}</td>
-              </tr>
-            `,
+              .map((asset) =>
+                printRow([
+                  asset.name,
+                  asset.tag,
+                  asset.serial,
+                  asset.category,
+                  asset.status,
+                  asset.location,
+                  formatCurrency(asset.purchasePrice ?? 0),
+                ]),
               )
               .join("")}
           </tbody>
         </table>
 
-        <button class="no-print" onclick="window.print()">Print / Save as PDF</button>
+        <button class="no-print">Print / Save as PDF</button>
       </body>
       </html>
     `;
 
     printWindow.document.write(html);
     printWindow.document.close();
+    // An inline handler would be blocked by the content security policy.
+    printWindow.document
+      .querySelector("button")
+      ?.addEventListener("click", () => printWindow.print());
     toast.success("PDF report opened in new tab");
   };
 

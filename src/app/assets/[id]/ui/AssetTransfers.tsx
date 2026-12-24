@@ -4,6 +4,7 @@ import { assignableUsers } from "@/lib/user-status";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ListSkeleton } from "@/components/skeletons/ListSkeleton";
 import { useState, useEffect, useCallback } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -98,6 +99,7 @@ export default function AssetTransfers({
   const [transfers, setTransfers] = useState<Transfer[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const router = useRouter();
   const [submitting, setSubmitting] = useState(false);
 
   // Form state
@@ -234,6 +236,7 @@ export default function AssetTransfers({
       }
 
       toast.success("Asset transferred successfully");
+      router.refresh();
       setDialogOpen(false);
       setTransferType("");
       setTargetId("");

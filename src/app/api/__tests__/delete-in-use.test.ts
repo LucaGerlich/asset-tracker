@@ -132,3 +132,39 @@ describe("DELETE /api/location with assets checked out to it", () => {
     });
   });
 });
+
+describe("DELETE /api/supplier named in procurement", () => {
+  it.each([
+    ["purchaseOrder", "1 purchase order(s)"],
+    ["purchaseRequestItem", "1 purchase request line(s)"],
+  ] as const)("answers 409 for a %s", async (model, named) => {
+    mockPrisma.supplier.findFirst.mockResolvedValue({} as never);
+    mockPrisma[model].count.mockResolvedValueOnce(1);
+    const { status, body } = await remove(deleteSupplier, { supplierid: ID });
+    expect(status).toBe(409);
+    expect(body.error).toBe(
+      `Cannot delete: ${named} still reference this supplier`,
+    );
+    expect(mockPrisma[model].count).toHaveBeenCalledWith({
+      where: { supplierId: ID },
+    });
+    expect(mockPrisma.supplier.delete).not.toHaveBeenCalled();
+  });
+});
+
+describe("DELETE /api/location with sub-locations", () => {
+  it("answers 409", async () => {
+    mockPrisma.location.findFirst.mockResolvedValue({} as never);
+    mockPrisma.assetCheckout.count.mockResolvedValue(0);
+    mockPrisma.location.count.mockResolvedValueOnce(2);
+    const { status, body } = await remove(deleteLocation, { locationid: ID });
+    expect(status).toBe(409);
+    expect(body.error).toBe(
+      "Cannot delete: 2 sub-location(s) still reference this location",
+    );
+    expect(mockPrisma.location.count).toHaveBeenCalledWith({
+      where: { parentId: ID },
+    });
+    expect(mockPrisma.location.delete).not.toHaveBeenCalled();
+  });
+});

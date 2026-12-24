@@ -299,6 +299,8 @@ export async function DELETE(req: NextRequest) {
       licenceRefs,
       componentRefs,
       templateRefs,
+      orderRefs,
+      requestLineRefs,
     ] = await Promise.all([
       prisma.asset.count({ where: { supplierid } }),
       prisma.accessories.count({ where: { supplierid } }),
@@ -306,6 +308,9 @@ export async function DELETE(req: NextRequest) {
       prisma.licence.count({ where: { supplierid } }),
       prisma.component.count({ where: { supplierId: supplierid } }),
       prisma.assetTemplate.count({ where: { supplierid } }),
+      // The database would empty the supplier of orders and request lines.
+      prisma.purchaseOrder.count({ where: { supplierId: supplierid } }),
+      prisma.purchaseRequestItem.count({ where: { supplierId: supplierid } }),
     ]);
     const totalRefs =
       assetRefs +
@@ -313,7 +318,9 @@ export async function DELETE(req: NextRequest) {
       consumableRefs +
       licenceRefs +
       componentRefs +
-      templateRefs;
+      templateRefs +
+      orderRefs +
+      requestLineRefs;
     if (totalRefs > 0) {
       const details = [
         assetRefs > 0 && `${assetRefs} asset(s)`,
@@ -322,6 +329,8 @@ export async function DELETE(req: NextRequest) {
         licenceRefs > 0 && `${licenceRefs} licence(s)`,
         componentRefs > 0 && `${componentRefs} component(s)`,
         templateRefs > 0 && `${templateRefs} asset template(s)`,
+        orderRefs > 0 && `${orderRefs} purchase order(s)`,
+        requestLineRefs > 0 && `${requestLineRefs} purchase request line(s)`,
       ]
         .filter(Boolean)
         .join(", ");

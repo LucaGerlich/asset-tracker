@@ -20,10 +20,16 @@ interface ComponentCategory {
 
 interface ComponentCategoriesTableProps {
   items: ComponentCategory[];
+  canCreate: boolean;
+  canEdit: boolean;
+  canDelete: boolean;
 }
 
 export default function ComponentCategoriesTable({
   items,
+  canCreate,
+  canEdit,
+  canDelete,
 }: ComponentCategoriesTableProps) {
   const confirmAction = useConfirm();
   const router = useRouter();
@@ -77,7 +83,7 @@ export default function ComponentCategoriesTable({
 
   const columns = [
     { key: "name", label: "Category Name" },
-    { key: "actions", label: "" },
+    ...(canEdit || canDelete ? [{ key: "actions", label: "" }] : []),
   ];
 
   const renderCell = (item: ComponentCategory, columnKey: string) => {
@@ -87,19 +93,23 @@ export default function ComponentCategoriesTable({
       case "actions":
         return (
           <div className="flex justify-end gap-1">
-            <Link href={`/componentCategories/${item.id}/edit`}>
-              <Button aria-label="Edit" variant="ghost" size="sm">
-                <Edit className="h-4 w-4" />
+            {canEdit && (
+              <Link href={`/componentCategories/${item.id}/edit`}>
+                <Button aria-label="Edit" variant="ghost" size="sm">
+                  <Edit className="h-4 w-4" />
+                </Button>
+              </Link>
+            )}
+            {canDelete && (
+              <Button
+                aria-label="Delete"
+                variant="ghost"
+                size="sm"
+                onClick={() => handleDelete(item.id)}
+              >
+                <Trash2 className="h-4 w-4" />
               </Button>
-            </Link>
-            <Button
-              aria-label="Delete"
-              variant="ghost"
-              size="sm"
-              onClick={() => handleDelete(item.id)}
-            >
-              <Trash2 className="h-4 w-4" />
-            </Button>
+            )}
           </div>
         );
       default:
@@ -127,12 +137,14 @@ export default function ComponentCategoriesTable({
             />
           </div>
           <div className="flex flex-wrap gap-3">
-            <Button asChild>
-              <Link href="/componentCategories/create">
-                <PlusIcon className="mr-2 h-4 w-4" />
-                Create
-              </Link>
-            </Button>
+            {canCreate && (
+              <Button asChild>
+                <Link href="/componentCategories/create">
+                  <PlusIcon className="mr-2 h-4 w-4" />
+                  Create
+                </Link>
+              </Button>
+            )}
           </div>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3">

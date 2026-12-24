@@ -1,4 +1,5 @@
 import Breadcrumb from "@/components/Breadcrumb";
+import { getOrganizationContext } from "@/lib/organization-context";
 import AssetCategoriesTable from "../../ui/assetCategories/AssetCategoriesTable";
 import { getCategories } from "@/lib/data";
 
@@ -8,6 +9,7 @@ export const metadata = {
 };
 
 export default async function Page() {
+  const ctx = await getOrganizationContext();
   const categoriesRaw = await getCategories();
   const categories = categoriesRaw.map((item) => ({
     ...item,
@@ -20,7 +22,10 @@ export default async function Page() {
           { label: "Asset Categories", href: "/assetCategories" },
         ]}
       />
-      <AssetCategoriesTable items={categories} />
+      <AssetCategoriesTable
+        items={categories}
+        canManage={ctx?.isAdmin ?? false}
+      />
     </div>
   );
 }
