@@ -581,7 +581,7 @@ export async function PUT(req: NextRequest) {
       existing.approvedAt
         ? "approved"
         : status;
-    await prisma.$transaction(async (tx) => {
+    const heldBefore = await prisma.$transaction(async (tx) => {
       // Decisions on one item run one after the other.
       await lockRequestedItem(
         tx,
@@ -613,6 +613,14 @@ export async function PUT(req: NextRequest) {
         data: updateData,
       });
       if (moved.count !== 1) throw new Error(STATUS_CONFLICT);
+
+      // They may have got it, or given it back, without this request.
+      const held = await holdsItem(
+        tx,
+        existing.entityType,
+        existing.entityId,
+        existing.userId,
+      );
 
       // On reject/cancel, an asset that only waited for this request is freed
       if (
@@ -656,6 +664,7 @@ export async function PUT(req: NextRequest) {
           updatedAt: { lt: oneDayAgo },
         },
       });
+      return held;
     });
 
     // The decision changes who holds the item (or its stock): bust the cached
@@ -687,7 +696,10 @@ export async function PUT(req: NextRequest) {
     }).catch(logCatchError("Audit log failed"));
 
     // The history of the person lists what they got and gave back.
-    if (status === "approved" || status === "returned") {
+    if (
+      (status === "approved" && !heldBefore) ||
+      (status === "returned" && heldBefore)
+    ) {
       await logHandOver({
         action: status === "approved" ? "ASSIGN" : "UNASSIGN",
         entity:

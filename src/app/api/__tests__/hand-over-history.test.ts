@@ -27,6 +27,7 @@ vi.mock("@/lib/request-items", async (importOriginal) => ({
   lockRequestedItem: vi.fn(),
   handOutItem: vi.fn(),
   takeBackItem: vi.fn(),
+  holdsItem: vi.fn(),
   closeLostRequests: vi.fn(),
   invalidateItemCaches: vi.fn(),
 }));
@@ -60,6 +61,7 @@ import {
 } from "@/app/api/licence/route";
 import { undoUpdate } from "@/lib/audit-undo";
 import prisma from "@/lib/prisma";
+import { holdsItem } from "@/lib/request-items";
 import { createAuditLog } from "@/lib/audit-log";
 
 const mockPrisma = vi.mocked(prisma, true);
@@ -111,11 +113,28 @@ describe("decisions on item requests", () => {
     "records a %s request going from %s to %s",
     async (entityType, from, to, action, entity) => {
       request(entityType, from);
+      vi.mocked(holdsItem).mockResolvedValue(to === "returned");
 
       expect((await put(to)).status).toBe(200);
       expect(handOvers()).toEqual([{ action, entity, userId: USER }]);
     },
   );
+
+  it("records no second hand-out when the person already holds the item", async () => {
+    request("accessory", "pending");
+    vi.mocked(holdsItem).mockResolvedValue(true);
+
+    expect((await put("approved")).status).toBe(200);
+    expect(handOvers()).toEqual([]);
+  });
+
+  it("records nothing given back that the person does not hold", async () => {
+    request("consumable", "approved");
+    vi.mocked(holdsItem).mockResolvedValue(false);
+
+    expect((await put("returned")).status).toBe(200);
+    expect(handOvers()).toEqual([]);
+  });
 
   it("records no hand-over for a rejection", async () => {
     request("asset", "pending");
