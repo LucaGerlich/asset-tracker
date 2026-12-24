@@ -19,3 +19,21 @@ describe("isTransactionConflict for raw queries", () => {
     expect(isTransactionConflict(rawFailure("23505"))).toBe(false);
   });
 });
+
+describe("isTransactionConflict at commit", () => {
+  // A serializable transaction can fail when it commits, and Prisma then hands
+  // on the driver adapter's own error.
+  const commitFailure = (originalCode: string) =>
+    Object.assign(new Error("TransactionWriteConflict"), {
+      name: "DriverAdapterError",
+      cause: { originalCode, kind: "TransactionWriteConflict" },
+    });
+
+  it.each(["40001", "40P01"])("is true for %s", (code) => {
+    expect(isTransactionConflict(commitFailure(code))).toBe(true);
+  });
+
+  it("is false for another database error", () => {
+    expect(isTransactionConflict(commitFailure("23505"))).toBe(false);
+  });
+});

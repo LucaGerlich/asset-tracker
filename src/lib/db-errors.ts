@@ -22,6 +22,12 @@ export function isTransactionConflict(error: unknown): boolean {
       meta?.driverAdapterError?.cause?.originalCode ?? meta?.code;
     return sqlState === "40001" || sqlState === "40P01";
   }
+  // A serializable transaction can also fail at commit, which Prisma passes on
+  // as the driver adapter's own error.
+  if (error instanceof Error && error.name === "DriverAdapterError") {
+    const cause = error.cause as { originalCode?: unknown } | undefined;
+    return cause?.originalCode === "40001" || cause?.originalCode === "40P01";
+  }
   return (
     error instanceof Prisma.PrismaClientUnknownRequestError &&
     /40P01|deadlock detected/i.test(error.message)
