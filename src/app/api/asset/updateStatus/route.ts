@@ -198,7 +198,11 @@ export async function PUT(req: NextRequest) {
         entityId: assetId,
         before: { status: nameOf(previousStatusId) },
         after: { status: nameOf(statusId) },
-        details: note ? { comment: note } : undefined,
+        details: {
+          // Kept beside the names, so the change can be undone.
+          statusIds: { from: previousStatusId, to: statusId },
+          ...(note ? { comment: note } : {}),
+        },
       });
     }
 

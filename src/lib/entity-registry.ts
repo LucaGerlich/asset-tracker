@@ -79,7 +79,7 @@ export const ENTITY_REGISTRY: Record<string, EntityDefinition> = {
     nameField: "name",
     detailPath: "/kits/{id}",
     searchable: false,
-    hasCustomFields: true,
+    hasCustomFields: false,
     auditKey: "kit",
   },
 };

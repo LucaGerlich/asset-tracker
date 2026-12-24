@@ -98,6 +98,7 @@ export default function ConsumableCreateForm({
     try {
       const payload: Record<string, unknown> = {
         ...form,
+        customFields: customFieldValues,
         purchaseprice: form.purchaseprice === "" ? null : form.purchaseprice,
         purchasedate: form.purchasedate || null,
         quantity: form.quantity === "" ? 0 : Number(form.quantity),
@@ -130,22 +131,6 @@ export default function ConsumableCreateForm({
       }
 
       const created = await res.json();
-      if (mode === "create" && Object.keys(customFieldValues).length > 0) {
-        const cfRes = await fetch("/api/custom-fields/values", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            entityId: created.consumableid,
-            entityType: "consumable",
-            values: customFieldValues,
-          }),
-        });
-        if (!cfRes.ok) {
-          toast.warning("Saved, but custom fields could not be saved", {
-            description: "Open the item to re-enter them.",
-          });
-        }
-      }
       toast.success(
         mode === "edit" ? "Consumable updated" : "Consumable created",
         {

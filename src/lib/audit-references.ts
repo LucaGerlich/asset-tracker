@@ -7,62 +7,115 @@ type Where = (
   organizationId: string | null,
 ) => Promise<[string, string | null][]>;
 
-/** The reference columns of an asset: what to call each and where its name is. */
-const ASSET_REFERENCES: Record<string, { field: string; names: Where }> = {
-  statustypeid: {
-    field: "status",
-    names: async (ids, organizationId) =>
-      (
-        await prisma.statusType.findMany({
-          where: { statustypeid: { in: ids }, organizationId },
-        })
-      ).map((r) => [r.statustypeid, r.statustypename]),
-  },
-  modelid: {
-    field: "model",
-    names: async (ids, organizationId) =>
-      (
-        await prisma.model.findMany({
-          where: { modelid: { in: ids }, organizationId },
-        })
-      ).map((r) => [r.modelid, r.modelname]),
-  },
-  locationid: {
-    field: "location",
-    names: async (ids, organizationId) =>
-      (
-        await prisma.location.findMany({
-          where: { locationid: { in: ids }, organizationId },
-        })
-      ).map((r) => [r.locationid, r.locationname]),
-  },
-  supplierid: {
-    field: "supplier",
-    names: async (ids, organizationId) =>
-      (
-        await prisma.supplier.findMany({
-          where: { supplierid: { in: ids }, organizationId },
-        })
-      ).map((r) => [r.supplierid, r.suppliername]),
-  },
-  manufacturerid: {
-    field: "manufacturer",
-    names: async (ids, organizationId) =>
-      (
-        await prisma.manufacturer.findMany({
-          where: { manufacturerid: { in: ids }, organizationId },
-        })
-      ).map((r) => [r.manufacturerid, r.manufacturername]),
-  },
-  assetcategorytypeid: {
+interface Reference {
+  /** What the history calls the column. */
+  field: string;
+  names: Where;
+}
+
+const statusNames: Where = async (ids, organizationId) =>
+  (
+    await prisma.statusType.findMany({
+      where: { statustypeid: { in: ids }, organizationId },
+    })
+  ).map((r) => [r.statustypeid, r.statustypename]);
+
+const modelNames: Where = async (ids, organizationId) =>
+  (
+    await prisma.model.findMany({
+      where: { modelid: { in: ids }, organizationId },
+    })
+  ).map((r) => [r.modelid, r.modelname]);
+
+const locationNames: Where = async (ids, organizationId) =>
+  (
+    await prisma.location.findMany({
+      where: { locationid: { in: ids }, organizationId },
+    })
+  ).map((r) => [r.locationid, r.locationname]);
+
+const supplierNames: Where = async (ids, organizationId) =>
+  (
+    await prisma.supplier.findMany({
+      where: { supplierid: { in: ids }, organizationId },
+    })
+  ).map((r) => [r.supplierid, r.suppliername]);
+
+const manufacturerNames: Where = async (ids, organizationId) =>
+  (
+    await prisma.manufacturer.findMany({
+      where: { manufacturerid: { in: ids }, organizationId },
+    })
+  ).map((r) => [r.manufacturerid, r.manufacturername]);
+
+const assetCategoryNames: Where = async (ids, organizationId) =>
+  (
+    await prisma.assetCategoryType.findMany({
+      where: { assetcategorytypeid: { in: ids }, organizationId },
+    })
+  ).map((r) => [r.assetcategorytypeid, r.assetcategorytypename]);
+
+const accessoryCategoryNames: Where = async (ids, organizationId) =>
+  (
+    await prisma.accessorieCategoryType.findMany({
+      where: { accessoriecategorytypeid: { in: ids }, organizationId },
+    })
+  ).map((r) => [r.accessoriecategorytypeid, r.accessoriecategorytypename]);
+
+const licenceCategoryNames: Where = async (ids, organizationId) =>
+  (
+    await prisma.licenceCategoryType.findMany({
+      where: { licencecategorytypeid: { in: ids }, organizationId },
+    })
+  ).map((r) => [r.licencecategorytypeid, r.licencecategorytypename]);
+
+const consumableCategoryNames: Where = async (ids, organizationId) =>
+  (
+    await prisma.consumableCategoryType.findMany({
+      where: { consumablecategorytypeid: { in: ids }, organizationId },
+    })
+  ).map((r) => [r.consumablecategorytypeid, r.consumablecategorytypename]);
+
+const componentCategoryNames: Where = async (ids, organizationId) =>
+  (
+    await prisma.componentCategory.findMany({
+      where: { id: { in: ids }, organizationId },
+    })
+  ).map((r) => [r.id, r.name]);
+
+const userNames: Where = async (ids, organizationId) =>
+  (
+    await prisma.user.findMany({
+      where: { userid: { in: ids }, organizationId },
+      select: { userid: true, firstname: true, lastname: true },
+    })
+  ).map((r) => [r.userid, `${r.firstname} ${r.lastname}`]);
+
+/**
+ * The reference columns of assets, accessories, licences, consumables and
+ * components.
+ */
+const REFERENCES: Record<string, Reference> = {
+  statustypeid: { field: "status", names: statusNames },
+  modelid: { field: "model", names: modelNames },
+  locationid: { field: "location", names: locationNames },
+  locationId: { field: "location", names: locationNames },
+  supplierid: { field: "supplier", names: supplierNames },
+  supplierId: { field: "supplier", names: supplierNames },
+  manufacturerid: { field: "manufacturer", names: manufacturerNames },
+  manufacturerId: { field: "manufacturer", names: manufacturerNames },
+  assetcategorytypeid: { field: "category", names: assetCategoryNames },
+  accessoriecategorytypeid: {
     field: "category",
-    names: async (ids, organizationId) =>
-      (
-        await prisma.assetCategoryType.findMany({
-          where: { assetcategorytypeid: { in: ids }, organizationId },
-        })
-      ).map((r) => [r.assetcategorytypeid, r.assetcategorytypename]),
+    names: accessoryCategoryNames,
   },
+  licencecategorytypeid: { field: "category", names: licenceCategoryNames },
+  consumablecategorytypeid: {
+    field: "category",
+    names: consumableCategoryNames,
+  },
+  categoryId: { field: "category", names: componentCategoryNames },
+  licenceduserid: { field: "assigned user", names: userNames },
 };
 
 function parseChanges(details: string | null) {
@@ -76,10 +129,10 @@ function parseChanges(details: string | null) {
 }
 
 /**
- * Asset history entries store references by id. Returns copies that name them,
+ * History entries store references by id. Returns copies that name them,
  * for display only: the stored entry keeps the ids, which a revert writes back.
  */
-export async function nameAssetReferences<T extends { details: string | null }>(
+export async function nameReferences<T extends { details: string | null }>(
   entries: T[],
   organizationId: string | null,
 ): Promise<T[]> {
@@ -87,7 +140,7 @@ export async function nameAssetReferences<T extends { details: string | null }>(
 
   const names = new Map<string, Names>();
   await Promise.all(
-    Object.entries(ASSET_REFERENCES).map(async ([column, reference]) => {
+    Object.entries(REFERENCES).map(async ([column, reference]) => {
       const ids = parsed.flatMap((p) => {
         if (!p || !(column in p.changes)) return [];
         const { from, to } = changeSides(p.changes[column]);
@@ -111,10 +164,7 @@ export async function nameAssetReferences<T extends { details: string | null }>(
         const name = (id: unknown) =>
           typeof id === "string" ? (known.get(id) ?? "Deleted record") : null;
         const { from, to } = changeSides(change);
-        return [
-          ASSET_REFERENCES[column].field,
-          { from: name(from), to: name(to) },
-        ];
+        return [REFERENCES[column].field, { from: name(from), to: name(to) }];
       }),
     );
     return { ...entry, details: JSON.stringify({ ...p.parsed, changes }) };

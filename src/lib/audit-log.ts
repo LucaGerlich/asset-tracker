@@ -1,4 +1,5 @@
 import prisma from "@/lib/prisma";
+import type { CustomFieldChange } from "@/lib/audit-change";
 import { headers } from "next/headers";
 import { logger } from "@/lib/logger";
 import { getClientIp } from "@/lib/client-ip";
@@ -9,6 +10,10 @@ interface AuditLogParams {
   entity: string;
   entityId: string | null;
   details?: Record<string, unknown>;
+  /** The organization of an entry without an author; an author brings theirs. */
+  organizationId?: string | null;
+  /** What the application does by itself: no author, no request. */
+  system?: { organizationId: string };
 }
 
 interface GetAuditLogsOptions {
@@ -58,6 +63,18 @@ export function redactSensitive<T>(value: T): T {
   return value;
 }
 
+const SYSTEM_CLIENT = { ipAddress: "system", userAgent: "system" };
+
+/** Address and browser of the request the entry is written in. */
+async function requestClient() {
+  const headersList = await headers();
+  return {
+    ipAddress: getClientIp(headersList),
+    // Truncated if too long
+    userAgent: (headersList.get("user-agent") || "unknown").slice(0, 255),
+  };
+}
+
 /**
  * Create an audit log entry
  */
@@ -67,21 +84,24 @@ export async function createAuditLog({
   entity,
   entityId,
   details,
+  organizationId,
+  system,
 }: AuditLogParams): Promise<void> {
   try {
-    const headersList = await headers();
-    const ipAddress = getClientIp(headersList);
-    const userAgent = headersList.get("user-agent") || "unknown";
+    const author = system ? null : userId || null;
+    const client = system ? SYSTEM_CLIENT : await requestClient();
 
     await prisma.audit_logs.create({
       data: {
-        userId: userId || null,
+        userId: author,
+        organizationId: author
+          ? null
+          : (system?.organizationId ?? organizationId ?? null),
         action,
         entity,
         entityId: entityId || null,
         details: details ? JSON.stringify(redactSensitive(details)) : null,
-        ipAddress,
-        userAgent: userAgent.slice(0, 255), // Truncate if too long
+        ...client,
       },
     });
   } catch (error) {
@@ -146,9 +166,45 @@ export function computeDiff(
   return diff;
 }
 
+/**
+ * The changes of a record together with those of its custom fields, each
+ * listed under the field's name. `customFields` keeps the field ids, so the
+ * change can be undone.
+ */
+export function diffWithCustomFields(
+  before: Record<string, unknown>,
+  after: Record<string, unknown>,
+  customFields: CustomFieldChange[] = [],
+) {
+  const changes = computeDiff(before, after);
+  if (customFields.length === 0) return { changes };
+  const used = new Set<string>();
+  const listed = customFields.map((field) => {
+    // A field may be named like a column of the record, or like another field.
+    const taken = field.name in after || field.name === "status";
+    const base = taken ? `${field.name} (custom field)` : field.name;
+    let key = base;
+    for (let n = 2; used.has(key); n++) key = `${base} (${n})`;
+    used.add(key);
+    return { ...field, key };
+  });
+  return {
+    changes: {
+      ...changes,
+      ...Object.fromEntries(
+        listed.map(({ key, from, to }) => [key, { from, to }]),
+      ),
+    },
+    customFields: Object.fromEntries(
+      listed.map(({ key, fieldId }) => [key, fieldId]),
+    ),
+  };
+}
+
 interface AuditLogWithDiffParams extends AuditLogParams {
   before: Record<string, unknown>;
   after: Record<string, unknown>;
+  customFields?: CustomFieldChange[];
 }
 
 /**
@@ -166,15 +222,14 @@ export function toRecord(obj: object): Record<string, unknown> {
 export async function createAuditLogWithDiff({
   before,
   after,
+  customFields,
   details,
   ...rest
 }: AuditLogWithDiffParams): Promise<void> {
-  const changes = computeDiff(before, after);
-
   await createAuditLog({
     ...rest,
     details: {
-      changes,
+      ...diffWithCustomFields(before, after, customFields),
       ...details,
     },
   });
@@ -224,6 +279,8 @@ export const AUDIT_ENTITIES = {
   LICENCE_SEAT: "licence_seat",
   EULA_TEMPLATE: "eula_template",
   KIT: "kit",
+  TICKET: "ticket",
+  MAINTENANCE: "maintenance",
   AUDIT_CAMPAIGN: "audit_campaign",
   REPORT_SCHEDULE: "report_schedule",
   INTUNE_SYNC: "intune_sync",

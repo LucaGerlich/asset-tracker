@@ -216,6 +216,7 @@ export default function MyItemRequestsClient() {
                           entityId={r.entityId}
                           entityName={r.entityName}
                           entityType={r.entityType}
+                          onReturned={fetchRequests}
                         />
                       )}
                     </div>

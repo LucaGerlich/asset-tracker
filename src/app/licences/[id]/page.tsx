@@ -1,4 +1,5 @@
 import { requirePageAccess } from "@/lib/page-guards";
+import { LocalDate } from "@/components/LocalDate";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Breadcrumb from "@/components/Breadcrumb";
@@ -12,10 +13,15 @@ import {
   getEntityHistory,
 } from "@/lib/data";
 import HistoryTimeline from "@/components/HistoryTimeline";
+import { CustomFieldsCard } from "@/components/CustomFieldsCard";
 import { ReturnHeldItem } from "@/components/ReturnHeldItem";
 import { LicenceHolders } from "./ui/LicenceHolders";
 import { getOrganizationContext } from "@/lib/organization-context";
-import { canViewLicenceKey, presentLicenceRow } from "@/lib/licence-key";
+import {
+  licenceRights,
+  NO_LICENCE_RIGHTS,
+  presentLicenceRow,
+} from "@/lib/licence-key";
 
 export const metadata = {
   title: "Asset Tracker - Licence Details",
@@ -58,8 +64,8 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
 
   // The cache holds the row as stored (key encrypted); present it per caller.
   const orgCtx = await getOrganizationContext();
-  const canViewKey = orgCtx ? canViewLicenceKey(orgCtx) : false;
-  const licenceView = presentLicenceRow(licenceRaw, canViewKey);
+  const rights = orgCtx ? licenceRights(orgCtx) : NO_LICENCE_RIGHTS;
+  const licenceView = presentLicenceRow(licenceRaw, rights);
 
   const licence = {
     ...licenceView,
@@ -170,12 +176,14 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
                 <dt className="text-muted-foreground">Category</dt>
                 <dd className="font-medium">{categoryName}</dd>
               </div>
-              <div className="flex justify-between">
-                <dt className="text-muted-foreground">Licensed To</dt>
-                <dd className="font-medium">
-                  {licence.licensedtoemail || "-"}
-                </dd>
-              </div>
+              {rights.holder && (
+                <div className="flex justify-between">
+                  <dt className="text-muted-foreground">Licensed To</dt>
+                  <dd className="font-medium">
+                    {licence.licensedtoemail || "-"}
+                  </dd>
+                </div>
+              )}
               <div className="flex justify-between">
                 <dt className="text-muted-foreground">Seat Count</dt>
                 <dd className="font-medium">{licence.seatCount}</dd>
@@ -232,17 +240,21 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
               <div className="flex justify-between">
                 <dt className="text-muted-foreground">Purchase Date</dt>
                 <dd className="font-medium">
-                  {licence.purchasedate
-                    ? new Date(licence.purchasedate).toLocaleDateString()
-                    : "-"}
+                  {licence.purchasedate ? (
+                    <LocalDate value={licence.purchasedate} format="day" />
+                  ) : (
+                    "-"
+                  )}
                 </dd>
               </div>
               <div className="flex items-center justify-between">
                 <dt className="text-muted-foreground">Expiration Date</dt>
                 <dd className="flex items-center gap-2 font-medium">
-                  {licence.expirationdate
-                    ? new Date(licence.expirationdate).toLocaleDateString()
-                    : "-"}
+                  {licence.expirationdate ? (
+                    <LocalDate value={licence.expirationdate} format="day" />
+                  ) : (
+                    "-"
+                  )}
                   <Badge variant={expiryStatus.variant} className="text-[10px]">
                     {expiryStatus.label}
                   </Badge>
@@ -252,22 +264,36 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
               <div className="flex justify-between">
                 <dt className="text-muted-foreground">Created</dt>
                 <dd className="font-medium">
-                  {licence.creation_date
-                    ? new Date(licence.creation_date).toLocaleString()
-                    : "-"}
+                  {licence.creation_date ? (
+                    <LocalDate
+                      value={licence.creation_date}
+                      format="datetime"
+                    />
+                  ) : (
+                    "-"
+                  )}
                 </dd>
               </div>
               <div className="flex justify-between">
                 <dt className="text-muted-foreground">Updated</dt>
                 <dd className="font-medium">
-                  {licence.change_date
-                    ? new Date(licence.change_date).toLocaleString()
-                    : "-"}
+                  {licence.change_date ? (
+                    <LocalDate value={licence.change_date} format="datetime" />
+                  ) : (
+                    "-"
+                  )}
                 </dd>
               </div>
             </dl>
           </section>
         </div>
+
+        <CustomFieldsCard
+          organizationId={ctx.organization?.id}
+          entityType="licence"
+          entityId={licence.licenceid}
+          className="mt-6"
+        />
 
         {(ctx.isAdmin || ctx.permissions.has("license:assign")) && (
           <LicenceHolders licenceId={licence.licenceid} />

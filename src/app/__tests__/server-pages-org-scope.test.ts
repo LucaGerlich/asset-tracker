@@ -18,7 +18,7 @@ import { getReportData } from "@/app/reports/data";
 import { getAdminUsers, getTickets } from "@/app/admin/tickets/data";
 import {
   getCustomFields,
-  getDepreciationSettings,
+  getDepreciationCategories,
   getStatusTypes,
   getUsers,
 } from "@/app/admin/settings/data";
@@ -145,11 +145,38 @@ describe("admin tickets loaders", () => {
 });
 
 describe("admin settings loaders", () => {
-  it("getDepreciationSettings scopes through the asset category's organization", async () => {
-    await getDepreciationSettings(ORG_ID);
+  it("getDepreciationCategories lists the organization's categories, set or not", async () => {
+    mockPrisma.assetCategoryType.findMany.mockResolvedValueOnce([
+      {
+        assetcategorytypeid: "c1",
+        assetcategorytypename: "Laptop",
+        depreciation_settings: {
+          method: "straight_line",
+          usefulLifeYears: 4,
+          salvagePercent: "10.00",
+        },
+      },
+      {
+        assetcategorytypeid: "c2",
+        assetcategorytypename: "Printer",
+        depreciation_settings: null,
+      },
+    ] as never);
 
-    expect(firstArg(mockPrisma.depreciation_settings.findMany)).toMatchObject({
-      where: { assetCategoryType: { organizationId: ORG_ID } },
+    await expect(getDepreciationCategories(ORG_ID)).resolves.toEqual([
+      {
+        categoryId: "c1",
+        name: "Laptop",
+        setting: {
+          method: "straight_line",
+          usefulLifeYears: 4,
+          salvagePercent: 10,
+        },
+      },
+      { categoryId: "c2", name: "Printer", setting: null },
+    ]);
+    expect(firstArg(mockPrisma.assetCategoryType.findMany)).toMatchObject({
+      where: { organizationId: ORG_ID },
     });
   });
 
@@ -169,12 +196,12 @@ describe("admin settings loaders", () => {
     await expect(getUsers(null)).resolves.toEqual([]);
     await expect(getStatusTypes(null)).resolves.toEqual([]);
     await expect(getCustomFields(null)).resolves.toEqual([]);
-    await expect(getDepreciationSettings(null)).resolves.toEqual([]);
+    await expect(getDepreciationCategories(null)).resolves.toEqual([]);
 
     expect(mockPrisma.user.findMany).not.toHaveBeenCalled();
     expect(mockPrisma.statusType.findMany).not.toHaveBeenCalled();
     expect(mockPrisma.custom_field_definitions.findMany).not.toHaveBeenCalled();
-    expect(mockPrisma.depreciation_settings.findMany).not.toHaveBeenCalled();
+    expect(mockPrisma.assetCategoryType.findMany).not.toHaveBeenCalled();
   });
 });
 

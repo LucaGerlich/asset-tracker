@@ -4,9 +4,9 @@ import { createMockRequest } from "../../../../tests/setup/test-helpers";
 vi.mock("@/lib/prisma");
 vi.mock("@/lib/api-auth");
 vi.mock("@/lib/logger");
-vi.mock("@/lib/audit-log", () => ({
+vi.mock("@/lib/audit-log", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/audit-log")>()),
   createAuditLog: vi.fn().mockResolvedValue(undefined),
-  AUDIT_ACTIONS: { REQUEST: "REQUEST", APPROVE: "APPROVE", REJECT: "REJECT" },
 }));
 vi.mock("@/lib/cache", () => ({
   invalidateCacheByPrefix: vi.fn().mockResolvedValue(undefined),

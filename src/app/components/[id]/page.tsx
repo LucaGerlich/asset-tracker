@@ -1,3 +1,4 @@
+import { LocalDate } from "@/components/LocalDate";
 import { requirePageAccess } from "@/lib/page-guards";
 import Link from "next/link";
 import { ImageOff } from "lucide-react";
@@ -18,6 +19,7 @@ import {
   getEntityHistory,
 } from "@/lib/data";
 import HistoryTimeline from "@/components/HistoryTimeline";
+import { CustomFieldsCard } from "@/components/CustomFieldsCard";
 import EntityAttachments from "@/components/EntityAttachments";
 import ComponentDetailClient from "./ui/ComponentDetailClient";
 import { LazyImage } from "@/components/LazyImage";
@@ -207,9 +209,11 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
                 {asCurrency(component.purchasePrice)}
               </KV>
               <KV label="Purchase Date">
-                {component.purchaseDate
-                  ? new Date(component.purchaseDate).toLocaleDateString()
-                  : "-"}
+                {component.purchaseDate ? (
+                  <LocalDate value={component.purchaseDate} format="day" />
+                ) : (
+                  "-"
+                )}
               </KV>
             </dl>
           </DetailCard>
@@ -244,6 +248,13 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
             />
           </section>
         </div>
+
+        <CustomFieldsCard
+          organizationId={ctx.organization?.id}
+          entityType="component"
+          entityId={component.id}
+          className="mt-4"
+        />
 
         <Separator className="my-6" />
 
@@ -286,12 +297,14 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
                       </TableCell>
                       <TableCell>{c.quantity}</TableCell>
                       <TableCell>
-                        {new Date(c.checkedOutAt).toLocaleString()}
+                        <LocalDate value={c.checkedOutAt} format="datetime" />
                       </TableCell>
                       <TableCell>
-                        {c.returnedAt
-                          ? new Date(c.returnedAt).toLocaleString()
-                          : "-"}
+                        {c.returnedAt ? (
+                          <LocalDate value={c.returnedAt} format="datetime" />
+                        ) : (
+                          "-"
+                        )}
                       </TableCell>
                       <TableCell>
                         {c.checkedOutByUser.firstname}{" "}

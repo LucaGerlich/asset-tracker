@@ -12,6 +12,7 @@ import { invalidateCacheByPrefix } from "@/lib/cache";
 import { checkInAsset } from "@/lib/asset-assignment";
 import { notifyAssetHandOver } from "@/lib/notifications";
 import { notifyEvent } from "@/lib/email";
+import { logHandOver } from "@/lib/hand-over-audit";
 
 export async function DELETE(req: NextRequest) {
   try {
@@ -55,6 +56,14 @@ export async function DELETE(req: NextRequest) {
     await invalidateCacheByPrefix("assets_all").catch(() => {});
 
     if (outcome.removedAssignments > 0) {
+      await logHandOver({
+        action: "UNASSIGN",
+        entity: "asset",
+        entityId: asset.assetid,
+        actorId: admin.id,
+        organizationId: orgId,
+        userId,
+      });
       await notifyEvent("asset unassignment", () =>
         notifyAssetHandOver({
           kind: "unassigned",

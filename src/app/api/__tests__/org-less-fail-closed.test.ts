@@ -53,6 +53,7 @@ import { GET as listUserAssets } from "@/app/api/userAssets/route";
 import { GET as listUserAccessoires } from "@/app/api/userAccessoires/route";
 import { GET as listRequests } from "@/app/api/requests/route";
 import { GET as validateUser } from "@/app/api/user/validate/route";
+import { auditScope } from "@/lib/audit-scope";
 import prisma from "@/lib/prisma";
 import {
   requireApiAdmin,
@@ -254,17 +255,17 @@ describe("org-less callers: writes answer 404 without writing", () => {
 describe("callers with an organization stay scoped to it", () => {
   beforeEach(() => actAs(OWN_ORG));
 
-  it("lists audit logs of the organization's users only", async () => {
+  it("lists audit logs of the organization only", async () => {
     await listAuditLogs(createMockRequest("/api/admin/audit-logs"));
 
     expect(mockPrisma.audit_logs.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: expect.objectContaining({ user: { organizationId: OWN_ORG } }),
+        where: expect.objectContaining({ AND: [auditScope(OWN_ORG)] }),
       }),
     );
   });
 
-  it("looks the audit log up through its user's organization before reverting", async () => {
+  it("looks the audit log up within the organization before reverting", async () => {
     const res = await revertAuditLog(
       createMockRequest("/api/admin/audit-logs/x/revert", {
         method: "POST",
@@ -274,7 +275,7 @@ describe("callers with an organization stay scoped to it", () => {
 
     expect(res.status).toBe(404);
     expect(mockPrisma.audit_logs.findFirst).toHaveBeenCalledWith({
-      where: { id: "log-1", user: { organizationId: OWN_ORG } },
+      where: { id: "log-1", ...auditScope(OWN_ORG) },
     });
   });
 

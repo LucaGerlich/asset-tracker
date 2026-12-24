@@ -10,6 +10,7 @@
  * deletes them instead (see gdpr-retention.ts). Audit entries about the person
  * are still found through the entity "user" and the person's id.
  */
+import { auditScope } from "@/lib/audit-scope";
 import { isSensitiveKey, REDACTED } from "@/lib/audit-log";
 
 type Where = Record<string, unknown>;
@@ -324,7 +325,7 @@ export const PERSONAL_TABLES: PersonalTable[] = [
     text: ["details"],
     personal: ["ipAddress", "userAgent"],
     scope: ({ organizationId, userId }) => ({
-      OR: [{ user: { organizationId } }, { entity: "user", entityId: userId }],
+      OR: [auditScope(organizationId), { entity: "user", entityId: userId }],
     }),
     exportAs: { details: withoutLinksAndKeys },
   },
@@ -354,14 +355,20 @@ export const PERSONAL_TABLES: PersonalTable[] = [
     model: "AuditEntry",
     key: "auditEntries",
     refs: ["auditedBy"],
-    text: ["notes"],
+    text: ["assetName", "assetTag", "notes"],
     scope: through("campaign"),
+  },
+  {
+    model: "AssetEvent",
+    key: "pendingAssetEvents",
+    refs: ["userId"],
+    scope: byOrganization,
   },
   {
     model: "AutomationRule",
     key: "automationRules",
     refs: ["createdBy"],
-    text: ["name", "description", "conditions", "actions"],
+    text: ["name", "description", "conditions", "actions", "lastError"],
     scope: byOrganization,
   },
   {
@@ -549,6 +556,7 @@ export const TABLES_WITHOUT_PERSONAL_DATA: Record<string, string> = {
   OrganizationStorageConfig: "storage connection",
   Role: "role names and rights",
   StockAlert: "stock thresholds",
+  AutomationActionMark: "which rule has acted on which record",
   accessorieCategoryType: "category names",
   assetCategoryType: "category names",
   consumableCategoryType: "category names",

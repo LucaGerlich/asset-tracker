@@ -1,4 +1,6 @@
+import { LocalDate } from "@/components/LocalDate";
 import { requirePageAccess } from "@/lib/page-guards";
+import { daysUntil, formatDay } from "@/lib/calendar-days";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Wrench, ImageOff } from "lucide-react";
@@ -26,7 +28,7 @@ import {
 } from "@/lib/data";
 import prisma from "@/lib/prisma";
 import {
-  calculateDepreciation,
+  assetDepreciation,
   formatCurrency,
   getMethodDisplayName,
   type DepreciationMethod,
@@ -42,7 +44,7 @@ import AssetLifecycle from "./ui/AssetLifecycle";
 import AssetReservations from "./ui/AssetReservations";
 import AssetTransfers from "./ui/AssetTransfers";
 import AssetCheckoutHistory from "./ui/AssetCheckoutHistory";
-import { CustomFieldValue } from "@/components/CustomFieldValue";
+import { CustomFieldsCard } from "@/components/CustomFieldsCard";
 import { assignableUsers } from "@/lib/user-status";
 import ReturnItemButton from "@/components/ReturnItemButton";
 
@@ -94,8 +96,6 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
     historyEntries,
     depreciationSettings,
     maintenanceSchedules,
-    customFieldDefs,
-    customFieldValues,
     primaryPhoto,
   ] = await Promise.all([
     asset?.locationid ? getLocationById(asset.locationid) : null,
@@ -125,22 +125,6 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
       orderBy: { nextDueDate: "asc" },
       take: 5,
     }),
-    // A viewer without an organization gets no definitions. Never pass an
-    // undefined organizationId to Prisma: it would drop the filter and return
-    // every organization's definitions.
-    ctx?.organization?.id
-      ? prisma.custom_field_definitions.findMany({
-          where: {
-            entityType: "asset",
-            isActive: true,
-            organizationId: ctx.organization.id,
-          },
-          orderBy: { displayOrder: "asc" },
-        })
-      : [],
-    prisma.custom_field_values.findMany({
-      where: { entityId: params.id },
-    }),
     // Primary image for the hero (primary flag first, else most recent image)
     prisma.asset_attachments.findFirst({
       where: { assetId: params.id, mimeType: { startsWith: "image/" } },
@@ -149,26 +133,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
     }),
   ]);
 
-  // Compute depreciation if we have settings and a purchase price
-  let depreciationData: {
-    currentValue: number;
-    accumulatedDepreciation: number;
-    percentDepreciated: number;
-  } | null = null;
-  if (
-    depreciationSettings &&
-    asset.purchaseprice != null &&
-    asset.creation_date
-  ) {
-    const result = calculateDepreciation({
-      purchasePrice: asset.purchaseprice,
-      purchaseDate: new Date(asset.creation_date),
-      method: depreciationSettings.method as DepreciationMethod,
-      usefulLifeYears: depreciationSettings.usefulLifeYears,
-      salvagePercent: Number(depreciationSettings.salvagePercent),
-    });
-    depreciationData = result;
-  }
+  const depreciationData = assetDepreciation(asset, depreciationSettings);
 
   // Compute warranty status
   let warrantyStatus: { label: string; color: string } | null = null;
@@ -228,15 +193,6 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
       healthScoreMaintenanceData.maintenanceFrequencyDays,
     percentDepreciated: depreciationData?.percentDepreciated ?? null,
   });
-
-  const cfValueMap = new Map(
-    customFieldValues.map((v) => [v.fieldId, v.value]),
-  );
-  const customFields = customFieldDefs.map((def) => ({
-    name: def.name,
-    fieldType: def.fieldType,
-    value: cfValueMap.get(def.id) ?? null,
-  }));
 
   const userByAsset = userAssets.find((ua) => ua.assetid === asset.assetid);
   const assignedUser = userByAsset
@@ -407,14 +363,18 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
               <KV label="Supplier">{supplierName || "-"}</KV>
               <KV label="Purchase Price">{asCurrency(asset.purchaseprice)}</KV>
               <KV label="Created">
-                {asset.creation_date
-                  ? new Date(asset.creation_date).toLocaleDateString()
-                  : "-"}
+                {asset.creation_date ? (
+                  <LocalDate value={asset.creation_date} />
+                ) : (
+                  "-"
+                )}
               </KV>
               <KV label="Updated">
-                {asset.change_date
-                  ? new Date(asset.change_date).toLocaleDateString()
-                  : "-"}
+                {asset.change_date ? (
+                  <LocalDate value={asset.change_date} />
+                ) : (
+                  "-"
+                )}
               </KV>
             </dl>
           </DetailCard>
@@ -432,22 +392,12 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
           </DetailCard>
         </div>
 
-        {customFields.length > 0 && (
-          <div className="mt-4">
-            <DetailCard title="Custom Fields">
-              <dl className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2 lg:grid-cols-3">
-                {customFields.map((cf) => (
-                  <CustomFieldValue
-                    key={cf.name}
-                    name={cf.name}
-                    fieldType={cf.fieldType}
-                    value={cf.value}
-                  />
-                ))}
-              </dl>
-            </DetailCard>
-          </div>
-        )}
+        <CustomFieldsCard
+          organizationId={ctx.organization?.id}
+          entityType="asset"
+          entityId={asset.assetid}
+          className="mt-4"
+        />
 
         <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
           <DetailCard title="Health Breakdown">
@@ -476,9 +426,11 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
                 {asset.warrantyMonths ? `${asset.warrantyMonths} months` : "-"}
               </KV>
               <KV label="Expires">
-                {asset.warrantyExpires
-                  ? new Date(asset.warrantyExpires).toLocaleDateString()
-                  : "-"}
+                {asset.warrantyExpires ? (
+                  <LocalDate value={asset.warrantyExpires} format="day" />
+                ) : (
+                  "-"
+                )}
               </KV>
             </dl>
           </DetailCard>
@@ -520,7 +472,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
             <DetailCard title="Maintenance">
               <div className="space-y-2">
                 {maintenanceSchedules.map((schedule) => {
-                  const isDue = new Date(schedule.nextDueDate) <= new Date();
+                  const days = daysUntil(schedule.nextDueDate);
                   return (
                     <div
                       key={schedule.id}
@@ -536,11 +488,13 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
                         </p>
                       </div>
                       <span
-                        className={`ml-2 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${isDue ? "bg-secondary text-secondary-foreground dot-red" : "bg-secondary text-secondary-foreground dot-blue"}`}
+                        className={`bg-secondary text-secondary-foreground ml-2 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${days < 0 ? "dot-red" : days === 0 ? "dot-amber" : "dot-blue"}`}
                       >
-                        {isDue
-                          ? "Due"
-                          : new Date(schedule.nextDueDate).toLocaleDateString()}
+                        {days < 0
+                          ? "Overdue"
+                          : days === 0
+                            ? "Due today"
+                            : formatDay(schedule.nextDueDate)}
                       </span>
                     </div>
                   );

@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import { requirePermission, hasEffectivePermission } from "@/lib/api-auth";
-import { presentLicenceKey } from "@/lib/licence-key";
+import { requirePermission } from "@/lib/api-auth";
+import { apiLicenceRights } from "@/lib/licence-access";
+import { presentLicenceRow, type LicenceRights } from "@/lib/licence-key";
 import type { Permission } from "@/lib/rbac";
 import { apiErrorResponse } from "@/lib/errors";
 import {
@@ -14,7 +15,8 @@ import {
   type ExportFormat,
 } from "@/lib/export";
 import {
-  calculateDepreciation,
+  assetDepreciation,
+  depreciationStart,
   getMethodDisplayName,
   type DepreciationMethod,
 } from "@/lib/depreciation";
@@ -436,9 +438,10 @@ function buildDepreciationRows(
     const settings = asset.assetcategorytypeid
       ? settingsMap.get(asset.assetcategorytypeid)
       : null;
-    const purchaseDate = asset.purchasedate ?? asset.creation_date;
+    const purchaseDate = depreciationStart(asset);
+    const result = assetDepreciation(asset, settings);
 
-    if (!settings || !price || price <= 0 || !purchaseDate) {
+    if (!settings || !result || !purchaseDate) {
       return {
         assetName: asset.assetname,
         assetTag: asset.assettag,
@@ -446,9 +449,7 @@ function buildDepreciationRows(
         category:
           asset.assetCategoryType?.assetcategorytypename ?? "Uncategorized",
         purchasePrice: price || 0,
-        purchaseDate: purchaseDate
-          ? new Date(purchaseDate).toISOString().split("T")[0]
-          : "",
+        purchaseDate: purchaseDate?.toISOString().split("T")[0] ?? "",
         depreciationMethod: "N/A",
         usefulLifeYears: "",
         salvagePercent: "",
@@ -461,14 +462,6 @@ function buildDepreciationRows(
       };
     }
 
-    const result = calculateDepreciation({
-      purchasePrice: price,
-      purchaseDate: new Date(purchaseDate),
-      method: settings.method as DepreciationMethod,
-      usefulLifeYears: settings.usefulLifeYears,
-      salvagePercent: Number(settings.salvagePercent),
-    });
-
     // Annual depreciation: for straight-line all years are equal;
     // for accelerated methods use year-1 rate as the representative value
     const annualDep = result.depreciationPerYear[0] ?? 0;
@@ -480,7 +473,7 @@ function buildDepreciationRows(
       category:
         asset.assetCategoryType?.assetcategorytypename ?? "Uncategorized",
       purchasePrice: price,
-      purchaseDate: new Date(purchaseDate).toISOString().split("T")[0],
+      purchaseDate: purchaseDate.toISOString().split("T")[0],
       depreciationMethod: getMethodDisplayName(
         settings.method as DepreciationMethod,
       ),
@@ -497,16 +490,12 @@ function buildDepreciationRows(
   });
 }
 
-/** Licence keys are stored encrypted; show them only to licence editors. */
-function presentLicenceRows(canViewKey: boolean) {
+/** Licence keys are stored encrypted; keys and addresses are per viewer. */
+function presentLicenceRows(rights: LicenceRights) {
   return (rows: Record<string, unknown>[]): Record<string, unknown>[] =>
-    rows.map((row) => ({
-      ...row,
-      licencekey: presentLicenceKey(
-        typeof row.licencekey === "string" ? row.licencekey : null,
-        canViewKey,
-      ),
-    }));
+    rows.map((row) =>
+      presentLicenceRow(row as { licencekey: string | null }, rights),
+    );
 }
 
 export async function GET(req: NextRequest) {
@@ -536,12 +525,16 @@ export async function GET(req: NextRequest) {
     const config = ENTITIES[entityParam];
     // Exporting needs the export permission on top of viewing the entity.
     await requirePermission(ENTITY_VIEW_PERMISSION[entityParam]);
-    const presentRows =
-      entityParam === "licences"
-        ? presentLicenceRows(
-            await hasEffectivePermission(exporter, "license:edit"),
-          )
-        : (rows: Record<string, unknown>[]) => rows;
+    const rights =
+      entityParam === "licences" ? await apiLicenceRights(exporter) : null;
+    const presentRows = rights
+      ? presentLicenceRows(rights)
+      : (rows: Record<string, unknown>[]) => rows;
+    // A column the viewer may not see is left out, not exported empty.
+    const columns =
+      rights && !rights.holder
+        ? config.columns.filter((column) => column.key !== "licensedtoemail")
+        : config.columns;
     const orgCtx = await getOrganizationContext();
     const orgId = orgCtx?.organization?.id;
 
@@ -551,7 +544,7 @@ export async function GET(req: NextRequest) {
     // Use streaming for CSV exports to handle large datasets without
     if (formatParam === "csv") {
       const streamConfig: StreamingExportConfig = {
-        columns: config.columns,
+        columns,
         fetchBatch: async (params) =>
           presentRows(await config.fetchBatch(orgId, params)),
         batchSize: 1000,
@@ -564,7 +557,7 @@ export async function GET(req: NextRequest) {
     const data = presentRows(await config.fetch(orgId));
     return await buildExportResponse(
       data,
-      config.columns,
+      columns,
       formatParam,
       filename,
       config.sheetName,

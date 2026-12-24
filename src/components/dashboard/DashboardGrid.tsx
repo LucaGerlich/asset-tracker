@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDay } from "@/lib/calendar-days";
 import { StatusBadge } from "@/components/StatusBadge";
 import { requestDisplayStatus } from "@/lib/return-eligibility";
 import { ListSkeleton } from "@/components/skeletons/ListSkeleton";
@@ -33,6 +34,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { GripVertical, X, Plus } from "lucide-react";
+import { AssetStatusDonut } from "@/components/charts/AssetStatusChart";
 import { WIDGET_DEFINITIONS } from "./WidgetRegistry";
 import { featureUnavailableMessage } from "@/components/FeatureUnavailable";
 import { GATED_FEATURES, type GatedFeature } from "@/lib/entitlements-shared";
@@ -70,16 +72,6 @@ function StatsWidget({
         <p className="text-stat tabular-nums">{serverStats.users}</p>
         <p className="text-muted-foreground text-xs">Users</p>
       </div>
-    </div>
-  );
-}
-
-function AssetsByStatusWidget() {
-  return (
-    <div className="flex h-24 items-center justify-center">
-      <p className="text-muted-foreground text-sm">
-        Asset status chart - see chart above
-      </p>
     </div>
   );
 }
@@ -171,7 +163,7 @@ function UpcomingMaintenanceWidget() {
         <li key={task.id} className="flex justify-between text-sm">
           <span className="truncate font-medium">{task.title}</span>
           <span className="text-muted-foreground ml-2 text-xs whitespace-nowrap">
-            {new Date(task.nextDueDate).toLocaleDateString()}
+            {formatDay(task.nextDueDate)}
           </span>
         </li>
       ))}
@@ -184,7 +176,7 @@ function ExpiringLicencesWidget() {
     Array<{
       licenceid: string;
       licencekey: string | null;
-      licensedtoemail: string | null;
+      licensedtoemail?: string | null;
       expirationdate: string | null;
       daysUntilExpiry: number;
     }>
@@ -213,7 +205,7 @@ function ExpiringLicencesWidget() {
             (l: {
               licenceid: string;
               licencekey: string | null;
-              licensedtoemail: string | null;
+              licensedtoemail?: string | null;
               expirationdate: string;
             }) => {
               const exp = new Date(l.expirationdate);
@@ -272,9 +264,11 @@ function ExpiringLicencesWidget() {
                     : licence.licencekey
                   : "No key"}
               </span>
-              <span className="text-muted-foreground block truncate text-xs">
-                {licence.licensedtoemail ?? "No email"}
-              </span>
+              {licence.licensedtoemail && (
+                <span className="text-muted-foreground block truncate text-xs">
+                  {licence.licensedtoemail}
+                </span>
+              )}
             </div>
             <span
               className={`ml-2 inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-xs font-medium ${badgeClass}`}
@@ -997,18 +991,22 @@ function DuplicateDetectionWidget() {
   );
 }
 
+type StatusData = Array<{ name: string; value: number }>;
+
 function WidgetContent({
   widgetType,
   serverStats,
+  statusData = [],
 }: {
   widgetType: string;
   serverStats?: { assets: number; accessories: number; users: number };
+  statusData?: StatusData;
 }) {
   switch (widgetType) {
     case "stats":
       return <StatsWidget serverStats={serverStats} />;
     case "assetsByStatus":
-      return <AssetsByStatusWidget />;
+      return <AssetStatusDonut data={statusData} />;
     case "recentActivity":
       return <RecentActivityWidget />;
     case "upcomingMaintenance":
@@ -1046,11 +1044,13 @@ function SortableWidget({
   widget,
   onRemove,
   serverStats,
+  statusData,
   features,
 }: {
   widget: DashboardWidgetData;
   onRemove: (id: string) => void;
   serverStats?: { assets: number; accessories: number; users: number };
+  statusData?: StatusData;
   features: readonly GatedFeature[];
 }) {
   const {
@@ -1111,6 +1111,7 @@ function SortableWidget({
             <WidgetContent
               widgetType={widget.widgetType}
               serverStats={serverStats}
+              statusData={statusData}
             />
           )}
         </CardContent>
@@ -1121,11 +1122,14 @@ function SortableWidget({
 
 export default function DashboardGrid({
   serverStats,
+  statusData,
   isAdmin = true,
   features = GATED_FEATURES,
   permissions,
 }: {
   serverStats?: { assets: number; accessories: number; users: number };
+  /** Assets per status, for viewers who may see assets. */
+  statusData?: StatusData;
   isAdmin?: boolean;
   /** Features of the viewer's organization; defaults to all. */
   features?: readonly GatedFeature[];
@@ -1302,6 +1306,7 @@ export default function DashboardGrid({
                   widget={widget}
                   onRemove={handleRemove}
                   serverStats={serverStats}
+                  statusData={statusData}
                   features={features}
                 />
               ))}

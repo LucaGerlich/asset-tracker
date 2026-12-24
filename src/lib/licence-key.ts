@@ -1,5 +1,6 @@
 import { decrypt, encrypt, hmacSensitive, isEncrypted } from "@/lib/encryption";
 import {
+  LICENCE_HOLDER_PERMISSIONS,
   LICENCE_KEY_MASK_PREFIX,
   LICENCE_KEY_MIN_LENGTH_FOR_HINT,
   LICENCE_KEY_UNAVAILABLE,
@@ -71,25 +72,43 @@ export function presentLicenceKey(
   return canView ? opened : maskLicenceKey(opened);
 }
 
-export function canViewLicenceKey(user: {
+/** What of a licence's secrets and people a viewer may see. */
+export interface LicenceRights {
+  /** The full licence key. */
+  key: boolean;
+  /** The address the licence is registered to. */
+  holder: boolean;
+}
+
+/** For names that are stored or shown to people with different rights. */
+export const NO_LICENCE_RIGHTS: LicenceRights = { key: false, holder: false };
+
+export function licenceRights(user: {
   isAdmin: boolean;
   permissions: ReadonlySet<string>;
-}): boolean {
-  return user.isAdmin || user.permissions.has("license:edit");
+}): LicenceRights {
+  return {
+    key: user.isAdmin || user.permissions.has("license:edit"),
+    holder:
+      user.isAdmin ||
+      LICENCE_HOLDER_PERMISSIONS.some((p) => user.permissions.has(p)),
+  };
 }
 
 /**
- * Apply `presentLicenceKey` to the `licencekey` field of a row and drop the
- * lookup hash, which has no use outside the database.
+ * A row as the viewer may see it: the key masked without the right to it, the
+ * holder's address left out likewise, and never the lookup hash, which has no
+ * use outside the database.
  */
 export function presentLicenceRow<T extends { licencekey: string | null }>(
   row: T,
-  canView: boolean,
+  rights: LicenceRights,
 ): T {
   const copy: Record<string, unknown> = {
     ...row,
-    licencekey: presentLicenceKey(row.licencekey, canView),
+    licencekey: presentLicenceKey(row.licencekey, rights.key),
   };
   delete copy.licencekeyHash;
+  if (!rights.holder) delete copy.licensedtoemail;
   return copy as T;
 }

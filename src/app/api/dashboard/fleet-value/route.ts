@@ -6,10 +6,7 @@ import {
   getOrganizationContext,
   scopeToOrganization,
 } from "@/lib/organization-context";
-import {
-  calculateDepreciation,
-  type DepreciationMethod,
-} from "@/lib/depreciation";
+import { assetDepreciation } from "@/lib/depreciation";
 import { logger } from "@/lib/logger";
 
 export const dynamic = "force-dynamic";
@@ -45,24 +42,13 @@ export async function GET() {
       totalPurchaseValue += price;
       assetCount++;
 
-      const settings = asset.assetcategorytypeid
-        ? settingsMap.get(asset.assetcategorytypeid)
-        : null;
-
-      if (settings && (asset.purchasedate || asset.creation_date)) {
-        const result = calculateDepreciation({
-          purchasePrice: price,
-          purchaseDate: new Date(
-            (asset.purchasedate || asset.creation_date) as Date,
-          ),
-          method: settings.method as DepreciationMethod,
-          usefulLifeYears: settings.usefulLifeYears,
-          salvagePercent: Number(settings.salvagePercent),
-        });
-        totalCurrentValue += result.currentValue;
-      } else {
-        totalCurrentValue += price;
-      }
+      const result = assetDepreciation(
+        asset,
+        asset.assetcategorytypeid
+          ? settingsMap.get(asset.assetcategorytypeid)
+          : null,
+      );
+      totalCurrentValue += result?.currentValue ?? price;
     }
 
     return NextResponse.json({

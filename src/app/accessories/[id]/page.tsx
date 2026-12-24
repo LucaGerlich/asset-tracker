@@ -1,4 +1,5 @@
 import { requirePageAccess } from "@/lib/page-guards";
+import { LocalDate } from "@/components/LocalDate";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ImageOff } from "lucide-react";
@@ -17,6 +18,7 @@ import {
 } from "@/lib/data";
 import prisma from "@/lib/prisma";
 import HistoryTimeline from "@/components/HistoryTimeline";
+import { CustomFieldsCard } from "@/components/CustomFieldsCard";
 import EntityAttachments from "@/components/EntityAttachments";
 import { LazyImage } from "@/components/LazyImage";
 import { ReturnHeldItem } from "@/components/ReturnHeldItem";
@@ -217,23 +219,36 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
                 {asCurrency(accessory.purchaseprice)}
               </KV>
               <KV label="Purchase Date">
-                {accessory.purchasedate
-                  ? new Date(accessory.purchasedate).toLocaleDateString()
-                  : "-"}
+                {accessory.purchasedate ? (
+                  <LocalDate value={accessory.purchasedate} format="day" />
+                ) : (
+                  "-"
+                )}
               </KV>
               <KV label="Created">
-                {accessory.creation_date
-                  ? new Date(accessory.creation_date).toLocaleDateString()
-                  : "-"}
+                {accessory.creation_date ? (
+                  <LocalDate value={accessory.creation_date} />
+                ) : (
+                  "-"
+                )}
               </KV>
               <KV label="Updated">
-                {accessory.change_date
-                  ? new Date(accessory.change_date).toLocaleDateString()
-                  : "-"}
+                {accessory.change_date ? (
+                  <LocalDate value={accessory.change_date} />
+                ) : (
+                  "-"
+                )}
               </KV>
             </dl>
           </DetailCard>
         </div>
+
+        <CustomFieldsCard
+          organizationId={ctx.organization?.id}
+          entityType="accessory"
+          entityId={accessory.accessorieid}
+          className="mt-4"
+        />
 
         <Separator className="my-6" />
 

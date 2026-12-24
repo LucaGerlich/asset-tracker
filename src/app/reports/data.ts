@@ -1,5 +1,9 @@
 import prisma from "@/lib/prisma";
-import { calculateDepreciation, DepreciationMethod } from "@/lib/depreciation";
+import {
+  assetDepreciation,
+  depreciationStart,
+  DepreciationMethod,
+} from "@/lib/depreciation";
 
 /**
  * Every query is scoped to one organization. Models without an organizationId
@@ -184,26 +188,19 @@ export async function getReportData(organizationId: string | null) {
     }));
 
   const depreciationAssets = assets
-    .filter((a) => a.purchaseprice && a.purchasedate && a.assetcategorytypeid)
     .map((a) => {
       const settings = depreciationSettings.find(
         (ds) => ds.categoryId === a.assetcategorytypeid,
       );
-      if (!settings) return null;
-      const result = calculateDepreciation({
-        purchasePrice: Number(a.purchaseprice),
-        purchaseDate: new Date(a.purchasedate!),
-        usefulLifeYears: settings.usefulLifeYears,
-        salvagePercent: Number(settings.salvagePercent),
-        method: settings.method as DepreciationMethod,
-      });
+      const result = assetDepreciation(a, settings);
+      if (!settings || !result) return null;
       return {
         id: a.assetid,
         name: a.assetname,
         tag: a.assettag,
         category: a.assetCategoryType?.assetcategorytypename || "Uncategorized",
         purchasePrice: Number(a.purchaseprice),
-        purchaseDate: a.purchasedate!.toISOString(),
+        purchaseDate: depreciationStart(a)!.toISOString(),
         method: settings.method as DepreciationMethod,
         usefulLifeYears: settings.usefulLifeYears,
         salvagePercent: Number(settings.salvagePercent),

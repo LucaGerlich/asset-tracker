@@ -13,6 +13,12 @@ export function utcDay(value: Date | string): Date {
   );
 }
 
+/** Whole days from the reader's today to a stored day; negative once past. */
+export function daysUntil(day: Date | string, now = new Date()): number {
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((utcDay(day).getTime() - today) / DAY_MS);
+}
+
 /** True for a day before today. */
 export function isPastDay(value: Date | string): boolean {
   return utcDay(value) < utcDay(new Date());

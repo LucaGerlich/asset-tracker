@@ -42,13 +42,26 @@ export async function getCustomFields(organizationId: string | null) {
   });
 }
 
-/** Depreciation settings hang off an asset category, which carries the org. */
-export async function getDepreciationSettings(organizationId: string | null) {
+/**
+ * Every asset category of the organization with its depreciation setting, as
+ * plain values for the settings tab.
+ */
+export async function getDepreciationCategories(organizationId: string | null) {
   if (!organizationId) return [];
-  return await prisma.depreciation_settings.findMany({
-    where: { assetCategoryType: { organizationId } },
-    include: {
-      assetCategoryType: true,
-    },
+  const categories = await prisma.assetCategoryType.findMany({
+    where: { organizationId },
+    include: { depreciation_settings: true },
+    orderBy: { assetcategorytypename: "asc" },
   });
+  return categories.map(({ depreciation_settings: setting, ...category }) => ({
+    categoryId: category.assetcategorytypeid,
+    name: category.assetcategorytypename,
+    setting: setting
+      ? {
+          method: setting.method,
+          usefulLifeYears: setting.usefulLifeYears,
+          salvagePercent: Number(setting.salvagePercent),
+        }
+      : null,
+  }));
 }

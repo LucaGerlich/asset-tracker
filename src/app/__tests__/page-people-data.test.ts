@@ -96,6 +96,8 @@ vi.mock("@/lib/prisma", () => {
   const nothing = async () => null;
   return {
     default: {
+      // The page guard looks the signed-in account up.
+      user: { findUnique: vi.fn(async () => ({ isActive: true })) },
       itemRequest: { findMany: vi.fn(none) },
       depreciation_settings: { findUnique: vi.fn(nothing) },
       maintenance_schedules: { findMany: vi.fn(none) },

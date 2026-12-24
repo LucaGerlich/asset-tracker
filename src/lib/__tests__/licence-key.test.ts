@@ -111,23 +111,39 @@ describe("licence-key", () => {
     expect(presentLicenceKey(licencekey, false)).not.toContain("ABCD");
   });
 
-  it("allows admins and licence editors to view keys", async () => {
-    const { canViewLicenceKey } = await freshImport();
+  it.each([
+    [[], false, false],
+    [["license:view"], false, false],
+    [["license:edit"], true, true],
+    [["license:assign"], false, true],
+    [["user:view"], false, true],
+  ])(
+    "lets somebody with %j see key %s and holder %s",
+    async (held, key, holder) => {
+      const { licenceRights } = await freshImport();
+      expect(
+        licenceRights({ isAdmin: false, permissions: new Set<string>(held) }),
+      ).toEqual({ key, holder });
+    },
+  );
+
+  it("lets administrators see both", async () => {
+    const { licenceRights } = await freshImport();
     expect(
-      canViewLicenceKey({ isAdmin: true, permissions: new Set<string>() }),
-    ).toBe(true);
+      licenceRights({ isAdmin: true, permissions: new Set<string>() }),
+    ).toEqual({ key: true, holder: true });
+  });
+
+  it("leaves the holder's address out for who may not see it", async () => {
+    const { presentLicenceRow } = await freshImport();
+    const row = { licencekey: null, licensedtoemail: "it@example.com" };
     expect(
-      canViewLicenceKey({
-        isAdmin: false,
-        permissions: new Set(["license:edit"]),
-      }),
-    ).toBe(true);
-    expect(
-      canViewLicenceKey({
-        isAdmin: false,
-        permissions: new Set(["license:view"]),
-      }),
-    ).toBe(false);
+      presentLicenceRow(row, { key: true, holder: false }),
+    ).not.toHaveProperty("licensedtoemail");
+    expect(presentLicenceRow(row, { key: false, holder: true })).toHaveProperty(
+      "licensedtoemail",
+      "it@example.com",
+    );
   });
 
   it("refuses to hash without a key in production", async () => {

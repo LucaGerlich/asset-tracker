@@ -213,6 +213,9 @@ export async function POST(req: Request) {
           checkoutId: checkout.id,
           checkedOutToType,
           targetLabel,
+          ...(checkedOutToType === "user"
+            ? { userId: checkedOutTo, user: targetLabel }
+            : {}),
         },
       }).catch(logCatchError("Audit log failed"));
 

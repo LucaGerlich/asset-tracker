@@ -13,31 +13,13 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { Ticket } from "@/types/ticket";
+import { TICKET_STATUSES, ticketStatus } from "@/lib/ticket-options";
 
 interface TicketDetailsModalProps {
   ticket: Ticket;
   onClose: () => void;
   onAddComment: (ticketId: string, comment: string) => Promise<any>;
 }
-
-const STATUS_CONFIG = {
-  new: {
-    label: "New",
-    color: "bg-secondary text-secondary-foreground dot-blue",
-  },
-  in_progress: {
-    label: "In Progress",
-    color: "bg-secondary text-secondary-foreground dot-amber",
-  },
-  completed: {
-    label: "Completed",
-    color: "bg-secondary text-secondary-foreground dot-green",
-  },
-  cancelled: {
-    label: "Cancelled",
-    color: "bg-secondary text-secondary-foreground dot-gray",
-  },
-};
 
 const PRIORITY_CONFIG = {
   low: { color: "bg-secondary text-secondary-foreground dot-gray" },
@@ -54,9 +36,9 @@ export function TicketDetailsModal({
   const [newComment, setNewComment] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const status =
-    STATUS_CONFIG[ticket.status as keyof typeof STATUS_CONFIG] ||
-    STATUS_CONFIG.new;
+  const status = TICKET_STATUSES.find(
+    (option) => option.value === ticketStatus(ticket.status),
+  )!;
   const priority =
     PRIORITY_CONFIG[ticket.priority as keyof typeof PRIORITY_CONFIG] ||
     PRIORITY_CONFIG.medium;
@@ -92,7 +74,7 @@ export function TicketDetailsModal({
                 {ticket.priority}
               </span>
               <span
-                className={`rounded-full border px-2.5 py-1 text-xs font-medium whitespace-nowrap ${status.color}`}
+                className={`bg-secondary text-secondary-foreground rounded-full border px-2.5 py-1 text-xs font-medium whitespace-nowrap ${status.dot}`}
               >
                 {status.label}
               </span>

@@ -202,3 +202,31 @@ describe("report-schedules feature gate", () => {
     expect(requireFeature).not.toHaveBeenCalled();
   });
 });
+
+describe("report-schedules anchor day", () => {
+  it("keeps the day a subscription started on", async () => {
+    mockPrisma.reportSchedule.findFirst.mockResolvedValue(null);
+
+    await POST(
+      createMockRequest(url, {
+        method: "POST",
+        body: { reportType: "summary", frequency: "monthly", format: "csv" },
+      }),
+    );
+
+    const { data } = mockPrisma.reportSchedule.create.mock.calls[0][0];
+    expect(data.anchorDate).toBeInstanceOf(Date);
+  });
+
+  it("starts over when the frequency changes, and only then", async () => {
+    const put = (body: Record<string, unknown>) =>
+      PUT(createMockRequest(url, { method: "PUT", body }));
+
+    await put({ id: SCHEDULE_ID, frequency: "monthly" });
+    await put({ id: SCHEDULE_ID, format: "csv" });
+
+    const [changed, kept] = mockPrisma.reportSchedule.update.mock.calls;
+    expect(changed[0].data.anchorDate).toBeInstanceOf(Date);
+    expect(kept[0].data).not.toHaveProperty("anchorDate");
+  });
+});

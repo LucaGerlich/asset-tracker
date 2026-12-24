@@ -43,10 +43,35 @@ export default function AuditCampaignActions({
     }
   }
 
+  /** How many items nobody has looked at, as of now. */
+  async function countUnscanned(): Promise<number | null> {
+    try {
+      const res = await fetch(`/api/audits/${campaignId}`);
+      if (!res.ok) return null;
+      return (await res.json()).summary.unscanned;
+    } catch {
+      return null;
+    }
+  }
+
   async function handleComplete() {
+    setLoading(true);
+    const unscanned = await countUnscanned();
+    setLoading(false);
+    if (unscanned === null) {
+      toast.error("Failed to check the campaign. Please try again.");
+      return;
+    }
+    const notScanned =
+      unscanned === 0
+        ? "Every item was scanned."
+        : unscanned === 1
+          ? "1 item was not scanned and will be marked as missing."
+          : `${unscanned} items were not scanned and will be marked as missing.`;
     if (
       !(await confirmAction({
         title: "Complete this audit campaign?",
+        description: `${notScanned} A completed campaign can no longer be changed.`,
         confirmLabel: "Complete",
         variant: "default",
       }))

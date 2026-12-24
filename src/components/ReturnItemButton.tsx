@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
@@ -20,13 +21,17 @@ interface ReturnItemButtonProps {
   entityId: string;
   entityName: string;
   entityType: string;
+  /** For a list that holds its rows in the browser. */
+  onReturned?: () => void;
 }
 
 export default function ReturnItemButton({
   entityId,
   entityName,
   entityType,
+  onReturned,
 }: ReturnItemButtonProps) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -53,8 +58,9 @@ export default function ReturnItemButton({
         description: "An admin will collect the item and confirm the return",
       });
       setOpen(false);
-      // Reload to reflect the change
-      window.location.reload();
+      // A full reload would take the message with it.
+      onReturned?.();
+      router.refresh();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Return failed");
     } finally {

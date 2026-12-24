@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/dialog";
 import { ResponsiveTable } from "@/components/ui/responsive-table";
 import { toast } from "sonner";
+import { daysUntil, formatDay } from "@/lib/calendar-days";
 import { Plus, CheckCircle, Trash2, Wrench } from "lucide-react";
 
 interface Asset {
@@ -60,13 +61,6 @@ const FREQUENCIES = [
   { value: "annually", label: "Annually" },
 ];
 
-function formatDate(value: string | null | undefined): string {
-  if (!value) return "-";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "-";
-  return date.toLocaleDateString();
-}
-
 function capitalize(str: string): string {
   return str.charAt(0).toUpperCase() + str.slice(1);
 }
@@ -75,15 +69,18 @@ function getStatusInfo(nextDueDate: string): {
   label: string;
   className: string;
 } {
-  const now = new Date();
-  const due = new Date(nextDueDate);
-  const diffMs = due.getTime() - now.getTime();
-  const diffDays = diffMs / (1000 * 60 * 60 * 24);
+  const diffDays = daysUntil(nextDueDate);
 
   if (diffDays < 0) {
     return {
       label: "Overdue",
       className: "bg-secondary text-secondary-foreground dot-red",
+    };
+  }
+  if (diffDays === 0) {
+    return {
+      label: "Due Today",
+      className: "bg-secondary text-secondary-foreground dot-amber",
     };
   }
   if (diffDays <= 7) {
@@ -286,7 +283,7 @@ export default function MaintenancePageClient({ users }: { users: User[] }) {
       case "assignedTo":
         return item.user ? `${item.user.firstname} ${item.user.lastname}` : "-";
       case "nextDueDate":
-        return formatDate(item.nextDueDate);
+        return item.nextDueDate ? formatDay(item.nextDueDate) : "-";
       case "status": {
         const status = getStatusInfo(item.nextDueDate);
         return <Badge className={status.className}>{status.label}</Badge>;

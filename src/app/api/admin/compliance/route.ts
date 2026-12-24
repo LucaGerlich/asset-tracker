@@ -1,9 +1,19 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { requireApiAdmin } from "@/lib/api-auth";
+import { auditScope } from "@/lib/audit-scope";
 import { apiErrorResponse } from "@/lib/errors";
 import { getGDPRSettings } from "@/lib/gdpr-settings";
 import { logger } from "@/lib/logger";
+
+/** What the audit log calls the kinds of item counted in the total. */
+const INVENTORY_ENTITIES = [
+  "asset",
+  "accessory",
+  "license",
+  "licence",
+  "consumable",
+];
 
 /**
  * GET /api/admin/compliance
@@ -46,16 +56,17 @@ export async function GET() {
       prisma.consumable.count({ where: { organizationId } }),
       prisma.audit_logs.findMany({
         where: {
-          user: { organizationId },
+          ...auditScope(organizationId),
           createdAt: { gte: ninetyDaysAgo },
+          entity: { in: INVENTORY_ENTITIES },
           entityId: { not: null },
         },
         select: { entityId: true },
         distinct: ["entityId"],
       }),
-      prisma.audit_logs.count({ where: { user: { organizationId } } }),
+      prisma.audit_logs.count({ where: auditScope(organizationId) }),
       prisma.audit_logs.findFirst({
-        where: { user: { organizationId } },
+        where: auditScope(organizationId),
         orderBy: { createdAt: "desc" },
         select: { createdAt: true },
       }),
@@ -63,7 +74,21 @@ export async function GET() {
 
     const totalEntities =
       totalAssets + totalAccessories + totalLicences + totalConsumables;
-    const auditedEntityCount = auditedEntitiesRaw.length;
+    // Only items that are still in the inventory count as covered.
+    const ids = auditedEntitiesRaw.flatMap((row) => row.entityId ?? []);
+    const covered = await Promise.all([
+      prisma.asset.count({ where: { organizationId, assetid: { in: ids } } }),
+      prisma.accessories.count({
+        where: { organizationId, accessorieid: { in: ids } },
+      }),
+      prisma.licence.count({
+        where: { organizationId, licenceid: { in: ids } },
+      }),
+      prisma.consumable.count({
+        where: { organizationId, consumableid: { in: ids } },
+      }),
+    ]);
+    const auditedEntityCount = covered.reduce((sum, count) => sum + count, 0);
 
     const gdprSettings = await getGDPRSettings();
     const gdprConfigured = gdprSettings.updatedAt !== null;

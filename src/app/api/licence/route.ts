@@ -6,7 +6,6 @@ import {
   requirePermission,
   requireNotDemoMode,
   requireWritableOrg,
-  hasEffectivePermission,
 } from "@/lib/api-auth";
 import {
   isMaskedLicenceKey,
@@ -16,8 +15,11 @@ import {
   presentLicenceRow,
   sealLicenceKey,
 } from "@/lib/licence-key";
+import { apiLicenceRights } from "@/lib/licence-access";
 import { licenceKeyExists } from "@/lib/licence-key-duplicate";
 import { apiErrorResponse } from "@/lib/errors";
+import { customFieldsToSave, saveCustomFields } from "@/lib/custom-fields";
+import type { CustomFieldChange } from "@/lib/audit-change";
 import {
   findForeignReference,
   foreignReferenceError,
@@ -29,7 +31,13 @@ import {
   uuidSchema,
   validateBody,
 } from "@/lib/validation";
-import { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITIES } from "@/lib/audit-log";
+import {
+  createAuditLog,
+  createAuditLogWithDiff,
+  toRecord,
+  AUDIT_ACTIONS,
+  AUDIT_ENTITIES,
+} from "@/lib/audit-log";
 import {
   getOrganizationContext,
   scopeToOrganization,
@@ -40,13 +48,10 @@ import {
   buildPaginatedResponse,
 } from "@/lib/pagination";
 import { checkRecipient } from "@/lib/item-recipient";
+import { logHolderChange } from "@/lib/hand-over-audit";
 import { REFUSAL_MESSAGES, refusalStatus } from "@/lib/asset-assignment";
 import { isRequestRefusal, refuse } from "@/lib/request-items";
-import {
-  NO_FREE_SEAT_MESSAGE,
-  countSeatsInUse,
-  holderExceedsSeats,
-} from "@/lib/licence-seats";
+import { checkHolderAndSeats } from "@/lib/licence-edit";
 import { lockItem } from "@/lib/item-lock";
 import { isTransactionConflict } from "@/lib/db-errors";
 import { logger } from "@/lib/logger";
@@ -61,8 +66,7 @@ export async function GET(req: NextRequest) {
   try {
     // Require license:view permission to view licences
     const viewer = await requirePermission("license:view");
-    // Only licence editors see the full key; everyone else gets it masked.
-    const canViewKey = await hasEffectivePermission(viewer, "license:edit");
+    const rights = await apiLicenceRights(viewer);
     const orgCtx = await getOrganizationContext();
     const orgId = orgCtx?.organization?.id;
 
@@ -85,7 +89,7 @@ export async function GET(req: NextRequest) {
         },
       });
       const itemsWithAvailability = items.map((item) => ({
-        ...presentLicenceRow(item, canViewKey),
+        ...presentLicenceRow(item, rights),
         assignedSeats: item._count.seatAssignments,
         availableSeats: item.seatCount - item._count.seatAssignments,
       }));
@@ -105,7 +109,11 @@ export async function GET(req: NextRequest) {
 
     let searchTruncated = false;
     // Full-text search using tsvector GIN index (falls back to ILIKE if needed)
-    if (params.search) {
+    // The address is all the text search reads: without the right to it,
+    // nothing matches.
+    if (params.search && !rights.holder) {
+      where.licenceid = { in: [] };
+    } else if (params.search) {
       const fullText = await searchIdsByFullText(
         "licence",
         orgId,
@@ -142,7 +150,7 @@ export async function GET(req: NextRequest) {
     ]);
 
     const itemsWithAvailability = items.map((item) => ({
-      ...presentLicenceRow(item, canViewKey),
+      ...presentLicenceRow(item, rights),
       assignedSeats: item._count.seatAssignments,
       availableSeats: item.seatCount - item._count.seatAssignments,
     }));
@@ -252,6 +260,11 @@ export async function POST(req: NextRequest) {
     }
     const sealed = trimmedKey ? sealLicenceKey(trimmedKey) : null;
 
+    const customFields = await customFieldsToSave(
+      admin,
+      validationResult.data.customFields,
+    );
+
     const created = await prisma.$transaction(async (tx) => {
       if (licenceduserid) {
         const refusal = await checkRecipient(tx, licenceduserid, orgId);
@@ -259,7 +272,7 @@ export async function POST(req: NextRequest) {
           throw refuse(refusalStatus(refusal), REFUSAL_MESSAGES[refusal]);
         }
       }
-      return tx.licence.create({
+      const licence = await tx.licence.create({
         data: {
           licencekey: sealed?.licencekey ?? null,
           licencekeyHash: sealed?.licencekeyHash ?? null,
@@ -278,6 +291,14 @@ export async function POST(req: NextRequest) {
           organizationId: orgId,
         } as Prisma.licenceUncheckedCreateInput,
       });
+      await saveCustomFields(tx, {
+        orgId,
+        entityType: "licence",
+        entityId: licence.licenceid,
+        values: customFields,
+        requireAll: true,
+      });
+      return licence;
     });
 
     await createAuditLog({
@@ -286,6 +307,13 @@ export async function POST(req: NextRequest) {
       entity: AUDIT_ENTITIES.LICENSE,
       entityId: created.licenceid,
       details: { hasKey: sealed !== null },
+    });
+    await logHolderChange({
+      entityId: created.licenceid,
+      actorId: admin.id,
+      organizationId: orgId,
+      from: null,
+      to: created.licenceduserid,
     });
 
     if (created.licenceduserid) {
@@ -302,10 +330,7 @@ export async function POST(req: NextRequest) {
 
     invalidateCacheByPrefix("licences_all").catch(() => {});
     return NextResponse.json(
-      presentLicenceRow(
-        created,
-        await hasEffectivePermission(admin, "license:edit"),
-      ),
+      presentLicenceRow(created, await apiLicenceRights(admin)),
       { status: 201 },
     );
   } catch (e) {
@@ -414,9 +439,15 @@ export async function PUT(req: NextRequest) {
     }
     const sealed = trimmedKey ? sealLicenceKey(trimmedKey) : null;
 
+    const customFields = await customFieldsToSave(
+      admin,
+      parsed.data.customFields,
+    );
+
     // Seat writers queue on the licence row, so a seat taken meanwhile cannot
     // slip under a lower count.
-    const updated = await prisma.$transaction(async (tx) => {
+    let customChanges: CustomFieldChange[] = [];
+    const result = await prisma.$transaction(async (tx) => {
       const where = scopeToOrganization(
         { licenceid: existingLicence.licenceid },
         putOrgId,
@@ -431,39 +462,12 @@ export async function PUT(req: NextRequest) {
         : null;
       if (!current) throw refuse(404, "Licence not found");
 
-      const holder =
-        licenceduserid !== undefined ? licenceduserid : current.licenceduserid;
-      if (licenceduserid && licenceduserid !== current.licenceduserid) {
-        const refusal = await checkRecipient(
-          tx,
-          licenceduserid,
-          putOrgId ?? null,
-        );
-        if (refusal) {
-          throw refuse(refusalStatus(refusal), REFUSAL_MESSAGES[refusal]);
-        }
-      }
-      if (seatCount !== undefined && seatCount < current.seatCount) {
-        const inUse = await countSeatsInUse(
-          tx,
-          existingLicence.licenceid,
-          holder,
-        );
-        if (seatCount < inUse) {
-          throw refuse(
-            409,
-            `${inUse} seats are in use. The seat count cannot be lower than that.`,
-          );
-        }
-      } else if (
-        await holderExceedsSeats(
-          tx,
-          { ...current, seatCount: seatCount ?? current.seatCount },
-          holder,
-        )
-      ) {
-        throw refuse(409, NO_FREE_SEAT_MESSAGE);
-      }
+      await checkHolderAndSeats(
+        tx,
+        current,
+        { licenceduserid, seatCount },
+        putOrgId ?? null,
+      );
       const saved = await tx.licence.update({
         where,
         data: {
@@ -499,19 +503,40 @@ export async function PUT(req: NextRequest) {
           change_date: new Date(),
         },
       });
+      customChanges = await saveCustomFields(tx, {
+        orgId: putOrgId,
+        entityType: "licence",
+        entityId: existingLicence.licenceid,
+        values: customFields,
+        requireAll: true,
+      });
       // A replaced or removed holder no longer has the licence on request.
       if (licenceduserid !== undefined) {
         await closeLostRequests(tx, "licence", existingLicence.licenceid);
       }
-      return saved;
+      return { before: current, saved };
     });
+    const { before, saved: updated } = result;
 
-    await createAuditLog({
+    // The key is sealed anew on every save and only a new hash means a new key.
+    const { licencekeyHash: oldKey, ...old } = before;
+    const { licencekeyHash: newKey, ...now } = updated;
+    await createAuditLogWithDiff({
       userId: admin.id,
       action: AUDIT_ACTIONS.UPDATE,
       entity: AUDIT_ENTITIES.LICENSE,
       entityId: updated.licenceid,
+      before: toRecord({ ...old, licencekey: oldKey }),
+      after: toRecord({ ...now, licencekey: newKey }),
+      customFields: customChanges,
       details: { keyChanged: licencekey !== undefined },
+    });
+    await logHolderChange({
+      entityId: updated.licenceid,
+      actorId: admin.id,
+      organizationId: updated.organizationId,
+      from: before.licenceduserid,
+      to: updated.licenceduserid,
     });
 
     if (licenceduserid !== undefined) {
@@ -527,10 +552,13 @@ export async function PUT(req: NextRequest) {
     }
 
     invalidateCacheByPrefix("licences_all").catch(() => {});
-    // The caller passed license:edit, so the full key is theirs to see.
-    return NextResponse.json(presentLicenceRow(updated, true), {
-      status: 200,
-    });
+    // The caller passed license:edit, so key and address are theirs to see.
+    return NextResponse.json(
+      presentLicenceRow(updated, { key: true, holder: true }),
+      {
+        status: 200,
+      },
+    );
   } catch (e) {
     const denied = apiErrorResponse(e);
     if (denied) return denied;
@@ -596,6 +624,9 @@ export async function DELETE(req: NextRequest) {
     // The item first: a request filed at the same moment waits for its lock.
     await prisma.$transaction([
       prisma.licence.delete({ where: { licenceid: licence.licenceid } }),
+      prisma.custom_field_values.deleteMany({
+        where: { entityId: licence.licenceid },
+      }),
       prisma.itemRequest.deleteMany({
         where: { entityType: "licence", entityId: licence.licenceid },
       }),

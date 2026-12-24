@@ -58,14 +58,14 @@ export default async function KitDetailPage({ params }: PageProps) {
     <>
       <Breadcrumb options={breadcrumbOptions} />
       <div className="space-y-6 p-6">
-        <div className="flex items-center justify-between">
-          <div>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+          <div className="min-w-0">
             <h1 className="text-title">{kit.name}</h1>
             {kit.description && (
               <p className="text-muted-foreground mt-1">{kit.description}</p>
             )}
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Badge variant={kit.isActive ? "default" : "secondary"}>
               {kit.isActive ? "Active" : "Inactive"}
             </Badge>

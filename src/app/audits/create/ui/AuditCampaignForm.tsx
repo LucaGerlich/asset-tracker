@@ -14,7 +14,18 @@ import {
 } from "@/components/ui/select";
 import { toast } from "sonner";
 
-export default function AuditCampaignForm() {
+interface AuditCampaignFormProps {
+  locations: { locationid: string; locationname: string | null }[];
+  categories: {
+    assetcategorytypeid: string;
+    assetcategorytypename: string;
+  }[];
+}
+
+export default function AuditCampaignForm({
+  locations,
+  categories,
+}: AuditCampaignFormProps) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [name, setName] = useState("");
@@ -23,17 +34,33 @@ export default function AuditCampaignForm() {
   const [scopeType, setScopeType] = useState("all");
   const [scopeId, setScopeId] = useState("");
 
+  const scopeOptions =
+    scopeType === "location"
+      ? locations.map((l) => ({
+          id: l.locationid,
+          name: l.locationname ?? "Unnamed location",
+        }))
+      : categories.map((c) => ({
+          id: c.assetcategorytypeid,
+          name: c.assetcategorytypename,
+        }));
+  const scopeNoun = scopeType === "location" ? "Location" : "Category";
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (scopeType !== "all" && !scopeId) {
+      toast.error(`Choose a ${scopeNoun.toLowerCase()} for the audit`);
+      return;
+    }
     setLoading(true);
 
     try {
-      const body: any = {
+      const body = {
         name,
         description: description || undefined,
         dueDate: dueDate || undefined,
         scopeType,
-        scopeId: scopeId || undefined,
+        scopeId: scopeType === "all" ? undefined : scopeId,
       };
 
       const res = await fetch("/api/audits", {
@@ -51,8 +78,8 @@ export default function AuditCampaignForm() {
       toast.success("Campaign created");
       router.push(`/audits/${campaign.id}`);
       router.refresh();
-    } catch (err: any) {
-      toast.error(err.message);
+    } catch (err) {
+      toast.error((err as Error).message);
     } finally {
       setLoading(false);
     }
@@ -91,7 +118,13 @@ export default function AuditCampaignForm() {
 
       <div className="space-y-2">
         <Label htmlFor="scopeType">Scope</Label>
-        <Select value={scopeType} onValueChange={setScopeType}>
+        <Select
+          value={scopeType}
+          onValueChange={(value) => {
+            setScopeType(value);
+            setScopeId("");
+          }}
+        >
           <SelectTrigger id="scopeType">
             <SelectValue placeholder="Select scope" />
           </SelectTrigger>
@@ -105,15 +138,21 @@ export default function AuditCampaignForm() {
 
       {scopeType !== "all" && (
         <div className="space-y-2">
-          <Label htmlFor="scopeId">
-            {scopeType === "location" ? "Location ID" : "Category ID"}
-          </Label>
-          <Input
-            id="scopeId"
-            value={scopeId}
-            onChange={(e) => setScopeId(e.target.value)}
-            placeholder="UUID"
-          />
+          <Label htmlFor="scopeId">{scopeNoun}</Label>
+          <Select value={scopeId} onValueChange={setScopeId}>
+            <SelectTrigger id="scopeId">
+              <SelectValue
+                placeholder={`Select a ${scopeNoun.toLowerCase()}`}
+              />
+            </SelectTrigger>
+            <SelectContent>
+              {scopeOptions.map((option) => (
+                <SelectItem key={option.id} value={option.id}>
+                  {option.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
       )}
 

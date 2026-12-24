@@ -719,7 +719,7 @@ describe("createCustomFieldDefinitionSchema", () => {
     },
   );
 
-  it.each(["asset", "accessory", "consumable", "licence", "component", "kit"])(
+  it.each(["asset", "accessory", "consumable", "licence", "component"])(
     "accepts the %s entity type",
     (entityType) => {
       expect(
@@ -728,6 +728,15 @@ describe("createCustomFieldDefinitionSchema", () => {
       ).toBe(true);
     },
   );
+
+  it("does not offer kits, which show no custom fields", () => {
+    expect(
+      createCustomFieldDefinitionSchema.safeParse({
+        ...valid,
+        entityType: "kit",
+      }).success,
+    ).toBe(false);
+  });
 
   it("caps options: 200 entries, 200 characters each, 20000 as text", () => {
     const parse = (options: unknown) =>

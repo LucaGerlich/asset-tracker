@@ -1,5 +1,5 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
-import { presentLicenceRow } from "@/lib/licence-key";
+import { presentLicenceRow, type LicenceRights } from "@/lib/licence-key";
 import {
   toKitEntityOptions,
   type KitEntityType,
@@ -20,6 +20,7 @@ export async function getKitItemNames(
   db: Db,
   items: KitLine[],
   organizationId: string | null,
+  rights: LicenceRights,
 ): Promise<Map<string, string>> {
   const ids = (type: KitEntityType) =>
     items.filter((i) => i.entityType === type).map((i) => i.entityId);
@@ -47,7 +48,7 @@ export async function getKitItemNames(
     // A licence key is a secret: the label only ever sees the masked one.
     ...toKitEntityOptions(
       "licence",
-      licences.map((row) => presentLicenceRow(row, false)),
+      licences.map((row) => presentLicenceRow(row, { ...rights, key: false })),
     ),
     ...toKitEntityOptions("component", components),
   ];

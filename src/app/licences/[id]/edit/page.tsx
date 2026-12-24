@@ -39,7 +39,10 @@ export default async function Page({
 
   // The page needs license:edit, so the full key is shown. A key that cannot
   // be decrypted leaves the field empty and the form explains why.
-  const licenceView = presentLicenceRow(licenceRaw, true);
+  const licenceView = presentLicenceRow(licenceRaw, {
+    key: true,
+    holder: true,
+  });
   const keyUnreadable = licenceView.licencekey === LICENCE_KEY_UNAVAILABLE;
 
   const licence = {

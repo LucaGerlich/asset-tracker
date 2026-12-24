@@ -1,31 +1,14 @@
 "use client";
 
 import { Clock, MessageSquare, User } from "lucide-react";
+import { LocalDate } from "@/components/LocalDate";
 import { Ticket } from "@/types/ticket";
+import { TICKET_STATUSES, ticketStatus } from "@/lib/ticket-options";
 
 interface TicketListProps {
   tickets: Ticket[];
   onTicketClick: (ticket: Ticket) => void;
 }
-
-const STATUS_CONFIG = {
-  new: {
-    label: "New",
-    color: "bg-secondary text-secondary-foreground dot-blue",
-  },
-  in_progress: {
-    label: "In Progress",
-    color: "bg-secondary text-secondary-foreground dot-amber",
-  },
-  completed: {
-    label: "Completed",
-    color: "bg-secondary text-secondary-foreground dot-green",
-  },
-  cancelled: {
-    label: "Cancelled",
-    color: "bg-secondary text-secondary-foreground dot-gray",
-  },
-};
 
 const PRIORITY_CONFIG = {
   low: { color: "bg-secondary text-secondary-foreground dot-gray" },
@@ -48,9 +31,9 @@ export function TicketList({ tickets, onTicketClick }: TicketListProps) {
   return (
     <div className="space-y-3">
       {tickets.map((ticket) => {
-        const status =
-          STATUS_CONFIG[ticket.status as keyof typeof STATUS_CONFIG] ||
-          STATUS_CONFIG.new;
+        const status = TICKET_STATUSES.find(
+          (option) => option.value === ticketStatus(ticket.status),
+        )!;
         const priority =
           PRIORITY_CONFIG[ticket.priority as keyof typeof PRIORITY_CONFIG] ||
           PRIORITY_CONFIG.medium;
@@ -71,7 +54,7 @@ export function TicketList({ tickets, onTicketClick }: TicketListProps) {
                   {ticket.priority}
                 </span>
                 <span
-                  className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${status.color}`}
+                  className={`bg-secondary text-secondary-foreground rounded-full border px-2.5 py-0.5 text-xs font-medium ${status.dot}`}
                 >
                   {status.label}
                 </span>
@@ -88,7 +71,9 @@ export function TicketList({ tickets, onTicketClick }: TicketListProps) {
               <div className="flex items-center gap-4">
                 <div className="flex items-center gap-1">
                   <Clock className="h-3 w-3" />
-                  <span>{new Date(ticket.createdAt).toLocaleDateString()}</span>
+                  <span>
+                    <LocalDate value={ticket.createdAt} />
+                  </span>
                 </div>
                 {ticket.comments.length > 0 && (
                   <div className="flex items-center gap-1">

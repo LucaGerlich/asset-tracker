@@ -15,6 +15,8 @@ import { TicketCard } from "./TicketCard";
 import { TicketModal } from "./TicketModal";
 import { toast } from "sonner";
 import { Ticket } from "@/types/ticket";
+import { TICKET_STATUSES, ticketStatus } from "@/lib/ticket-options";
+import { useTicketList } from "@/hooks/useTicketList";
 
 interface AdminUser {
   userid: string;
@@ -28,19 +30,13 @@ interface KanbanBoardProps {
   adminUsers: AdminUser[];
 }
 
-const STATUSES = [
-  { id: "new", label: "New", color: "bg-signal-blue" },
-  { id: "in_progress", label: "In Progress", color: "bg-signal-amber" },
-  { id: "completed", label: "Completed", color: "bg-signal-green" },
-];
-
 export default function KanbanBoard({
   tickets: initialTickets,
   adminUsers,
 }: KanbanBoardProps) {
-  const [tickets, setTickets] = useState<Ticket[]>(initialTickets);
+  const { tickets, setTickets, reload, selectedTicket, selectTicket } =
+    useTicketList(initialTickets);
   const [activeTicket, setActiveTicket] = useState<Ticket | null>(null);
-  const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null);
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -94,7 +90,7 @@ export default function KanbanBoard({
       toast.success("Ticket status updated");
     } catch (error) {
       console.error("Error updating ticket:", error);
-      setTickets(initialTickets);
+      void reload();
       toast.error("Failed to update ticket status");
     }
   };
@@ -157,6 +153,7 @@ export default function KanbanBoard({
         ),
       );
 
+      void reload();
       toast.success("Comment added");
       return newComment;
     } catch (error) {
@@ -167,7 +164,7 @@ export default function KanbanBoard({
   };
 
   const getTicketsByStatus = (status: string) => {
-    return tickets.filter((ticket) => ticket.status === status);
+    return tickets.filter((ticket) => ticketStatus(ticket.status) === status);
   };
 
   return (
@@ -177,15 +174,15 @@ export default function KanbanBoard({
         onDragStart={handleDragStart}
         onDragEnd={handleDragEnd}
       >
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-          {STATUSES.map((status) => (
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-4">
+          {TICKET_STATUSES.map((status) => (
             <TicketColumn
-              key={status.id}
-              id={status.id}
+              key={status.value}
+              id={status.value}
               label={status.label}
-              color={status.color}
-              tickets={getTicketsByStatus(status.id)}
-              onTicketClick={(ticket) => setSelectedTicket(ticket)}
+              color={status.column}
+              tickets={getTicketsByStatus(status.value)}
+              onTicketClick={selectTicket}
             />
           ))}
         </div>
@@ -203,7 +200,7 @@ export default function KanbanBoard({
         <TicketModal
           ticket={selectedTicket}
           adminUsers={adminUsers}
-          onClose={() => setSelectedTicket(null)}
+          onClose={() => selectTicket(null)}
           onUpdate={handleUpdateTicket}
           onAddComment={handleAddComment}
         />

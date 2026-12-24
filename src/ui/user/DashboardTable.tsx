@@ -23,6 +23,7 @@ import {
   resolveUserRole,
 } from "@/lib/user-status";
 import { EditIcon, EyeIcon, PlusIcon, SearchIcon } from "../Icons";
+import { LocalDate } from "@/components/LocalDate";
 
 const ROWS_PER_PAGE_OPTIONS = ["10", "20", "50", "100"];
 const roleOptions = [
@@ -31,16 +32,6 @@ const roleOptions = [
   { key: "requester", label: "Requesters" },
   { key: "requests-off", label: "Requests off" },
 ];
-
-function formatDateStable(value) {
-  try {
-    const d = new Date(value);
-    if (isNaN(d.getTime())) return "N/A";
-    return d.toISOString().replace("T", " ").replace("Z", "");
-  } catch {
-    return "N/A";
-  }
-}
 
 function DashboardTable({ data, columns: propColumns }) {
   // -- URL-synced state for shareable filter / pagination URLs --
@@ -123,7 +114,7 @@ function DashboardTable({ data, columns: propColumns }) {
       const cellValue = user[columnKey];
 
       if (columnKey === "creation_date" || columnKey === "change_date") {
-        return cellValue ? formatDateStable(cellValue as string) : "N/A";
+        return cellValue ? <LocalDate value={cellValue as string} /> : "N/A";
       }
 
       switch (columnKey) {

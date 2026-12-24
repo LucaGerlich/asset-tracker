@@ -417,7 +417,7 @@ export default function PurchaseOrderDetail({
               >
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-medium">
-                    Receipt #{index + 1}
+                    Receipt #{order.goodsReceipts.length - index}
                   </span>
                   <span className="text-muted-foreground text-sm">
                     {new Date(receipt.receivedAt).toLocaleString()}

@@ -11,6 +11,7 @@ import {
   isUniqueViolation,
 } from "@/lib/asset-duplicate";
 import { apiErrorResponse } from "@/lib/errors";
+import { customFieldsToSave, saveCustomFields } from "@/lib/custom-fields";
 import {
   assetReferences,
   findForeignReference,
@@ -87,12 +88,14 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    const customFields = await customFieldsToSave(user, rest.customFields);
+
     // The limit is counted and the asset written under one organization lock.
     const created = await withCapacity(
       orgContext?.organization?.id ?? null,
       "assets",
-      (tx) =>
-        tx.asset.create({
+      async (tx) => {
+        const asset = await tx.asset.create({
           data: {
             assetname,
             assettag,
@@ -119,7 +122,16 @@ export async function POST(req: NextRequest) {
             creation_date: new Date(),
             organizationId: orgContext?.organization?.id || null,
           } as Prisma.assetUncheckedCreateInput,
-        }),
+        });
+        await saveCustomFields(tx, {
+          orgId: orgContext?.organization?.id,
+          entityType: "asset",
+          entityId: asset.assetid,
+          values: customFields,
+          requireAll: true,
+        });
+        return asset;
+      },
     );
 
     createAuditLog({

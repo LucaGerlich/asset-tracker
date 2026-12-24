@@ -23,6 +23,7 @@ vi.mock("@/lib/organization-context", () => ({
 
 import { GET as exportCompliance } from "@/app/api/admin/compliance/export/route";
 import { GET as nextTag } from "@/app/api/asset/nextTag/route";
+import { auditScope } from "@/lib/audit-scope";
 import prisma from "@/lib/prisma";
 
 const mockPrisma = vi.mocked(prisma, true);
@@ -37,7 +38,7 @@ describe("GET /api/admin/compliance/export", () => {
   it("counts and groups only the caller's organization's audit log", async () => {
     await exportCompliance();
 
-    const scoped = { user: { organizationId: CALLER_ORG } };
+    const scoped = auditScope(CALLER_ORG);
     expect(mockPrisma.audit_logs.count).toHaveBeenCalledWith({ where: scoped });
     for (const [args] of mockPrisma.audit_logs.findFirst.mock.calls) {
       expect(args?.where).toEqual(scoped);

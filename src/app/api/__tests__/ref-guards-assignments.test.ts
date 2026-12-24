@@ -240,6 +240,7 @@ describe("POST /api/audits/[id]/scan", () => {
   });
 
   it("checks asset and location inside the caller's organization", async () => {
+    mockPrisma.auditCampaign.updateMany.mockResolvedValue({ count: 1 });
     const res = await scanAsset(post(body), scanContext);
 
     expect(res.status).toBeLessThan(300);

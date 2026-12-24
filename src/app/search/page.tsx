@@ -3,7 +3,10 @@ import AdvancedSearchClient from "./ui/AdvancedSearchClient";
 import { requireAuth } from "@/lib/auth-guards";
 import { redirect } from "next/navigation";
 import { getOrganizationContext } from "@/lib/organization-context";
-import { SEARCH_VIEW_PERMISSION } from "@/lib/search-fields";
+import {
+  SEARCH_VIEW_PERMISSION,
+  restrictedSearchFields,
+} from "@/lib/search-fields";
 
 export const metadata = {
   title: "Asset Tracker - Advanced Search",
@@ -38,7 +41,10 @@ export default async function AdvancedSearchPage() {
         </div>
       </div>
       {entities.length > 0 ? (
-        <AdvancedSearchClient entities={entities} />
+        <AdvancedSearchClient
+          entities={entities}
+          hiddenFields={restrictedSearchFields(ctx.permissions)}
+        />
       ) : (
         <p className="text-muted-foreground text-sm">
           Your role does not include viewing any of these records.

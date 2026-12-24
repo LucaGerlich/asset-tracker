@@ -255,6 +255,27 @@ describe("data.ts history — only the columns a timeline shows", () => {
   });
 });
 
+describe("data.ts history — maintenance in an asset's history", () => {
+  const whereFor = async (permissions: string[]) => {
+    mockGetOrgContext.mockResolvedValue({
+      organization: { id: ORG_ID },
+      userId: "u-viewer",
+      permissions: new Set(permissions),
+    } as any);
+    mockPrisma.audit_logs.findMany.mockResolvedValue([]);
+    await data.getEntityHistory("asset", "asset-1");
+    return JSON.stringify(
+      mockPrisma.audit_logs.findMany.mock.calls[0][0]?.where,
+    );
+  };
+
+  it("is read only for whoever may see maintenance", async () => {
+    expect(await whereFor(["asset:view"])).not.toContain("maintenance");
+    vi.clearAllMocks();
+    expect(await whereFor(["asset:edit"])).toContain("maintenance");
+  });
+});
+
 describe("data.ts history — client data in details", () => {
   // As the sign-in hook writes it.
   const alert = JSON.stringify({
@@ -275,13 +296,15 @@ describe("data.ts history — client data in details", () => {
   const detailsFor = async (permissions: string[]) => {
     mockGetOrgContext.mockResolvedValue({
       organization: { id: ORG_ID },
-      permissions: new Set(permissions),
+      userId: "u-viewer",
+      permissions: new Set(["user:view", ...permissions]),
     } as any);
+    const row = { entity: "user", entityId: "u-1", user: { userid: "u-1" } };
     mockPrisma.audit_logs.findMany.mockResolvedValue([
-      { id: "1", details: alert },
-      { id: "2", details: revoke },
-      { id: "3", details: null },
-      { id: "4", details: "plain text" },
+      { ...row, id: "1", details: alert },
+      { ...row, id: "2", details: revoke },
+      { ...row, id: "3", details: null },
+      { ...row, id: "4", details: "plain text" },
     ] as any);
     const entries = await data.getHistory({ userId: "u-1" });
     return entries.map((entry) => entry.details);
@@ -295,7 +318,7 @@ describe("data.ts history — client data in details", () => {
       JSON.stringify({ type: "suspicious_login" }),
       JSON.stringify({ type: "session_revoke" }),
       null,
-      "plain text",
+      null,
     ]);
   });
 

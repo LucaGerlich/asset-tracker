@@ -1,6 +1,10 @@
 import { describe, it, expect, vi } from "vitest";
 
-const PrismaClient = vi.hoisted(() => vi.fn());
+const PrismaClient = vi.hoisted(() =>
+  vi.fn(function () {
+    return { $extends: vi.fn() };
+  }),
+);
 
 vi.mock("@prisma/client", () => ({ PrismaClient }));
 vi.mock("@prisma/adapter-pg", () => ({ PrismaPg: vi.fn() }));

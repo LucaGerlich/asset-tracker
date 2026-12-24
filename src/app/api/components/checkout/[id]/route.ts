@@ -6,7 +6,7 @@ import {
   requireWritableOrg,
 } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
-import { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITIES } from "@/lib/audit-log";
+import { logHandOver } from "@/lib/hand-over-audit";
 import { invalidateCacheByPrefix } from "@/lib/cache";
 import { triggerWebhook } from "@/lib/webhooks";
 import { notifyIntegrations } from "@/lib/integrations/slack-teams";
@@ -135,16 +135,17 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
       return updated;
     });
 
-    await createAuditLog({
-      userId: authUser.id,
-      action: AUDIT_ACTIONS.UPDATE,
-      entity: AUDIT_ENTITIES.COMPONENT,
-      entityId: checkin.id,
+    await logHandOver({
+      action: "UNASSIGN",
+      entity: "component",
+      entityId: existing.componentId,
+      actorId: authUser.id,
+      organizationId: authUser.organizationId,
       details: {
-        type: "checkin",
-        componentId: existing.componentId,
-        componentName: existing.component.name,
+        asset: checkin.asset?.assetname,
+        assetId: existing.assetId,
         quantity: existing.quantity,
+        checkoutId: id,
       },
     });
 

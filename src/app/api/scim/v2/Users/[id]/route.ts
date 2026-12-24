@@ -233,6 +233,7 @@ export async function PUT(req: Request, { params }: RouteParams) {
 
     await createAuditLog({
       userId: null,
+      organizationId,
       action: AUDIT_ACTIONS.UPDATE,
       entity: AUDIT_ENTITIES.USER,
       entityId: user.userid,
@@ -396,6 +397,7 @@ export async function PATCH(req: Request, { params }: RouteParams) {
 
     await createAuditLog({
       userId: null,
+      organizationId,
       action: AUDIT_ACTIONS.UPDATE,
       entity: AUDIT_ENTITIES.USER,
       entityId: user.userid,
@@ -460,6 +462,7 @@ export async function DELETE(req: Request, { params }: RouteParams) {
 
     await createAuditLog({
       userId: null,
+      organizationId,
       action: AUDIT_ACTIONS.DELETE,
       entity: AUDIT_ENTITIES.USER,
       entityId: id,

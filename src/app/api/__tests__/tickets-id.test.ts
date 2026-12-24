@@ -236,3 +236,20 @@ describe("GET /api/tickets/[id] (Freshdesk)", () => {
     expect(requireApiAdmin).not.toHaveBeenCalled();
   });
 });
+
+describe("PATCH /api/tickets/[id] answer", () => {
+  it("carries the ticket's comments, like the list does", async () => {
+    mockPrisma.tickets.update.mockResolvedValue({
+      id: "ticket-own",
+      user_tickets_createdByTouser: null,
+      user_tickets_assignedToTouser: null,
+      ticket_comments: [{ id: "c-1", comment: "Restart it" }],
+    } as never);
+
+    const res = await patch("ticket-own", { status: "completed" });
+
+    expect((await res.json()).comments).toEqual([
+      { id: "c-1", comment: "Restart it" },
+    ]);
+  });
+});

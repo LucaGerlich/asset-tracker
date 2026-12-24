@@ -1,8 +1,11 @@
+import { LocalDate } from "@/components/LocalDate";
 import { notFound } from "next/navigation";
 import { getAuditCampaignById } from "@/lib/data";
 import { requirePageAccess } from "@/lib/page-guards";
 import Breadcrumb from "@/components/Breadcrumb";
+import { auditEntryAsset } from "@/lib/audit-entry";
 import { Badge } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/StatusBadge";
 import { Separator } from "@/components/ui/separator";
 import {
   Table,
@@ -43,12 +46,12 @@ export default async function AuditCampaignDetailPage({ params }: PageProps) {
     notFound();
   }
 
-  const entries = campaign.entries || [];
+  const entries = campaign.entries;
   const total = entries.length;
-  const found = entries.filter((e: any) => e.status === "found").length;
-  const missing = entries.filter((e: any) => e.status === "missing").length;
-  const moved = entries.filter((e: any) => e.status === "moved").length;
-  const unscanned = entries.filter((e: any) => e.status === "unscanned").length;
+  const found = entries.filter((e) => e.status === "found").length;
+  const missing = entries.filter((e) => e.status === "missing").length;
+  const moved = entries.filter((e) => e.status === "moved").length;
+  const unscanned = entries.filter((e) => e.status === "unscanned").length;
   const scannedPercent =
     total > 0 ? Math.round(((total - unscanned) / total) * 100) : 0;
 
@@ -140,24 +143,21 @@ export default async function AuditCampaignDetailPage({ params }: PageProps) {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {entries.map((entry: any) => (
+                  {entries.map((entry) => (
                     <TableRow key={entry.id}>
-                      <TableCell>{entry.asset?.assetname || "—"}</TableCell>
+                      <TableCell>
+                        {auditEntryAsset(entry, campaign.status).name || "—"}
+                      </TableCell>
                       <TableCell className="font-mono text-xs">
-                        {entry.asset?.assettag || "—"}
+                        {auditEntryAsset(entry, campaign.status).tag || "—"}
                       </TableCell>
                       <TableCell>
-                        <Badge
-                          variant={
-                            entry.status === "found"
-                              ? "default"
-                              : entry.status === "missing"
-                                ? "destructive"
-                                : "secondary"
-                          }
-                        >
-                          {entry.status}
-                        </Badge>
+                        <StatusBadge status={entry.status} />
+                        {entry.status === "moved" && entry.location && (
+                          <p className="text-muted-foreground mt-1 text-xs">
+                            Found at {entry.location.locationname}
+                          </p>
+                        )}
                       </TableCell>
                       <TableCell>
                         {entry.auditor
@@ -165,9 +165,14 @@ export default async function AuditCampaignDetailPage({ params }: PageProps) {
                           : "—"}
                       </TableCell>
                       <TableCell>
-                        {entry.auditedAt
-                          ? new Date(entry.auditedAt).toLocaleString()
-                          : "—"}
+                        {entry.auditedAt ? (
+                          <LocalDate
+                            value={entry.auditedAt}
+                            format="datetime"
+                          />
+                        ) : (
+                          "—"
+                        )}
                       </TableCell>
                       <TableCell className="max-w-xs truncate">
                         {entry.notes || "—"}

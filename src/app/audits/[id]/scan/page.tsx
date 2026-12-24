@@ -1,7 +1,8 @@
 import { notFound, redirect } from "next/navigation";
-import { getAuditCampaignById } from "@/lib/data";
+import { getAuditCampaignById, getLocation } from "@/lib/data";
 import { requirePageAccess } from "@/lib/page-guards";
 import Breadcrumb from "@/components/Breadcrumb";
+import { auditEntryAsset } from "@/lib/audit-entry";
 import AuditScanClient from "./ui/AuditScanClient";
 
 interface PageProps {
@@ -25,16 +26,18 @@ export default async function AuditScanPage({ params }: PageProps) {
     redirect(`/audits/${id}`);
   }
 
-  const entries = (campaign.entries || []).map((e: any) => ({
-    id: e.id,
-    assetId: e.assetId,
-    status: e.status,
-    asset: {
-      assetid: e.asset?.assetid || "",
-      assetname: e.asset?.assetname || "",
-      assettag: e.asset?.assettag || "",
-    },
-  }));
+  const entries = campaign.entries.map((e) => {
+    const asset = auditEntryAsset(e, campaign.status);
+    return {
+      id: e.id,
+      assetId: e.assetId,
+      status: e.status,
+      auditedAt: e.auditedAt?.toISOString() ?? null,
+      assetName: asset.name,
+      assetTag: asset.tag,
+    };
+  });
+  const locations = await getLocation();
 
   const breadcrumbOptions = [
     { label: "Home", href: "/" },
@@ -51,6 +54,7 @@ export default async function AuditScanPage({ params }: PageProps) {
           campaignId={id}
           campaignName={campaign.name}
           entries={entries}
+          locations={locations}
         />
       </div>
     </>

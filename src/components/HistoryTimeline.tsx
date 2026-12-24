@@ -1,7 +1,13 @@
 "use client";
 
+import type { ReactNode } from "react";
 import Link from "next/link";
-import { changeSides } from "@/lib/audit-change";
+import {
+  changesByField,
+  changeSides,
+  customFieldKeys,
+} from "@/lib/audit-change";
+import { LocalDate } from "@/components/LocalDate";
 import {
   UserPlus,
   UserMinus,
@@ -76,7 +82,18 @@ function getActionColor(action: string) {
   }
 }
 
-function formatAction(action: string, entity: string) {
+function formatAction(
+  action: string,
+  entity: string,
+  details: ParsedDetails | null,
+) {
+  // Check-outs, check-ins and transfers are stored as changes to the asset.
+  if (details?.action === "check_in") return `${entity} checked in`;
+  if (details?.transferType) return `${entity} transferred`;
+  if (details?.checkedOutToType) return `${entity} checked out`;
+  // Stored as a new entry on the ticket.
+  if (details?.commentId) return `Commented on ${entity}`;
+  const toPerson = typeof details?.userId === "string";
   switch (action.toUpperCase()) {
     case "CREATE":
       return `${entity} created`;
@@ -85,9 +102,9 @@ function formatAction(action: string, entity: string) {
     case "DELETE":
       return `${entity} deleted`;
     case "ASSIGN":
-      return `Assigned to user`;
+      return toPerson ? "Assigned to user" : "Assigned";
     case "UNASSIGN":
-      return `Unassigned from user`;
+      return toPerson ? "Unassigned from user" : "Unassigned";
     case "REVERT":
       return `Change reverted`;
     case "LOGIN":
@@ -110,6 +127,18 @@ const HIDDEN_FIELDS = new Set([
   "after",
   "changes",
   "comment",
+  "statusIds",
+  "customFields",
+  "keyChanged",
+  // Named where the author stands.
+  "automationRule",
+  // Ids: the entry names what they stand for.
+  "userId",
+  "fromUserId",
+  "assetId",
+  "assetIds",
+  "checkoutId",
+  "commentId",
 ]);
 
 function formatFieldName(key: string): string {
@@ -121,8 +150,26 @@ function formatFieldName(key: string): string {
     .replace(/^\w/, (c) => c.toUpperCase());
 }
 
-function formatValue(value: unknown): string {
+/**
+ * A calendar day as the audit log stores it: at midnight UTC for a date column,
+ * without a time for a custom field.
+ */
+const STORED_DAY =
+  /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])(T00:00:00(\.000)?Z)?$/;
+const STORED_MOMENT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
+
+function formatValue(value: unknown): ReactNode {
   if (value === null || value === undefined) return "-";
+  if (typeof value === "string" && STORED_DAY.test(value)) {
+    return <LocalDate value={value} format="day" />;
+  }
+  if (
+    typeof value === "string" &&
+    STORED_MOMENT.test(value) &&
+    !Number.isNaN(Date.parse(value))
+  ) {
+    return <LocalDate value={value} format="datetime" />;
+  }
   if (typeof value === "boolean") return value ? "Yes" : "No";
   if (typeof value === "object") return JSON.stringify(value);
   return String(value);
@@ -146,11 +193,16 @@ function parseDetails(details: string | null): ParsedDetails | null {
 
 /** Render field-level changes (before → after) */
 function ChangesDisplay({ details }: { details: ParsedDetails }) {
+  if (Array.isArray(details.changes)) return null;
+
   // Snapshot-style audit log with changes object
-  if (details.changes && typeof details.changes === "object") {
-    const changeEntries = Object.entries(
-      details.changes as Record<string, unknown>,
-    ).filter(([key]) => !HIDDEN_FIELDS.has(key));
+  const changes = changesByField(details.changes);
+  if (changes) {
+    // Custom fields are listed under the names their administrator gave them.
+    const custom = customFieldKeys(details);
+    const changeEntries = Object.entries(changes).filter(
+      ([key]) => Object.hasOwn(custom, key) || !HIDDEN_FIELDS.has(key),
+    );
 
     if (changeEntries.length === 0) return null;
 
@@ -164,7 +216,7 @@ function ChangesDisplay({ details }: { details: ParsedDetails }) {
           return (
             <div key={field} className="flex flex-col gap-0.5 text-sm">
               <span className="text-muted-foreground text-xs font-medium">
-                {formatFieldName(field)}
+                {Object.hasOwn(custom, field) ? field : formatFieldName(field)}
               </span>
               <div className="flex items-center gap-2">
                 <span className="text-muted-foreground bg-muted rounded px-1.5 py-0.5 font-mono text-xs line-through">
@@ -190,13 +242,15 @@ function ChangesDisplay({ details }: { details: ParsedDetails }) {
 
   return (
     <div className="mt-3 border-t pt-3">
-      <dl className="grid grid-cols-2 gap-2 text-sm">
+      <dl className="grid gap-2 text-sm sm:grid-cols-2">
         {flatEntries.map(([key, value]) => (
           <div key={key} className="flex gap-2">
             <dt className="text-muted-foreground capitalize">
               {formatFieldName(key)}:
             </dt>
-            <dd className="font-medium">{formatValue(value)}</dd>
+            <dd className="min-w-0 font-medium break-words">
+              {formatValue(value)}
+            </dd>
           </div>
         ))}
       </dl>
@@ -234,7 +288,7 @@ function LastEditedSummary({ entries }: { entries: HistoryEntry[] }) {
           </Link>
           <span className="text-muted-foreground">&bull;</span>
           <time className="text-muted-foreground">
-            {new Date(createEntry.createdAt).toLocaleDateString()}
+            <LocalDate value={createEntry.createdAt} />
           </time>
         </div>
       )}
@@ -250,7 +304,7 @@ function LastEditedSummary({ entries }: { entries: HistoryEntry[] }) {
           </Link>
           <span className="text-muted-foreground">&bull;</span>
           <time className="text-muted-foreground">
-            {new Date(lastEdit.createdAt).toLocaleString()}
+            <LocalDate value={lastEdit.createdAt} format="datetime" />
           </time>
         </div>
       )}
@@ -302,22 +356,28 @@ export default function HistoryTimeline({
                   <div className="flex items-start justify-between gap-4">
                     <div>
                       <p className="font-medium">
-                        {formatAction(entry.action, entry.entity)}
+                        {formatAction(entry.action, entry.entity, details)}
                       </p>
-                      {entry.user && (
-                        <p className="text-muted-foreground mt-1 text-sm">
-                          by{" "}
-                          <Link
-                            href={`/user/${entry.user.userid}`}
-                            className="text-primary hover:underline"
-                          >
-                            {entry.user.firstname} {entry.user.lastname}
-                          </Link>
-                        </p>
-                      )}
+                      <p className="text-muted-foreground mt-1 text-sm">
+                        {entry.user ? (
+                          <>
+                            by{" "}
+                            <Link
+                              href={`/user/${entry.user.userid}`}
+                              className="text-primary hover:underline"
+                            >
+                              {entry.user.firstname} {entry.user.lastname}
+                            </Link>
+                          </>
+                        ) : typeof details?.automationRule === "string" ? (
+                          `by the automation rule ${details.automationRule}`
+                        ) : (
+                          "by the system"
+                        )}
+                      </p>
                     </div>
                     <time className="text-muted-foreground text-sm whitespace-nowrap">
-                      {new Date(entry.createdAt).toLocaleString()}
+                      <LocalDate value={entry.createdAt} format="datetime" />
                     </time>
                   </div>
 

@@ -10,6 +10,7 @@ import {
   workflowActionsField,
   workflowConditionsField,
 } from "@/lib/workflow-rule-schema";
+import { TICKET_PRIORITIES, TICKET_STATUSES } from "@/lib/ticket-options";
 
 /**
  * Validate request body against a Zod schema.
@@ -162,11 +163,24 @@ export const createReportScheduleSchema = z.object({
   format: z.enum(["csv", "xlsx"]),
 });
 
+const USEFUL_LIFE_MESSAGE = "Useful life must be 1 to 50 whole years";
+const SALVAGE_MESSAGE = "Salvage value must be 0 to 100 percent";
+
 export const updateDepreciationSettingsSchema = z.object({
   method: z.enum(["straight_line", "declining_balance", "sum_of_years"]),
-  usefulLifeYears: z.number().int().min(1).max(100),
-  salvagePercent: z.number().min(0).max(100),
+  usefulLifeYears: z
+    .number({ error: USEFUL_LIFE_MESSAGE })
+    .int(USEFUL_LIFE_MESSAGE)
+    .min(1, USEFUL_LIFE_MESSAGE)
+    .max(50, USEFUL_LIFE_MESSAGE),
+  salvagePercent: z
+    .number({ error: SALVAGE_MESSAGE })
+    .min(0, SALVAGE_MESSAGE)
+    .max(100, SALVAGE_MESSAGE),
 });
+
+export const saveDepreciationSettingsSchema =
+  updateDepreciationSettingsSchema.extend({ categoryId: z.guid() });
 
 export const deleteAssetCategoryTypeSchema = z.object({
   assetcategorytypeid: z.guid(),
@@ -191,7 +205,19 @@ export const updateReportScheduleSchema = z.object({
   format: createReportScheduleSchema.shape.format.optional(),
 });
 
+/**
+ * Values of custom fields by field id, sent with the record they belong to.
+ * Types, lengths and required fields are checked against the organization's
+ * definitions in lib/custom-fields.
+ */
+const customFieldInput = z
+  .record(z.string(), z.string().nullable(), {
+    message: "customFields must be an object keyed by field id",
+  })
+  .optional();
+
 export const createAssetSchema = z.object({
+  customFields: customFieldInput,
   assetname: trimmedString.max(255),
   assettag: trimmedString.max(50),
   serialnumber: trimmedString.max(100),
@@ -216,6 +242,7 @@ export const createAssetSchema = z.object({
 });
 
 export const updateAssetSchema = z.object({
+  customFields: customFieldInput,
   assetid: uuidField,
   assetname: trimmedString.max(255).optional(),
   assettag: trimmedString.max(50).optional(),
@@ -240,6 +267,7 @@ export const updateAssetSchema = z.object({
 });
 
 export const createAccessorySchema = z.object({
+  customFields: customFieldInput,
   accessoriename: z.string().min(1).max(255),
   accessorietag: z.string().min(1).max(50),
   purchaseprice: numberValue(z.number().nonnegative()).nullable().optional(),
@@ -258,6 +286,7 @@ export const updateAccessorySchema = createAccessorySchema.partial();
 const SEAT_COUNT_MESSAGE = "Seat count must be a whole number of 1 or more";
 
 export const createLicenseSchema = z.object({
+  customFields: customFieldInput,
   licencekey: z.string().max(255).nullable().optional(),
   licenceduserid: z.guid().nullable().optional(),
   licensedtoemail: z.string().email().nullable().optional(),
@@ -302,6 +331,7 @@ export const licenceUnassignSchema = z.object({
 });
 
 export const createConsumableSchema = z.object({
+  customFields: customFieldInput,
   consumablename: z.string().min(1).max(255),
   consumablecategorytypeid: z.guid(),
   manufacturerid: z.guid(),
@@ -538,6 +568,7 @@ export function isGuid(value: unknown): value is string {
  * otherwise renaming a component would reset its stock levels to 0.
  */
 const componentFields = z.object({
+  customFields: customFieldInput,
   name: trimmedString,
   serialNumber: optionalString,
   categoryId: uuidField,
@@ -559,7 +590,6 @@ export const createComponentSchema = componentFields.extend({
 
 export const updateComponentSchema = componentFields.partial().extend({
   remainingQuantity: z.number().int().nonnegative("Must be >= 0").optional(),
-  // The edit form sends it; component updates do not compare it.
   _expectedVersion: optionalDate,
 });
 
@@ -1118,10 +1148,11 @@ export const userPreferencesSchema = z
   })
   .partial();
 
-export const TICKET_PRIORITIES = ["low", "medium", "high", "urgent"] as const;
-
 const ticketPriority = z
-  .union([z.enum(TICKET_PRIORITIES), z.literal("")])
+  .union([
+    z.enum(TICKET_PRIORITIES.map((priority) => priority.value)),
+    z.literal(""),
+  ])
   .nullish();
 
 export const createTicketSchema = z.object({
@@ -1133,7 +1164,7 @@ export const createTicketSchema = z.object({
 export const updateTicketSchema = z.object({
   status: z
     .union([
-      z.enum(["new", "in_progress", "completed", "cancelled"]),
+      z.enum(TICKET_STATUSES.map((status) => status.value)),
       z.literal(""),
     ])
     .nullish(),

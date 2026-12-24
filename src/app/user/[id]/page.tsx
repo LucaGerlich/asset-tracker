@@ -1,3 +1,5 @@
+import { LocalDate } from "@/components/LocalDate";
+import { personHistoryWhere } from "@/lib/person-history";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import UserResources from "./ui/UserResources";
@@ -17,7 +19,11 @@ import prisma from "@/lib/prisma";
 import { requirePageAccess } from "@/lib/page-guards";
 import { seatLicenceIds } from "@/lib/licence-seats";
 import { getOrganizationContext } from "@/lib/organization-context";
-import { canViewLicenceKey, presentLicenceRow } from "@/lib/licence-key";
+import {
+  licenceRights,
+  NO_LICENCE_RIGHTS,
+  presentLicenceRow,
+} from "@/lib/licence-key";
 import {
   getUserById,
   getUserAssets,
@@ -97,9 +103,9 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
   }));
   // The cache holds rows as stored (key encrypted); present them per caller.
   const orgCtx = await getOrganizationContext();
-  const canViewKey = orgCtx ? canViewLicenceKey(orgCtx) : false;
+  const rights = orgCtx ? licenceRights(orgCtx) : NO_LICENCE_RIGHTS;
   const licences = licencesRaw.map((row) => {
-    const l = presentLicenceRow(row, canViewKey);
+    const l = presentLicenceRow(row, rights);
     return {
       ...l,
       purchaseprice: l.purchaseprice != null ? Number(l.purchaseprice) : null,
@@ -120,9 +126,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
       lic.licenceduserid === user.userid || seatIds.includes(lic.licenceid),
   );
 
-  const historyEntries = await getHistory({
-    OR: [{ entity: "user", entityId: params.id }, { userId: params.id }],
-  });
+  const historyEntries = await getHistory(personHistoryWhere(params.id));
 
   const statusById = new Map<string, string>(
     statuses.map((s) => [s.statustypeid, s.statustypename]),
@@ -277,17 +281,21 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
               <div className="flex justify-between">
                 <dt className="text-muted-foreground">Created</dt>
                 <dd className="font-medium">
-                  {user.creation_date
-                    ? new Date(user.creation_date).toLocaleString()
-                    : "-"}
+                  {user.creation_date ? (
+                    <LocalDate value={user.creation_date} format="datetime" />
+                  ) : (
+                    "-"
+                  )}
                 </dd>
               </div>
               <div className="flex justify-between">
                 <dt className="text-muted-foreground">Updated</dt>
                 <dd className="font-medium">
-                  {user.change_date
-                    ? new Date(user.change_date).toLocaleString()
-                    : "-"}
+                  {user.change_date ? (
+                    <LocalDate value={user.change_date} format="datetime" />
+                  ) : (
+                    "-"
+                  )}
                 </dd>
               </div>
             </dl>
@@ -418,12 +426,14 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
                       )}
                     </TableCell>
                     <TableCell className="whitespace-nowrap">
-                      {new Date(c.checkoutDate).toLocaleDateString()}
+                      <LocalDate value={c.checkoutDate} />
                     </TableCell>
                     <TableCell className="whitespace-nowrap">
-                      {c.returnDate
-                        ? new Date(c.returnDate).toLocaleDateString()
-                        : "\u2014"}
+                      {c.returnDate ? (
+                        <LocalDate value={c.returnDate} />
+                      ) : (
+                        "\u2014"
+                      )}
                     </TableCell>
                     <TableCell>
                       {c.checkedOutByUser.firstname}{" "}

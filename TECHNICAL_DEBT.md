@@ -103,6 +103,12 @@ Global settings live in the shared `system_settings` table (super-admin routes u
 
 ---
 
+## FIXED in v0.22.0 (2026-12-24)
+
+Items 25, 26, 28, 35, 67, 129-132 and 135, the custom field half of 68 and the
+depreciation settings from item 57, plus tickets, maintenance, audits, automation,
+reports and search (details in CHANGELOG 0.22.0). What it left open is items 137-141.
+
 ## FIXED in v0.21.10 (2026-12-24)
 
 Item 79 and most of item 53, plus CSV import and export, user accounts, temporary
@@ -411,10 +417,11 @@ migrates (item 7).
 
 23. Global search only covers asset/user/consumable (registry advertises more).
 24. i18n infrastructure unwired; language selector persists a preference nothing reads.
-25. `notifyAssetAssignment` / `notifyAssetUnassignment` never called.
-26. Audit-log gaps: user UPDATE, licence assign/unassign, status change.
+25. **FIXED in v0.22.0.** `notifyAssetAssignment` / `notifyAssetUnassignment` never called.
+26. **FIXED in v0.22.0.** Audit-log gaps: user UPDATE, licence assign/unassign, status change.
 27. Export coverage: components/kits; the Help page describes a non-existent button.
-28. Webhook registry advertises six events never fired.
+28. **FIXED in v0.22.0.** Webhook registry advertised six events that were never sent. Five are
+    sent now; `eula.accepted` is no longer offered, since no acceptance flow is enforced.
 29. **(critical)** "Procurement" nav shown regardless of plan; `custom_fields`, `workflow_automation`,
     `advanced_reports`, `tco_dashboard`, `scim` sold as paid but enforced nowhere. Verified 2026-09-07: `requirePlanFeature` is called only for `ldap`, `sso`, `api_keys` and `procurement`; the other five have no server-side check at all, so the paid tiers are a UI label. _Update 2026-10-11:_ Phase 0 removed the `ldap` and `sso` checks (those settings are operator-level, item 59), so only `api_keys` and `procurement` are enforced now.
 30. Dead code: `Footer.tsx`, three unused `DashboardTable` variants.
@@ -436,12 +443,11 @@ Decide per item: finish it or remove the promise.
     legacy `system_settings` key); nothing in the codebase ever creates one, so every
     SCIM request returns 403 "SCIM is not configured". Needs an admin UI to
     generate/rotate a per-org token. Effort M.
-35. **Custom fields only round-trip for assets.** `CustomFieldsSection` is rendered in
-    the accessory/consumable/licence/component create forms, but none of their edit
-    forms or detail pages read `GET /api/custom-fields/values`, so values are entered
-    once and never seen again. Kits are offered as a custom-field entity
-    (`entity-registry.ts` `hasCustomFields: true`) yet render no fields anywhere.
-    Effort M.
+35. **FIXED in v0.22.0. Custom fields only round-trip for assets:** assets,
+    accessories, consumables, licences and components show and save them on the
+    create form, the edit form and the detail page, and in Advanced Search. Still
+    open: kits are offered as a custom-field entity (`entity-registry.ts`
+    `hasCustomFields: true`) yet render no fields anywhere. Effort S.
 36. **`white_label` is vaporware.** Listed as an Enterprise perk in
     `plan-features-shared.ts`; no branding feature,
     no schema, no gate. Implement or remove from the plan matrix. Effort L / S.
@@ -573,8 +579,9 @@ heuristic (item 74). File:line references are from the tree at the end of Phase 
     taken", which enumerates accounts wherever `ALLOW_PUBLIC_SIGNUP=true`. _Recommended:_
     item 5 for the header (platform header on Vercel, trusted-proxy setting
     self-hosted); one generic answer plus an email confirmation step for register.
-57. _Label templates resolved in 0.17.1 (scoped to their organization); the other
-    parts are still open._ **Label templates are platform-wide (high); email templates and depreciation
+57. _Label templates resolved in 0.17.1 (scoped to their organization), depreciation
+    settings can be created in v0.22.0 (`PUT /api/admin/depreciation`, scoped through
+    the category); email templates are still open._ **Label templates are platform-wide (high); email templates and depreciation
     settings are mostly contained** (`email_templates`, `label_templates`,
     `depreciation_settings` in `prisma/schema.prisma` have no `organizationId`). Label
     templates: every org admin can list, edit, delete and default every tenant's label
@@ -663,7 +670,7 @@ heuristic (item 74). File:line references are from the tree at the end of Phase 
     foreign org (the API answers 410). _Recommended:_ claim the invite with
     `updateMany({ where: { id, status: "pending" } })` inside the transaction and check
     the count; compare lower-cased emails; apply the role check on the page too.
-67. **The workflow engine cannot run rules created in the UI** (`lib/workflow-engine.ts:338-341`).
+67. **FIXED in v0.22.0. The workflow engine cannot run rules created in the UI** (`lib/workflow-engine.ts:338-341`).
     The engine parses `rule.conditions` as an array and actions as `{ type, config }`
     with `trigger_webhook`; the UI stores conditions as an object and actions such as
     `{ type: "webhook", recipients, messageTemplate, webhookUrl }`, so UI-created rules
@@ -673,7 +680,12 @@ heuristic (item 74). File:line references are from the tree at the end of Phase 
     scoped the engine but did not repair its input format. _Recommended:_ one zod rule
     schema (`createAutomationRuleSchema`) shared by the UI, the API and the engine; add
     the emitter; backfill `organizationId` on legacy assets. See also item 29.
-68. **Custom field leftovers** (`lib/organization-context.ts:174-180`,
+    _Done:_ one schema per action type (`lib/automation-actions.ts`), and database
+    triggers record status changes. Legacy assets without an organization still
+    trigger no rules.
+68. _FIXED in v0.22.0: component values can be read and saved, and values are
+    checked by type and written in one transaction with their record._
+    **Custom field leftovers** (`lib/organization-context.ts:174-180`,
     `lib/validation.ts` custom field schema, `api/custom-fields/values/route.ts:152`).
     `verifyEntityOrgOwnership` maps `component` to the delegate `"Component"` and has no
     `kit`, so values for components and kits answer 404 (fail closed; see item 35).
@@ -1024,23 +1036,13 @@ planned upgrade (`better-auth` 1.7 is item 91, `maplibre-gl` 6 is item 92):
 
 ### Left open by 0.21.9
 
-129. **Two people can overwrite each other's component changes (low):** `PUT
-/api/components` does not compare `_expectedVersion` the way assets, accessories,
-     consumables and licences do. Fix: send and check it there too.
+129. **FIXED in v0.22.0: two people can overwrite each other's component changes.** Component updates compare `_expectedVersion` like the other items.
 
-130. **Two writers of a status do not take the asset lock (low):** the audit revert
-     route and the workflow engine check the status workflow without locking the asset,
-     so a change at the same moment can pass on an old status. Fix: `lockItem` first, as
-     `PUT /api/asset` does.
+130. **FIXED in v0.22.0: two writers of a status do not take the asset lock.** The undo of a change and the workflow engine lock the asset before the status check.
 
-131. **Asset page renders dates twice (low):** when the browser and the server are in
-     different time zones, React reports a hydration mismatch on `/assets/[id]` and
-     renders the page again. Fix: format those dates in one fixed time zone or after
-     mounting.
+131. **FIXED in v0.22.0: asset page renders dates twice.** Dates that a client component renders on the server are written by `LocalDate`, which formats them in the browser.
 
-132. **Accessory history shows IDs (low):** the asset history names status, model,
-     location and other references (`src/lib/audit-references.ts`), the history of
-     accessories still prints their IDs. Fix: add the accessory columns there.
+132. **FIXED in v0.22.0: accessory history shows IDs.** The history names the references of every item type.
 
 133. **Returned check-outs lose a deleted location (low):** only open check-outs keep a
      location from being deleted; the target of finished ones is emptied. Fix if the
@@ -1050,12 +1052,32 @@ planned upgrade (`better-auth` 1.7 is item 91, `maplibre-gl` 6 is item 92):
      and the API require one, the import does not, so that directory exports can be
      loaded. Such a user cannot get mails or reset a password.
 
-135. **Overlapping job runs can queue a mail twice (low):** the access expiry reminders
+135. **FIXED in v0.22.0. Overlapping job runs can queue a mail twice (low):** the access expiry reminders
      check for an earlier mail and then queue a new one in two steps. Only runs at the
      same moment are affected. Fix: claim the reminder before queueing it.
 
 136. **Removing personal data is slow with large logs (low):** about half a minute when
      35,000 log rows name the person. Fix if it matters: work in batches in a job.
+
+137. **An optional choice field cannot be cleared (low):** a custom field of the type
+     "select" has no empty choice in the forms (`CustomFieldsSection.tsx`). Fix: offer
+     one when the field is not required.
+
+138. **A depreciation setting can be changed but not removed (low):** a category that
+     got one by mistake keeps depreciating. Fix: a remove action next to the form.
+
+139. **The entry for a new item does not list its custom fields (low):** later changes
+     are recorded with old and new value, the values given on creation are not.
+
+140. **A killed process loses the events of one asset (low):** waiting changes are taken
+     one asset at a time and deleted before the rules and webhooks run. Fix if it
+     matters: mark them as taken and delete them afterwards.
+
+141. **A page rarely repairs its first render (low):** React error 418 (text differs)
+     showed about once in 100 loads of the asset list and the settings, without a
+     visible effect. Probable cause, not proven: the session hook of the sign-in
+     library answers before the page is hydrated, and the sidebar already shows the
+     name. Fix: read the session from the server in the layout.
 
 ## Repository loose ends (2026-09-07)
 
