@@ -61,6 +61,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Setting a new password for another user signs that user out everywhere.
 - SCIM keeps the last administrator active, refuses list filters it does not
   support, and its changes are logged as made by SCIM.
+- The directory (LDAP) sync only changes users of its own organization, skips and
+  logs a username that is already in use, and keeps the last administrator.
 
 ## [0.21.9] - 2026-12-24
 
