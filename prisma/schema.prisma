@@ -73,6 +73,8 @@ model Organization {
   automationRules        AutomationRule[]
   customFieldDefinitions custom_field_definitions[]
   labelTemplates         label_templates[]
+  queuedMails            notification_queue[]
+  ldapSyncLogs           LdapSyncLog[]
 
   @@map("organizations")
   @@schema("public")
@@ -922,6 +924,7 @@ model notification_queue {
   claimedAt   DateTime? @db.Timestamp(6)
   createdAt   DateTime  @default(now()) @db.Timestamp(6)
   user        user?     @relation(fields: [userId], references: [userid])
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@index([userId, readAt])
@@ -1632,6 +1635,7 @@ model LdapSyncLog {
   triggeredBy      String?  @db.VarChar(50) // cron, manual, api
   durationMs       Int?
   createdAt        DateTime @default(now()) @db.Timestamp(6)
+  organization     Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@index([createdAt])
   @@map("ldap_sync_logs")
