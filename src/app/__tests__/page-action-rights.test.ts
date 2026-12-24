@@ -44,9 +44,51 @@ vi.mock("@/app/reservations/data", () => ({
   getReservations: vi.fn(async () => []),
 }));
 
+vi.mock("@/app/user/[id]/ui/UserResources", () => ({
+  default: function UserResources() {
+    return null;
+  },
+}));
+
+vi.mock("@/lib/data", () => ({
+  getUserById: vi.fn(async (id: string) => ({
+    userid: id,
+    firstname: "Ada",
+    lastname: "Byron",
+  })),
+  getUserAssets: vi.fn(async () => []),
+  getAssets: vi.fn(async () => []),
+  getStatus: vi.fn(async () => []),
+  getAccessories: vi.fn(async () => []),
+  getUserAccessoires: vi.fn(async () => []),
+  getLicences: vi.fn(async () => []),
+}));
+
+vi.mock("@/lib/prisma", () => ({
+  default: {
+    userRole: { findMany: vi.fn(async () => []) },
+    assetCheckout: { findMany: vi.fn(async () => []) },
+    audit_logs: { findMany: vi.fn(async () => []) },
+  },
+}));
+
 import ApprovalsPage from "@/app/approvals/page";
 import ReservationsPage from "@/app/reservations/page";
 import { getReservations } from "@/app/reservations/data";
+import UserPage from "@/app/user/[id]/page";
+
+const params = (id: string) => ({ params: Promise.resolve({ id }) });
+
+/** Every link target the returned tree renders. */
+function linksOf(tree: ReactNode): string[] {
+  if (Array.isArray(tree)) return tree.flatMap(linksOf);
+  if (!tree || typeof tree !== "object" || !("props" in tree)) return [];
+  const { href, children } = (tree as ReactElement).props as {
+    href?: unknown;
+    children?: ReactNode;
+  };
+  return [...(typeof href === "string" ? [href] : []), ...linksOf(children)];
+}
 
 /** Props of the first element rendered by the named component. */
 function propsOf(tree: ReactNode, name: string): Record<string, unknown> {
@@ -115,5 +157,43 @@ describe("reservations page", () => {
       canApprove,
       organizationId: "org-1",
     });
+  });
+});
+
+describe("user page", () => {
+  it("offers no assignment or profile action to a view-only role", async () => {
+    viewer(["user:view"]);
+
+    const tree = await UserPage(params("user-2"));
+
+    expect(propsOf(tree, "UserResources")).toMatchObject({
+      canAssignAccessories: false,
+      canAssignLicences: false,
+    });
+    expect(linksOf(tree)).not.toContain("/user/user-2/edit");
+    expect(linksOf(tree)).not.toContain("/user/user-2/settings");
+  });
+
+  it("offers licence actions with license:assign", async () => {
+    viewer(["user:view", "license:assign"]);
+
+    const tree = await UserPage(params("user-2"));
+
+    expect(propsOf(tree, "UserResources")).toMatchObject({
+      canAssignAccessories: false,
+      canAssignLicences: true,
+    });
+  });
+
+  it.each([
+    ["their own profile", "viewer-1", false],
+    ["an administrator", "user-2", true],
+  ])("offers editing on %s", async (_name, id, isAdmin) => {
+    viewer(["user:view"], isAdmin);
+
+    const tree = await UserPage(params(id));
+
+    expect(linksOf(tree)).toContain(`/user/${id}/edit`);
+    expect(linksOf(tree)).toContain(`/user/${id}/settings`);
   });
 });

@@ -14,6 +14,7 @@ vi.mock("next/navigation", () => ({
 
 import ApprovalsPageClient from "@/app/approvals/ui/ApprovalsPageClient";
 import AssetReservations from "@/app/assets/[id]/ui/AssetReservations";
+import UserResources from "@/app/user/[id]/ui/UserResources";
 
 const person = {
   userid: "other-1",
@@ -121,5 +122,32 @@ describe("asset reservations", () => {
     expect(screen.queryAllByTitle("Approve")).toHaveLength(count);
     expect(screen.queryAllByTitle("Reject")).toHaveLength(count);
     expect(screen.queryAllByTitle("Cancel")).toHaveLength(count);
+  });
+});
+
+describe("user resources", () => {
+  const show = (canAssignAccessories: boolean, canAssignLicences: boolean) =>
+    render(
+      createElement(UserResources, {
+        user: { userid: "user-2" },
+        accessories: [{ accessorieid: "acc-1", accessoriename: "Mouse" }],
+        licences: [{ licenceid: "lic-1", licencekey: "KEY" }],
+        allAccessories: [],
+        allLicences: [],
+        canAssignAccessories,
+        canAssignLicences,
+      }),
+    );
+
+  it.each([
+    [false, false, 0],
+    [true, false, 1],
+    [false, true, 1],
+    [true, true, 2],
+  ])("accessories=%s licences=%s", (accessories, licences, count) => {
+    show(accessories, licences);
+
+    expect(buttons("Assign")).toHaveLength(count);
+    expect(buttons("Unassign")).toHaveLength(count);
   });
 });
