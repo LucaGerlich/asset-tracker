@@ -59,7 +59,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - History timelines on detail and profile pages show IP addresses and browser
   details, also those of sign-in alerts, only with the right to view audit logs.
 - Global and advanced search show only the record types your role may view;
-  people appear only with the right to view users.
+  people appear only with the right to view users, from the same department
+  tree as the user list.
 - Cost, report, maintenance, attachment, custom field, checkout history and
   stock alert data need the same right as the page that shows it. The Upcoming
   Maintenance widget needs the right to edit assets.

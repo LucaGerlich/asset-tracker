@@ -7,6 +7,7 @@ import {
   scopeToOrganization,
 } from "@/lib/organization-context";
 import { logger } from "@/lib/logger";
+import { applyDepartmentScopeToUsers } from "@/lib/department-access";
 
 interface SearchResult {
   type: "asset" | "user" | "consumable";
@@ -64,18 +65,21 @@ export async function GET(req: Request) {
       });
     });
 
-    // Search users (max 3)
+    // Search users (max 3), in the same department scope as the user list
     const users = mayViewUsers
       ? await prisma.user.findMany({
-          where: scopeToOrganization(
-            {
-              OR: [
-                { firstname: { contains: query, mode: "insensitive" } },
-                { lastname: { contains: query, mode: "insensitive" } },
-                { email: { contains: query, mode: "insensitive" } },
-              ],
-            },
-            orgId,
+          where: await applyDepartmentScopeToUsers(
+            scopeToOrganization(
+              {
+                OR: [
+                  { firstname: { contains: query, mode: "insensitive" } },
+                  { lastname: { contains: query, mode: "insensitive" } },
+                  { email: { contains: query, mode: "insensitive" } },
+                ],
+              },
+              orgId,
+            ),
+            user,
           ),
           select: {
             userid: true,
