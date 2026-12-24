@@ -57,6 +57,8 @@ export default function AuditScanClient({
   // The item asked about in the "moved" dialog, and where it was found.
   const [moving, setMoving] = useState<ScanEntry | null>(null);
   const [foundAt, setFoundAt] = useState("");
+  // Separate from `moving`, so the dialog keeps its title while it fades out.
+  const [movingOpen, setMovingOpen] = useState(false);
 
   // Camera state
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -188,7 +190,7 @@ export default function AuditScanClient({
 
   const confirmMoved = useCallback(async () => {
     if (!moving?.assetId || !foundAt) return;
-    setMoving(null);
+    setMovingOpen(false);
     await record(moving.assetId, "moved", foundAt);
   }, [moving, foundAt, record]);
 
@@ -324,6 +326,7 @@ export default function AuditScanClient({
             onClick={() => {
               setFoundAt("");
               setMoving(entry);
+              setMovingOpen(true);
             }}
           >
             Moved
@@ -538,10 +541,7 @@ export default function AuditScanClient({
         </Card>
       )}
 
-      <Dialog
-        open={moving !== null}
-        onOpenChange={(open) => !open && setMoving(null)}
-      >
+      <Dialog open={movingOpen} onOpenChange={setMovingOpen}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Moved: {moving?.assetName}</DialogTitle>
@@ -566,7 +566,7 @@ export default function AuditScanClient({
             </Select>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setMoving(null)}>
+            <Button variant="outline" onClick={() => setMovingOpen(false)}>
               Cancel
             </Button>
             <Button onClick={confirmMoved} disabled={!foundAt}>
