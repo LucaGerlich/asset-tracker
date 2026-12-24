@@ -832,6 +832,8 @@ model maintenance_schedules {
   description      String?
   frequency        String             @db.VarChar(20)
   nextDueDate      DateTime           @db.Date
+  /// The day the series started with; later dates are clamped from it.
+  startDate        DateTime?          @db.Date
   lastCompletedAt  DateTime?          @db.Timestamp(6)
   assignedTo       String?            @db.Uuid
   estimatedCost    Decimal?           @db.Decimal(10, 2)

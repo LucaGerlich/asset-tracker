@@ -166,6 +166,7 @@ export async function POST(req: NextRequest) {
         assetId: asset.assetid,
         frequency,
         nextDueDate: new Date(nextDueDate),
+        startDate: new Date(nextDueDate),
         description: description || null,
         assignedTo: assigneeId,
         estimatedCost: estimatedCost ?? null,

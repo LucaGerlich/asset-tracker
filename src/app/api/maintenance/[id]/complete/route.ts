@@ -80,6 +80,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       schedule.nextDueDate,
       schedule.frequency,
       now,
+      schedule.startDate,
     );
 
     // Claim the schedule by the due date we just read: a concurrent or repeated

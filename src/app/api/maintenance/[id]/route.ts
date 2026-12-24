@@ -97,8 +97,14 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
     if (body.description !== undefined)
       updateData.description = body.description;
     if (body.frequency !== undefined) updateData.frequency = body.frequency;
-    if (body.nextDueDate !== undefined)
-      updateData.nextDueDate = new Date(body.nextDueDate);
+    if (body.nextDueDate !== undefined) {
+      const nextDueDate = new Date(body.nextDueDate);
+      updateData.nextDueDate = nextDueDate;
+      // A different date starts a new series; the same one sent back does not.
+      if (nextDueDate.getTime() !== existing.nextDueDate?.getTime()) {
+        updateData.startDate = nextDueDate;
+      }
+    }
     if (body.assignedTo !== undefined) {
       // The assignee is emailed on completion: it must be a user of this org.
       let assigneeId: string | null = null;

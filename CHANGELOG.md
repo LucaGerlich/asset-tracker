@@ -14,6 +14,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Monthly, quarterly and yearly maintenance keeps the day it started with: a
+  series on the 31st returns to the 31st after a shorter month.
 - Overdue maintenance is announced by email to the assigned person, or to the
   administrators when nobody is assigned, and then weekly until it is done.
 - Maintenance due today shows as due today instead of overdue.
