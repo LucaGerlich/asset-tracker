@@ -25,7 +25,7 @@ import { lockItem } from "@/lib/item-lock";
 import { NO_FREE_SEAT_MESSAGE, holderExceedsSeats } from "@/lib/licence-seats";
 import { logger } from "@/lib/logger";
 import { validateBody, licenceAssignSchema } from "@/lib/validation";
-import { logHandOver } from "@/lib/hand-over-audit";
+import { logHolderChange } from "@/lib/hand-over-audit";
 
 // POST /api/licence/assign
 // Body: { licenceId, userId }
@@ -99,22 +99,13 @@ export async function POST(req: NextRequest) {
 
     await invalidateCacheByPrefix("licences_all").catch(() => {});
 
-    if (previousHolderId !== userId) {
-      const handOver = {
-        entity: "license",
-        entityId: licence.licenceid,
-        actorId: user.id,
-        organizationId: orgId,
-      } as const;
-      if (previousHolderId) {
-        await logHandOver({
-          ...handOver,
-          action: "UNASSIGN",
-          userId: previousHolderId,
-        });
-      }
-      await logHandOver({ ...handOver, action: "ASSIGN", userId });
-    }
+    await logHolderChange({
+      entityId: licence.licenceid,
+      actorId: user.id,
+      organizationId: orgId,
+      from: previousHolderId,
+      to: userId,
+    });
 
     return new Response(
       JSON.stringify(presentLicenceRow(updated, await apiLicenceRights(user))),

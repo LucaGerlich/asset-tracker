@@ -20,6 +20,7 @@ import {
 } from "@/lib/validation";
 import { createAuditLog, AUDIT_ACTIONS } from "@/lib/audit-log";
 import { logger, logCatchError } from "@/lib/logger";
+import { logHandOver, type HandOverEntity } from "@/lib/hand-over-audit";
 import { notifyAfterResponse } from "@/lib/email";
 import { getOrgRecipients } from "@/lib/notifications";
 import {
@@ -684,6 +685,24 @@ export async function PUT(req: NextRequest) {
         notes: notes || null,
       },
     }).catch(logCatchError("Audit log failed"));
+
+    // The history of the person lists what they got and gave back.
+    if (status === "approved" || status === "returned") {
+      await logHandOver({
+        action: status === "approved" ? "ASSIGN" : "UNASSIGN",
+        entity:
+          existing.entityType === "licence"
+            ? "license"
+            : (existing.entityType as HandOverEntity),
+        entityId: existing.entityId,
+        actorId: user.id,
+        organizationId,
+        userId: existing.userId,
+        ...(existing.entityType === "consumable"
+          ? { details: { quantity: existing.quantity } }
+          : {}),
+      });
+    }
 
     try {
       const requester = await prisma.user.findUnique({

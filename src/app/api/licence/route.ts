@@ -48,6 +48,7 @@ import {
   buildPaginatedResponse,
 } from "@/lib/pagination";
 import { checkRecipient } from "@/lib/item-recipient";
+import { logHolderChange } from "@/lib/hand-over-audit";
 import { REFUSAL_MESSAGES, refusalStatus } from "@/lib/asset-assignment";
 import { isRequestRefusal, refuse } from "@/lib/request-items";
 import { checkHolderAndSeats } from "@/lib/licence-edit";
@@ -307,6 +308,13 @@ export async function POST(req: NextRequest) {
       entityId: created.licenceid,
       details: { hasKey: sealed !== null },
     });
+    await logHolderChange({
+      entityId: created.licenceid,
+      actorId: admin.id,
+      organizationId: orgId,
+      from: null,
+      to: created.licenceduserid,
+    });
 
     if (created.licenceduserid) {
       triggerWebhook(
@@ -522,6 +530,13 @@ export async function PUT(req: NextRequest) {
       after: toRecord({ ...now, licencekey: newKey }),
       customFields: customChanges,
       details: { keyChanged: licencekey !== undefined },
+    });
+    await logHolderChange({
+      entityId: updated.licenceid,
+      actorId: admin.id,
+      organizationId: updated.organizationId,
+      from: before.licenceduserid,
+      to: updated.licenceduserid,
     });
 
     if (licenceduserid !== undefined) {

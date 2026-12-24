@@ -15,6 +15,7 @@ import {
 import { invalidateCacheByPrefix } from "@/lib/cache";
 import { componentStock } from "@/lib/component-stock";
 import { saveCustomFields } from "@/lib/custom-fields";
+import { logHolderChange } from "@/lib/hand-over-audit";
 import { notifyIntegrations } from "@/lib/integrations/slack-teams";
 import { lockItem } from "@/lib/item-lock";
 import { checkHolderAndSeats } from "@/lib/licence-edit";
@@ -419,6 +420,15 @@ export async function undoUpdate(request: UndoRequest): Promise<void> {
       revertedAuditLogId: request.logId,
     },
   });
+  if (entity === "license" && data.licenceduserid !== undefined) {
+    await logHolderChange({
+      entityId,
+      actorId: request.userId,
+      organizationId,
+      from: before.licenceduserid as string | null,
+      to: after.licenceduserid as string | null,
+    });
+  }
   announce(entity, entityId, organizationId, row, Object.keys(data));
 }
 

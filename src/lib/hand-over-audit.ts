@@ -105,3 +105,20 @@ export async function logHandOver(handOver: HandOver): Promise<void> {
     logger.error("Failed to log a hand-over", { error, entity, entityId });
   }
 }
+
+/** Both entries of a change of the single holder of a licence, if it changed. */
+export async function logHolderChange({
+  from,
+  to,
+  ...licence
+}: Pick<HandOver, "entityId" | "actorId" | "organizationId"> & {
+  from: string | null;
+  to: string | null;
+}): Promise<void> {
+  if (from === to) return;
+  const handOver = { ...licence, entity: "license" } as const;
+  if (from) {
+    await logHandOver({ ...handOver, action: "UNASSIGN", userId: from });
+  }
+  if (to) await logHandOver({ ...handOver, action: "ASSIGN", userId: to });
+}
