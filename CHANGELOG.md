@@ -2129,7 +2129,7 @@ Release-readiness audit: seven review agents, seven fix agents, ~60 fixes.
 
 - **Migration ordering** — renamed `20260414_item_requests` and `20260414_item_request_returned` to `20260414a_`/`20260414b_` to fix alphabetical ordering in `prisma migrate deploy`
 
-## [Unreleased]
+## Before 0.2.0
 
 ### Added
 
