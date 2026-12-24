@@ -12,6 +12,7 @@ import {
   getEntityHistory,
 } from "@/lib/data";
 import HistoryTimeline from "@/components/HistoryTimeline";
+import { CustomFieldsCard } from "@/components/CustomFieldsCard";
 import { ReturnHeldItem } from "@/components/ReturnHeldItem";
 import { LicenceHolders } from "./ui/LicenceHolders";
 import { getOrganizationContext } from "@/lib/organization-context";
@@ -268,6 +269,13 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
             </dl>
           </section>
         </div>
+
+        <CustomFieldsCard
+          organizationId={ctx.organization?.id}
+          entityType="licence"
+          entityId={licence.licenceid}
+          className="mt-6"
+        />
 
         {(ctx.isAdmin || ctx.permissions.has("license:assign")) && (
           <LicenceHolders licenceId={licence.licenceid} />

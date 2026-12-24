@@ -18,6 +18,7 @@ import {
   getEntityHistory,
 } from "@/lib/data";
 import HistoryTimeline from "@/components/HistoryTimeline";
+import { CustomFieldsCard } from "@/components/CustomFieldsCard";
 import EntityAttachments from "@/components/EntityAttachments";
 import ComponentDetailClient from "./ui/ComponentDetailClient";
 import { LazyImage } from "@/components/LazyImage";
@@ -244,6 +245,13 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
             />
           </section>
         </div>
+
+        <CustomFieldsCard
+          organizationId={ctx.organization?.id}
+          entityType="component"
+          entityId={component.id}
+          className="mt-4"
+        />
 
         <Separator className="my-6" />
 

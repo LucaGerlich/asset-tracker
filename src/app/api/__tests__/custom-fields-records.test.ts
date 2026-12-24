@@ -136,11 +136,6 @@ describe("required custom fields on create", () => {
     };
     vi.mocked(requirePermission).mockResolvedValue(user as never);
     vi.mocked(requireApiAuth).mockResolvedValue(user as never);
-    const { EntitlementError } = await import("@/lib/errors");
-    vi.mocked(requireFeature).mockRejectedValue(
-      new EntitlementError("custom_fields"),
-    );
-
     const refused = await CREATE_ASSET(
       post({ ...asset, customFields: { [required.id]: "CC-1" } }),
     );

@@ -21,6 +21,7 @@ import {
   getUserOptions,
 } from "@/lib/data";
 import HistoryTimeline from "@/components/HistoryTimeline";
+import { CustomFieldsCard } from "@/components/CustomFieldsCard";
 import EntityAttachments from "@/components/EntityAttachments";
 import ConsumableDetailClient from "./ui/ConsumableDetailClient";
 import { assignableUsers } from "@/lib/user-status";
@@ -266,6 +267,13 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
             />
           </section>
         </div>
+
+        <CustomFieldsCard
+          organizationId={ctx.organization?.id}
+          entityType="consumable"
+          entityId={consumable.consumableid}
+          className="mt-6"
+        />
 
         <Separator className="my-6" />
 

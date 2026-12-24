@@ -43,7 +43,7 @@ import AssetLifecycle from "./ui/AssetLifecycle";
 import AssetReservations from "./ui/AssetReservations";
 import AssetTransfers from "./ui/AssetTransfers";
 import AssetCheckoutHistory from "./ui/AssetCheckoutHistory";
-import { CustomFieldValue } from "@/components/CustomFieldValue";
+import { CustomFieldsCard } from "@/components/CustomFieldsCard";
 import { assignableUsers } from "@/lib/user-status";
 import ReturnItemButton from "@/components/ReturnItemButton";
 
@@ -95,8 +95,6 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
     historyEntries,
     depreciationSettings,
     maintenanceSchedules,
-    customFieldDefs,
-    customFieldValues,
     primaryPhoto,
   ] = await Promise.all([
     asset?.locationid ? getLocationById(asset.locationid) : null,
@@ -125,22 +123,6 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
       },
       orderBy: { nextDueDate: "asc" },
       take: 5,
-    }),
-    // A viewer without an organization gets no definitions. Never pass an
-    // undefined organizationId to Prisma: it would drop the filter and return
-    // every organization's definitions.
-    ctx?.organization?.id
-      ? prisma.custom_field_definitions.findMany({
-          where: {
-            entityType: "asset",
-            isActive: true,
-            organizationId: ctx.organization.id,
-          },
-          orderBy: { displayOrder: "asc" },
-        })
-      : [],
-    prisma.custom_field_values.findMany({
-      where: { entityId: params.id },
     }),
     // Primary image for the hero (primary flag first, else most recent image)
     prisma.asset_attachments.findFirst({
@@ -229,15 +211,6 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
       healthScoreMaintenanceData.maintenanceFrequencyDays,
     percentDepreciated: depreciationData?.percentDepreciated ?? null,
   });
-
-  const cfValueMap = new Map(
-    customFieldValues.map((v) => [v.fieldId, v.value]),
-  );
-  const customFields = customFieldDefs.map((def) => ({
-    name: def.name,
-    fieldType: def.fieldType,
-    value: cfValueMap.get(def.id) ?? null,
-  }));
 
   const userByAsset = userAssets.find((ua) => ua.assetid === asset.assetid);
   const assignedUser = userByAsset
@@ -433,22 +406,12 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
           </DetailCard>
         </div>
 
-        {customFields.length > 0 && (
-          <div className="mt-4">
-            <DetailCard title="Custom Fields">
-              <dl className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2 lg:grid-cols-3">
-                {customFields.map((cf) => (
-                  <CustomFieldValue
-                    key={cf.name}
-                    name={cf.name}
-                    fieldType={cf.fieldType}
-                    value={cf.value}
-                  />
-                ))}
-              </dl>
-            </DetailCard>
-          </div>
-        )}
+        <CustomFieldsCard
+          organizationId={ctx.organization?.id}
+          entityType="asset"
+          entityId={asset.assetid}
+          className="mt-4"
+        />
 
         <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
           <DetailCard title="Health Breakdown">

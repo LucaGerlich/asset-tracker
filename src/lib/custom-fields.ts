@@ -5,11 +5,11 @@
  */
 import type { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
-import { requireFeature, type AuthUser } from "@/lib/api-auth";
+import type { AuthUser } from "@/lib/api-auth";
 import { parseCustomFieldOptions } from "@/lib/custom-field-options";
 import { getEffectiveEntitlements } from "@/lib/entitlements";
 import { allowsFeature } from "@/lib/entitlements-shared";
-import { CustomFieldError } from "@/lib/errors";
+import { CustomFieldError, EntitlementError } from "@/lib/errors";
 
 /** Kinds of record with custom fields, and the permission prefix of each. */
 export const CUSTOM_FIELD_PERMISSION = {
@@ -152,7 +152,7 @@ export async function customFieldsToSave(
 ): Promise<Record<string, string | null> | undefined> {
   if (!values || (await canEditCustomFields(user))) return values;
   if (Object.values(values).some((value) => value?.trim())) {
-    await requireFeature(user, "custom_fields");
+    throw new EntitlementError("custom_fields");
   }
   return undefined;
 }
