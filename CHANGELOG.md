@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.21.9] - 2026-12-24
+
 ### Changed
 
 - You can no longer approve your own purchase request unless you are an
@@ -38,6 +40,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The "may request items" setting now applies to new item requests and
   reservations. Users created through the API without it are allowed.
 - Approving a licence request takes a free seat and leaves the current holder.
+- The person a licence names counts as one of its seats, so a licence is never
+  given to more people than it has seats.
 - "Overdue" is no longer a request status. An overdue request stays approved and
   the reminder is sent once.
 - Deciding an approval that was already decided answers 409.
