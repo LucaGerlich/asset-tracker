@@ -81,6 +81,8 @@ const scanContext = { params: Promise.resolve({ id: RECORD_ID }) };
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // Writing to a licence locks its row first.
+  mockPrisma.$queryRaw.mockResolvedValue([{}]);
   mockOrgContext.mockResolvedValue({
     organization: { id: CALLER_ORG },
     userId: "admin-uuid-001",

@@ -62,8 +62,8 @@ async function handOutAssets(tx: Tx, line: Line): Promise<Shortfall> {
       target: { type: "user", userId },
       notes,
     });
-    // Retired or reserved: try the next one.
-    if (!outcome.ok) continue;
+    // Retired, reserved or taken in the meantime: try the next one.
+    if (!outcome.ok || outcome.idempotent) continue;
     count += 1;
     results.push({
       entityType: item.entityType,

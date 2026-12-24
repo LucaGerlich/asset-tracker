@@ -16,6 +16,7 @@ import { REFUSAL_MESSAGES, refusalStatus } from "@/lib/asset-assignment";
 import { isRequestRefusal, refuse } from "@/lib/request-items";
 import { logger, logCatchError } from "@/lib/logger";
 import { checkOutKit } from "@/lib/kit-checkout";
+import { getKitItemNames } from "@/lib/kit-items";
 import { isTransactionConflict } from "@/lib/db-errors";
 import { kitCheckoutSchema, validateBody } from "@/lib/validation";
 
@@ -63,25 +64,21 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       );
     }
 
-    // Serializable isolation stops two concurrent check-outs from taking the
-    // same asset or seat; PostgreSQL aborts one of them, which is answered
-    // with 409 below.
-    const results = await prisma.$transaction(
-      async (tx) => {
-        const refusal = await checkRecipient(tx, userId, orgId);
-        if (refusal) {
-          throw refuse(refusalStatus(refusal), REFUSAL_MESSAGES[refusal]);
-        }
-        return checkOutKit(tx, {
-          kit,
-          userId,
-          organizationId: orgId,
-          actorId: authUser.id!,
-          notes: notes || `Kit checkout: ${kit.name}`,
-        });
-      },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
-    );
+    // Every item is held by a row lock while it is handed out, so concurrent
+    // hand-outs queue up instead of taking the same asset or seat.
+    const results = await prisma.$transaction(async (tx) => {
+      const refusal = await checkRecipient(tx, userId, orgId);
+      if (refusal) {
+        throw refuse(refusalStatus(refusal), REFUSAL_MESSAGES[refusal]);
+      }
+      return checkOutKit(tx, {
+        kit,
+        userId,
+        organizationId: orgId,
+        actorId: authUser.id!,
+        notes: notes || `Kit checkout: ${kit.name}`,
+      });
+    });
 
     await Promise.all(
       [
@@ -94,6 +91,18 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       ].map((prefix) => invalidateCacheByPrefix(prefix).catch(() => {})),
     );
 
+    // The history shows names; assets carry theirs, the other lines are named
+    // by the kit item.
+    const names = await getKitItemNames(prisma, kit.items, orgId);
+    const handedOut = results.map((result) => {
+      if (result.entityType === "asset_category") return result.detail;
+      const name = names.get(result.entityId);
+      const line = kit.items.find((item) => item.entityId === result.entityId);
+      return result.entityType === "component"
+        ? `${line?.quantity} x ${name}`
+        : name;
+    });
+
     await createAuditLog({
       userId: authUser.id,
       action: AUDIT_ACTIONS.CREATE,
@@ -103,7 +112,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
         type: "kit_checkout",
         kitName: kit.name,
         targetUser: `${targetUser.firstname} ${targetUser.lastname}`,
-        results,
+        items: handedOut.join(", "),
       },
     });
 

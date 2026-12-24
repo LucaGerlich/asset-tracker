@@ -42,6 +42,8 @@ import { checkRecipient } from "@/lib/item-recipient";
 import { REFUSAL_MESSAGES, refusalStatus } from "@/lib/asset-assignment";
 import { isRequestRefusal, refuse } from "@/lib/request-items";
 import { countSeatsInUse } from "@/lib/licence-seats";
+import { lockItem } from "@/lib/item-lock";
+import { isTransactionConflict } from "@/lib/db-errors";
 import { logger } from "@/lib/logger";
 import { triggerWebhook } from "@/lib/webhooks";
 import { conflictResponse } from "@/lib/concurrency";
@@ -417,73 +419,76 @@ export async function PUT(req: NextRequest) {
     }
     const sealed = trimmedKey ? sealLicenceKey(trimmedKey) : null;
 
-    // Serializable, so a seat taken meanwhile cannot slip under a lower count.
-    const updated = await prisma.$transaction(
-      async (tx) => {
-        const holder =
-          licenceduserid !== undefined
-            ? licenceduserid
-            : existingLicence.licenceduserid;
-        if (
-          licenceduserid &&
-          licenceduserid !== existingLicence.licenceduserid
-        ) {
-          const refusal = await checkRecipient(
-            tx,
-            licenceduserid,
-            putOrgId ?? null,
+    // Seat writers queue on the licence row, so a seat taken meanwhile cannot
+    // slip under a lower count.
+    const updated = await prisma.$transaction(async (tx) => {
+      const current = (await lockItem(
+        tx,
+        "licence",
+        licenceid,
+        existingLicence.organizationId,
+      ))
+        ? await tx.licence.findFirst({ where: { licenceid } })
+        : null;
+      if (!current) throw refuse(404, "Licence not found");
+
+      const holder =
+        licenceduserid !== undefined ? licenceduserid : current.licenceduserid;
+      if (licenceduserid && licenceduserid !== current.licenceduserid) {
+        const refusal = await checkRecipient(
+          tx,
+          licenceduserid,
+          putOrgId ?? null,
+        );
+        if (refusal) {
+          throw refuse(refusalStatus(refusal), REFUSAL_MESSAGES[refusal]);
+        }
+      }
+      if (seatCount !== undefined && seatCount < current.seatCount) {
+        const inUse = await countSeatsInUse(tx, licenceid, holder);
+        if (seatCount < inUse) {
+          throw refuse(
+            409,
+            `${inUse} seats are in use. The seat count cannot be lower than that.`,
           );
-          if (refusal) {
-            throw refuse(refusalStatus(refusal), REFUSAL_MESSAGES[refusal]);
-          }
         }
-        if (seatCount !== undefined && seatCount < existingLicence.seatCount) {
-          const inUse = await countSeatsInUse(tx, licenceid, holder);
-          if (seatCount < inUse) {
-            throw refuse(
-              409,
-              `${inUse} seats are in use. The seat count cannot be lower than that.`,
-            );
-          }
-        }
-        return tx.licence.update({
-          where: { licenceid },
-          data: {
-            ...(licencekey !== undefined && {
-              licencekey: sealed?.licencekey ?? null,
-              licencekeyHash: sealed?.licencekeyHash ?? null,
-            }),
-            ...(licenceduserid !== undefined && {
-              licenceduserid: licenceduserid ?? null,
-            }),
-            ...(licensedtoemail !== undefined && {
-              licensedtoemail: licensedtoemail ?? null,
-            }),
-            ...(purchaseprice !== undefined && {
-              purchaseprice: purchaseprice ?? null,
-            }),
-            ...(purchasedate !== undefined && {
-              purchasedate: purchasedate ? new Date(purchasedate) : null,
-            }),
-            ...(expirationdate !== undefined && {
-              expirationdate: expirationdate ? new Date(expirationdate) : null,
-            }),
-            ...(notes !== undefined && { notes: notes ?? null }),
-            ...(requestable !== undefined && {
-              requestable: requestable ?? null,
-            }),
-            ...(licencecategorytypeid !== undefined && {
-              licencecategorytypeid,
-            }),
-            ...(manufacturerid !== undefined && { manufacturerid }),
-            ...(supplierid !== undefined && { supplierid }),
-            ...(seatCount !== undefined && { seatCount }),
-            change_date: new Date(),
-          },
-        });
-      },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
-    );
+      }
+      return tx.licence.update({
+        where: { licenceid },
+        data: {
+          ...(licencekey !== undefined && {
+            licencekey: sealed?.licencekey ?? null,
+            licencekeyHash: sealed?.licencekeyHash ?? null,
+          }),
+          ...(licenceduserid !== undefined && {
+            licenceduserid: licenceduserid ?? null,
+          }),
+          ...(licensedtoemail !== undefined && {
+            licensedtoemail: licensedtoemail ?? null,
+          }),
+          ...(purchaseprice !== undefined && {
+            purchaseprice: purchaseprice ?? null,
+          }),
+          ...(purchasedate !== undefined && {
+            purchasedate: purchasedate ? new Date(purchasedate) : null,
+          }),
+          ...(expirationdate !== undefined && {
+            expirationdate: expirationdate ? new Date(expirationdate) : null,
+          }),
+          ...(notes !== undefined && { notes: notes ?? null }),
+          ...(requestable !== undefined && {
+            requestable: requestable ?? null,
+          }),
+          ...(licencecategorytypeid !== undefined && {
+            licencecategorytypeid,
+          }),
+          ...(manufacturerid !== undefined && { manufacturerid }),
+          ...(supplierid !== undefined && { supplierid }),
+          ...(seatCount !== undefined && { seatCount }),
+          change_date: new Date(),
+        },
+      });
+    });
 
     await createAuditLog({
       userId: admin.id,
@@ -522,7 +527,7 @@ export async function PUT(req: NextRequest) {
     if (isRequestRefusal(e)) {
       return NextResponse.json({ error: e.message }, { status: e.status });
     }
-    if (e.code === "P2034") {
+    if (isTransactionConflict(e)) {
       return NextResponse.json(
         { error: "The licence changed while saving. Please retry." },
         { status: 409 },

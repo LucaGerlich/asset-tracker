@@ -45,6 +45,7 @@ describe("POST /api/licence/seats", () => {
     );
 
   beforeEach(() => {
+    mockPrisma.$queryRaw.mockResolvedValue([{}]);
     mockPrisma.licence.findFirst.mockResolvedValue({
       licenceid: LICENCE_ID,
       seatCount: 5,
@@ -58,6 +59,22 @@ describe("POST /api/licence/seats", () => {
       seatNumber: 2,
       user: { firstname: "A", lastname: "B" },
     } as never);
+  });
+
+  it("holds the licence row before it counts the seats", async () => {
+    mockPrisma.licenceSeatAssignment.findUnique.mockResolvedValue({
+      id: "seat-1",
+      seatNumber: 2,
+      unassignedAt: null,
+    } as never);
+
+    await post();
+
+    expect(mockPrisma.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
+      mockPrisma.licenceSeatAssignment.count.mock.invocationCallOrder[0],
+    );
+    // Writers queue on the row, so no stricter isolation is asked for.
+    expect(mockPrisma.$transaction.mock.calls[0][1]).toBeUndefined();
   });
 
   it("reactivates the soft-deleted row instead of inserting a duplicate", async () => {

@@ -25,6 +25,7 @@ vi.mock("@/lib/cache", () => ({
 
 import { POST } from "@/app/api/kits/[id]/checkout/route";
 import prisma from "@/lib/prisma";
+import { createAuditLog } from "@/lib/audit-log";
 import { requirePermission } from "@/lib/api-auth";
 
 const mockPrisma = vi.mocked(prisma, true);
@@ -194,15 +195,45 @@ describe("POST /api/kits/[id]/checkout", () => {
     );
   });
 
-  it("does the whole hand-out in one Serializable transaction", async () => {
+  it("does the whole hand-out in one transaction of row locks", async () => {
     kit([laptops(1)]);
 
     await post();
 
     expect(mockPrisma.$transaction).toHaveBeenCalledTimes(1);
-    expect(mockPrisma.$transaction).toHaveBeenCalledWith(expect.any(Function), {
-      isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+    // Every item is held by a row lock, as in the other hand-outs.
+    expect(mockPrisma.$transaction.mock.calls[0][1]).toBeUndefined();
+  });
+
+  it("does not count an asset the person received in the meantime", async () => {
+    mockPrisma.assetCheckout.findFirst.mockResolvedValueOnce({
+      id: "open",
+      checkedOutTo: USER_ID,
+    } as never);
+    mockPrisma.userAssets.findFirst.mockResolvedValueOnce({
+      userid: USER_ID,
+    } as never);
+    kit([laptops(1)]);
+
+    const res = await post();
+
+    expect(res.status).toBe(201);
+    expect(mockPrisma.userAssets.create.mock.calls[0][0].data.assetid).toBe(
+      asset(2).assetid,
+    );
+  });
+
+  it("writes the handed-out items into the history as names", async () => {
+    kit([mouse, ram, laptops(1)]);
+
+    await post();
+
+    expect(vi.mocked(createAuditLog).mock.calls[0][0].details).toMatchObject({
+      items: "Laptop 1, 2 x RAM, Mouse",
     });
+    expect(
+      vi.mocked(createAuditLog).mock.calls[0][0].details,
+    ).not.toHaveProperty("results");
   });
 
   it("assigns the accessory and the licence seat", async () => {

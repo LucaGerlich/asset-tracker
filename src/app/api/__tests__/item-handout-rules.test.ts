@@ -157,6 +157,15 @@ describe("PUT /api/licence seat count", () => {
       await putLicence(request({ licenceid: ITEM, ...body }, "PUT")),
     );
 
+  it("holds the licence row and counts against what it reads then", async () => {
+    await put({ seatCount: 3 });
+
+    expect(mockPrisma.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
+      mockPrisma.licenceSeatAssignment.findMany.mock.invocationCallOrder[0],
+    );
+    expect(mockPrisma.$transaction.mock.calls[0][1]).toBeUndefined();
+  });
+
   it("refuses fewer seats than are in use", async () => {
     const { status, body } = await put({ seatCount: 2 });
     expect(status).toBe(409);
