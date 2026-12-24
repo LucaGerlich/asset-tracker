@@ -69,3 +69,20 @@ describe("POST /api/admin/api-keys scope check", () => {
     expect(mockPrisma.apiKey.create).not.toHaveBeenCalled();
   });
 });
+
+describe("POST /api/admin/api-keys with a permission that no longer exists", () => {
+  it("creates the key without it", async () => {
+    mockGetUserPermissions.mockResolvedValue(new Set(["asset:view"]) as never);
+
+    const { status } = await parseResponse(
+      await createKey(["asset:view", "settings:edit"]),
+    );
+
+    expect(status).toBe(201);
+    expect(mockPrisma.apiKey.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ scopes: ["asset:view"] }),
+      }),
+    );
+  });
+});

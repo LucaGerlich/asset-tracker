@@ -62,7 +62,7 @@ interface CreatedKeyResponse {
   message: string;
 }
 
-const READ_SCOPES = [
+export const READ_SCOPES = [
   { value: "asset:view", label: "Assets" },
   { value: "accessory:view", label: "Accessories" },
   { value: "consumable:view", label: "Consumables" },
@@ -79,10 +79,10 @@ const READ_SCOPES = [
   { value: "dept:view", label: "Departments" },
   { value: "webhook:view", label: "Webhooks" },
   { value: "eula:view", label: "EULA Templates" },
-  { value: "settings:view", label: "Settings" },
+  { value: "procurement:view", label: "Procurement" },
 ];
 
-const WRITE_SCOPES = [
+export const WRITE_SCOPES = [
   { value: "asset:create", label: "Assets — Create" },
   { value: "asset:edit", label: "Assets — Edit" },
   { value: "asset:delete", label: "Assets — Delete" },
@@ -101,8 +101,6 @@ const WRITE_SCOPES = [
   { value: "component:edit", label: "Components — Edit" },
   { value: "component:delete", label: "Components — Delete" },
   { value: "user:create", label: "Users — Create" },
-  { value: "user:edit", label: "Users — Edit" },
-  { value: "user:delete", label: "Users — Delete" },
   { value: "kit:create", label: "Kits — Create" },
   { value: "kit:edit", label: "Kits — Edit" },
   { value: "kit:delete", label: "Kits — Delete" },
@@ -112,11 +110,13 @@ const WRITE_SCOPES = [
   { value: "audit_campaign:scan", label: "Audit Campaigns — Scan" },
   { value: "reservation:create", label: "Reservations — Create" },
   { value: "reservation:approve", label: "Reservations — Approve" },
-  { value: "org:manage", label: "Organizations — Manage" },
   { value: "dept:manage", label: "Departments — Manage" },
   { value: "webhook:manage", label: "Webhooks — Manage" },
   { value: "eula:manage", label: "EULA Templates — Manage" },
-  { value: "settings:edit", label: "Settings — Edit" },
+  { value: "procurement:create", label: "Procurement — Create" },
+  { value: "procurement:approve", label: "Procurement — Approve" },
+  { value: "procurement:manage_orders", label: "Procurement — Manage Orders" },
+  { value: "procurement:receive", label: "Procurement — Receive" },
   { value: "import:execute", label: "Import — Execute" },
 ];
 
@@ -135,6 +135,8 @@ const ACTION_CATEGORIES: Record<string, { label: string; order: number }> = {
   scan: { label: "Scan", order: 8 },
   execute: { label: "Execute", order: 9 },
   export: { label: "Export", order: 10 },
+  manage_orders: { label: "Manage Orders", order: 11 },
+  receive: { label: "Receive", order: 12 },
 };
 
 /** Extract the resource name from a scope like "asset:view" → "Assets" */

@@ -14,8 +14,6 @@ export const PERMISSIONS = {
   // Users
   "user:view": "View users",
   "user:create": "Create users",
-  "user:edit": "Edit users",
-  "user:delete": "Delete users",
 
   // Accessories
   "accessory:view": "View accessories",
@@ -38,7 +36,6 @@ export const PERMISSIONS = {
 
   // Organizations & Departments
   "org:view": "View organizations",
-  "org:manage": "Manage organizations",
   "dept:view": "View departments",
   "dept:manage": "Manage departments",
 
@@ -46,9 +43,6 @@ export const PERMISSIONS = {
   "reservation:view": "View reservations",
   "reservation:create": "Create reservations",
   "reservation:approve": "Approve/reject reservations",
-
-  "settings:view": "View settings",
-  "settings:edit": "Edit settings",
 
   // Reports
   "report:view": "View reports",
@@ -95,6 +89,22 @@ export const PERMISSIONS = {
 } as const;
 
 export type Permission = keyof typeof PERMISSIONS;
+
+/**
+ * Permissions that were offered but never checked. Stored roles and API keys may
+ * still list them: they are ignored when read and dropped when saved.
+ */
+export const RETIRED_PERMISSIONS: readonly string[] = [
+  "user:edit",
+  "user:delete",
+  "org:manage",
+  "settings:view",
+  "settings:edit",
+];
+
+export function withoutRetiredPermissions(permissions: string[]): string[] {
+  return permissions.filter((p) => !RETIRED_PERMISSIONS.includes(p));
+}
 
 /**
  * Default role definitions

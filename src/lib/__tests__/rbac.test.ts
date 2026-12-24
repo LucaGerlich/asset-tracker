@@ -133,7 +133,7 @@ describe("hasAnyPermission", () => {
       roles: [{ role: { permissions: ["asset:view"] } }],
     } as any);
     expect(
-      await hasAnyPermission("user-id", ["asset:delete", "user:delete"]),
+      await hasAnyPermission("user-id", ["asset:delete", "user:create"]),
     ).toBe(false);
   });
 });
