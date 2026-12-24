@@ -47,7 +47,7 @@ export const dailySections: HelpSection[] = [
         question: "How do I create an asset?",
         permission: "asset:create",
         answer:
-          "Use Quick Create > New Asset in the sidebar. Admins can also click Add New on the Assets page. Enter the name, asset tag and serial number, then add category, manufacturer, model, location and purchase details as needed. Asset Templates can pre-fill common setups.",
+          "Use Quick Create > New Asset in the sidebar. With the right to create assets you can also click Add New on the Assets page. Enter the name, asset tag and serial number, then add category, manufacturer, model, location and purchase details as needed. Asset Templates can pre-fill common setups.",
         links: [
           { label: "New Asset", href: "/assets/create" },
           { label: "Assets", href: "/assets" },
@@ -56,7 +56,7 @@ export const dailySections: HelpSection[] = [
       {
         question: "What happens when an asset changes status or holder?",
         answer:
-          "If your organization has a status workflow, every status change must follow it, also from the edit form, for several assets at once and through the API. Transferring an asset checks it in and checks it out to the new user or location in one step, so it is refused for the same reasons as a check-out, such as a deactivated user or a retired asset. Deleting an asset puts the components checked out to it back into stock.",
+          "With the right to edit assets, Update Status on the asset page changes the status; an optional comment is kept in the asset history. If your organization has a status workflow, every status change must follow it, also from the edit form, for several assets at once and through the API. Transferring an asset checks it in and checks it out to the new user or location in one step, so it is refused for the same reasons as a check-out, such as a deactivated user or a retired asset. Deleting an asset puts the components checked out to it back into stock.",
         links: [{ label: "Assets", href: "/assets" }],
       },
       {
@@ -85,7 +85,7 @@ export const dailySections: HelpSection[] = [
       {
         question: "How do I use QR codes and labels?",
         answer:
-          "On the Assets page, open a row's menu and choose QR Code to view and download the code. The QR Scanner page reads a code with your camera and offers View Details. With the right to edit assets you can also use Print Label in the row menu. Admins can also tick several rows on a wide screen and use Bulk Edit > Print Labels or Download QR Sheet. Admins design label templates under Admin Settings > Labels.",
+          "On the Assets page, open a row's menu and choose QR Code to view and download the code. The QR Scanner page reads a code with your camera and offers View Details. With the right to edit assets you can also use Print Label in the row menu. With the right to edit or delete assets you can also tick several rows on a wide screen and use Bulk Edit, which includes Print Labels and Download QR Sheet. Admins design label templates under Admin Settings > Labels.",
         links: [
           { label: "QR Scanner", href: "/scanner" },
           {
@@ -146,6 +146,18 @@ export const dailySections: HelpSection[] = [
         answer:
           "A licence holds the key and the expiry date. Admins and roles with licence rights create one with Quick Create > New Licence. To assign it, open Users, open the person and click Assign under Licences. This needs the right to view users and to assign licences. The Expiring Licences dashboard widget lists licences that expire within 90 days, and email reminders start 30 days before expiry.",
         links: [{ label: "Licences", href: "/licences" }],
+      },
+      {
+        question: "Who can create, edit and delete items?",
+        answer:
+          "The buttons for assets, accessories, licences and consumables follow your role: each one shows when you hold the matching right. Assigning an asset or an accessory directly and transferring an asset are for admins. People who are deactivated are not offered for anything new.",
+      },
+      {
+        question: "How do I check out a kit?",
+        permission: "kit:checkout",
+        answer:
+          "Open the kit, click Check out and pick a person. The whole kit is handed out or nothing: if an asset, a licence seat or component stock is missing, the message says what. Assets are picked from the available ones in each category, and components go into the first asset of the kit, so a kit with components needs an asset category.",
+        links: [{ label: "Kits", href: "/kits" }],
       },
     ],
   },

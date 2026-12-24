@@ -23,9 +23,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   asset templates or open check-outs still use cannot be deleted.
 - Lowering a component's total or a licence's seats below what is in use is
   refused.
+- A kit is checked out as a whole or not at all: it hands out as many assets per
+  category as the kit asks for, and the answer says what is missing.
+- Buttons for assets, accessories, licences and consumables follow your rights
+  instead of the administrator flag.
+- People pickers for new assignments list active people only.
 
 ### Fixed
 
+- Updating the status from the asset page keeps the asset's notes; the comment
+  goes into the history.
+- Kits can be checked out from their page, which now shows the names of the
+  items.
 - A purchase request can be saved without description, notes or supplier, and
   errors on the procurement pages show as text.
 - Each purchase order lists and receives only its own lines. Orders and requests
