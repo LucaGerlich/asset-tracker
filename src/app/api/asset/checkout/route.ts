@@ -5,6 +5,7 @@ import {
   requirePermission,
   requireNotDemoMode,
   requireWritableOrg,
+  requireEffectivePermission,
 } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import {
@@ -33,7 +34,8 @@ import { notifyEvent } from "@/lib/email";
 // GET /api/asset/checkout?assetId=<uuid>
 export async function GET(req: Request) {
   try {
-    await requireApiAuth();
+    const user = await requireApiAuth();
+    await requireEffectivePermission(user, "asset:assign");
 
     const url = new URL(req.url);
     const assetId = url.searchParams.get("assetId");

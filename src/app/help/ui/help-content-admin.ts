@@ -18,7 +18,7 @@ export const adminSections: HelpSection[] = [
       {
         question: "How do roles and permissions work?",
         answer:
-          "Create roles under Admin Settings > Roles with permissions such as asset:view, asset:create or license:assign. Assign roles on a user's edit page, and the user gets all permissions of those roles. Users without any role get the Standard User permissions.",
+          "Create roles under Admin Settings > Roles with permissions such as asset:view, asset:create or license:assign. Assign roles on a user's edit page, and the user gets all permissions of those roles. Users without any role get the Standard User permissions. Search, detail data and reports show only what those permissions let a user view.",
         links: [{ label: "Roles", href: "/admin/settings?tab=roles" }],
       },
       {

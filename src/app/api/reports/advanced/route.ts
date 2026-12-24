@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import { requireApiAuth, requireFeature } from "@/lib/api-auth";
+import {
+  requireApiAuth,
+  requireFeature,
+  requireEffectivePermission,
+} from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import {
   getOrganizationContext,
@@ -14,6 +18,7 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   try {
     const user = await requireApiAuth();
+    await requireEffectivePermission(user, "report:view");
     await requireFeature(user, "advanced_reports");
     const orgCtx = await getOrganizationContext();
     const orgId = orgCtx?.organization?.id;

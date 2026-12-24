@@ -5,6 +5,7 @@ import {
   requireNotDemoMode,
   requireSuperAdmin,
   requireWritableOrg,
+  hasEffectivePermission,
 } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import { createFreshdeskClient, SUPPORTED_TICKET_TYPES } from "@/lib/freshdesk";
@@ -44,6 +45,8 @@ export async function GET(req: Request) {
 async function getLocalTickets(url: URL) {
   try {
     const user = await requireApiAuth();
+    // Addresses belong to the user list; everyone else gets names.
+    const showEmail = await hasEffectivePermission(user, "user:view");
     const searchParams = url.searchParams;
 
     // An admin without an org owns no tickets: never widen the filter to
@@ -71,7 +74,7 @@ async function getLocalTickets(url: URL) {
           username: true,
           firstname: true,
           lastname: true,
-          email: true,
+          email: showEmail,
         },
       },
       user_tickets_assignedToTouser: {
@@ -80,7 +83,7 @@ async function getLocalTickets(url: URL) {
           username: true,
           firstname: true,
           lastname: true,
-          email: true,
+          email: showEmail,
         },
       },
       ticket_comments: {

@@ -1,5 +1,5 @@
-import PageSkeleton from "@/components/PageSkeleton";
+import { FormSkeleton } from "@/components/skeletons/FormSkeleton";
 
 export default function Loading() {
-  return <PageSkeleton columns={5} />;
+  return <FormSkeleton cards={1} />;
 }

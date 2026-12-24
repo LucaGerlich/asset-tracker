@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { escapeHtml } from "@/lib/html-escape";
 import prisma from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 import {
@@ -79,6 +80,8 @@ const UNIQUE_CONFLICT_MESSAGE =
 export async function GET(req: NextRequest) {
   try {
     const user = await requireApiAuth();
+    // Addresses belong to the user list; everyone else gets names.
+    const showEmail = await hasEffectivePermission(user, "user:view");
     const searchParams = req.nextUrl.searchParams;
     const status = searchParams.get("status");
     const mine = searchParams.get("mine");
@@ -121,7 +124,7 @@ export async function GET(req: NextRequest) {
             userid: true,
             firstname: true,
             lastname: true,
-            email: true,
+            email: showEmail,
           },
         },
         approver: {
@@ -414,11 +417,11 @@ export async function POST(req: NextRequest) {
         initialStatus === "return_pending"
           ? {
               subject: "New return request",
-              body: `${requester} wants to return ${entityName}. Confirm the collection under Approvals.`,
+              body: `${escapeHtml(requester)} wants to return ${escapeHtml(entityName)}. Confirm the collection under Approvals.`,
             }
           : {
               subject: `New ${entityType} request`,
-              body: `${requester} requested ${entityName}`,
+              body: `${escapeHtml(requester)} requested ${escapeHtml(entityName)}`,
             };
       const queuedIds: string[] = [];
       for (const admin of approvers) {
@@ -701,11 +704,11 @@ export async function PUT(req: NextRequest) {
           existing.status === "return_pending" && status === "cancelled"
             ? {
                 subject: "Return request cancelled",
-                body: `The request to return ${reqEntityName} has been cancelled. It stays assigned to you.`,
+                body: `The request to return ${escapeHtml(reqEntityName)} has been cancelled. It stays assigned to you.`,
               }
             : {
                 subject: `Request ${storedStatus}`,
-                body: `Your request for ${reqEntityName} has been ${storedStatus}`,
+                body: `Your request for ${escapeHtml(reqEntityName)} has been ${storedStatus}`,
               };
         const row = await prisma.notification_queue.create({
           select: { id: true },

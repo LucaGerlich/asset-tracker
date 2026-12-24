@@ -342,7 +342,7 @@ async function notifyOrgAdmins(
       event === "expired"
         ? `User Access Expired: ${userName}`
         : `User Access Expiring: ${userName}`;
-    const body = `<p>The temporary access for <strong>${userName}</strong> has expired (${expiryDate}). Their account has been deactivated.</p>`;
+    const body = `<p>The temporary access for <strong>${escapeHtml(userName)}</strong> has expired (${escapeHtml(expiryDate)}). Their account has been deactivated.</p>`;
     await queueEmail(
       admin.userid,
       "access_expiry_admin",

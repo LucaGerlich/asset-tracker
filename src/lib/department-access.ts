@@ -3,6 +3,9 @@ import { hasPermission } from "./rbac";
 import { getDescendantIds } from "./department-tree";
 import type { AuthUser } from "./api-auth";
 
+/** What the department scope is derived from; a server page has no AuthUser. */
+type ScopeViewer = Partial<AuthUser>;
+
 /**
  * Recursively collect a department's ID and all descendant department IDs.
  *
@@ -30,7 +33,7 @@ export async function getDepartmentAndDescendants(
  * Returns `[...]` → user can see these department IDs (own dept + descendants).
  */
 export async function getVisibleDepartmentIds(
-  authUser: AuthUser,
+  authUser: ScopeViewer,
 ): Promise<string[] | null> {
   // Admin users bypass all department restrictions
   if (authUser.isAdmin) {
@@ -67,7 +70,7 @@ export async function getVisibleDepartmentIds(
  */
 export async function applyDepartmentScopeToUsers(
   where: Record<string, unknown>,
-  authUser: AuthUser,
+  authUser: ScopeViewer,
 ): Promise<Record<string, unknown>> {
   const visibleIds = await getVisibleDepartmentIds(authUser);
 

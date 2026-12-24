@@ -210,6 +210,23 @@ export async function hasEffectivePermission(
   return hasPermission(user.id, permission);
 }
 
+/**
+ * Refuse unless the caller holds one of the permissions. For routes that already
+ * passed requireApiAuth: unlike requirePermission it opens nothing to API keys.
+ */
+export async function requireEffectivePermission(
+  user: AuthUser,
+  ...permissions: Permission[]
+): Promise<void> {
+  for (const permission of permissions) {
+    if (await hasEffectivePermission(user, permission)) return;
+  }
+  throw new ForbiddenError(
+    "insufficient_permission",
+    "Insufficient permissions",
+  );
+}
+
 /** Block every access for a locked-out org (past grace, or deactivated). */
 export function assertOrgNotLocked(user: AuthUser): void {
   if (user.orgStatus === "locked_out") {

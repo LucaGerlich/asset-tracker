@@ -911,3 +911,34 @@ describe("create_ticket priority", () => {
     });
   });
 });
+
+describe("send_email values", () => {
+  it("escapes record values in the HTML body, not in the subject", async () => {
+    givenRules(
+      rule([
+        {
+          type: "send_email",
+          config: {
+            to: "ops@example.com",
+            subject: "{{assetName}}",
+            body: "<p>{{assetName}}</p>",
+          },
+        },
+      ]),
+    );
+
+    await processWorkflowTrigger(
+      "warranty_expiring",
+      { assetName: "<b>A & B</b>" },
+      ORG_A,
+    );
+
+    expect(mockQueueEmail).toHaveBeenCalledWith(
+      null,
+      "workflow",
+      "ops@example.com",
+      "<b>A & B</b>",
+      "<p>&lt;b&gt;A &amp; B&lt;/b&gt;</p>",
+    );
+  });
+});

@@ -1187,3 +1187,28 @@ describe("nobody but an administrator decides their own request", () => {
     expect((await put({ status: "rejected" })).status).toBe(200);
   });
 });
+
+describe("request notification text", () => {
+  it("shows the item and requester names as text", async () => {
+    vi.mocked(requireApiAuth).mockResolvedValue({
+      ...member,
+      name: "<b>Ann</b>",
+    } as never);
+    mockPrisma.user.findMany.mockResolvedValue([
+      { userid: "approver-1", email: "a@x", firstname: "A", lastname: "B" },
+    ] as never);
+    mockPrisma.notification_queue.create.mockResolvedValue({
+      id: "row-1",
+    } as never);
+    mockPrisma.asset.findUnique.mockResolvedValue({
+      assetname: "<i>Laptop</i>",
+    } as never);
+
+    await post({});
+
+    const body =
+      mockPrisma.notification_queue.create.mock.calls[0][0].data.body;
+    expect(body).toContain("&lt;b&gt;Ann&lt;/b&gt;");
+    expect(body).toContain("&lt;i&gt;Laptop&lt;/i&gt;");
+  });
+});

@@ -814,7 +814,8 @@
             "properties": {
               "email": {
                 "type": "string",
-                "nullable": true
+                "nullable": true,
+                "description": "Only for callers with the permission user:view."
               }
             }
           }
@@ -3239,7 +3240,7 @@
       "get": {
         "tags": ["Webhooks"],
         "summary": "List webhooks",
-        "description": "Requires permission webhook:view.",
+        "description": "Requires permission webhook:view. Webhooks without an organization are listed only to super admins.",
         "security": [
           {
             "cookieAuth": []
@@ -3767,7 +3768,7 @@
       "get": {
         "tags": ["Stock Alerts"],
         "summary": "List stock alerts",
-        "description": "Session only: API keys get 403.",
+        "description": "Session only: API keys get 403. Requires permission consumable:view.",
         "security": [
           {
             "cookieAuth": []
@@ -4740,7 +4741,7 @@
       "get": {
         "tags": ["Checkouts"],
         "summary": "List the checkouts of an asset",
-        "description": "Session only: API keys get 403.",
+        "description": "Session only: API keys get 403. Requires permission asset:assign.",
         "security": [
           {
             "cookieAuth": []
@@ -6827,48 +6828,6 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequests"
-          },
-          "500": {
-            "$ref": "#/components/responses/ServerError"
-          }
-        }
-      }
-    },
-    "/user/getUser": {
-      "get": {
-        "tags": ["Users"],
-        "summary": "List users",
-        "description": "Requires permission user:view.",
-        "security": [
-          {
-            "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Up to 1000 users",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/User"
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
           },
           "429": {
             "$ref": "#/components/responses/TooManyRequests"

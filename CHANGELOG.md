@@ -77,6 +77,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   organization, and the export lists only the lines about the person.
 - Removing personal data also takes the sign-in name sent by SCIM or SAML out of
   the audit log.
+- Asset and licence pages receive only the names they show or offer, and a
+  member's asset pages only the people who hold what is on them.
+- The Users page shows the same department tree as the users API.
+- The unused endpoint GET /api/user/getUser was removed. Use GET /api/user.
+- History timelines on detail and profile pages show IP addresses and browser
+  details, also those of sign-in alerts, only with the right to view audit logs.
+- Global and advanced search show only the record types your role may view;
+  people appear only with the right to view users, from the same department
+  tree as the user list.
+- The API answers for licence seats, requests, approvals, tickets and purchases
+  name the people involved and give their email addresses only with the right to
+  view users.
+- Cost, report, maintenance, attachment, custom field, checkout history and
+  stock alert data need the same right as the page that shows it. The Upcoming
+  Maintenance widget needs the right to edit assets.
+- The webhook list shows webhooks without an organization only to super admins.
+- The Intune sync uses and creates the manufacturers, models and asset
+  categories of its own organization.
+- Item and person names appear in mails exactly as typed, also when they contain
+  characters such as <, & or quotes.
 
 ## [0.21.9] - 2026-12-24
 

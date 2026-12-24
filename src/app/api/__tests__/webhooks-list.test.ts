@@ -7,6 +7,7 @@ import {
 vi.mock("@/lib/prisma");
 vi.mock("@/lib/api-auth");
 vi.mock("@/lib/logger");
+vi.mock("@/lib/super-admin", () => ({ isSuperAdmin: vi.fn() }));
 vi.mock("@/lib/audit-log", () => ({
   createAuditLog: vi.fn(),
   AUDIT_ACTIONS: { CREATE: "CREATE" },
@@ -22,6 +23,7 @@ import { GET } from "@/app/api/webhooks/route";
 import prisma from "@/lib/prisma";
 import { requirePermission } from "@/lib/api-auth";
 import { ForbiddenError } from "@/lib/errors";
+import { isSuperAdmin } from "@/lib/super-admin";
 
 const mockPrisma = vi.mocked(prisma, true);
 
@@ -34,6 +36,13 @@ const member = {
   orgStatus: "active" as const,
 };
 
+const superAdmin = { ...member, isAdmin: true };
+
+function asSuperAdmin() {
+  vi.mocked(requirePermission).mockResolvedValue(superAdmin as never);
+  vi.mocked(isSuperAdmin).mockResolvedValue(true);
+}
+
 const list = (query = "") => GET(createMockRequest(`/api/webhooks${query}`));
 
 beforeEach(() => {
@@ -41,10 +50,40 @@ beforeEach(() => {
   vi.mocked(requirePermission).mockResolvedValue(member as never);
   mockPrisma.webhook.findMany.mockResolvedValue([]);
   mockPrisma.webhook.count.mockResolvedValue(0);
+  vi.mocked(isSuperAdmin).mockResolvedValue(false);
 });
 
 describe("GET /api/webhooks", () => {
-  it("lists the caller's org webhooks plus global ones", async () => {
+  it("lists only the webhooks of the caller's organization", async () => {
+    vi.mocked(requirePermission).mockResolvedValue({
+      ...member,
+      isAdmin: true,
+    } as never);
+
+    await list();
+
+    expect(mockPrisma.webhook.findMany.mock.calls[0][0]?.where).toEqual({
+      OR: [{ organizationId: OWN_ORG }],
+    });
+  });
+
+  it("does not list global webhooks to an API key", async () => {
+    vi.mocked(requirePermission).mockResolvedValue({
+      ...superAdmin,
+      apiKeyId: "key-1",
+    } as never);
+    vi.mocked(isSuperAdmin).mockResolvedValue(true);
+
+    await list();
+
+    expect(mockPrisma.webhook.findMany.mock.calls[0][0]?.where).toEqual({
+      OR: [{ organizationId: OWN_ORG }],
+    });
+  });
+
+  it("lists global webhooks to a super-admin too", async () => {
+    asSuperAdmin();
+
     const res = await list();
 
     expect(res.status).toBe(200);
@@ -54,6 +93,8 @@ describe("GET /api/webhooks", () => {
   });
 
   it("keeps the org scope when a search term is paginated", async () => {
+    asSuperAdmin();
+
     await list("?page=1&search=ops");
 
     expect(mockPrisma.webhook.findMany.mock.calls[0][0]?.where).toMatchObject({

@@ -1,4 +1,5 @@
 import type { GatedFeature } from "@/lib/entitlements-shared";
+import type { Permission } from "@/lib/rbac";
 
 export interface WidgetDefinition {
   type: string;
@@ -6,6 +7,8 @@ export interface WidgetDefinition {
   description: string;
   icon?: string;
   adminOnly?: boolean;
+  /** Permission the widget's data route requires. */
+  permission?: Permission;
   /** Entitlement the widget's data route requires. */
   feature?: GatedFeature;
   defaultConfig?: Record<string, unknown>;
@@ -32,6 +35,7 @@ export const WIDGET_DEFINITIONS: WidgetDefinition[] = [
     type: "upcomingMaintenance",
     title: "Upcoming Maintenance",
     description: "Next scheduled maintenance tasks",
+    permission: "asset:edit",
   },
   {
     type: "expiringLicences",
