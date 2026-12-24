@@ -127,6 +127,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   overlap.
 - Older history entries that list only the changed field names no longer show
   them as changed values.
+- Advanced search answers a number or date too large to compare with a message
+  that names the field.
 
 ## [0.21.9] - 2026-12-24
 

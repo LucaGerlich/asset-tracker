@@ -170,3 +170,26 @@ describe("advanced search on custom fields", () => {
     expect(where.assetid).toEqual({ in: ["1000"] });
   });
 });
+
+describe("advanced search values the database cannot hold", () => {
+  it.each([
+    ["purchaseprice", "gte", "1e999"],
+    ["purchaseprice", "eq", "-1e999"],
+    ["purchaseprice", "lt", "1e20"],
+    ["purchasedate", "lte", "+275760-09-13"],
+    ["purchasedate", "gt", "+275760-09-13"],
+    ["purchasedate", "eq", "+275760-09-13"],
+    ["purchasedate", "gte", "-000001-01-01"],
+  ])("%s %s %s is refused", async (field, op, value) => {
+    const query = new URLSearchParams({
+      entity: "asset",
+      filters: JSON.stringify([{ field, op, value }]),
+    });
+    const { status, body } = await parseResponse(
+      await GET(createMockRequest(`/api/search/advanced?${query}`)),
+    );
+    expect(status).toBe(400);
+    expect(JSON.stringify(body)).toContain("Invalid value");
+    expect(db.asset.findMany).not.toHaveBeenCalled();
+  });
+});

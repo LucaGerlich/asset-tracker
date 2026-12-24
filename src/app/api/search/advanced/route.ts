@@ -59,14 +59,18 @@ const VALID_OPS: FilterOperator[] = [
 
 type FieldType = SearchableField["type"];
 
-/** The UTC day of a date value, as [start, start of the next day). */
+/**
+ * The UTC day of a date value, as [start, start of the next day). Both have to
+ * lie in the years the database takes, 1 to 9999.
+ */
 function utcDay(rawValue: string): [Date, Date] | undefined {
   const start = new Date(rawValue);
-  if (isNaN(start.getTime())) return undefined;
   start.setUTCHours(0, 0, 0, 0);
   const next = new Date(start);
   next.setUTCDate(next.getUTCDate() + 1);
-  return [start, next];
+  // An unreadable value has the year NaN, which fails both comparisons.
+  const inRange = start.getUTCFullYear() >= 1 && next.getUTCFullYear() <= 9999;
+  return inRange ? [start, next] : undefined;
 }
 
 /** The where clause of one filter on a standard field. */
@@ -80,7 +84,8 @@ function buildClause(
 
   if (fieldType === "number") {
     const num = parseFloat(rawValue);
-    if (isNaN(num)) return undefined;
+    // Larger values, Infinity included, do not fit a number column.
+    if (!(Math.abs(num) <= Number.MAX_SAFE_INTEGER)) return undefined;
     if (op === "eq" || op === "contains") return on(num);
     return on(op === "neq" ? { not: num } : { [op]: num });
   }
