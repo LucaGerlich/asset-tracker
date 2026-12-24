@@ -26,17 +26,17 @@ with a recommended fix. The audits so far:
 
 ## Summary (as of 2026-12-24)
 
-| Area                                           | Status                                                                                                                                  |
-| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| CI (lint, design lint, typecheck, unit, build) | configured; end-to-end job disabled                                                                                                     |
-| Dependency advisories                          | `bun audit` on 2026-12-24 reports advisories, some critical; the better-auth plugins concerned are not loaded, the rest is not analyzed |
-| Cross-tenant data access                       | closed for the Phase 0 scope in v0.14.0; known leftovers: items 53, 54, 55, 63, 65, 69 (57 partly resolved)                             |
-| MFA login enforcement                          | functional in the web app since v0.10.0; the mobile app is not supported                                                                |
-| SSO (SAML/OIDC) login completion               | **NOT FUNCTIONAL**, decision required (D2)                                                                                              |
-| TypeScript strict mode                         | off; 830 errors counted on 2026-09-07 (D3)                                                                                              |
-| Paid feature enforcement                       | cloud mode checks every gated feature server-side, mostly on create and write paths; the item 29 text is older                          |
-| Advertised but unfinished features             | open: items 33–36 and 38–42 (item 37 partly closed); several controls are hidden                                                        |
-| Tests of the auth and tenant layer             | route conventions, entitlement gates and page scoping are tested; coverage not measured (CI threshold: 25% of lines in `src/lib`)       |
+| Area                                           | Status                                                                                                                            |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| CI (lint, design lint, typecheck, unit, build) | configured; end-to-end job disabled                                                                                               |
+| Dependency advisories                          | tracked in items 91-93 (analysis of 2026-11-03)                                                                                   |
+| Cross-tenant data access                       | closed for the Phase 0 scope in v0.14.0; known leftovers: items 53, 63, 65, 69 (57 partly resolved)                               |
+| MFA login enforcement                          | functional in the web app since v0.10.0; the mobile app is not supported                                                          |
+| SSO (SAML/OIDC) login completion               | **NOT FUNCTIONAL**, decision required (D2)                                                                                        |
+| TypeScript strict mode                         | off; 830 errors counted on 2026-09-07 (D3)                                                                                        |
+| Paid feature enforcement                       | cloud mode checks every gated feature server-side, mostly on create and write paths; the item 29 text is older                    |
+| Advertised but unfinished features             | open: items 33–36 and 38–42 (item 37 partly closed); several controls are hidden                                                  |
+| Tests of the auth and tenant layer             | route conventions, entitlement gates and page scoping are tested; coverage not measured (CI threshold: 25% of lines in `src/lib`) |
 
 ---
 

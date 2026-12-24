@@ -189,7 +189,8 @@ Server pages use `requirePageAccess` and `pageFeatureState` from `src/lib/page-g
 | `src/lib/auth-guards.ts`, `page-guards.ts` | Server component guards                               |
 | `src/proxy.ts`                             | CSP, rate limiting, redirects                         |
 
-`src/proxy.ts` only checks that a session cookie exists. Authorization happens in the guards.
+`src/proxy.ts` does not authorize requests. It checks for a session cookie and redirects
+members of a locked organization. Authorization happens in the guards.
 
 ## Database migrations
 

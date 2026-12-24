@@ -10,10 +10,11 @@ in [TECHNICAL_DEBT.md](../TECHNICAL_DEBT.md). How to write a route is in
 every organization is always `active`, has every feature and no limits, and stored status,
 lock and entitlement values are ignored.
 
-Cloud mode fails closed. A server refuses to start when its database is marked as a cloud
-deployment (`system_settings`, `deployment.mode`) and the secret is missing. A marker that
-cannot be read does not stop the server. A production server also refuses to start when
-required variables are missing or still hold example values.
+Cloud mode fails closed. A production server refuses to start when its database is marked
+as a cloud deployment (`system_settings`, `deployment.mode`) and the secret is missing. A
+marker that cannot be read does not stop the server. A production server also refuses to
+start when required variables are missing or invalid, or `BETTER_AUTH_SECRET` or
+`CRON_SECRET` still holds an example value.
 
 ## Organization status (cloud mode)
 
@@ -74,8 +75,8 @@ Settings that affect every organization are for super-admins only, including the
 audit log retention value. Settings updates accept a list of known keys, and a masked
 placeholder is never stored.
 
-Code that writes `user.email` calls `assertEmailAssignable` (`src/lib/email-ownership.ts`).
-It normalizes the address, refuses one that another user holds, and refuses a super-admin
+New code that writes `user.email` must call `assertEmailAssignable`
+(`src/lib/email-ownership.ts`). It normalizes the address, refuses one that another user holds, and refuses a super-admin
 address unless the caller is a super-admin.
 
 ## Sign-up and invites
@@ -116,8 +117,8 @@ address unless the caller is a super-admin.
 - **Storage endpoints:** a per-organization S3 endpoint must be a public `https` URL.
   `ALLOW_PRIVATE_STORAGE_ENDPOINTS=true` allows internal addresses on self-hosted installs.
   Cloud mode ignores it.
-- **Outbound URLs** that users enter are checked with `validateOutboundUrl`
-  (`src/lib/url-validation.ts`).
+- **Outbound URLs:** new code that sends a request to a user-entered URL must check it with
+  `validateOutboundUrl` (`src/lib/url-validation.ts`).
 - **Webhooks:** redirects are not followed. The configured URL must be the final endpoint.
 
 ## Offline queue
@@ -130,4 +131,5 @@ replay only when that is safe.
 - Each entry carries the user's ID. Replay runs only for that user, and sign-out clears the
   queue.
 - On replay, 2xx is synced; 401, 403, 409 and 422 are kept as blocked; 400 and 404 are
-  dropped and reported; 429 and server errors are retried at most three times.
+  dropped and reported. Server errors are retried on later passes and given up after three
+  attempts. A 429 stops the pass and does not count.
