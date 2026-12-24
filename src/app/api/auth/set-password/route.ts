@@ -8,6 +8,7 @@ import { checkRateLimit } from "@/lib/rate-limit";
 import { getClientIp } from "@/lib/client-ip";
 import { hashToken } from "@/lib/token-hash";
 import { apiErrorResponse } from "@/lib/errors";
+import { mayUseAccount } from "@/lib/user-status";
 
 const setPasswordSchema = z.object({
   token: z.string().uuid(),
@@ -69,13 +70,13 @@ export async function POST(request: NextRequest) {
 
     const userId = verification.identifier.replace("set-password:", "");
 
-    // A deactivated account (for example an anonymized one) cannot be revived
-    // by an old link; answer exactly like an unknown link.
+    // A deactivated or expired account (for example an anonymized one) cannot
+    // be revived by an old link; answer exactly like an unknown link.
     const owner = await prisma.user.findUnique({
       where: { userid: userId },
-      select: { isActive: true },
+      select: { isActive: true, accessExpiresAt: true },
     });
-    if (!owner?.isActive) {
+    if (!owner || !mayUseAccount(owner)) {
       return NextResponse.json(
         { error: "Invalid or expired link" },
         { status: 400 },

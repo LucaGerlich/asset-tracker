@@ -52,6 +52,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   accepted.
 - Accepting an invitation allows at most 100 characters for the first and last
   name, like the user forms.
+- Temporary access ends at the chosen time. From then on the account cannot sign
+  in or use the API, without waiting for the daily job.
+- The Access Expires field of the user form shows the time in your own time
+  zone, and saving the form does not move it.
 
 ## [0.21.9] - 2026-12-24
 

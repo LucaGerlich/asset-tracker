@@ -15,6 +15,7 @@ import {
 } from "@/lib/email/templates";
 import { logger } from "@/lib/logger";
 import { getBaseUrl } from "@/lib/url";
+import { mayUseAccount } from "@/lib/user-status";
 
 interface ProcessResult {
   processed: number;
@@ -38,6 +39,7 @@ export async function processScheduledReports(): Promise<ProcessResult> {
           lastname: true,
           email: true,
           isActive: true,
+          accessExpiresAt: true,
           organizationId: true,
         },
       },
@@ -51,8 +53,8 @@ export async function processScheduledReports(): Promise<ProcessResult> {
   for (const schedule of dueSchedules) {
     processed++;
 
-    // Skip if user is inactive or has no email
-    if (!schedule.user.isActive || !schedule.user.email) {
+    // Skip if the account may not be used or has no email
+    if (!mayUseAccount(schedule.user) || !schedule.user.email) {
       await updateNextRun(schedule.id, schedule.frequency, now);
       continue;
     }

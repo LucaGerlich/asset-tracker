@@ -45,6 +45,7 @@ const apiKeyInclude = {
       organizationId: true,
       departmentId: true,
       isActive: true,
+      accessExpiresAt: true,
       organization: { select: orgAccessSelect },
     },
   },

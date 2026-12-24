@@ -5,6 +5,7 @@ import { apiKeyFromHeaders } from "./api-key-header";
 import prisma from "./prisma";
 import { resolveOrgAccess } from "./org-access";
 import { getUserPermissions, resolvePermissions } from "./rbac";
+import { mayUseAccount } from "./user-status";
 import type { OrgStatus } from "./org-suspension";
 import type { Entitlements } from "./entitlements-shared";
 
@@ -131,8 +132,9 @@ export const getOrganizationContext = cache(
 
     const user = await loadUser(userId);
 
-    // A deactivated account has no context, even with a still-valid cookie.
-    if (!user || !user.isActive) {
+    // A deactivated or expired account has no context, even with a still-valid
+    // cookie.
+    if (!user || !mayUseAccount(user)) {
       return null;
     }
 
