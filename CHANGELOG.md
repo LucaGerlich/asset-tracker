@@ -30,6 +30,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Changes to assets that wait for their automation rules and webhooks are
+  processed one asset at a time, so a restart in between keeps the rest for the
+  next run.
 - What the application does by itself, such as a status change by an automation
   rule, directory provisioning or the end of temporary access, shows in the audit
   log, the histories, the compliance report and the personal data export of its

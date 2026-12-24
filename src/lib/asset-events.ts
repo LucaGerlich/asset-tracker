@@ -27,7 +27,10 @@ function netStatusChanges(events: AssetEvent[]): AssetEvent[] {
   return [...changes.values()].filter((c) => c.fromStatusId !== c.toStatusId);
 }
 
-async function runStatusRules(events: AssetEvent[]): Promise<Results> {
+async function runStatusRules(
+  events: AssetEvent[],
+  run: ReturnType<typeof newWorkflowRun>,
+): Promise<Results> {
   const changes = netStatusChanges(events);
   if (changes.length === 0) return [];
 
@@ -50,7 +53,6 @@ async function runStatusRules(events: AssetEvent[]): Promise<Results> {
   const statusName = (id: string | null) =>
     statuses.find((s) => s.statustypeid === id)?.statustypename ?? "";
 
-  const run = newWorkflowRun();
   const results: Results = [];
   for (const change of changes) {
     const asset = assets.find((a) => a.assetid === change.assetId);
@@ -89,17 +91,63 @@ async function sendAssignmentEvents(events: AssetEvent[]): Promise<void> {
   }
 }
 
+/**
+ * Takes the waiting rows of one asset, the one with the oldest row. Another run
+ * skips that asset instead of waiting: only the oldest row of an asset can be
+ * chosen, and it stays locked until all of them are gone.
+ */
+async function takeNextAsset(last: number): Promise<AssetEvent[]> {
+  const events = await prisma.$queryRaw<AssetEvent[]>`
+    DELETE FROM "public"."asset_events"
+    WHERE "assetId" = (
+      SELECT e."assetId" FROM "public"."asset_events" e
+      WHERE e."id" <= ${last}
+        AND NOT EXISTS (
+          SELECT 1 FROM "public"."asset_events" older
+          WHERE older."assetId" = e."assetId" AND older."id" < e."id"
+        )
+      ORDER BY e."id"
+      LIMIT 1
+      FOR UPDATE SKIP LOCKED
+    )
+    RETURNING *`;
+  return events.sort((a, b) => a.id - b.id);
+}
+
+function logFailure(error: unknown, assetId?: string): void {
+  logger.error("Processing asset events failed", {
+    assetId,
+    error: error instanceof Error ? error.message : String(error),
+  });
+}
+
+/**
+ * One asset at a time, so that a process that ends in between leaves the rest
+ * for the next run.
+ */
 export async function dispatchAssetEvents(): Promise<Results> {
+  const results: Results = [];
   try {
-    const events = await prisma.$queryRaw<AssetEvent[]>`
-      DELETE FROM "public"."asset_events" RETURNING *`;
-    events.sort((a, b) => a.id - b.id);
-    await sendAssignmentEvents(events);
-    return await runStatusRules(events);
+    // Rows written from here on have a run of their own, so this one ends.
+    const [{ last }] = await prisma.$queryRaw<[{ last: number | null }]>`
+      SELECT max("id") AS last FROM "public"."asset_events"`;
+    if (last === null) return results;
+
+    const run = newWorkflowRun();
+    for (
+      let events = await takeNextAsset(last);
+      events.length > 0;
+      events = await takeNextAsset(last)
+    ) {
+      try {
+        await sendAssignmentEvents(events);
+        results.push(...(await runStatusRules(events, run)));
+      } catch (error) {
+        logFailure(error, events[0].assetId);
+      }
+    }
   } catch (error) {
-    logger.error("Processing asset events failed", {
-      error: error instanceof Error ? error.message : String(error),
-    });
-    return [];
+    logFailure(error);
   }
+  return results;
 }

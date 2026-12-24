@@ -9,6 +9,7 @@ vi.mock("@/lib/workflow-engine", () => ({
 
 import prisma from "@/lib/prisma";
 import { processWorkflowTrigger } from "@/lib/workflow-engine";
+import { logger } from "@/lib/logger";
 import { dispatchAssetEvents } from "@/lib/asset-events";
 import { writesAssetEvents } from "@/lib/asset-event-writes";
 import { PLACEHOLDERS } from "@/lib/automation-actions";
@@ -26,6 +27,24 @@ const change = (seq: number, from: string | null, to: string | null) => ({
   toStatusId: to,
 });
 
+/** The table: the newest id, then the rows of one asset per statement. */
+function waiting(...rows: { id: number; assetId: string }[]) {
+  let table = [...rows].sort((a, b) => a.id - b.id);
+  mockPrisma.$queryRaw.mockImplementation((async (
+    sql: readonly string[],
+    last: number,
+  ) => {
+    if (sql.join("").includes("max(")) {
+      return [{ last: table.at(-1)?.id ?? null }];
+    }
+    const assetId = table.find((r) => r.id <= last)?.assetId;
+    const taken = table.filter((r) => r.assetId === assetId);
+    table = table.filter((r) => r.assetId !== assetId);
+    return taken.reverse();
+  }) as never);
+  return { add: (row: (typeof rows)[number]) => table.push(row) };
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   mockPrisma.asset.findMany.mockResolvedValue([
@@ -39,7 +58,7 @@ beforeEach(() => {
 
 describe("dispatchAssetEvents", () => {
   it("starts the status change rules with the old and new status", async () => {
-    mockPrisma.$queryRaw.mockResolvedValue([change(1, "s1", "s2")]);
+    waiting(change(1, "s1", "s2"));
 
     const results = await dispatchAssetEvents();
 
@@ -62,10 +81,7 @@ describe("dispatchAssetEvents", () => {
   });
 
   it("takes several changes of one asset as one, in their order", async () => {
-    mockPrisma.$queryRaw.mockResolvedValue([
-      change(2, null, "s2"),
-      change(1, "s1", null),
-    ]);
+    waiting(change(2, null, "s2"), change(1, "s1", null));
 
     await dispatchAssetEvents();
 
@@ -77,14 +93,64 @@ describe("dispatchAssetEvents", () => {
   });
 
   it("does nothing when the status ends where it started", async () => {
-    mockPrisma.$queryRaw.mockResolvedValue([
-      change(1, "s1", "s2"),
-      change(2, "s2", "s1"),
-    ]);
+    waiting(change(1, "s1", "s2"), change(2, "s2", "s1"));
 
     await dispatchAssetEvents();
 
     expect(process_).not.toHaveBeenCalled();
+  });
+
+  it("takes the next asset only after the one before is processed", async () => {
+    waiting(change(1, "s1", "s2"), {
+      ...change(2, "s1", "s2"),
+      assetId: "asset-2",
+    });
+    mockPrisma.asset.findMany.mockImplementation((async () => [
+      { assetid: "asset-1", assetname: "Laptop", assettag: "T1" },
+      { assetid: "asset-2", assetname: "Screen", assettag: "T2" },
+    ]) as never);
+    const takenAtRun: number[] = [];
+    process_.mockImplementation(async () => {
+      takenAtRun.push(mockPrisma.$queryRaw.mock.calls.length);
+      return { executed: 1, errors: [] };
+    });
+
+    await dispatchAssetEvents();
+
+    // One statement for the newest id, then one per asset.
+    expect(takenAtRun).toEqual([2, 3]);
+    expect(process_.mock.calls[1][3]).toBe(process_.mock.calls[0][3]);
+  });
+
+  it("goes on with the other assets when one fails", async () => {
+    waiting(change(1, "s1", "s2"), {
+      ...change(2, "s1", "s2"),
+      assetId: "asset-2",
+    });
+    mockPrisma.asset.findMany.mockImplementation((async () => [
+      { assetid: "asset-1", assetname: "Laptop", assettag: "T1" },
+      { assetid: "asset-2", assetname: "Screen", assettag: "T2" },
+    ]) as never);
+    process_.mockRejectedValueOnce(new Error("boom"));
+
+    const results = await dispatchAssetEvents();
+
+    expect(results).toHaveLength(1);
+    expect(logger.error).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves rows written while it runs to the next run", async () => {
+    const table = waiting(change(1, "s1", "s2"));
+    let written = 1;
+    process_.mockImplementation(async () => {
+      written += 1;
+      table.add(change(written, "s1", "s2"));
+      return { executed: 1, errors: [] };
+    });
+
+    await dispatchAssetEvents();
+
+    expect(process_).toHaveBeenCalledTimes(1);
   });
 });
 
