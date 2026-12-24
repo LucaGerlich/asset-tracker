@@ -117,6 +117,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   category by name, also for older entries.
 - A supplier named on a purchase order or purchase request line, and a location
   with sub-locations, can no longer be deleted.
+- Accessory, consumable and component pages offer photo upload and removal only
+  to people who may edit the item.
 
 ### Removed
 
