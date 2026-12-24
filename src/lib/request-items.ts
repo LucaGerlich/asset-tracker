@@ -146,6 +146,10 @@ export async function invalidateItemCaches(entityType: string): Promise<void> {
 export const MAY_NOT_REQUEST_MESSAGE =
   "You do not have permission to request items. Ask an administrator.";
 
+/** Answer to an approver who is also the requester. */
+export const OWN_DECISION_MESSAGE =
+  "You cannot decide your own request. Ask another approver.";
+
 /** Message used when a consumable has too little stock for a request. */
 export const INSUFFICIENT_STOCK_MESSAGE =
   "Not enough stock to approve this request";

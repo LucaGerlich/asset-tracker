@@ -7,6 +7,7 @@ import {
   requireNotDemoMode,
   requireWritableOrg,
   hasEffectivePermission,
+  isAdminActor,
 } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import {
@@ -24,6 +25,7 @@ import {
   assertRecipient,
   isRequestRefusal,
   MAY_NOT_REQUEST_MESSAGE,
+  OWN_DECISION_MESSAGE,
 } from "@/lib/request-items";
 import {
   formatDay,
@@ -337,6 +339,17 @@ export async function PUT(req: NextRequest) {
           { status: 403 },
         );
       }
+    }
+
+    if (
+      (status === "approved" || status === "rejected") &&
+      isOwner &&
+      !isAdminActor(user)
+    ) {
+      return NextResponse.json(
+        { error: OWN_DECISION_MESSAGE },
+        { status: 403 },
+      );
     }
 
     // Completing a reservation is an admin action

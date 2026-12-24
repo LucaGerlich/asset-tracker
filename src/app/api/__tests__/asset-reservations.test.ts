@@ -615,3 +615,24 @@ describe("reservations: the right to request items", () => {
     expect(mockPrisma.assetReservation.create).not.toHaveBeenCalled();
   });
 });
+
+describe("reservations: deciding your own", () => {
+  it.each(["approved", "rejected"])(
+    "refuses an approver to set %s",
+    async (to) => {
+      vi.mocked(requireApiAuth).mockResolvedValue({
+        ...owner,
+        id: "manager-1",
+      } as never);
+      mockPrisma.assetReservation.findUnique.mockResolvedValue({
+        ...stored("pending"),
+        userId: "manager-1",
+      } as never);
+
+      const res = await put({ status: to });
+
+      expect(res.status).toBe(403);
+      expect(mockPrisma.assetReservation.update).not.toHaveBeenCalled();
+    },
+  );
+});

@@ -986,3 +986,43 @@ describe("the right to request items", () => {
     expect((await post({})).status).toBe(201);
   });
 });
+
+describe("nobody but an administrator decides their own request", () => {
+  const own = { userId: "manager-1" };
+
+  it.each([
+    ["approved", "pending"],
+    ["rejected", "pending"],
+    ["returned", "return_pending"],
+  ])("refuses an approver to set %s", async (to, from) => {
+    vi.mocked(requireApiAuth).mockResolvedValue(assetManager as never);
+    mockPrisma.itemRequest.findUnique.mockResolvedValue(
+      stored(from, own) as never,
+    );
+
+    const res = await put({ status: to });
+    const { body } = await parseResponse<{ error: string }>(res);
+
+    expect(res.status).toBe(403);
+    expect(body.error).toBe(
+      "You cannot decide your own request. Ask another approver.",
+    );
+    expect(mockPrisma.itemRequest.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("lets an approver cancel their own request", async () => {
+    vi.mocked(requireApiAuth).mockResolvedValue(assetManager as never);
+    mockPrisma.itemRequest.findUnique.mockResolvedValue(
+      stored("pending", own) as never,
+    );
+    expect((await put({ status: "cancelled" })).status).toBe(200);
+  });
+
+  it("lets an administrator decide their own", async () => {
+    vi.mocked(requireApiAuth).mockResolvedValue(admin as never);
+    mockPrisma.itemRequest.findUnique.mockResolvedValue(
+      stored("pending", { userId: admin.id }) as never,
+    );
+    expect((await put({ status: "rejected" })).status).toBe(200);
+  });
+});

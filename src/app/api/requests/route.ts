@@ -6,6 +6,7 @@ import {
   requireNotDemoMode,
   requireWritableOrg,
   hasEffectivePermission,
+  isAdminActor,
 } from "@/lib/api-auth";
 import { isPastDay } from "@/lib/calendar-days";
 import { presentLicenceKey } from "@/lib/licence-key";
@@ -26,6 +27,7 @@ import {
 import {
   HAND_OUT_PERMISSIONS,
   MAY_NOT_REQUEST_MESSAGE,
+  OWN_DECISION_MESSAGE,
   assertCanBeRequested,
   closedStatuses,
   handOutItem,
@@ -516,6 +518,18 @@ export async function PUT(req: NextRequest) {
           error:
             "You need the reservation approval permission to approve, reject, or confirm returns",
         },
+        { status: 403 },
+      );
+    }
+
+    // Only an administrator decides on their own request or return.
+    if (
+      status !== "cancelled" &&
+      existing.userId === user.id &&
+      !isAdminActor(user)
+    ) {
+      return NextResponse.json(
+        { error: OWN_DECISION_MESSAGE },
         { status: 403 },
       );
     }

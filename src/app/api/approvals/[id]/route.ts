@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import {
+  isAdminActor,
   requirePermission,
   requireNotDemoMode,
   requireWritableOrg,
@@ -12,6 +13,7 @@ import { validateBody, resolveApprovalSchema } from "@/lib/validation";
 import { logger } from "@/lib/logger";
 import { notifyApprovalDecision } from "@/lib/notifications";
 import { notifyEvent } from "@/lib/email";
+import { OWN_DECISION_MESSAGE } from "@/lib/request-items";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -107,42 +109,55 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
       );
     }
 
-    if (existing.status !== "pending") {
+    if (existing.requesterId === admin.id && !isAdminActor(admin)) {
       return NextResponse.json(
-        { error: "This approval request has already been resolved" },
-        { status: 400 },
+        { error: OWN_DECISION_MESSAGE },
+        { status: 403 },
       );
     }
 
     const newStatus = action === "approve" ? "approved" : "rejected";
 
-    const approval = await prisma.approvalRequest.update({
-      where: { id },
+    // The database checks the status, so of two decisions only one succeeds.
+    const { count } = await prisma.approvalRequest.updateMany({
+      where: { id, status: "pending" },
       data: {
         status: newStatus,
         approverId: admin.id!,
         resolvedAt: new Date(),
         notes: notes || existing.notes,
       },
-      include: {
-        requester: {
-          select: {
-            userid: true,
-            firstname: true,
-            lastname: true,
-            email: true,
-          },
-        },
-        approver: {
-          select: {
-            userid: true,
-            firstname: true,
-            lastname: true,
-            email: true,
-          },
-        },
-      },
     });
+    const approval =
+      count === 1
+        ? await prisma.approvalRequest.findUnique({
+            where: { id },
+            include: {
+              requester: {
+                select: {
+                  userid: true,
+                  firstname: true,
+                  lastname: true,
+                  email: true,
+                },
+              },
+              approver: {
+                select: {
+                  userid: true,
+                  firstname: true,
+                  lastname: true,
+                  email: true,
+                },
+              },
+            },
+          })
+        : null;
+    if (!approval) {
+      return NextResponse.json(
+        { error: "This approval request has already been resolved" },
+        { status: 409 },
+      );
+    }
 
     const auditAction =
       action === "approve" ? AUDIT_ACTIONS.APPROVE : AUDIT_ACTIONS.REJECT;
