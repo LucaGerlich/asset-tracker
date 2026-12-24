@@ -234,3 +234,23 @@ describe("data.ts has no unscoped write helpers", () => {
     expect(data).not.toHaveProperty("updateUserAsset");
   });
 });
+
+describe("data.ts history — only the columns a timeline shows", () => {
+  it("reads no IP address or user agent", async () => {
+    mockPrisma.audit_logs.findMany.mockResolvedValue([]);
+
+    await data.getEntityHistory("kit", "kit-1");
+
+    const args = mockPrisma.audit_logs.findMany.mock.calls[0][0];
+    expect(args).not.toHaveProperty("include");
+    expect(Object.keys(args?.select ?? {}).sort()).toEqual([
+      "action",
+      "createdAt",
+      "details",
+      "entity",
+      "entityId",
+      "id",
+      "user",
+    ]);
+  });
+});

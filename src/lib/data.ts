@@ -740,6 +740,27 @@ export async function getStatusById(id: string) {
 }
 
 /**
+ * The columns a history timeline renders, and nothing else: entries reach the
+ * browser, and IP address and user agent belong to the audit log only.
+ */
+export const historySelect = {
+  id: true,
+  action: true,
+  entity: true,
+  entityId: true,
+  details: true,
+  createdAt: true,
+  user: {
+    select: {
+      userid: true,
+      username: true,
+      firstname: true,
+      lastname: true,
+    },
+  },
+} satisfies Prisma.audit_logsSelect;
+
+/**
  * Fetch audit history for any entity type. Returns the most recent 50 entries
  * with user info, sorted newest-first.
  */
@@ -750,16 +771,7 @@ export async function getEntityHistory(entity: string, entityId: string) {
     where: { entity, entityId, user: { organizationId } },
     orderBy: { createdAt: "desc" },
     take: 50,
-    include: {
-      user: {
-        select: {
-          userid: true,
-          username: true,
-          firstname: true,
-          lastname: true,
-        },
-      },
-    },
+    select: historySelect,
   });
   return entity === "asset"
     ? nameAssetReferences(entries, organizationId)

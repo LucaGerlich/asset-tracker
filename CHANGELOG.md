@@ -56,6 +56,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   member's asset pages only the people who hold what is on them.
 - The Users page shows the same department tree as the users API.
 - The unused endpoint GET /api/user/getUser was removed. Use GET /api/user.
+- History timelines on detail and profile pages no longer receive IP addresses
+  or browser details; these stay in the audit log.
 
 ## [0.21.9] - 2026-12-24
 

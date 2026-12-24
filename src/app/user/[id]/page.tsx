@@ -26,6 +26,7 @@ import {
   getAccessories,
   getUserAccessoires,
   getLicences,
+  historySelect,
 } from "@/lib/data";
 
 export const metadata = {
@@ -125,16 +126,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
     },
     orderBy: { createdAt: "desc" },
     take: 50,
-    include: {
-      user: {
-        select: {
-          userid: true,
-          username: true,
-          firstname: true,
-          lastname: true,
-        },
-      },
-    },
+    select: historySelect,
   });
 
   const statusById = new Map<string, string>(

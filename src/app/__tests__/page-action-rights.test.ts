@@ -108,6 +108,7 @@ vi.mock("@/lib/data", () => ({
   getSuppliers: vi.fn(async () => []),
   getAssetOptions: vi.fn(async () => []),
   getEntityHistory: vi.fn(async () => []),
+  historySelect: {},
   getComponentById: vi.fn(async (id: string) => ({
     id,
     name: "RAM",
