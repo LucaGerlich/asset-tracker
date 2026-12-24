@@ -65,6 +65,8 @@ interface LicencesTableProps {
   isAdmin?: boolean;
   canCreate?: boolean;
   canEdit?: boolean;
+  /** Whether the holder addresses are shown to this viewer. */
+  showHolder?: boolean;
   canDelete?: boolean;
 }
 
@@ -76,6 +78,7 @@ export default function LicencesTable({
   isAdmin = true,
   canCreate = false,
   canEdit = false,
+  showHolder = false,
   canDelete = false,
 }: LicencesTableProps) {
   const mayRequest = usePermissions().canRequest();
@@ -226,7 +229,7 @@ export default function LicencesTable({
 
   const columns = [
     { key: "licencekey", label: "Key" },
-    { key: "licensedtoemail", label: "Licensed To" },
+    ...(showHolder ? [{ key: "licensedtoemail", label: "Licensed To" }] : []),
     { key: "category", label: "Category" },
     { key: "manufacturer", label: "Manufacturer" },
     { key: "supplier", label: "Supplier" },
@@ -314,10 +317,7 @@ export default function LicencesTable({
       case "actions":
         // Requesting is for everyone but administrators, who hand out directly.
         const requestButton =
-          !isAdmin &&
-          mayRequest &&
-          item.requestable &&
-          !item.licensedtoemail ? (
+          !isAdmin && mayRequest && item.requestable && !item.licenceduserid ? (
             <Button
               size="sm"
               variant="outline"

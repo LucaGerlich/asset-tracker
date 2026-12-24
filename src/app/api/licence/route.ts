@@ -6,7 +6,6 @@ import {
   requirePermission,
   requireNotDemoMode,
   requireWritableOrg,
-  hasEffectivePermission,
 } from "@/lib/api-auth";
 import {
   isMaskedLicenceKey,
@@ -16,6 +15,7 @@ import {
   presentLicenceRow,
   sealLicenceKey,
 } from "@/lib/licence-key";
+import { apiLicenceRights } from "@/lib/licence-access";
 import { licenceKeyExists } from "@/lib/licence-key-duplicate";
 import { apiErrorResponse } from "@/lib/errors";
 import { customFieldsToSave, saveCustomFields } from "@/lib/custom-fields";
@@ -64,8 +64,7 @@ export async function GET(req: NextRequest) {
   try {
     // Require license:view permission to view licences
     const viewer = await requirePermission("license:view");
-    // Only licence editors see the full key; everyone else gets it masked.
-    const canViewKey = await hasEffectivePermission(viewer, "license:edit");
+    const rights = await apiLicenceRights(viewer);
     const orgCtx = await getOrganizationContext();
     const orgId = orgCtx?.organization?.id;
 
@@ -88,7 +87,7 @@ export async function GET(req: NextRequest) {
         },
       });
       const itemsWithAvailability = items.map((item) => ({
-        ...presentLicenceRow(item, canViewKey),
+        ...presentLicenceRow(item, rights),
         assignedSeats: item._count.seatAssignments,
         availableSeats: item.seatCount - item._count.seatAssignments,
       }));
@@ -108,7 +107,11 @@ export async function GET(req: NextRequest) {
 
     let searchTruncated = false;
     // Full-text search using tsvector GIN index (falls back to ILIKE if needed)
-    if (params.search) {
+    // The address is all the text search reads: without the right to it,
+    // nothing matches.
+    if (params.search && !rights.holder) {
+      where.licenceid = { in: [] };
+    } else if (params.search) {
       const fullText = await searchIdsByFullText(
         "licence",
         orgId,
@@ -145,7 +148,7 @@ export async function GET(req: NextRequest) {
     ]);
 
     const itemsWithAvailability = items.map((item) => ({
-      ...presentLicenceRow(item, canViewKey),
+      ...presentLicenceRow(item, rights),
       assignedSeats: item._count.seatAssignments,
       availableSeats: item.seatCount - item._count.seatAssignments,
     }));
@@ -318,10 +321,7 @@ export async function POST(req: NextRequest) {
 
     invalidateCacheByPrefix("licences_all").catch(() => {});
     return NextResponse.json(
-      presentLicenceRow(
-        created,
-        await hasEffectivePermission(admin, "license:edit"),
-      ),
+      presentLicenceRow(created, await apiLicenceRights(admin)),
       { status: 201 },
     );
   } catch (e) {
@@ -534,10 +534,13 @@ export async function PUT(req: NextRequest) {
     }
 
     invalidateCacheByPrefix("licences_all").catch(() => {});
-    // The caller passed license:edit, so the full key is theirs to see.
-    return NextResponse.json(presentLicenceRow(updated, true), {
-      status: 200,
-    });
+    // The caller passed license:edit, so key and address are theirs to see.
+    return NextResponse.json(
+      presentLicenceRow(updated, { key: true, holder: true }),
+      {
+        status: 200,
+      },
+    );
   } catch (e) {
     const denied = apiErrorResponse(e);
     if (denied) return denied;

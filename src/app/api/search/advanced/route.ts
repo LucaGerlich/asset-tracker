@@ -1,11 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import prisma from "@/lib/prisma";
-import {
-  hasEffectivePermission,
-  requireApiAuth,
-  requireEffectivePermission,
-} from "@/lib/api-auth";
+import { requireApiAuth, requireEffectivePermission } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import {
   getOrganizationContext,
@@ -17,7 +13,8 @@ import {
 } from "@/lib/pagination";
 import { logger } from "@/lib/logger";
 import { isGuid } from "@/lib/validation";
-import { canViewLicenceKey, presentLicenceRow } from "@/lib/licence-key";
+import { apiLicenceRights } from "@/lib/licence-access";
+import { presentLicenceRow } from "@/lib/licence-key";
 import {
   RESTRICTED_SEARCH_FIELDS,
   SEARCHABLE_FIELDS,
@@ -300,17 +297,12 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    // Restricted fields are neither filtered on nor returned without the right.
-    const closedFields: string[] = [];
+    // Restricted fields are not filtered on without the right. The licence
+    // rows themselves are presented per viewer below.
     for (const [field, permissions] of Object.entries(
       RESTRICTED_SEARCH_FIELDS,
     )) {
       if (!getFieldType(entity, field)) continue;
-      const allowed = await Promise.all(
-        permissions.map((p) => hasEffectivePermission(user, p)),
-      );
-      if (allowed.includes(true)) continue;
-      closedFields.push(field);
       if (validFilters.some((f) => !f.isCustom && f.field === field)) {
         await requireEffectivePermission(user, ...permissions);
       }
@@ -411,19 +403,14 @@ export async function GET(req: NextRequest) {
       delegate.count({ where }),
     ]);
 
-    // Licence keys are stored encrypted; show them only to licence editors.
-    const presented =
-      entity === "licence"
-        ? (results as { licencekey: string | null }[]).map((row) =>
-            presentLicenceRow(row, orgCtx ? canViewLicenceKey(orgCtx) : false),
-          )
-        : results;
-
-    const visible = (presented as Record<string, unknown>[]).map((row) =>
-      Object.fromEntries(
-        Object.entries(row).filter(([key]) => !closedFields.includes(key)),
-      ),
-    );
+    // Keys and holder addresses only for who may see them.
+    let visible = results;
+    if (entity === "licence") {
+      const rights = await apiLicenceRights(user);
+      visible = (results as { licencekey: string | null }[]).map((row) =>
+        presentLicenceRow(row, rights),
+      );
+    }
 
     return NextResponse.json(
       buildPaginatedResponse(

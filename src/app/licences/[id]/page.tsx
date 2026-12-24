@@ -16,7 +16,11 @@ import { CustomFieldsCard } from "@/components/CustomFieldsCard";
 import { ReturnHeldItem } from "@/components/ReturnHeldItem";
 import { LicenceHolders } from "./ui/LicenceHolders";
 import { getOrganizationContext } from "@/lib/organization-context";
-import { canViewLicenceKey, presentLicenceRow } from "@/lib/licence-key";
+import {
+  licenceRights,
+  NO_LICENCE_RIGHTS,
+  presentLicenceRow,
+} from "@/lib/licence-key";
 
 export const metadata = {
   title: "Asset Tracker - Licence Details",
@@ -59,8 +63,8 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
 
   // The cache holds the row as stored (key encrypted); present it per caller.
   const orgCtx = await getOrganizationContext();
-  const canViewKey = orgCtx ? canViewLicenceKey(orgCtx) : false;
-  const licenceView = presentLicenceRow(licenceRaw, canViewKey);
+  const rights = orgCtx ? licenceRights(orgCtx) : NO_LICENCE_RIGHTS;
+  const licenceView = presentLicenceRow(licenceRaw, rights);
 
   const licence = {
     ...licenceView,
@@ -171,12 +175,14 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
                 <dt className="text-muted-foreground">Category</dt>
                 <dd className="font-medium">{categoryName}</dd>
               </div>
-              <div className="flex justify-between">
-                <dt className="text-muted-foreground">Licensed To</dt>
-                <dd className="font-medium">
-                  {licence.licensedtoemail || "-"}
-                </dd>
-              </div>
+              {rights.holder && (
+                <div className="flex justify-between">
+                  <dt className="text-muted-foreground">Licensed To</dt>
+                  <dd className="font-medium">
+                    {licence.licensedtoemail || "-"}
+                  </dd>
+                </div>
+              )}
               <div className="flex justify-between">
                 <dt className="text-muted-foreground">Seat Count</dt>
                 <dd className="font-medium">{licence.seatCount}</dd>

@@ -185,7 +185,7 @@ function ExpiringLicencesWidget() {
     Array<{
       licenceid: string;
       licencekey: string | null;
-      licensedtoemail: string | null;
+      licensedtoemail?: string | null;
       expirationdate: string | null;
       daysUntilExpiry: number;
     }>
@@ -214,7 +214,7 @@ function ExpiringLicencesWidget() {
             (l: {
               licenceid: string;
               licencekey: string | null;
-              licensedtoemail: string | null;
+              licensedtoemail?: string | null;
               expirationdate: string;
             }) => {
               const exp = new Date(l.expirationdate);
@@ -273,9 +273,11 @@ function ExpiringLicencesWidget() {
                     : licence.licencekey
                   : "No key"}
               </span>
-              <span className="text-muted-foreground block truncate text-xs">
-                {licence.licensedtoemail ?? "No email"}
-              </span>
+              {licence.licensedtoemail && (
+                <span className="text-muted-foreground block truncate text-xs">
+                  {licence.licensedtoemail}
+                </span>
+              )}
             </div>
             <span
               className={`ml-2 inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-xs font-medium ${badgeClass}`}

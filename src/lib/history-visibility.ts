@@ -1,5 +1,7 @@
 /** Which details of an audit entry a history timeline shows to a viewer. */
 
+import { LICENCE_HOLDER_PERMISSIONS } from "@/lib/licence-key-markers";
+
 export interface HistoryViewer {
   userId: string;
   permissions: ReadonlySet<string>;
@@ -78,6 +80,20 @@ function withoutPeople(details: Record<string, unknown>, viewerId: string) {
   };
 }
 
+/** A licence label with the holder's address, as older entries hold it. */
+const ADDRESS_LABEL = /Licence \([^()"\\]*@[^()"\\]*\)/g;
+
+/** The entry without the address a licence is registered to. */
+function withoutHolderAddress(details: Record<string, unknown>) {
+  const { changes } = details;
+  return {
+    ...without(details, ["licensedtoemail"]),
+    ...(changes && typeof changes === "object" && !Array.isArray(changes)
+      ? { changes: without(changes, ["licensedtoemail"]) }
+      : {}),
+  };
+}
+
 export const mayViewMaintenance = ({ permissions }: HistoryViewer) =>
   permissions.has("audit:view") || permissions.has("asset:edit");
 
@@ -103,7 +119,14 @@ export function visibleDetails(
     entry.user?.userid === userId ||
     permissions.has("user:view") ||
     (rights?.handOut !== undefined && permissions.has(rights.handOut));
-  return JSON.stringify(
-    without(seesPeople ? details : withoutPeople(details, userId), CLIENT_KEYS),
+  const shown = without(
+    seesPeople ? details : withoutPeople(details, userId),
+    CLIENT_KEYS,
   );
+  return LICENCE_HOLDER_PERMISSIONS.some((p) => permissions.has(p))
+    ? JSON.stringify(shown)
+    : JSON.stringify(withoutHolderAddress(shown)).replace(
+        ADDRESS_LABEL,
+        "Licence",
+      );
 }

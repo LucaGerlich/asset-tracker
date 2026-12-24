@@ -7,6 +7,7 @@ export interface SearchableField {
 }
 
 import { getSearchableEntities } from "./entity-registry";
+import { LICENCE_HOLDER_PERMISSIONS } from "./licence-key-markers";
 import type { Permission } from "./rbac";
 
 const searchable = getSearchableEntities();
@@ -28,11 +29,11 @@ export const SEARCH_VIEW_PERMISSION: Record<SearchableEntity, Permission> = {
 };
 
 /**
- * Fields that name a person, searchable and returned only with one of the
- * listed permissions, the same ones that show a licence's holders.
+ * Fields that name a person, searchable only with one of the listed
+ * permissions.
  */
-export const RESTRICTED_SEARCH_FIELDS: Record<string, Permission[]> = {
-  licensedtoemail: ["user:view", "license:assign"],
+export const RESTRICTED_SEARCH_FIELDS: Record<string, readonly Permission[]> = {
+  licensedtoemail: LICENCE_HOLDER_PERMISSIONS,
 };
 
 /** The restricted fields closed to someone with these permissions. */

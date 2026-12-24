@@ -2049,7 +2049,8 @@
           "licensedtoemail": {
             "type": "string",
             "format": "email",
-            "nullable": true
+            "nullable": true,
+            "description": "Left out without user:view, license:assign or license:edit"
           },
           "purchaseprice": {
             "type": "string",

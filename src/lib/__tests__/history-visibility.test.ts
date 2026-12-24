@@ -145,3 +145,25 @@ describe("visibleDetails — addresses and browser data", () => {
     expect(visibleDetails(row, viewer("audit:view"))).toBe(row.details);
   });
 });
+
+describe("visibleDetails — a licence holder's address", () => {
+  const update = entry("license", {
+    changes: { licensedtoemail: { from: null, to: "it@example.com" } },
+  });
+  const handOver = entry("license", { item: "Licence (it@example.com)" });
+
+  it("is left out for somebody who may only view licences", () => {
+    const rights = viewer("license:view");
+    expect(read(visibleDetails(update, rights))).toEqual({ changes: {} });
+    expect(visibleDetails(handOver, rights)).not.toContain("it@example.com");
+  });
+
+  it.each(["user:view", "license:assign", "license:edit"])(
+    "is shown with %s",
+    (right) => {
+      const rights = viewer("license:view", right);
+      expect(visibleDetails(update, rights)).toContain("it@example.com");
+      expect(visibleDetails(handOver, rights)).toContain("it@example.com");
+    },
+  );
+});

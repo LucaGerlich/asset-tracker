@@ -18,7 +18,11 @@ import prisma from "@/lib/prisma";
 import { requirePageAccess } from "@/lib/page-guards";
 import { seatLicenceIds } from "@/lib/licence-seats";
 import { getOrganizationContext } from "@/lib/organization-context";
-import { canViewLicenceKey, presentLicenceRow } from "@/lib/licence-key";
+import {
+  licenceRights,
+  NO_LICENCE_RIGHTS,
+  presentLicenceRow,
+} from "@/lib/licence-key";
 import {
   getUserById,
   getUserAssets,
@@ -98,9 +102,9 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
   }));
   // The cache holds rows as stored (key encrypted); present them per caller.
   const orgCtx = await getOrganizationContext();
-  const canViewKey = orgCtx ? canViewLicenceKey(orgCtx) : false;
+  const rights = orgCtx ? licenceRights(orgCtx) : NO_LICENCE_RIGHTS;
   const licences = licencesRaw.map((row) => {
-    const l = presentLicenceRow(row, canViewKey);
+    const l = presentLicenceRow(row, rights);
     return {
       ...l,
       purchaseprice: l.purchaseprice != null ? Number(l.purchaseprice) : null,

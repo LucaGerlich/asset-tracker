@@ -22,8 +22,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Required custom fields have to be filled in when an asset, accessory,
   consumable, licence or component is saved in its form, and values are checked
   by type. Imports and API requests without custom fields work as before.
-- Advanced Search shows the licence holder's address only to people who may view
-  users or assign licences.
+- The address a licence is registered to shows only to administrators and people
+  who may view users, assign licences or edit them: in lists, detail pages, the
+  dashboard, histories, kits, exports, searches and the API. Others find no
+  licence by that address. The request button of a licence follows whether it is
+  assigned to a person.
 
 ### Fixed
 

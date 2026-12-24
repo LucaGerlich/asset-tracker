@@ -1,6 +1,7 @@
 import prisma from "@/lib/prisma";
 import { AUDIT_ACTIONS, createAuditLog } from "@/lib/audit-log";
 import { getKitItemNames } from "@/lib/kit-items";
+import { NO_LICENCE_RIGHTS } from "@/lib/licence-key";
 import { logger } from "@/lib/logger";
 
 export type HandOverEntity =
@@ -58,6 +59,8 @@ async function itemName(
         prisma,
         [{ entityType: "licence", entityId: id }],
         organizationId,
+        // Stored in the trail, which more people read than may see holders.
+        NO_LICENCE_RIGHTS,
       );
       return names.get(id);
     }

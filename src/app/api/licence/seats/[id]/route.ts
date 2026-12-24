@@ -6,6 +6,7 @@ import {
   requireWritableOrg,
   hasEffectivePermission,
 } from "@/lib/api-auth";
+import { apiLicenceRights } from "@/lib/licence-access";
 import {
   maskLicenceKey,
   openLicenceKey,
@@ -28,7 +29,7 @@ export async function GET(
     const viewer = await requirePermission("license:view");
     // Addresses belong to the user list; everyone else gets names.
     const showEmail = await hasEffectivePermission(viewer, "user:view");
-    const canViewKey = await hasEffectivePermission(viewer, "license:edit");
+    const rights = await apiLicenceRights(viewer);
 
     const { id } = await params;
     const orgCtx = await getOrganizationContext();
@@ -82,7 +83,7 @@ export async function GET(
     return NextResponse.json(
       {
         ...assignment,
-        licence: presentLicenceRow(assignment.licence, canViewKey),
+        licence: presentLicenceRow(assignment.licence, rights),
       },
       { status: 200 },
     );

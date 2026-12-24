@@ -8,6 +8,7 @@ import { publicUserSelect } from "./user-select";
 import { isDirectoryLinked } from "./user-status";
 import { applyDepartmentScopeToUsers } from "./department-access";
 import { auditScope } from "@/lib/audit-scope";
+import { licenceRights, NO_LICENCE_RIGHTS } from "@/lib/licence-key";
 import { getKitItemNames, kitItemHref } from "@/lib/kit-items";
 import { mayViewMaintenance, visibleDetails } from "@/lib/history-visibility";
 
@@ -667,7 +668,13 @@ export async function getKitById(id: string) {
     include: { items: true },
   });
   if (!kit) throw new Error(`Kit with ID ${id} not found`);
-  const names = await getKitItemNames(prisma, kit.items, where.organizationId);
+  const ctx = await getOrganizationContext();
+  const names = await getKitItemNames(
+    prisma,
+    kit.items,
+    where.organizationId,
+    ctx ? licenceRights(ctx) : NO_LICENCE_RIGHTS,
+  );
   return {
     ...kit,
     items: kit.items.map((item) => ({
