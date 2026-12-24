@@ -124,7 +124,7 @@ export function AssetStatusDonut({
           </Pie>
         </PieChart>
       </ChartContainer>
-      <div className="text-muted-foreground mt-2 text-center text-sm leading-none">
+      <div className="text-muted-foreground mt-2 text-center text-sm leading-snug">
         {activeData.map((d, i) => (
           <span key={d.name}>
             {i > 0 && " · "}
