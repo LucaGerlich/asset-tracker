@@ -23,6 +23,15 @@ vi.mock("@/lib/api-auth", async (importOriginal) => {
   return {
     ...actual,
     requireApiAuth: vi.fn(async () => session.user),
+    // The same rule as the real guard, on the stubbed session.
+    requirePermission: vi.fn(
+      async (
+        ...rights: Parameters<typeof actual.requireEffectivePermission>[1][]
+      ) => {
+        await actual.requireEffectivePermission(session.user, ...rights);
+        return session.user;
+      },
+    ),
     requireApiAdmin: vi.fn(async () => {
       if (!session.user.isAdmin) {
         throw new ForbiddenError("not_admin", "Admin access required");
@@ -64,6 +73,14 @@ import { GET as stockAlerts } from "@/app/api/stock-alerts/route";
 import { GET as stockAlert } from "@/app/api/stock-alerts/[id]/route";
 import { GET as search } from "@/app/api/search/route";
 import { GET as advancedSearch } from "@/app/api/search/advanced/route";
+import { GET as seatList } from "@/app/api/licence/seats/route";
+import { GET as seatOne } from "@/app/api/licence/seats/[id]/route";
+import { GET as requestList } from "@/app/api/requests/route";
+import { GET as approvalList } from "@/app/api/approvals/route";
+import { GET as ticketList } from "@/app/api/tickets/route";
+import { GET as purchaseRequests } from "@/app/api/procurement/requests/route";
+import { GET as purchaseRequest } from "@/app/api/procurement/requests/[id]/route";
+import { GET as purchaseOrder } from "@/app/api/procurement/orders/[id]/route";
 
 const mockPrisma = vi.mocked(prisma, true);
 const ID = "11111111-1111-4111-8111-111111111111";
@@ -194,6 +211,16 @@ describe("global search", () => {
 
     expect(await types()).toEqual(["user"]);
   });
+
+  it("finds people in the caller's department scope only", async () => {
+    roles("user:view");
+    await types();
+
+    // Without a department the user list shows the caller's own record.
+    expect(mockPrisma.user.findMany.mock.calls[0][0]?.where).toMatchObject({
+      userid: "member-1",
+    });
+  });
 });
 
 describe("advanced search", () => {
@@ -214,4 +241,103 @@ describe("advanced search", () => {
 
     expect((await licences()).status).toBe(200);
   });
+});
+
+describe("e-mail addresses of the people on a record", () => {
+  const lists: [string, string, () => Promise<unknown>, () => unknown][] = [
+    [
+      "licence seats",
+      "license:view",
+      () => seatList(request(`/a?licenceId=${ID}`)),
+      () => mockPrisma.licenceSeatAssignment.findMany,
+    ],
+    [
+      "one licence seat",
+      "license:view",
+      () => seatOne(request("/a"), params({ id: ID })),
+      () => mockPrisma.licenceSeatAssignment.findUnique,
+    ],
+    [
+      "item requests",
+      "reservation:approve",
+      () => requestList(request("/a")),
+      () => mockPrisma.itemRequest.findMany,
+    ],
+    [
+      "approvals",
+      "reservation:view",
+      () => approvalList(request("/a")),
+      () => mockPrisma.approvalRequest.findMany,
+    ],
+    [
+      "tickets",
+      "asset:view",
+      () => ticketList(request("/a")),
+      () => mockPrisma.tickets.findMany,
+    ],
+    [
+      "purchase requests",
+      "procurement:view",
+      () => purchaseRequests(request("/a")),
+      () => mockPrisma.purchaseRequest.findMany,
+    ],
+    [
+      "one purchase request",
+      "procurement:view",
+      () => purchaseRequest(request("/a"), params({ id: ID })),
+      () => mockPrisma.purchaseRequest.findFirst,
+    ],
+    [
+      "one purchase order",
+      "procurement:view",
+      () => purchaseOrder(request("/a"), params({ id: ID })),
+      () => mockPrisma.purchaseOrder.findFirst,
+    ],
+  ];
+
+  /** Every `email` column the query selected, as selected or not. */
+  const emailColumns = (query: unknown): unknown[] =>
+    query && typeof query === "object"
+      ? Object.entries(query).flatMap(([key, value]) =>
+          // A supplier's address is company data, not a person's.
+          key === "supplier"
+            ? []
+            : key === "email"
+              ? [value]
+              : emailColumns(value),
+        )
+      : [];
+
+  const selected = async (
+    read: () => Promise<unknown>,
+    query: () => unknown,
+  ) => {
+    mockPrisma.licence.findFirst.mockResolvedValue({
+      licenceid: ID,
+      seatCount: 1,
+    } as never);
+    const mock = query() as { mock: { calls: [unknown][] } };
+    await read();
+    const columns = emailColumns(mock.mock.calls[0]?.[0]);
+    expect(columns.length).toBeGreaterThan(0);
+    return new Set(columns);
+  };
+
+  it.each(lists)(
+    "%s: left out without user:view",
+    async (_name, right, read, query) => {
+      roles(right);
+
+      expect(await selected(read, query)).toEqual(new Set([false]));
+    },
+  );
+
+  it.each(lists)(
+    "%s: included with user:view",
+    async (_name, right, read, query) => {
+      roles(right, "user:view");
+
+      expect(await selected(read, query)).toEqual(new Set([true]));
+    },
+  );
 });

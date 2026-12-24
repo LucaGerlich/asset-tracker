@@ -26,6 +26,8 @@ export async function GET(
 ) {
   try {
     const viewer = await requirePermission("license:view");
+    // Addresses belong to the user list; everyone else gets names.
+    const showEmail = await hasEffectivePermission(viewer, "user:view");
     const canViewKey = await hasEffectivePermission(viewer, "license:edit");
 
     const { id } = await params;
@@ -40,7 +42,7 @@ export async function GET(
             userid: true,
             firstname: true,
             lastname: true,
-            email: true,
+            email: showEmail,
           },
         },
         assignedByUser: {
@@ -48,7 +50,7 @@ export async function GET(
             userid: true,
             firstname: true,
             lastname: true,
-            email: true,
+            email: showEmail,
           },
         },
         licence: {

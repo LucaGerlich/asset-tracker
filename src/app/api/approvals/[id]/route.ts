@@ -5,6 +5,7 @@ import {
   requirePermission,
   requireNotDemoMode,
   requireWritableOrg,
+  hasEffectivePermission,
 } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import { hasPermission } from "@/lib/rbac";
@@ -24,6 +25,8 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
   try {
     const { id } = await params;
     const user = await requirePermission("reservation:view");
+    // Addresses belong to the user list; everyone else gets names.
+    const showEmail = await hasEffectivePermission(user, "user:view");
 
     const approval = await prisma.approvalRequest.findFirst({
       where: {
@@ -36,7 +39,7 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
             userid: true,
             firstname: true,
             lastname: true,
-            email: true,
+            email: showEmail,
           },
         },
         approver: {
@@ -44,7 +47,7 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
             userid: true,
             firstname: true,
             lastname: true,
-            email: true,
+            email: showEmail,
           },
         },
       },

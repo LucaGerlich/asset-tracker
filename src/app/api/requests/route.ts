@@ -80,6 +80,8 @@ const UNIQUE_CONFLICT_MESSAGE =
 export async function GET(req: NextRequest) {
   try {
     const user = await requireApiAuth();
+    // Addresses belong to the user list; everyone else gets names.
+    const showEmail = await hasEffectivePermission(user, "user:view");
     const searchParams = req.nextUrl.searchParams;
     const status = searchParams.get("status");
     const mine = searchParams.get("mine");
@@ -122,7 +124,7 @@ export async function GET(req: NextRequest) {
             userid: true,
             firstname: true,
             lastname: true,
-            email: true,
+            email: showEmail,
           },
         },
         approver: {

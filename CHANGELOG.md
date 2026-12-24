@@ -61,6 +61,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Global and advanced search show only the record types your role may view;
   people appear only with the right to view users, from the same department
   tree as the user list.
+- The API answers for licence seats, requests, approvals, tickets and purchases
+  name the people involved and give their email addresses only with the right to
+  view users.
 - Cost, report, maintenance, attachment, custom field, checkout history and
   stock alert data need the same right as the page that shows it. The Upcoming
   Maintenance widget needs the right to edit assets.

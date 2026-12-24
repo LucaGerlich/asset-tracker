@@ -22,7 +22,6 @@ async function getUserTickets(userId: string) {
           username: true,
           firstname: true,
           lastname: true,
-          email: true,
         },
       },
       user_tickets_assignedToTouser: {
@@ -31,7 +30,6 @@ async function getUserTickets(userId: string) {
           username: true,
           firstname: true,
           lastname: true,
-          email: true,
         },
       },
       ticket_comments: {
