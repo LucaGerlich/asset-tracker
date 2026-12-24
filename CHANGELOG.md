@@ -71,6 +71,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the name and email address out of tickets, notes and logs.
 - Removing personal data first lists what the person still holds or has open,
   and continues only after you confirm it.
+- A signed-in browser whose account can no longer be used now reaches the
+  sign-in page.
 
 ## [0.21.9] - 2026-12-24
 
