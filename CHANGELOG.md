@@ -18,6 +18,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   errors on the procurement pages show as text.
 - Each purchase order lists and receives only its own lines. Orders and requests
   whose goods have all arrived now show as received.
+- An existing order that cannot be matched to request lines, for example one of
+  two orders without a supplier, says so instead of showing an empty table.
+- Demo data links each purchase order to its lines.
 - Assets created from a goods receipt get the Available status.
 - A purchase request shows who approved it and its purchase orders.
 - The procurement pages only show the actions you may take.

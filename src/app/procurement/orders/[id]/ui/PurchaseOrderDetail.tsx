@@ -336,54 +336,63 @@ export default function PurchaseOrderDetail({
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="shadow-border rounded-md">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Entity Type</TableHead>
-                  <TableHead>Description</TableHead>
-                  <TableHead className="text-right">Ordered Qty</TableHead>
-                  <TableHead className="text-right">Unit Cost</TableHead>
-                  <TableHead className="text-right">Total</TableHead>
-                  <TableHead className="text-right">Received Qty</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {order.items.map((item) => (
-                  <TableRow key={item.id}>
-                    <TableCell>
-                      <Badge variant="outline" className="capitalize">
-                        {item.entityType}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="font-medium">
-                      {item.description}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {item.quantity}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {formatCurrency(item.estimatedUnitCost)}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {formatCurrency(item.quantity * item.estimatedUnitCost)}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <span
-                        className={
-                          (item.receivedQuantity ?? 0) >= item.quantity
-                            ? "font-medium"
-                            : ""
-                        }
-                      >
-                        {item.receivedQuantity ?? 0} / {item.quantity}
-                      </span>
-                    </TableCell>
+          {order.items.length === 0 ? (
+            <p className="text-muted-foreground text-sm">
+              No line items are linked to this order.
+              {order.status !== "received" &&
+                order.status !== "cancelled" &&
+                " Goods cannot be received against it, so add delivered items to the inventory by hand."}
+            </p>
+          ) : (
+            <div className="shadow-border rounded-md">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Entity Type</TableHead>
+                    <TableHead>Description</TableHead>
+                    <TableHead className="text-right">Ordered Qty</TableHead>
+                    <TableHead className="text-right">Unit Cost</TableHead>
+                    <TableHead className="text-right">Total</TableHead>
+                    <TableHead className="text-right">Received Qty</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
+                </TableHeader>
+                <TableBody>
+                  {order.items.map((item) => (
+                    <TableRow key={item.id}>
+                      <TableCell>
+                        <Badge variant="outline" className="capitalize">
+                          {item.entityType}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="font-medium">
+                        {item.description}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        {item.quantity}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        {formatCurrency(item.estimatedUnitCost)}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        {formatCurrency(item.quantity * item.estimatedUnitCost)}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <span
+                          className={
+                            (item.receivedQuantity ?? 0) >= item.quantity
+                              ? "font-medium"
+                              : ""
+                          }
+                        >
+                          {item.receivedQuantity ?? 0} / {item.quantity}
+                        </span>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
         </CardContent>
       </Card>
 

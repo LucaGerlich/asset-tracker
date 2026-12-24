@@ -4,6 +4,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import ProcurementDetail from "../[id]/ui/ProcurementDetail";
+import PurchaseOrderDetail from "../orders/[id]/ui/PurchaseOrderDetail";
 import ProcurementList from "../ui/ProcurementList";
 
 vi.mock("next/navigation", () => {
@@ -121,5 +122,42 @@ describe("new request link", () => {
     expect(
       screen.queryAllByRole("link", { name: /(New|Create) Request/ }),
     ).toHaveLength(links);
+  });
+});
+
+describe("purchase order without linked lines", () => {
+  const order = (status: string) => ({
+    id: "r-1",
+    poNumber: "PO-1",
+    supplier: null,
+    status,
+    totalAmount: "100",
+    createdAt: "2026-12-01T00:00:00.000Z",
+    updatedAt: "2026-12-01T00:00:00.000Z",
+    purchaseRequestId: "r-1",
+    purchaseRequest: { items: [] },
+    goodsReceipts: [],
+  });
+
+  const open = async (status: string) => {
+    serve(order(status));
+    render(createElement(PurchaseOrderDetail, { canReceive: true }));
+    await screen.findByRole("heading", { name: "PO-1" });
+  };
+
+  it("says why an open order cannot receive goods", async () => {
+    await open("sent");
+    screen.getByText(/no line items are linked to this order/i);
+    screen.getByText(/add delivered items to the inventory by hand/i);
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: /record receipt/i }),
+    ).toBeNull();
+  });
+
+  it("asks for nothing once the order is received", async () => {
+    await open("received");
+    screen.getByText(/no line items are linked to this order/i);
+    expect(screen.queryByText(/by hand/i)).toBeNull();
   });
 });
