@@ -466,12 +466,6 @@ export const componentCheckoutSchema = z.object({
   notes: optionalString,
 });
 
-export const componentCheckinSchema = z.object({
-  checkoutId: uuidField,
-  quantity: z.number().int().positive("Must be a positive integer").optional(),
-  notes: optionalString,
-});
-
 export const createComponentCategorySchema = z.object({
   name: trimmedString,
 });

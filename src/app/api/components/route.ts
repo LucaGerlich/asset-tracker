@@ -21,6 +21,8 @@ import {
 } from "@/lib/validation";
 import { triggerWebhook } from "@/lib/webhooks";
 import { notifyIntegrations } from "@/lib/integrations/slack-teams";
+import { componentStock } from "@/lib/component-stock";
+import { isRequestRefusal } from "@/lib/request-items";
 import { logger, logCatchError } from "@/lib/logger";
 import {
   getOrganizationContext,
@@ -275,28 +277,6 @@ export async function PUT(req: Request) {
     if (data.categoryId !== undefined) updateData.categoryId = data.categoryId;
     if (data.totalQuantity !== undefined)
       updateData.totalQuantity = data.totalQuantity;
-    // Keep the invariant remainingQuantity <= totalQuantity. If the caller sends
-    // an explicit remainingQuantity (validated as an int >= 0 by the schema and
-    // capped at the resulting total below), use it; otherwise when totalQuantity
-    // changes reconcile remaining so the currently-checked-out amount is
-    // preserved.
-    const explicitRemaining = data.remainingQuantity;
-    if (explicitRemaining !== undefined) {
-      const effectiveTotal = data.totalQuantity ?? existing.totalQuantity;
-      if (explicitRemaining > effectiveTotal) {
-        return NextResponse.json(
-          { error: "remainingQuantity cannot exceed totalQuantity" },
-          { status: 400 },
-        );
-      }
-      updateData.remainingQuantity = explicitRemaining;
-    } else if (data.totalQuantity !== undefined) {
-      const checkedOut = existing.totalQuantity - existing.remainingQuantity;
-      updateData.remainingQuantity = Math.max(
-        0,
-        data.totalQuantity - checkedOut,
-      );
-    }
     if (data.purchasePrice !== undefined)
       updateData.purchasePrice = data.purchasePrice ?? null;
     if (data.purchaseDate !== undefined)
@@ -310,9 +290,15 @@ export async function PUT(req: Request) {
     if (data.supplierId !== undefined) updateData.supplierId = data.supplierId;
     if (data.locationId !== undefined) updateData.locationId = data.locationId;
 
-    const updated = await prisma.component.update({
-      where: { id },
-      data: updateData,
+    const updated = await prisma.$transaction(async (tx) => {
+      const stock = await componentStock(tx, id, orgId ?? null, {
+        totalQuantity: data.totalQuantity,
+        remainingQuantity: data.remainingQuantity,
+      });
+      return tx.component.update({
+        where: { id },
+        data: { ...updateData, ...stock },
+      });
     });
 
     await createAuditLog({
@@ -343,6 +329,9 @@ export async function PUT(req: Request) {
   } catch (e: any) {
     const denied = apiErrorResponse(e);
     if (denied) return denied;
+    if (isRequestRefusal(e)) {
+      return NextResponse.json({ error: e.message }, { status: e.status });
+    }
     logger.error("PUT /api/components error", { error: e });
 
     if (e.code === "P2025") {

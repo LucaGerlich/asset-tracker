@@ -139,7 +139,7 @@ describe("PUT /api/components/checkout/[id] double check-in", () => {
     checkinComponent(
       createMockRequest("/api/components/checkout/co-1", {
         method: "PUT",
-        body: { checkoutId: uuid(9) },
+        body: { notes: "Returned" },
       }) as never,
       { params: Promise.resolve({ id: "co-1" }) },
     );
