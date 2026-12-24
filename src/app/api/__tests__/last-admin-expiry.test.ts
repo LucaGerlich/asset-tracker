@@ -134,3 +134,19 @@ describe("the expiry job", () => {
     });
   });
 });
+
+describe("a password set for someone else", () => {
+  it("ends that person's sessions", async () => {
+    expect(
+      (await put({ userid: OTHER, password: "A-long-password-1!" })).status,
+    ).toBe(200);
+    expect(mockPrisma.sessions.deleteMany).toHaveBeenCalledWith({
+      where: { userId: OTHER },
+    });
+  });
+
+  it("leaves sessions alone when no password is sent", async () => {
+    await put({ userid: OTHER, lan: "x" });
+    expect(mockPrisma.sessions.deleteMany).not.toHaveBeenCalled();
+  });
+});

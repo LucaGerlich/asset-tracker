@@ -511,8 +511,13 @@ export async function PUT(req: NextRequest) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
+    // Never the caller's own account (refused above): the sessions that end are
+    // those of the person whose password was set.
     if (newPassword) {
-      await setUserPassword(userid, newPassword);
+      await prisma.$transaction(async (tx) => {
+        await setUserPassword(userid, newPassword, tx);
+        await tx.sessions.deleteMany({ where: { userId: userid } });
+      });
     }
 
     const changedKeys = [
