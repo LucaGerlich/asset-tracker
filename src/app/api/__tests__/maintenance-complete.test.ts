@@ -10,6 +10,7 @@ vi.mock("@/lib/email/service", () => ({
 
 import { POST as complete } from "@/app/api/maintenance/[id]/complete/route";
 import prisma from "@/lib/prisma";
+import { hasEffectivePermission } from "@/lib/api-auth";
 
 const mockPrisma = vi.mocked(prisma, true);
 
@@ -55,6 +56,36 @@ afterEach(() => {
 });
 
 describe("POST /api/maintenance/[id]/complete", () => {
+  it("refuses a caller who neither may edit assets nor is assigned", async () => {
+    vi.mocked(hasEffectivePermission).mockResolvedValueOnce(false);
+    mockPrisma.maintenance_schedules.findFirst.mockResolvedValue({
+      ...schedule("2026-11-20T08:00:00Z"),
+      assignedTo: "someone-else",
+    } as never);
+
+    const res = await post();
+
+    expect(res.status).toBe(403);
+    expect(hasEffectivePermission).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "admin-uuid-001" }),
+      "asset:edit",
+    );
+    expect(mockPrisma.maintenance_schedules.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("lets the assigned person complete it without edit rights", async () => {
+    vi.mocked(hasEffectivePermission).mockResolvedValue(false);
+    mockPrisma.maintenance_schedules.findFirst.mockResolvedValue({
+      ...schedule("2026-11-20T08:00:00Z"),
+      assignedTo: "admin-uuid-001",
+    } as never);
+
+    const res = await post();
+
+    expect(res.status).toBe(201);
+    vi.mocked(hasEffectivePermission).mockResolvedValue(true);
+  });
+
   it("advances an overdue schedule from now, not from its stale due date", async () => {
     mockPrisma.maintenance_schedules.findFirst.mockResolvedValue(
       schedule("2026-05-01T08:00:00Z") as never,

@@ -56,6 +56,9 @@ Clients, including the offline queue, rely on `code`.
 ## API keys
 
 - Keys start with `at_live_`, are shown once and are stored as bcrypt hashes.
+- A request that carries a key is handled entirely as that key, even when a session cookie is
+  sent along. Resolve the caller only through the guards and `getOrganizationContext`, never
+  from the cookie directly, so that permissions and organization belong to the same user.
 - They work only on routes guarded by `requirePermission`.
 - A key can do what its scopes **and** its owner's current permissions both allow. It never
   acts as an administrator.

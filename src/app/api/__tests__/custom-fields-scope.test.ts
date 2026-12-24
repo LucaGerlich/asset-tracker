@@ -23,6 +23,7 @@ import {
 import { GET as SEARCH } from "@/app/api/search/advanced/route";
 import prisma from "@/lib/prisma";
 import {
+  hasEffectivePermission,
   requireApiAdmin,
   requireApiAuth,
   requireFeature,
@@ -449,6 +450,65 @@ describe("POST /api/custom-fields/values", () => {
         >,
       }),
     );
+
+  const holding = (...held: string[]) =>
+    vi
+      .mocked(hasEffectivePermission)
+      .mockImplementation(async (_user, permission) =>
+        held.includes(permission),
+      );
+
+  const postFor = (entityType: string) =>
+    POST_VALUES(
+      createMockRequest("/api/custom-fields/values", {
+        method: "POST",
+        body: { entityId: ENTITY_ID, entityType, values: { [OWN_FIELD]: "x" } },
+      }),
+    );
+
+  afterEach(() => {
+    vi.mocked(hasEffectivePermission).mockReset().mockResolvedValue(true);
+  });
+
+  it.each([
+    ["asset", "asset"],
+    ["accessory", "accessory"],
+    ["consumable", "consumable"],
+    ["licence", "license"],
+    ["component", "component"],
+  ])(
+    "refuses a caller who may only view a record (%s)",
+    async (entityType, prefix) => {
+      holding(`${prefix}:view`);
+
+      const res = await postFor(entityType);
+
+      expect(res.status).toBe(403);
+      expect(mockPrisma.custom_field_values.upsert).not.toHaveBeenCalled();
+    },
+  );
+
+  it("lets a caller with only the create right fill in a new record", async () => {
+    holding("asset:create");
+    mockPrisma.custom_field_values.count.mockResolvedValue(0);
+
+    expect((await postFor("asset")).status).toBe(200);
+    expect(mockPrisma.custom_field_values.count).toHaveBeenCalledWith({
+      where: { entityId: ENTITY_ID },
+    });
+    // A value saved in the meantime is never overwritten.
+    expect(
+      mockPrisma.custom_field_values.upsert.mock.calls[0][0].update,
+    ).toEqual({});
+  });
+
+  it("refuses that caller once the record has values", async () => {
+    holding("asset:create");
+    mockPrisma.custom_field_values.count.mockResolvedValue(1);
+
+    expect((await postFor("asset")).status).toBe(403);
+    expect(mockPrisma.custom_field_values.upsert).not.toHaveBeenCalled();
+  });
 
   it("upserts values for fields of the caller's organization", async () => {
     const res = await post({ [OWN_FIELD]: "CC-1", [OWN_FIELD_2]: null });

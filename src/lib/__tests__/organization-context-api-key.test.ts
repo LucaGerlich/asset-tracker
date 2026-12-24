@@ -15,11 +15,13 @@ vi.mock("@/lib/rbac", async (importOriginal) => ({
   getUserPermissions: vi.fn(),
 }));
 
+import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
 import { getAuthUser } from "@/lib/api-auth";
 import { getUserPermissions } from "@/lib/rbac";
 import { getOrganizationContext } from "@/lib/organization-context";
 
+const mockHeaders = vi.mocked(headers);
 const mockGetSession = vi.mocked(auth.api.getSession);
 const mockGetAuthUser = vi.mocked(getAuthUser);
 const mockOwnerPermissions = vi.mocked(getUserPermissions);
@@ -38,6 +40,7 @@ function dbUser(overrides: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mockHeaders.mockResolvedValue(new Headers() as never);
   mockGetSession.mockResolvedValue(null as never);
   db.user.findUnique.mockResolvedValue(dbUser());
 });
@@ -74,6 +77,42 @@ describe("getOrganizationContext for an API key", () => {
 
     expect(ctx?.isAdmin).toBe(false);
     expect(ctx?.permissions.size).toBe(0);
+  });
+});
+
+describe("getOrganizationContext for an API key sent with a session cookie", () => {
+  beforeEach(() => {
+    mockHeaders.mockResolvedValue(
+      new Headers({ authorization: "Bearer at_key" }) as never,
+    );
+    mockGetSession.mockResolvedValue({ user: { id: "user-2" } } as never);
+  });
+
+  it("is the key owner's context, like getAuthUser", async () => {
+    mockGetAuthUser.mockResolvedValue({
+      id: "user-1",
+      apiKeyId: "key-1",
+      apiKeyScopes: ["asset:view"],
+      orgStatus: "active",
+    });
+    mockOwnerPermissions.mockResolvedValue(new Set(["asset:view"]) as never);
+
+    const ctx = await getOrganizationContext();
+
+    expect(ctx?.userId).toBe("user-1");
+    expect(ctx?.isAdmin).toBe(false);
+    expect(ctx?.sessionStartedAt).toBeNull();
+    expect(db.user.findUnique).toHaveBeenCalledTimes(1);
+    expect(db.user.findUnique.mock.calls[0][0].where).toEqual({
+      userid: "user-1",
+    });
+  });
+
+  it("never falls back to the session when the key is refused", async () => {
+    mockGetAuthUser.mockRejectedValue(new Error("Unauthorized"));
+
+    await expect(getOrganizationContext()).resolves.toBeNull();
+    expect(db.user.findUnique).not.toHaveBeenCalled();
   });
 });
 

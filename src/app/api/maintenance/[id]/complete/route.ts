@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import {
+  hasEffectivePermission,
   requireApiAuth,
   requireNotDemoMode,
   requireWritableOrg,
 } from "@/lib/api-auth";
-import { apiErrorResponse } from "@/lib/errors";
+import { apiErrorResponse, ForbiddenError } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import { advanceDueDate } from "@/lib/maintenance-schedule";
 import { queueEmail } from "@/lib/email/service";
@@ -48,6 +49,17 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       return NextResponse.json(
         { error: "Maintenance schedule not found" },
         { status: 404 },
+      );
+    }
+
+    // Same right as editing the schedule, plus the person it is assigned to.
+    if (
+      schedule.assignedTo !== user.id &&
+      !(await hasEffectivePermission(user, "asset:edit"))
+    ) {
+      throw new ForbiddenError(
+        "insufficient_permission",
+        "Insufficient permissions",
       );
     }
 
