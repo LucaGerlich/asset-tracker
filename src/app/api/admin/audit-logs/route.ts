@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
 import prisma from "@/lib/prisma";
+import { buildAuditLogWhere } from "@/lib/audit-log-query";
 import { requirePermission } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import {
@@ -44,76 +44,11 @@ export async function GET(req: Request) {
       });
     }
 
-    // Scope audit logs to the caller's organization through the user relation
-    const where: Record<string, unknown> = { user: { organizationId: orgId } };
-
-    const userId = searchParams.get("userId");
-    if (userId) {
-      if (!z.guid().safeParse(userId).success) {
-        return NextResponse.json({ error: "Invalid userId" }, { status: 400 });
-      }
-      where.userId = userId;
+    const filter = buildAuditLogWhere(searchParams, orgId);
+    if ("error" in filter) {
+      return NextResponse.json({ error: filter.error }, { status: 400 });
     }
-
-    const entity = searchParams.get("entity");
-    if (entity) {
-      where.entity = entity;
-    }
-
-    const action = searchParams.get("action");
-    if (action) {
-      where.action = action;
-    }
-
-    const dateFrom = searchParams.get("dateFrom");
-    const dateTo = searchParams.get("dateTo");
-    if (dateFrom || dateTo) {
-      const createdAt: Record<string, Date> = {};
-      if (dateFrom) {
-        const startDate = new Date(dateFrom);
-        if (Number.isNaN(startDate.getTime())) {
-          return NextResponse.json(
-            { error: "Invalid dateFrom" },
-            { status: 400 },
-          );
-        }
-        createdAt.gte = startDate;
-      }
-      if (dateTo) {
-        // Include the entire end day
-        const endDate = new Date(dateTo);
-        if (Number.isNaN(endDate.getTime())) {
-          return NextResponse.json(
-            { error: "Invalid dateTo" },
-            { status: 400 },
-          );
-        }
-        endDate.setHours(23, 59, 59, 999);
-        createdAt.lte = endDate;
-      }
-      where.createdAt = createdAt;
-    }
-
-    // Search across entity, details, action and user names. entityId is a
-    // uuid column: a text match on it fails in the database, so it is only
-    // matched exactly, and only when the term is a uuid.
-    if (params.search) {
-      const idMatch = z.guid().safeParse(params.search.trim());
-      where.OR = [
-        ...(idMatch.success ? [{ entityId: idMatch.data.toLowerCase() }] : []),
-        { entity: { contains: params.search, mode: "insensitive" } },
-        { details: { contains: params.search, mode: "insensitive" } },
-        { action: { contains: params.search, mode: "insensitive" } },
-        {
-          user: {
-            OR: [
-              { firstname: { contains: params.search, mode: "insensitive" } },
-              { lastname: { contains: params.search, mode: "insensitive" } },
-            ],
-          },
-        },
-      ];
-    }
+    const { where } = filter;
 
     const [logs, total] = await Promise.all([
       prisma.audit_logs.findMany({

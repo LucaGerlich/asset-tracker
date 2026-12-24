@@ -1,5 +1,5 @@
 import type { ExportColumn } from "./export";
-import { csvField } from "./export-values";
+import { csvLine } from "./export-values";
 
 /**
  * Convert a single row to a CSV line.
@@ -8,7 +8,7 @@ function rowToCsvLine(
   row: Record<string, unknown>,
   columns: ExportColumn[],
 ): string {
-  return columns.map((col) => csvField(row[col.key])).join(",");
+  return csvLine(columns.map((col) => row[col.key]));
 }
 
 /**
@@ -52,8 +52,7 @@ export function createStreamingCsvExport(
   return new ReadableStream<Uint8Array>({
     async start(controller) {
       try {
-        const headerLine =
-          columns.map((c) => csvField(c.header)).join(",") + "\n";
+        const headerLine = csvLine(columns.map((c) => c.header)) + "\n";
         controller.enqueue(encoder.encode(headerLine));
 
         let offset = 0;

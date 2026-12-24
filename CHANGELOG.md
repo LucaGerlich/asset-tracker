@@ -6,6 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- CSV import reads quoted fields with quotes and line breaks correctly, and files saved as Windows-1252 or UTF-16 keep their umlauts.
+- CSV import reads German and ISO numbers, dates and yes/no values. A value that could mean two things is refused instead of guessed, and every failed row names its row number and field.
+- CSV import keeps the minimum quantity of consumables.
+- CSV import asks which manufacturer, supplier, category and other references imported items get, instead of picking the first ones.
+- Imported records show up in the lists right away.
+- The CSV export of the Reports page keeps names with quotes and commas in one column, writes dates as YYYY-MM-DD and leaves a missing price empty.
+- A CSV export of the app can be imported again: values that start like a formula come back unchanged.
+- The export endpoint asks for a sign-in before it checks its parameters.
+- The audit log export contains every entry that matches the filters, not only the page on screen. It holds up to 10,000 entries and says when there are more, and it needs the right to export reports.
+- CSV exports neutralise formula characters after a semicolon or a line break too, and an import removes the added quotes again.
+- CSV import accepts a username that is the email address of the same row, so
+  such users can be imported from an export.
+- The import form also offers a default for a reference column that has empty
+  cells.
+
 ## [0.21.9] - 2026-12-24
 
 ### Changed
