@@ -14,9 +14,17 @@ import {
 vi.mock("@/lib/prisma");
 vi.mock("@/lib/api-auth");
 vi.mock("@/lib/logger");
+vi.mock("@/lib/cache", () => ({
+  invalidateCacheByPrefix: vi.fn().mockResolvedValue(undefined),
+}));
+vi.mock("@/lib/audit-log", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/audit-log")>()),
+  createAuditLog: vi.fn().mockResolvedValue(undefined),
+}));
 
 import { POST } from "@/app/api/asset/transfers/route";
 import prisma from "@/lib/prisma";
+import { invalidateCacheByPrefix } from "@/lib/cache";
 
 const mockPrisma = vi.mocked(prisma, true);
 
@@ -41,7 +49,15 @@ beforeEach(() => {
     organizationId: CALLER_ORG,
     locationid: null,
   } as Awaited<ReturnType<typeof prisma.asset.findFirst>>);
+  // The row lock every hand-over takes on the asset.
+  mockPrisma.$queryRaw.mockResolvedValue([{}]);
+  mockPrisma.assetCheckout.findFirst.mockResolvedValue(null);
+  mockPrisma.userAssets.findFirst.mockResolvedValue(null);
 });
+
+const activeUser = { userid: USER_ID, isActive: true } as Awaited<
+  ReturnType<typeof prisma.user.findFirst>
+>;
 
 describe("POST /api/asset/transfers", () => {
   it("refuses an organization transfer and moves nothing", async () => {
@@ -71,20 +87,80 @@ describe("POST /api/asset/transfers", () => {
     );
   });
 
-  it("reassigns the asset to a user of the caller's organization", async () => {
-    mockPrisma.user.findFirst.mockResolvedValue({
-      userid: USER_ID,
-    } as Awaited<ReturnType<typeof prisma.user.findFirst>>);
+  it("closes the old check-out and opens one for the new holder", async () => {
+    mockPrisma.user.findFirst.mockResolvedValue(activeUser);
 
     const { status } = await parseResponse(
       await transfer({ transferType: "user", toUserId: USER_ID }),
     );
 
     expect(status).toBe(201);
+    expect(mockPrisma.assetCheckout.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ status: "returned" }),
+      }),
+    );
+    expect(mockPrisma.assetCheckout.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          checkedOutToType: "user",
+          checkedOutTo: USER_ID,
+        }),
+      }),
+    );
     expect(mockPrisma.userAssets.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({ userid: USER_ID, assetid: ASSET_ID }),
       }),
     );
+    expect(invalidateCacheByPrefix).toHaveBeenCalledWith("assets_all");
+    expect(invalidateCacheByPrefix).toHaveBeenCalledWith("user_assets_all");
+  });
+
+  it("opens a check-out to the location on a location transfer", async () => {
+    mockPrisma.location.findFirst.mockResolvedValue({
+      locationid: LOCATION_ID,
+    } as Awaited<ReturnType<typeof prisma.location.findFirst>>);
+
+    await transfer({ transferType: "location", toLocationId: LOCATION_ID });
+
+    expect(mockPrisma.assetCheckout.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          checkedOutToType: "location",
+          checkedOutToLocationId: LOCATION_ID,
+        }),
+      }),
+    );
+    expect(invalidateCacheByPrefix).toHaveBeenCalledWith("assets_all");
+  });
+
+  it.each([
+    ["a deactivated user", false, "Available", "Target user is deactivated"],
+    [
+      "a retired asset",
+      true,
+      "Retired",
+      "Asset is not available for check-out in its current status",
+    ],
+  ])("refuses %s like a check-out does", async (_, isActive, name, error) => {
+    mockPrisma.user.findFirst.mockResolvedValue({
+      userid: USER_ID,
+      isActive,
+    } as Awaited<ReturnType<typeof prisma.user.findFirst>>);
+    mockPrisma.asset.findFirst.mockResolvedValue({
+      assetid: ASSET_ID,
+      organizationId: CALLER_ORG,
+      statusType: { statustypename: name },
+    } as never);
+
+    const { status, body } = await parseResponse<{ error: string }>(
+      await transfer({ transferType: "user", toUserId: USER_ID }),
+    );
+
+    expect(status).toBe(409);
+    expect(body.error).toBe(error);
+    expect(mockPrisma.assetTransfer.create).not.toHaveBeenCalled();
+    expect(invalidateCacheByPrefix).not.toHaveBeenCalled();
   });
 });
