@@ -11,6 +11,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Every new account needs an email address, in the user form and in the API.
 - "Invite only" now sends the user a link to set a password, the same link the
   other modes send.
+- The audit log can undo updates of assets, accessories, licences, consumables
+  and components, for people who may edit the item. Only the fields that change
+  wrote are set back, under the same rules as an edit, and nothing is written if
+  one of them was changed again since. Licence keys are not restored.
 
 ### Fixed
 
@@ -97,6 +101,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   categories of its own organization.
 - Item and person names appear in mails exactly as typed, also when they contain
   characters such as <, & or quotes.
+- A workflow rule that changes a status checks it against the status the asset
+  has at that moment.
+- The history of accessories, licences and components names statuses, models,
+  categories, locations and people instead of showing their IDs.
+- Saving a component that somebody else changed in the meantime asks to reload,
+  like the other items do.
+- The history of licences, consumables and components shows the old and new
+  values of an edit.
 
 ## [0.21.9] - 2026-12-24
 
