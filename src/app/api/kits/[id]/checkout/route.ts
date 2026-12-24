@@ -126,7 +126,11 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
     });
 
     // The kit's entry above says what left; each item and the person get
-    // their own history line.
+    // their own history line. A component goes into an asset, not to the
+    // person, and is returned from there.
+    const holder = results.find(
+      (r) => r.entityType === "asset_category" && r.status === "checked_out",
+    );
     for (const result of results) {
       if (result.status === "already_assigned") continue;
       const line = kit.items.find((item) => item.entityId === result.entityId);
@@ -136,11 +140,15 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
         entityId: result.entityId,
         actorId: authUser.id,
         organizationId: orgId,
-        userId,
+        userId: result.entityType === "component" ? undefined : userId,
         details: {
           kit: kit.name,
           ...(result.entityType === "component"
-            ? { quantity: line?.quantity }
+            ? {
+                asset: holder?.detail,
+                assetId: holder?.entityId,
+                quantity: line?.quantity,
+              }
             : {}),
         },
       });

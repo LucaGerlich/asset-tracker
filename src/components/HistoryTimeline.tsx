@@ -85,6 +85,8 @@ function formatAction(
   if (details?.action === "check_in") return `${entity} checked in`;
   if (details?.transferType) return `${entity} transferred`;
   if (details?.checkedOutToType) return `${entity} checked out`;
+  // Stored as a new entry on the ticket.
+  if (details?.commentId) return `Commented on ${entity}`;
   const toPerson = typeof details?.userId === "string";
   switch (action.toUpperCase()) {
     case "CREATE":

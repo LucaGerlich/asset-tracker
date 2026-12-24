@@ -236,6 +236,26 @@ describe("POST /api/kits/[id]/checkout", () => {
     ).not.toHaveProperty("results");
   });
 
+  it("names the person in the history of what they get, not of components", async () => {
+    kit([mouse, ram, laptops(1)]);
+
+    await post();
+
+    const details = (entityId: string) =>
+      vi
+        .mocked(createAuditLog)
+        .mock.calls.find((c) => c[0].entityId === entityId)?.[0].details;
+    expect(details(ACCESSORY_ID)).toMatchObject({ userId: USER_ID });
+    expect(details(asset(1).assetid)).toMatchObject({ userId: USER_ID });
+    // A component goes into the asset, and is returned from it.
+    expect(details(COMPONENT_ID)).not.toHaveProperty("userId");
+    expect(details(COMPONENT_ID)).toMatchObject({
+      asset: "Laptop 1",
+      assetId: asset(1).assetid,
+      quantity: 2,
+    });
+  });
+
   it("assigns the accessory and the licence seat", async () => {
     kit([mouse, office]);
 
