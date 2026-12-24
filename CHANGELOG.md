@@ -113,6 +113,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   overdue.
 - The asset and consumable pages show the new status, holder and stock right
   after a change, without reloading the page.
+- The asset history shows status, model, location, supplier, manufacturer and
+  category by name, also for older entries.
 
 ### Removed
 
