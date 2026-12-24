@@ -8,7 +8,8 @@ export const metadata = {
 };
 
 export default async function ProcurementPage() {
-  await requirePageAccess({ permission: "procurement:view" });
+  const ctx = await requirePageAccess({ permission: "procurement:view" });
+  const canCreate = ctx.isAdmin || ctx.permissions.has("procurement:create");
 
   const breadcrumbOptions = [
     { label: "Home", href: "/" },
@@ -18,7 +19,7 @@ export default async function ProcurementPage() {
   return (
     <>
       <Breadcrumb options={breadcrumbOptions} />
-      <ProcurementList />
+      <ProcurementList canCreate={canCreate} />
     </>
   );
 }

@@ -298,6 +298,7 @@ function buildProcurement(ctx) {
     );
     const lineIds = spec.lines.map(() => uuid());
     const supplierId = pick(ref.suppliers.ids);
+    const orderId = approved ? uuid() : null;
 
     result.requests.push({
       id: requestId,
@@ -305,7 +306,7 @@ function buildProcurement(ctx) {
       description: `${spec.title} (demo request)`,
       requesterId: pick(people.managers).userid,
       organizationId: ctx.orgId,
-      status: spec.status,
+      status: spec.received ? "received" : spec.status,
       priority: spec.priority,
       estimatedTotal: total,
       approvedBy: approved ? people.admin.userid : null,
@@ -321,13 +322,13 @@ function buildProcurement(ctx) {
         quantity,
         estimatedUnitCost: cost,
         supplierId,
+        purchaseOrderId: orderId,
         receivedQuantity: spec.received ? quantity : 0,
       });
     });
 
-    if (!approved) return;
+    if (!orderId) return;
     sequence += 1;
-    const orderId = uuid();
     const sentAt = daysAfter(createdAt, 3);
     result.orders.push({
       id: orderId,

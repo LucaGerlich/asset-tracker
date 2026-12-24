@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/table";
 import { toast } from "sonner";
 import { ShoppingCart, Plus, Eye, FileText } from "lucide-react";
+import { readApiError } from "../apiError";
 
 interface PurchaseRequestUser {
   userid: string;
@@ -40,11 +41,9 @@ interface PurchaseRequest {
   priority: string;
   notes: string | null;
   requesterId: string;
-  approvedById: string | null;
   createdAt: string;
   updatedAt: string;
   requester: PurchaseRequestUser;
-  approvedBy: PurchaseRequestUser | null;
   items: PurchaseRequestItem[];
 }
 
@@ -153,7 +152,7 @@ function calculateEstimatedTotal(items: PurchaseRequestItem[]): number {
   );
 }
 
-export default function ProcurementList() {
+export default function ProcurementList({ canCreate }: { canCreate: boolean }) {
   const [requests, setRequests] = useState<PurchaseRequest[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<StatusFilter>("all");
@@ -169,8 +168,9 @@ export default function ProcurementList() {
         `/api/procurement/requests?${params.toString()}`,
       );
       if (!response.ok) {
-        const data = await response.json();
-        toast.error(data.error || "Failed to fetch purchase requests");
+        toast.error(
+          await readApiError(response, "Failed to fetch purchase requests"),
+        );
         setRequests([]);
         return;
       }
@@ -212,12 +212,14 @@ export default function ProcurementList() {
               Purchase Orders
             </Link>
           </Button>
-          <Button asChild>
-            <Link href="/procurement/create">
-              <Plus className="mr-2 h-4 w-4" />
-              New Request
-            </Link>
-          </Button>
+          {canCreate && (
+            <Button asChild>
+              <Link href="/procurement/create">
+                <Plus className="mr-2 h-4 w-4" />
+                New Request
+              </Link>
+            </Button>
+          )}
         </div>
       </div>
 
@@ -242,15 +244,19 @@ export default function ProcurementList() {
               </h3>
               <p className="text-muted-foreground mt-1 text-sm">
                 {activeTab === "all"
-                  ? "There are no purchase requests yet. Create one to get started."
+                  ? canCreate
+                    ? "There are no purchase requests yet. Create one to get started."
+                    : "There are no purchase requests yet."
                   : `There are no ${activeTab.replace("_", " ")} purchase requests.`}
               </p>
-              <Button asChild className="mt-4">
-                <Link href="/procurement/create">
-                  <Plus className="mr-2 h-4 w-4" />
-                  Create Request
-                </Link>
-              </Button>
+              {canCreate && (
+                <Button asChild className="mt-4">
+                  <Link href="/procurement/create">
+                    <Plus className="mr-2 h-4 w-4" />
+                    Create Request
+                  </Link>
+                </Button>
+              )}
             </div>
           ) : (
             <div className="shadow-border rounded-md">

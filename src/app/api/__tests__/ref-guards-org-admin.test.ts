@@ -103,7 +103,8 @@ beforeEach(() => {
     requesterId: "admin-uuid-001",
     items: [],
   } as never);
-  mockPrisma.purchaseRequest.update.mockResolvedValue({
+  mockPrisma.purchaseRequest.updateMany.mockResolvedValue({ count: 1 });
+  mockPrisma.purchaseRequest.findUniqueOrThrow.mockResolvedValue({
     id: RECORD_ID,
     title: "Laptops",
   } as never);
@@ -185,7 +186,7 @@ describe("PUT /api/procurement/requests/[id]", () => {
     );
 
     expect(status).toBe(400);
-    expect(mockPrisma.purchaseRequest.update).not.toHaveBeenCalled();
+    expect(mockPrisma.purchaseRequest.updateMany).not.toHaveBeenCalled();
     expect(mockPrisma.purchaseRequestItem.createMany).not.toHaveBeenCalled();
   });
 

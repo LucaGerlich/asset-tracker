@@ -1,4 +1,5 @@
 import { requirePageAccess } from "@/lib/page-guards";
+import type { Permission } from "@/lib/rbac";
 import Breadcrumb from "@/components/Breadcrumb";
 import ProcurementDetail from "./ui/ProcurementDetail";
 
@@ -13,7 +14,9 @@ export const metadata = {
 
 export default async function ProcurementDetailPage({ params }: PageProps) {
   const { id } = await params;
-  await requirePageAccess({ permission: "procurement:view" });
+  const ctx = await requirePageAccess({ permission: "procurement:view" });
+  const can = (permission: Permission) =>
+    ctx.isAdmin || ctx.permissions.has(permission);
 
   const breadcrumbOptions = [
     { label: "Home", href: "/" },
@@ -24,7 +27,13 @@ export default async function ProcurementDetailPage({ params }: PageProps) {
   return (
     <>
       <Breadcrumb options={breadcrumbOptions} />
-      <ProcurementDetail />
+      <ProcurementDetail
+        userId={ctx.userId}
+        isAdmin={ctx.isAdmin}
+        canCreate={can("procurement:create")}
+        canApprove={can("procurement:approve")}
+        canManageOrders={can("procurement:manage_orders")}
+      />
     </>
   );
 }

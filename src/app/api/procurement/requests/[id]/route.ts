@@ -7,7 +7,7 @@ import {
   requireFeature,
   requireWritableOrg,
 } from "@/lib/api-auth";
-import { apiErrorResponse } from "@/lib/errors";
+import { AppError, apiErrorResponse } from "@/lib/errors";
 import {
   findForeignReference,
   foreignReferenceError,
@@ -18,6 +18,8 @@ import {
   scopeToOrganization,
 } from "@/lib/organization-context";
 import { logger } from "@/lib/logger";
+import { visibleRequestsWhere } from "@/lib/procurement-access";
+import { validateBody } from "@/lib/validation";
 import { z } from "zod";
 
 interface RouteParams {
@@ -26,10 +28,10 @@ interface RouteParams {
 
 const updatePurchaseRequestSchema = z.object({
   title: z.string().min(1).max(255).optional(),
-  description: z.string().optional(),
+  description: z.string().nullish(),
   priority: z.string().max(20).optional(),
   departmentId: z.string().uuid().nullable().optional(),
-  notes: z.string().optional(),
+  notes: z.string().nullish(),
   items: z
     .array(
       z.object({
@@ -39,7 +41,7 @@ const updatePurchaseRequestSchema = z.object({
         quantity: z.number().int().min(1).default(1),
         estimatedUnitCost: z.number().min(0).optional(),
         supplierId: z.string().uuid().nullable().optional(),
-        notes: z.string().optional(),
+        notes: z.string().nullish(),
       }),
     )
     .min(1)
@@ -56,7 +58,10 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
     const orgId = orgContext?.organization?.id;
 
     const purchaseRequest = await prisma.purchaseRequest.findFirst({
-      where: scopeToOrganization({ id }, orgId),
+      where: scopeToOrganization(
+        { id, ...(await visibleRequestsWhere(user)) },
+        orgId,
+      ),
       include: {
         items: {
           include: {
@@ -83,6 +88,10 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
         },
         department: {
           select: { id: true, name: true },
+        },
+        purchaseOrders: {
+          select: { id: true, poNumber: true, status: true },
+          orderBy: { poNumber: "asc" },
         },
       },
     });
@@ -148,7 +157,8 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
     }
 
     const body = await req.json();
-    const validated = updatePurchaseRequestSchema.parse(body);
+    const validated = validateBody(updatePurchaseRequestSchema, body);
+    if (validated instanceof NextResponse) return validated;
 
     const foreign = await findForeignReference(orgId, {
       department: validated.departmentId,
@@ -172,6 +182,32 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
     }
 
     const updatedRequest = await prisma.$transaction(async (tx) => {
+      // Checks the status again and locks the row: a submit that runs at the
+      // same time comes either before this edit or after it.
+      const { count } = await tx.purchaseRequest.updateMany({
+        where: { id, status: "draft" },
+        data: {
+          ...(validated.title !== undefined && { title: validated.title }),
+          ...(validated.description !== undefined && {
+            description: validated.description,
+          }),
+          ...(validated.priority !== undefined && {
+            priority: validated.priority,
+          }),
+          ...(validated.departmentId !== undefined && {
+            departmentId: validated.departmentId,
+          }),
+          ...(validated.notes !== undefined && { notes: validated.notes }),
+          ...(computedTotal !== undefined && {
+            estimatedTotal: computedTotal,
+          }),
+          updatedAt: new Date(),
+        },
+      });
+      if (count === 0) {
+        throw new AppError("This request is no longer a draft", 409);
+      }
+
       // If items are provided, replace all items
       if (validated.items) {
         await tx.purchaseRequestItem.deleteMany({
@@ -190,24 +226,8 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
         });
       }
 
-      return tx.purchaseRequest.update({
+      return tx.purchaseRequest.findUniqueOrThrow({
         where: { id },
-        data: {
-          ...(validated.title !== undefined && { title: validated.title }),
-          ...(validated.description !== undefined && {
-            description: validated.description,
-          }),
-          ...(validated.priority !== undefined && {
-            priority: validated.priority,
-          }),
-          ...(validated.departmentId !== undefined && {
-            departmentId: validated.departmentId,
-          }),
-          ...(validated.notes !== undefined && { notes: validated.notes }),
-          ...(computedTotal !== undefined && {
-            estimatedTotal: computedTotal,
-          }),
-        },
         include: {
           items: {
             include: {
@@ -243,8 +263,11 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
   } catch (error) {
     const denied = apiErrorResponse(error);
     if (denied) return denied;
-    if (error instanceof z.ZodError) {
-      return NextResponse.json({ error: error.issues }, { status: 400 });
+    if (error instanceof AppError) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: error.statusCode },
+      );
     }
     logger.error("PUT /api/procurement/requests/[id] error", { error });
     return NextResponse.json(
@@ -293,7 +316,15 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
       );
     }
 
-    await prisma.purchaseRequest.delete({ where: { id } });
+    const { count } = await prisma.purchaseRequest.deleteMany({
+      where: { id, status: "draft" },
+    });
+    if (count === 0) {
+      return NextResponse.json(
+        { error: "This request is no longer a draft" },
+        { status: 409 },
+      );
+    }
 
     await createAuditLog({
       userId: user.id!,

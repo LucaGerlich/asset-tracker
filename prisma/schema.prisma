@@ -1731,8 +1731,12 @@ model PurchaseRequestItem {
   supplier          supplier?       @relation(fields: [supplierId], references: [supplierid], onDelete: SetNull)
   receivedQuantity  Int             @default(0)
   notes             String?
+  // The order that carries this line; set when the orders are generated.
+  purchaseOrderId   String?         @db.Uuid
+  purchaseOrder     PurchaseOrder?  @relation(fields: [purchaseOrderId], references: [id], onDelete: SetNull)
 
   @@index([purchaseRequestId])
+  @@index([purchaseOrderId])
   @@map("purchase_request_items")
   @@schema("public")
 }
@@ -1755,6 +1759,7 @@ model PurchaseOrder {
   updatedAt            DateTime         @updatedAt @db.Timestamp(6)
 
   goodsReceipts GoodsReceipt[]
+  items         PurchaseRequestItem[]
 
   @@index([organizationId])
   @@index([status])

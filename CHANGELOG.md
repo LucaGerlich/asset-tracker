@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- You can no longer approve your own purchase request unless you are an
+  administrator.
+- Deciding a purchase request that was already decided answers 409.
 - The permissions that nothing checked (edit users, delete users, manage
   organizations, view and edit settings) are no longer offered for roles and API
   keys. Stored roles and keys that list them keep working.
@@ -15,6 +18,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A purchase request can be saved without description, notes or supplier, and
+  errors on the procurement pages show as text.
+- Each purchase order lists and receives only its own lines. Orders and requests
+  whose goods have all arrived now show as received.
+- An existing order that cannot be matched to request lines, for example one of
+  two orders without a supplier, says so instead of showing an empty table.
+- Demo data links each purchase order to its lines.
+- Assets created from a goods receipt get the Available status.
+- A purchase request shows who approved it and its purchase orders.
+- The procurement pages only show the actions you may take.
+- People who place orders or receive goods see all purchase requests, and the
+  list and a single request follow the same rule.
+- A purchase request can only be edited or deleted while it is a draft, also when
+  it is submitted at the same moment.
 - Users without any role can open the pages the Standard User role opens.
 - Roles with the approval right, such as Asset Manager, see the approve, reject
   and confirm buttons and everyone's reservations.

@@ -169,7 +169,7 @@ describe("procurement draft edits by an admin's API key", () => {
     );
 
     expect(res.status).toBe(403);
-    expect(mockPrisma.purchaseRequest.update).not.toHaveBeenCalled();
+    expect(mockPrisma.purchaseRequest.updateMany).not.toHaveBeenCalled();
   });
 
   it("cannot delete another user's draft", async () => {
@@ -183,11 +183,12 @@ describe("procurement draft edits by an admin's API key", () => {
     );
 
     expect(res.status).toBe(403);
-    expect(mockPrisma.purchaseRequest.delete).not.toHaveBeenCalled();
+    expect(mockPrisma.purchaseRequest.deleteMany).not.toHaveBeenCalled();
   });
 
   it("still lets an admin session delete another user's draft", async () => {
     caller({ isAdmin: true });
+    mockPrisma.purchaseRequest.deleteMany.mockResolvedValue({ count: 1 });
 
     const res = await DELETE(
       createMockRequest("/api/procurement/requests/pr-1", {
@@ -197,7 +198,7 @@ describe("procurement draft edits by an admin's API key", () => {
     );
 
     expect(res.status).toBe(200);
-    expect(mockPrisma.purchaseRequest.delete).toHaveBeenCalled();
+    expect(mockPrisma.purchaseRequest.deleteMany).toHaveBeenCalled();
   });
 });
 

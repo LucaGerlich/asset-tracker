@@ -122,6 +122,11 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
               },
             });
 
+            await tx.purchaseRequestItem.updateMany({
+              where: { id: { in: items.map((item) => item.id) } },
+              data: { purchaseOrderId: po.id },
+            });
+
             pos.push(po);
           }
 

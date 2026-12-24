@@ -5,6 +5,7 @@ import {
   requireNotDemoMode,
   requireFeature,
   requireWritableOrg,
+  isAdminActor,
 } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import { createAuditLog } from "@/lib/audit-log";
@@ -13,6 +14,7 @@ import {
   scopeToOrganization,
 } from "@/lib/organization-context";
 import { logger } from "@/lib/logger";
+import { moveRequest } from "@/lib/procurement-status";
 import { notifyProcurementDecision } from "@/lib/notifications";
 import { notifyEvent } from "@/lib/email";
 
@@ -45,19 +47,22 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       );
     }
 
-    if (existing.status !== "pending_approval") {
+    // A second person decides, except for administrators, who may be the only
+    // ones able to.
+    if (existing.requesterId === user.id && !isAdminActor(user)) {
       return NextResponse.json(
-        { error: "Only requests with pending_approval status can be approved" },
-        { status: 400 },
+        { error: "You cannot approve your own request. Ask another approver." },
+        { status: 403 },
       );
     }
 
     const body = (await req.json().catch(() => null)) ?? {};
     const notes = typeof body.notes === "string" ? body.notes : undefined;
 
-    const updatedRequest = await prisma.purchaseRequest.update({
-      where: { id },
-      data: {
+    const conflict = await moveRequest(
+      scopeToOrganization({ id }, orgId),
+      "pending_approval",
+      {
         status: "approved",
         approvedBy: user.id!,
         approvedAt: new Date(),
@@ -67,6 +72,11 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
             : `Approval note: ${notes}`,
         }),
       },
+    );
+    if (conflict) return conflict;
+
+    const updatedRequest = await prisma.purchaseRequest.findUniqueOrThrow({
+      where: { id },
       include: {
         requester: {
           select: {

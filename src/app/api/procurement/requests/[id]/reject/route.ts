@@ -13,6 +13,7 @@ import {
   scopeToOrganization,
 } from "@/lib/organization-context";
 import { logger } from "@/lib/logger";
+import { moveRequest } from "@/lib/procurement-status";
 import { notifyProcurementDecision } from "@/lib/notifications";
 import { notifyEvent } from "@/lib/email";
 
@@ -45,13 +46,6 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       );
     }
 
-    if (existing.status !== "pending_approval") {
-      return NextResponse.json(
-        { error: "Only requests with pending_approval status can be rejected" },
-        { status: 400 },
-      );
-    }
-
     const body = (await req.json()) ?? {};
     const reason = typeof body.reason === "string" ? body.reason : null;
 
@@ -62,14 +56,20 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       );
     }
 
-    const updatedRequest = await prisma.purchaseRequest.update({
-      where: { id },
-      data: {
+    const conflict = await moveRequest(
+      scopeToOrganization({ id }, orgId),
+      "pending_approval",
+      {
         status: "cancelled",
         notes: existing.notes
           ? `${existing.notes}\n\nRejection reason: ${reason}`
           : `Rejection reason: ${reason}`,
       },
+    );
+    if (conflict) return conflict;
+
+    const updatedRequest = await prisma.purchaseRequest.findUniqueOrThrow({
+      where: { id },
       include: {
         requester: {
           select: {

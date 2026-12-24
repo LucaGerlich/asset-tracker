@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/card";
 import { toast } from "sonner";
 import { Loader2, Plus, Trash2, ShoppingCart, Send, Save } from "lucide-react";
+import { readApiError } from "../../apiError";
 
 interface LineItem {
   id: string;
@@ -147,8 +148,9 @@ export default function CreatePurchaseRequest() {
       });
 
       if (!response.ok) {
-        const data = await response.json();
-        toast.error(data.error || "Failed to create purchase request");
+        toast.error(
+          await readApiError(response, "Failed to create purchase request"),
+        );
         return;
       }
 
@@ -161,10 +163,11 @@ export default function CreatePurchaseRequest() {
           { method: "POST" },
         );
         if (!submitResponse.ok) {
-          const submitData = await submitResponse.json();
           toast.error(
-            submitData.error ||
+            await readApiError(
+              submitResponse,
               "Request saved but failed to submit for approval",
+            ),
           );
           router.push(`/procurement/${requestId}`);
           return;

@@ -42,6 +42,7 @@ import {
   FileText,
   Package,
 } from "lucide-react";
+import { readApiError } from "../../apiError";
 
 interface RequestUser {
   userid: string;
@@ -73,14 +74,13 @@ interface PurchaseRequestDetail {
   priority: string;
   notes: string | null;
   requesterId: string;
-  approvedById: string | null;
   createdAt: string;
   updatedAt: string;
   requester: RequestUser;
-  approvedBy: RequestUser | null;
+  approver: RequestUser | null;
   items: RequestItem[];
   purchaseOrders: PurchaseOrder[];
-  department: string | null;
+  department: { id: string; name: string } | null;
 }
 
 const formatCurrency = (amount: number): string =>
@@ -162,7 +162,30 @@ function getStatusBadge(status: string) {
   }
 }
 
-export default function ProcurementDetail() {
+const ORDER_STATUS_LABELS: Record<string, string> = {
+  draft: "Draft",
+  sent: "Sent",
+  acknowledged: "Acknowledged",
+  partially_received: "Partially Received",
+  received: "Received",
+  cancelled: "Cancelled",
+};
+
+interface ProcurementDetailProps {
+  userId: string;
+  isAdmin: boolean;
+  canCreate: boolean;
+  canApprove: boolean;
+  canManageOrders: boolean;
+}
+
+export default function ProcurementDetail({
+  userId,
+  isAdmin,
+  canCreate,
+  canApprove,
+  canManageOrders,
+}: ProcurementDetailProps) {
   const params = useParams();
   const router = useRouter();
   const requestId = params.id as string;
@@ -184,8 +207,9 @@ export default function ProcurementDetail() {
           router.push("/procurement");
           return;
         }
-        const data = await response.json();
-        toast.error(data.error || "Failed to fetch purchase request");
+        toast.error(
+          await readApiError(response, "Failed to fetch purchase request"),
+        );
         return;
       }
       const data = await response.json();
@@ -210,8 +234,9 @@ export default function ProcurementDetail() {
         { method: "POST" },
       );
       if (!response.ok) {
-        const data = await response.json();
-        toast.error(data.error || "Failed to submit for approval");
+        toast.error(
+          await readApiError(response, "Failed to submit for approval"),
+        );
         return;
       }
       toast.success("Request submitted for approval");
@@ -232,8 +257,7 @@ export default function ProcurementDetail() {
         { method: "POST" },
       );
       if (!response.ok) {
-        const data = await response.json();
-        toast.error(data.error || "Failed to approve request");
+        toast.error(await readApiError(response, "Failed to approve request"));
         return;
       }
       toast.success("Request approved");
@@ -262,8 +286,7 @@ export default function ProcurementDetail() {
         },
       );
       if (!response.ok) {
-        const data = await response.json();
-        toast.error(data.error || "Failed to reject request");
+        toast.error(await readApiError(response, "Failed to reject request"));
         return;
       }
       toast.success("Request rejected");
@@ -285,8 +308,7 @@ export default function ProcurementDetail() {
         method: "DELETE",
       });
       if (!response.ok) {
-        const data = await response.json();
-        toast.error(data.error || "Failed to delete request");
+        toast.error(await readApiError(response, "Failed to delete request"));
         return;
       }
       toast.success("Request deleted");
@@ -308,8 +330,9 @@ export default function ProcurementDetail() {
         { method: "POST" },
       );
       if (!response.ok) {
-        const data = await response.json();
-        toast.error(data.error || "Failed to generate purchase order");
+        toast.error(
+          await readApiError(response, "Failed to generate purchase order"),
+        );
         return;
       }
       const data = await response.json();
@@ -344,6 +367,9 @@ export default function ProcurementDetail() {
     );
   }
 
+  // The same rules the API applies.
+  const isOwn = request.requesterId === userId;
+
   const estimatedTotal = request.items.reduce(
     (sum, item) => sum + item.quantity * item.estimatedUnitCost,
     0,
@@ -365,28 +391,28 @@ export default function ProcurementDetail() {
 
         {/* Action buttons based on status */}
         <div className="flex items-center gap-2">
-          {request.status === "draft" && (
-            <>
-              <Button
-                variant="outline"
-                onClick={() => setDeleteDialogOpen(true)}
-                disabled={isActioning}
-              >
-                <Trash2 className="mr-2 h-4 w-4" />
-                Delete
-              </Button>
-              <Button onClick={handleSubmitForApproval} disabled={isActioning}>
-                {isActioning ? (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                ) : (
-                  <Send className="mr-2 h-4 w-4" />
-                )}
-                Submit for Approval
-              </Button>
-            </>
+          {request.status === "draft" && canCreate && (isOwn || isAdmin) && (
+            <Button
+              variant="outline"
+              onClick={() => setDeleteDialogOpen(true)}
+              disabled={isActioning}
+            >
+              <Trash2 className="mr-2 h-4 w-4" />
+              Delete
+            </Button>
+          )}
+          {request.status === "draft" && canCreate && isOwn && (
+            <Button onClick={handleSubmitForApproval} disabled={isActioning}>
+              {isActioning ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <Send className="mr-2 h-4 w-4" />
+              )}
+              Submit for Approval
+            </Button>
           )}
 
-          {request.status === "pending_approval" && (
+          {request.status === "pending_approval" && canApprove && (
             <>
               <Button
                 variant="destructive"
@@ -396,18 +422,20 @@ export default function ProcurementDetail() {
                 <XCircle className="mr-2 h-4 w-4" />
                 Reject
               </Button>
-              <Button onClick={handleApprove} disabled={isActioning}>
-                {isActioning ? (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                ) : (
-                  <CheckCircle className="mr-2 h-4 w-4" />
-                )}
-                Approve
-              </Button>
+              {(!isOwn || isAdmin) && (
+                <Button onClick={handleApprove} disabled={isActioning}>
+                  {isActioning ? (
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  ) : (
+                    <CheckCircle className="mr-2 h-4 w-4" />
+                  )}
+                  Approve
+                </Button>
+              )}
             </>
           )}
 
-          {request.status === "approved" && (
+          {request.status === "approved" && canManageOrders && (
             <Button onClick={handleGeneratePO} disabled={isActioning}>
               {isActioning ? (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -436,7 +464,7 @@ export default function ProcurementDetail() {
             {request.department && (
               <div>
                 <p className="text-muted-foreground text-sm">Department</p>
-                <p className="font-medium">{request.department}</p>
+                <p className="font-medium">{request.department.name}</p>
               </div>
             )}
             <div>
@@ -445,11 +473,11 @@ export default function ProcurementDetail() {
                 {new Date(request.createdAt).toLocaleDateString()}
               </p>
             </div>
-            {request.approvedBy && (
+            {request.approver && (
               <div>
                 <p className="text-muted-foreground text-sm">Approved By</p>
                 <p className="font-medium">
-                  {request.approvedBy.firstname} {request.approvedBy.lastname}
+                  {request.approver.firstname} {request.approver.lastname}
                 </p>
               </div>
             )}
@@ -538,40 +566,40 @@ export default function ProcurementDetail() {
       )}
 
       {/* Linked Purchase Orders */}
-      {request.status === "ordered" &&
-        request.purchaseOrders &&
-        request.purchaseOrders.length > 0 && (
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Package className="h-5 w-5" />
-                Linked Purchase Orders
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-2">
-                {request.purchaseOrders.map((po) => (
-                  <div
-                    key={po.id}
-                    className="shadow-border flex items-center justify-between rounded-lg p-3"
-                  >
-                    <div className="flex items-center gap-3">
-                      <span className="font-mono text-sm font-medium">
-                        {po.poNumber}
-                      </span>
-                      <Badge variant="outline">{po.status}</Badge>
-                    </div>
-                    <Button size="sm" variant="outline" asChild>
-                      <Link href={`/procurement/orders/${po.id}`}>
-                        View Order
-                      </Link>
-                    </Button>
+      {request.purchaseOrders.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Package className="h-5 w-5" />
+              Linked Purchase Orders
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-2">
+              {request.purchaseOrders.map((po) => (
+                <div
+                  key={po.id}
+                  className="shadow-border flex items-center justify-between rounded-lg p-3"
+                >
+                  <div className="flex items-center gap-3">
+                    <span className="font-mono text-sm font-medium">
+                      {po.poNumber}
+                    </span>
+                    <Badge variant="outline">
+                      {ORDER_STATUS_LABELS[po.status] ?? po.status}
+                    </Badge>
                   </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-        )}
+                  <Button size="sm" variant="outline" asChild>
+                    <Link href={`/procurement/orders/${po.id}`}>
+                      View Order
+                    </Link>
+                  </Button>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Received info */}
       {request.status === "received" && (

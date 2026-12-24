@@ -16,13 +16,14 @@ import {
   getOrganizationContext,
   scopeToOrganization,
 } from "@/lib/organization-context";
-import { hasPermission } from "@/lib/rbac";
+import { visibleRequestsWhere } from "@/lib/procurement-access";
 import {
   parsePaginationParams,
   buildPrismaArgs,
   buildPaginatedResponse,
 } from "@/lib/pagination";
 import { logger } from "@/lib/logger";
+import { validateBody } from "@/lib/validation";
 import { z } from "zod";
 
 const REQUEST_SORT_FIELDS = [
@@ -38,16 +39,16 @@ const purchaseRequestItemSchema = z.object({
   description: z.string().min(1).max(500),
   quantity: z.number().int().min(1).default(1),
   estimatedUnitCost: z.number().min(0).optional(),
-  supplierId: z.string().uuid().optional(),
-  notes: z.string().optional(),
+  supplierId: z.string().uuid().nullish(),
+  notes: z.string().nullish(),
 });
 
 const createPurchaseRequestSchema = z.object({
   title: z.string().min(1).max(255),
-  description: z.string().optional(),
+  description: z.string().nullish(),
   priority: z.string().max(20).default("medium"),
-  departmentId: z.string().uuid().optional(),
-  notes: z.string().optional(),
+  departmentId: z.string().uuid().nullish(),
+  notes: z.string().nullish(),
   items: z.array(purchaseRequestItemSchema).min(1),
 });
 
@@ -61,18 +62,13 @@ export async function GET(req: NextRequest) {
     const searchParams = req.nextUrl.searchParams;
     const status = searchParams.get("status");
 
-    const where: Record<string, unknown> = scopeToOrganization({}, orgId);
+    const where: Record<string, unknown> = scopeToOrganization(
+      await visibleRequestsWhere(user),
+      orgId,
+    );
 
     if (status) {
       where.status = status;
-    }
-
-    // Non-admin users see only their own requests
-    const canViewAll =
-      user.isAdmin ||
-      (user.id ? await hasPermission(user.id, "procurement:approve") : false);
-    if (!canViewAll) {
-      where.requesterId = user.id!;
     }
 
     const include = {
@@ -137,7 +133,8 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-    const validated = createPurchaseRequestSchema.parse(body);
+    const validated = validateBody(createPurchaseRequestSchema, body);
+    if (validated instanceof NextResponse) return validated;
 
     const foreign = await findForeignReference(orgId, {
       department: validated.departmentId,
@@ -214,9 +211,6 @@ export async function POST(req: NextRequest) {
   } catch (error) {
     const denied = apiErrorResponse(error);
     if (denied) return denied;
-    if (error instanceof z.ZodError) {
-      return NextResponse.json({ error: error.issues }, { status: 400 });
-    }
     logger.error("POST /api/procurement/requests error", { error });
     return NextResponse.json(
       { error: "Failed to create purchase request" },

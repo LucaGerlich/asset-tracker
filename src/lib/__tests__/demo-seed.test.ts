@@ -393,6 +393,33 @@ describe("demo seed datasets", () => {
     }
   });
 
+  it("links each purchase order to the lines it carries", () => {
+    const plan = demoSeed.INSERT_PLAN.map(([, key]) => key);
+    expect(plan.indexOf("purchaseOrders")).toBeLessThan(
+      plan.indexOf("purchaseRequestItems"),
+    );
+
+    for (const set of datasets) {
+      const lines = set.data.purchaseRequestItems;
+      for (const order of set.data.purchaseOrders) {
+        const own = lines.filter((line) => line.purchaseOrderId === order.id);
+        expect(own.length, String(order.poNumber)).toBeGreaterThan(0);
+        for (const line of own) {
+          expect(line.purchaseRequestId).toBe(order.purchaseRequestId);
+          expect(line.supplierId).toBe(order.supplierId);
+        }
+        const arrived = own.every(
+          (line) => Number(line.receivedQuantity) >= Number(line.quantity),
+        );
+        const request = set.data.purchaseRequests.find(
+          (entry) => entry.id === order.purchaseRequestId,
+        );
+        expect(order.status).toBe(arrived ? "received" : "sent");
+        expect(request?.status).toBe(arrived ? "received" : "ordered");
+      }
+    }
+  });
+
   it("only gives plan-gated data to plans that include the feature", () => {
     const starter = datasets.find((set) => set.key === "brightside") as Dataset;
     expect(starter.data.purchaseRequests).toHaveLength(0);
