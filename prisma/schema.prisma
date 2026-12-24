@@ -76,6 +76,7 @@ model Organization {
   queuedMails            notification_queue[]
   ldapSyncLogs           LdapSyncLog[]
   auditLogs              audit_logs[]
+  assetEvents            AssetEvent[]
 
   @@map("organizations")
   @@schema("public")
@@ -1844,16 +1845,17 @@ model AutomationActionMark {
 /// Written by database triggers when an asset changes, taken and deleted by the
 /// application right after. Normally empty.
 model AssetEvent {
-  id             Int      @id @default(autoincrement())
-  assetId        String   @db.Uuid
-  organizationId String?  @db.Uuid
-  kind           String   @db.VarChar(20)
-  userId         String?  @db.Uuid
+  id             Int           @id @default(autoincrement())
+  assetId        String        @db.Uuid
+  organizationId String?       @db.Uuid
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  kind           String        @db.VarChar(20)
+  userId         String?       @db.Uuid
   assetName      String?
   assetTag       String?
-  fromStatusId   String?  @db.Uuid
-  toStatusId     String?  @db.Uuid
-  createdAt      DateTime @default(now()) @db.Timestamp(6)
+  fromStatusId   String?       @db.Uuid
+  toStatusId     String?       @db.Uuid
+  createdAt      DateTime      @default(now()) @db.Timestamp(6)
 
   @@map("asset_events")
   @@schema("public")
