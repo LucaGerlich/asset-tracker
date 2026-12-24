@@ -24,6 +24,10 @@ interface EnvVarConfig {
   sensitive?: boolean;
 }
 
+// Example values from .env.example and the docs are public, so they are no secret.
+const isPlaceholderSecret = (value: string): boolean =>
+  /^(your-|replace-with)|change-?me/i.test(value);
+
 /**
  * Environment variable configurations
  */
@@ -75,8 +79,9 @@ export const ENV_CONFIG: EnvVarConfig[] = [
     description:
       "Secret key for session encryption (generate with: openssl rand -base64 32)",
     sensitive: true,
-    validate: (v) => v.length >= 32,
-    validateMessage: "Must be at least 32 characters long",
+    validate: (v) => v.length >= 32 && !isPlaceholderSecret(v),
+    validateMessage:
+      "Must be at least 32 characters long and not an example value. Generate one with: openssl rand -base64 32",
   },
 
   // Application
@@ -103,8 +108,9 @@ export const ENV_CONFIG: EnvVarConfig[] = [
     required: true,
     description: "Secret for authenticating cron job requests",
     sensitive: true,
-    validate: (v) => v.length >= 16,
-    validateMessage: "Must be at least 16 characters long",
+    validate: (v) => v.length >= 16 && !isPlaceholderSecret(v),
+    validateMessage:
+      "Must be at least 16 characters long and not an example value. Generate one with: openssl rand -hex 32",
   },
 
   // Email Provider (Optional)

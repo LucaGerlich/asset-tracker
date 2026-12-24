@@ -10,11 +10,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The Docker image builds again (the type check could not find the shared test
+  helpers).
 - Docker Compose passes `.env` to the app, so authentication, encryption and
   cron secrets now reach it. `DB_SCHEMA` is the same for build, migrations and
   runtime.
 - Docker Compose no longer creates obsolete tables from `sql/init` on a new
   database, and keeps uploaded files in a volume.
+
+### Security
+
+- The server refuses the example values of `BETTER_AUTH_SECRET` and
+  `CRON_SECRET`. An installation that still uses one will not start until you
+  set a new secret; after a new `BETTER_AUTH_SECRET` everyone has to sign in
+  again and set up MFA again.
 
 ### Removed
 

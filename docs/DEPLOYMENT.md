@@ -17,8 +17,9 @@ cd asset-tracker
 
 ### 2. Create `.env`
 
-This copies the example file and appends your settings with fresh secrets. Later lines win.
-Run it once.
+Generate `BETTER_AUTH_SECRET`, `ENCRYPTION_KEY` and `CRON_SECRET` before the first `up`. The app
+refuses to start when one is missing or still an example value. The commands below copy the example
+file and append your settings with fresh secrets. Later lines win. Run them once.
 
 ```bash
 cp .env.example .env
