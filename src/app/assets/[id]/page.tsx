@@ -585,6 +585,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
               <AssetCheckoutHistory
                 assetId={asset.assetid}
                 assetName={asset.assetname}
+                holderId={userByAsset?.userid}
                 users={assignableUsers(users).map(
                   ({ userid, firstname, lastname }) => ({
                     userid,

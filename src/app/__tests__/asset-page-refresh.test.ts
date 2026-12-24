@@ -139,4 +139,33 @@ describe("asset page after a change", () => {
 
     await waitFor(() => expect(refresh).toHaveBeenCalled());
   });
+
+  it("reloads the check-out history when the holder changes", async () => {
+    const row = (firstname: string) => ({
+      id: firstname,
+      status: "checked_out",
+      checkoutDate: "2020-01-01",
+      expectedReturn: null,
+      checkedOutToUser: { firstname, lastname: "Byron" },
+    });
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json([row("Ada")]))
+      .mockResolvedValueOnce(Response.json([row("Grace")]));
+    vi.stubGlobal("fetch", fetchMock);
+    const history = (holderId: string) =>
+      createElement(AssetCheckoutHistory, {
+        assetId: "a-1",
+        assetName: "Laptop",
+        users: [],
+        holderId,
+      });
+
+    const { rerender } = render(history("user-2"));
+    expect(await screen.findByText("Ada Byron")).toBeDefined();
+
+    rerender(history("user-3"));
+
+    expect(await screen.findByText("Grace Byron")).toBeDefined();
+  });
 });

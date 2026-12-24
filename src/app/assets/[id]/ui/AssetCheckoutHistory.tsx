@@ -68,6 +68,8 @@ interface AssetCheckoutHistoryProps {
   assetName: string;
   /** The people an asset can be checked out to. */
   users: UserOption[];
+  /** Who holds the asset now. A change, as after a transfer, reloads the list. */
+  holderId?: string;
 }
 
 function getStatusBadge(status: string, expectedReturn: string | null) {
@@ -108,6 +110,7 @@ export default function AssetCheckoutHistory({
   assetId,
   assetName,
   users,
+  holderId,
 }: AssetCheckoutHistoryProps) {
   const { data: session } = useSession();
   const router = useRouter();
@@ -143,7 +146,7 @@ export default function AssetCheckoutHistory({
 
   useEffect(() => {
     fetchCheckouts();
-  }, [fetchCheckouts]);
+  }, [fetchCheckouts, holderId]);
 
   const handleDialogOpen = (open: boolean) => {
     setDialogOpen(open);
