@@ -5,6 +5,7 @@
 
 import prisma from "./prisma";
 import { presentLicenceKey } from "./licence-key";
+import { utcDay } from "./calendar-days";
 import {
   queueEmail,
   emailTemplates,
@@ -522,10 +523,8 @@ export async function checkMaintenanceDue(): Promise<number> {
   const dueMaintenance = await prisma.maintenance_schedules.findMany({
     where: {
       isActive: true,
-      nextDueDate: {
-        gte: now,
-        lte: maxDate,
-      },
+      // Past due schedules stay in until somebody completes them.
+      nextDueDate: { lte: maxDate },
     },
     include: {
       asset: true,
@@ -538,12 +537,18 @@ export async function checkMaintenanceDue(): Promise<number> {
 
   for (const maintenance of dueMaintenance) {
     const organizationId = maintenance.asset.organizationId;
-    const recipients = mergeRecipients(
-      assigneeRecipient(maintenance.user, organizationId),
-      await getAdmins(organizationId),
-    );
+    const overdue = maintenance.nextDueDate < utcDay(now);
+    const assignee = assigneeRecipient(maintenance.user, organizationId);
+    // Upcoming work concerns the assignee and the admins; an overdue reminder
+    // repeats, so it goes to the assignee, or to the admins without one.
+    const recipients =
+      overdue && assignee
+        ? [assignee]
+        : mergeRecipients(assignee, await getAdmins(organizationId));
 
-    const template = emailTemplates.maintenanceDue;
+    const template = overdue
+      ? emailTemplates.maintenanceOverdue
+      : emailTemplates.maintenanceDue;
     const subject = renderTextTemplate(template.subject, {
       assetName: maintenance.asset.assetname,
     });
@@ -559,7 +564,9 @@ export async function checkMaintenanceDue(): Promise<number> {
           type: "maintenance",
           subject,
           marker,
-          windowDays: defaultDays,
+          // A little under a week for the weekly reminder, so that a daily
+          // run starting minutes early does not wait for the eighth day.
+          windowDays: overdue ? 6.5 : defaultDays,
         })
       ) {
         continue;
@@ -571,7 +578,12 @@ export async function checkMaintenanceDue(): Promise<number> {
         assetTag: maintenance.asset.assettag,
         maintenanceTitle: maintenance.title,
         maintenanceDescription: maintenance.description || "",
-        dueDate: new Date(maintenance.nextDueDate).toLocaleDateString(),
+        dueDate: new Date(maintenance.nextDueDate).toLocaleDateString(
+          undefined,
+          {
+            timeZone: "UTC",
+          },
+        ),
       });
 
       await queueEmail(

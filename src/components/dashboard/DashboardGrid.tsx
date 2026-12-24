@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDay } from "@/lib/calendar-days";
 import { StatusBadge } from "@/components/StatusBadge";
 import { requestDisplayStatus } from "@/lib/return-eligibility";
 import { ListSkeleton } from "@/components/skeletons/ListSkeleton";
@@ -171,7 +172,7 @@ function UpcomingMaintenanceWidget() {
         <li key={task.id} className="flex justify-between text-sm">
           <span className="truncate font-medium">{task.title}</span>
           <span className="text-muted-foreground ml-2 text-xs whitespace-nowrap">
-            {new Date(task.nextDueDate).toLocaleDateString()}
+            {formatDay(task.nextDueDate)}
           </span>
         </li>
       ))}

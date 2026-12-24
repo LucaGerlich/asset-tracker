@@ -454,3 +454,64 @@ describe("notifyOverdueCheckouts", () => {
     expect(recipientsOf()).toEqual(["admin-a@example.com"]);
   });
 });
+
+describe("checkMaintenanceDue overdue work", () => {
+  const overdue = (assignee: TestUser | null) => ({
+    id: "m-1",
+    title: "Service",
+    description: null,
+    nextDueDate: new Date(Date.now() - 40 * DAY_MS),
+    asset: { assetname: "Laptop", assettag: "T-1", organizationId: ORG_A },
+    user: assignee,
+  });
+
+  it("asks for schedules that are past due too", async () => {
+    givenAdmins(adminA);
+    mockPrisma.maintenance_schedules.findMany.mockResolvedValue([] as never);
+
+    await checkMaintenanceDue();
+
+    const where =
+      mockPrisma.maintenance_schedules.findMany.mock.calls[0][0]?.where;
+    expect(where?.nextDueDate).not.toHaveProperty("gte");
+  });
+
+  it("tells the assignee, not the admins, that it is overdue", async () => {
+    givenAdmins(adminA);
+    mockPrisma.maintenance_schedules.findMany.mockResolvedValue([
+      overdue(person("tech", ORG_A)),
+    ] as never);
+
+    await checkMaintenanceDue();
+
+    expect(recipientsOf()).toEqual(["tech@example.com"]);
+    expect(mockQueueEmail.mock.calls[0][3]).toBe("Maintenance Overdue: Laptop");
+  });
+
+  it("tells the admins when nobody is assigned", async () => {
+    givenAdmins(adminA, adminB);
+    mockPrisma.maintenance_schedules.findMany.mockResolvedValue([
+      overdue(null),
+    ] as never);
+
+    await checkMaintenanceDue();
+
+    expect(recipientsOf()).toEqual(["admin-a@example.com"]);
+  });
+
+  it("repeats after a week", async () => {
+    givenAdmins(adminA);
+    mockPrisma.maintenance_schedules.findMany.mockResolvedValue([
+      overdue(null),
+    ] as never);
+
+    await checkMaintenanceDue();
+
+    const where = mockPrisma.notification_queue.findFirst.mock.calls[0][0]
+      ?.where as { createdAt: { gte: Date } };
+    const days = (Date.now() - where.createdAt.gte.getTime()) / DAY_MS;
+    // A little under seven, so a daily run a few minutes early still sends.
+    expect(days).toBeGreaterThan(6);
+    expect(days).toBeLessThan(7);
+  });
+});

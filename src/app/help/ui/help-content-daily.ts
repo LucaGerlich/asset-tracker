@@ -106,7 +106,7 @@ export const dailySections: HelpSection[] = [
         question: "How do I schedule maintenance?",
         permission: "asset:edit",
         answer:
-          "Open Maintenance and click Create Schedule. Choose the Asset, a Title, a Frequency and the Next Due Date. Assigned To is optional. Click Mark Complete when the work is done, and the next due date moves forward. A reminder email goes out when a task is due within 7 days.",
+          "Open Maintenance and click Create Schedule. Choose the Asset, a Title, a Frequency and the Next Due Date. Assigned To is optional. Click Mark Complete when the work is done, and the next due date moves forward. A reminder email goes out when a task is due within 7 days. An overdue task is reported to the assigned person, or to the admins when nobody is assigned, and then once a week until it is completed.",
         links: [{ label: "Maintenance", href: "/maintenance" }],
       },
       {

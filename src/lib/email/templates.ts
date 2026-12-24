@@ -231,6 +231,38 @@ export const emailTemplates = {
     `,
   },
 
+  maintenanceOverdue: {
+    subject: "Maintenance Overdue: {{assetName}}",
+    html: `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+        <h2 style="color: #dc2626;">Maintenance Overdue</h2>
+        <p>Hello {{userName}},</p>
+        <p>Scheduled maintenance for an asset is past its due date:</p>
+        <table style="width: 100%; border-collapse: collapse; margin: 20px 0;">
+          <tr>
+            <td style="padding: 10px; border: 1px solid #ddd; background: #f5f5f5; width: 30%;"><strong>Asset Name</strong></td>
+            <td style="padding: 10px; border: 1px solid #ddd;">{{assetName}}</td>
+          </tr>
+          <tr>
+            <td style="padding: 10px; border: 1px solid #ddd; background: #f5f5f5;"><strong>Asset Tag</strong></td>
+            <td style="padding: 10px; border: 1px solid #ddd;">{{assetTag}}</td>
+          </tr>
+          <tr>
+            <td style="padding: 10px; border: 1px solid #ddd; background: #f5f5f5;"><strong>Maintenance Type</strong></td>
+            <td style="padding: 10px; border: 1px solid #ddd;">{{maintenanceTitle}}</td>
+          </tr>
+          <tr>
+            <td style="padding: 10px; border: 1px solid #ddd; background: #dbeafe;"><strong>Due Date</strong></td>
+            <td style="padding: 10px; border: 1px solid #ddd; background: #dbeafe;">{{dueDate}}</td>
+          </tr>
+        </table>
+        <p>{{maintenanceDescription}}</p>
+        <p>Please complete this maintenance task and mark it as done. This reminder repeats every week until then.</p>
+        <p>Best regards,<br>Asset Tracker System</p>
+      </div>
+    `,
+  },
+
   lowStockAlert: {
     subject: "Low Stock Alert: {{consumableName}}",
     html: `

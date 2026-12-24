@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { advanceDueDate } from "../maintenance-schedule";
+import { daysUntil } from "@/lib/calendar-days";
 
 const d = (iso: string) => new Date(iso);
 
@@ -41,5 +42,15 @@ describe("advanceDueDate", () => {
     expect(advanceDueDate(d("2026-11-10T00:00:00Z"), "custom", now)).toEqual(
       d("2026-12-10T00:00:00Z"),
     );
+  });
+});
+
+describe("daysUntil", () => {
+  const noon = new Date(2026, 11, 24, 12, 0);
+
+  it("counts calendar days, so the due day itself is not past", () => {
+    expect(daysUntil("2026-12-24T00:00:00.000Z", noon)).toBe(0);
+    expect(daysUntil("2026-12-23T00:00:00.000Z", noon)).toBe(-1);
+    expect(daysUntil("2026-12-31T00:00:00.000Z", noon)).toBe(7);
   });
 });

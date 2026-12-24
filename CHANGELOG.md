@@ -14,6 +14,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Overdue maintenance is announced by email to the assigned person, or to the
+  administrators when nobody is assigned, and then weekly until it is done.
+- Maintenance due today shows as due today instead of overdue.
 - The navigation leads to the tickets of the application (My Tickets, also in
   the mobile menu), and administrators find Ticket Management there. The
   Freshdesk page lists its tickets again and is linked from My Tickets.
