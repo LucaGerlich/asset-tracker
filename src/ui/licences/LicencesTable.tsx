@@ -407,7 +407,11 @@ export default function LicencesTable({
             <SearchIcon className="text-muted-foreground absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
             <Input
               className="pl-9"
-              placeholder="Search by assignee or metadata"
+              placeholder={
+                showHolder
+                  ? "Search by assignee or metadata"
+                  : "Search by category, manufacturer or supplier"
+              }
               value={searchValue}
               onChange={(e) => setSearchValue(e.target.value)}
             />
