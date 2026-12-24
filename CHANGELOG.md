@@ -116,6 +116,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Report subscriptions go by calendar days (UTC): a daily report goes out on
   every run of the job, a weekly one on the same weekday and a monthly one once a
   month, also after the job ran early, late or not at all for a while.
+- DYMO Connect is reachable from the app, so DYMO label printers can be found.
 
 ## [0.21.9] - 2026-12-24
 

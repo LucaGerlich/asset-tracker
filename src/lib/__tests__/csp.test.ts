@@ -121,20 +121,23 @@ describe("buildCspHeader", () => {
     expect(header).not.toContain("secret");
   });
 
-  it("allows the dev inspector origin only outside production", () => {
-    expect(
-      directive(
-        buildCspHeader(NONCE, { NODE_ENV: "development" }),
+  it.each(["production", "development"])(
+    "lets the browser reach DYMO Connect on this computer (%s)",
+    (NODE_ENV) => {
+      const sources = directive(
+        buildCspHeader(NONCE, { NODE_ENV }),
         "connect-src",
-      ),
-    ).toContain("https://127.0.0.1:41951");
-    expect(
-      directive(
-        buildCspHeader(NONCE, { NODE_ENV: "production" }),
-        "connect-src",
-      ),
-    ).not.toContain("127.0.0.1");
-  });
+      );
+      // The ports the DYMO SDK tries, on both names it uses.
+      for (const host of ["127.0.0.1", "localhost"]) {
+        for (let port = 41951; port <= 41960; port++) {
+          expect(sources).toContain(` https://${host}:${port}`);
+        }
+      }
+      expect(sources).not.toContain(":41961");
+      expect(sources).not.toContain("http://");
+    },
+  );
 });
 
 describe("proxy CSP header", () => {
