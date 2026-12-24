@@ -22,10 +22,9 @@ vi.mock("@/lib/organization-context", () => ({
   })),
 }));
 
-vi.mock("@/lib/auth", () => ({
-  auth: { api: { getSession: async () => ({ user: { id: "viewer" } }) } },
+vi.mock("@/lib/auth-guards", () => ({
+  requireAuth: vi.fn(async () => ({ user: { id: "viewer" } })),
 }));
-vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
     throw new Error(`NEXT_REDIRECT:${url}`);

@@ -8,12 +8,12 @@ export interface Person {
   email: string | null;
   firstname: string;
   lastname: string;
+  username?: string | null;
 }
 
 export interface PersonMatcher {
   /** Spellings to search the database for, case-insensitively. */
-  addresses: string[];
-  names: string[];
+  needles: string[];
   mentions: (value: unknown) => boolean;
   redact: (value: unknown) => unknown;
 }
@@ -27,12 +27,17 @@ const spellings = (value: string) => [
 ];
 
 /**
- * With `includeName` off only the address is matched, for rows where a name
- * could as well be somebody else's.
+ * A name that goes on after a hyphen belongs to somebody else. With
+ * `includeName` off the name is left alone, for rows where it could as
+ * well be somebody else's. With `includeUsername` on the exact username counts
+ * too, for text that names people that way.
  */
 export function personMatcher(
   person: Person,
-  { includeName = true }: { includeName?: boolean } = {},
+  {
+    includeName = true,
+    includeUsername = false,
+  }: { includeName?: boolean; includeUsername?: boolean } = {},
 ): PersonMatcher {
   const first = person.firstname.trim();
   const last = person.lastname.trim();
@@ -41,9 +46,11 @@ export function personMatcher(
     includeName && first && last
       ? [`${first} ${last}`, `${last}, ${first}`].flatMap(spellings)
       : [];
+  const username = includeUsername ? person.username?.trim() : undefined;
 
   // Whole words only. A letter after a backslash is an escaped line break in
-  // JSON, not the start of a longer word.
+  // JSON, not the start of a longer word. Names also end at no hyphen that
+  // joins them to a further part.
   const patterns: [RegExp, string][] = [
     ...addresses.map((address): [RegExp, string] => [
       new RegExp(
@@ -54,11 +61,22 @@ export function personMatcher(
     ]),
     ...names.map((name): [RegExp, string] => [
       new RegExp(
-        `(?<!(?<!\\\\)[\\p{L}\\p{N}])${escapeRegExp(name)}(?![\\p{L}\\p{N}])`,
+        `(?<!(?<!\\\\)[\\p{L}\\p{N}]-?)${escapeRegExp(name)}(?!-?[\\p{L}\\p{N}])`,
         "giu",
       ),
       REDACTED_NAME,
     ]),
+    ...(username
+      ? [
+          [
+            new RegExp(
+              `(?<![\\p{L}\\p{N}._@-])${escapeRegExp(username)}(?![\\p{L}\\p{N}_@-]|\\.[\\p{L}\\p{N}])`,
+              "gu",
+            ),
+            REDACTED_ADDRESS,
+          ] as [RegExp, string],
+        ]
+      : []),
   ];
 
   const redactText = (text: string) =>
@@ -79,8 +97,7 @@ export function personMatcher(
   };
 
   return {
-    addresses,
-    names,
+    needles: [...addresses, ...names, ...(username ? [username] : [])],
     redact,
     mentions: (value) =>
       JSON.stringify(redact(value)) !== JSON.stringify(value),

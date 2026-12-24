@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { usernameSchema } from "@/lib/username";
 import { Prisma } from "@prisma/client";
+import { isTransactionConflict } from "@/lib/db-errors";
 import prisma from "@/lib/prisma";
 import { hashPassword } from "@/lib/auth-utils";
 import { randomBytes } from "crypto";
@@ -129,10 +130,7 @@ export async function POST(req: Request) {
         { status: 403 },
       );
     }
-    if (
-      error instanceof Prisma.PrismaClientKnownRequestError &&
-      error.code === "P2034"
-    ) {
+    if (isTransactionConflict(error)) {
       return NextResponse.json(
         { message: "Setup is already in progress. Please try again." },
         { status: 409 },

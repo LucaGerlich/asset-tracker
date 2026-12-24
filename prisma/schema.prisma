@@ -73,6 +73,8 @@ model Organization {
   automationRules        AutomationRule[]
   customFieldDefinitions custom_field_definitions[]
   labelTemplates         label_templates[]
+  queuedMails            notification_queue[]
+  ldapSyncLogs           LdapSyncLog[]
 
   @@map("organizations")
   @@schema("public")
@@ -905,6 +907,8 @@ model notification_preferences {
 model notification_queue {
   id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   userId      String?   @db.Uuid
+  // Set for mails without a user; otherwise the user's organization counts.
+  organizationId String? @db.Uuid
   type        String    @db.VarChar(50)
   recipient   String    @db.VarChar(255)
   subject     String    @db.VarChar(255)
@@ -922,6 +926,7 @@ model notification_queue {
   claimedAt   DateTime? @db.Timestamp(6)
   createdAt   DateTime  @default(now()) @db.Timestamp(6)
   user        user?     @relation(fields: [userId], references: [userid])
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@index([userId, readAt])
@@ -1635,6 +1640,7 @@ model LdapSyncLog {
   triggeredBy      String?  @db.VarChar(50) // cron, manual, api
   durationMs       Int?
   createdAt        DateTime @default(now()) @db.Timestamp(6)
+  organization     Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@index([createdAt])
   @@map("ldap_sync_logs")

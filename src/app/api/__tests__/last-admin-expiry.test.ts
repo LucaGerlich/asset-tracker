@@ -20,12 +20,14 @@ vi.mock("@/lib/cache", () => ({
   invalidateCacheByPrefix: vi.fn().mockResolvedValue(undefined),
 }));
 
+import { Prisma } from "@prisma/client";
 import { PUT } from "@/app/api/user/route";
 import { processAccessExpiry } from "@/lib/access-expiry";
 import { requireApiAuth } from "@/lib/api-auth";
 import { LAST_ADMIN_MESSAGE } from "@/lib/admin-demotion";
 import { logger } from "@/lib/logger";
 import prisma from "@/lib/prisma";
+import { queueEmail } from "@/lib/email";
 
 const mockPrisma = vi.mocked(prisma, true);
 const ADMIN = "22222222-2222-4222-8222-222222222222";
@@ -100,38 +102,108 @@ describe("the expiry job", () => {
     userid: OTHER,
     firstname: "Only",
     lastname: "Admin",
-    email: null,
+    email: "only@example.com",
     isadmin: true,
     organizationId: "org-1",
     accessExpiresAt: new Date(Date.now() - 1000),
   };
+  /**
+   * Only this row, with the expiry date that was read, is written. The range
+   * of a millisecond covers the microseconds the database keeps.
+   */
+  const asRead = {
+    userid: OTHER,
+    isActive: true,
+    accessExpiresAt: {
+      gt: new Date(expired.accessExpiresAt.getTime() - 1),
+      lt: new Date(expired.accessExpiresAt.getTime() + 1),
+    },
+  };
 
-  it("leaves the last active administrator active and logs it", async () => {
+  beforeEach(() => {
     mockPrisma.user.findMany.mockResolvedValueOnce([expired] as never);
-
-    const result = await processAccessExpiry();
-
-    expect(result.expired).toBe(0);
-    expect(mockPrisma.user.update).toHaveBeenCalledTimes(1);
-    expect(mockPrisma.user.update.mock.calls[0][0].data).toEqual({
-      accessExpiresAt: null,
-    });
-    expect(logger.warn).toHaveBeenCalledWith(
-      expect.stringContaining("last active administrator"),
-      expect.objectContaining({ userId: OTHER }),
-    );
+    mockPrisma.user.updateMany.mockResolvedValue({ count: 1 });
   });
 
-  it("deactivates an administrator while another remains", async () => {
-    mockPrisma.user.findMany.mockResolvedValueOnce([expired] as never);
+  it("ends the access of an administrator while another can sign in", async () => {
     mockPrisma.user.count.mockResolvedValue(1);
 
     const result = await processAccessExpiry();
 
     expect(result.expired).toBe(1);
-    expect(mockPrisma.user.update.mock.calls[0][0].data).toEqual({
-      isActive: false,
+    expect(mockPrisma.user.count.mock.calls[0][0]?.where).toEqual({
+      organizationId: "org-1",
+      userid: { not: OTHER },
+      isadmin: true,
+      isActive: true,
+      OR: [
+        { accessExpiresAt: null },
+        { accessExpiresAt: { gt: expect.any(Date) } },
+      ],
     });
+    expect(mockPrisma.user.updateMany).toHaveBeenCalledWith({
+      where: asRead,
+      data: { isActive: false },
+    });
+  });
+
+  it("keeps the only administrator, says so and logs it", async () => {
+    const result = await processAccessExpiry();
+
+    expect(result.expired).toBe(0);
+    expect(mockPrisma.user.updateMany).toHaveBeenCalledWith({
+      where: asRead,
+      data: { accessExpiresAt: null },
+    });
+    expect(mockPrisma.audit_logs.create.mock.calls[0][0].data).toMatchObject({
+      entity: "user",
+      entityId: OTHER,
+      details: JSON.stringify({ reason: "last_admin_expiry_removed" }),
+    });
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining("only administrator"),
+      expect.objectContaining({ userId: OTHER }),
+    );
+    const [userId, , recipient, , body] = vi.mocked(queueEmail).mock.calls[0];
+    expect([userId, recipient]).toEqual([OTHER, "only@example.com"]);
+    expect(body).toContain("no other administrator");
+  });
+
+  it("checks and writes in one serializable transaction", async () => {
+    await processAccessExpiry();
+
+    expect(mockPrisma.$transaction).toHaveBeenCalledWith(expect.any(Function), {
+      isolationLevel: "Serializable",
+    });
+  });
+
+  it.each([true, false])(
+    "leaves access that was extended in the meantime (administrator: %s)",
+    async (isadmin) => {
+      mockPrisma.user.findMany.mockReset().mockResolvedValue([]);
+      mockPrisma.user.findMany.mockResolvedValueOnce([
+        { ...expired, isadmin },
+      ] as never);
+      mockPrisma.user.updateMany.mockResolvedValue({ count: 0 });
+
+      const result = await processAccessExpiry();
+
+      expect(result.expired).toBe(0);
+      expect(mockPrisma.audit_logs.create).not.toHaveBeenCalled();
+      expect(queueEmail).not.toHaveBeenCalled();
+    },
+  );
+
+  it("leaves a serialization conflict to the next run", async () => {
+    mockPrisma.$transaction.mockRejectedValueOnce(
+      new Prisma.PrismaClientKnownRequestError("conflict", {
+        code: "P2034",
+        clientVersion: "7",
+      }),
+    );
+
+    await expect(processAccessExpiry()).resolves.toMatchObject({ expired: 0 });
+    expect(queueEmail).not.toHaveBeenCalled();
   });
 });
 

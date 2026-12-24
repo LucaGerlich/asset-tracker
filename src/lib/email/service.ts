@@ -188,18 +188,20 @@ export async function queueEmail(
   recipient: string,
   subject: string,
   body: string,
-  scheduledAt?: Date,
+  /** The sender of a mail to an address without an account. */
+  organizationId: string | null = null,
 ): Promise<string> {
   const row = await prisma.notification_queue.create({
     select: { id: true },
     data: {
       userId,
+      organizationId,
       type,
       recipient,
       subject,
       body,
       status: "pending",
-      scheduledAt: scheduledAt || new Date(),
+      scheduledAt: new Date(),
     },
   });
   return row.id;

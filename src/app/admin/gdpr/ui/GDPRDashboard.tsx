@@ -269,6 +269,7 @@ function DataAnonymizationTab() {
       }
       toast.success(
         `User ${selectedUser.firstname} ${selectedUser.lastname} has been anonymized.`,
+        { description: data.notice },
       );
       setDialogOpen(false);
       setSelectedUser(null);
@@ -365,7 +366,10 @@ function DataAnonymizationTab() {
           <DialogHeader>
             <DialogTitle>Confirm User Anonymization</DialogTitle>
             <DialogDescription>
-              This action is permanent and cannot be undone.
+              This action is permanent and cannot be undone. If another person
+              here has the same name, or a longer one that contains it, only the
+              email address is removed from free text, except in entries linked
+              to this account.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">

@@ -2,13 +2,17 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 vi.mock("@/lib/gdpr-retention", () => ({
   purgeExpiredAuditLogs: vi.fn(),
+  purgePlatformRecords: vi.fn(),
 }));
 
 vi.mock("@/lib/logger", () => ({
   logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },
 }));
 
-import { purgeExpiredAuditLogs } from "@/lib/gdpr-retention";
+import {
+  purgeExpiredAuditLogs,
+  purgePlatformRecords,
+} from "@/lib/gdpr-retention";
 import { GET } from "../cron/gdpr-retention/route";
 
 function createRequest(authHeader?: string): Request {
@@ -40,6 +44,7 @@ describe("GET /api/cron/gdpr-retention", () => {
 
   it("purges audit logs with valid auth", async () => {
     vi.mocked(purgeExpiredAuditLogs).mockResolvedValue(42);
+    vi.mocked(purgePlatformRecords).mockResolvedValue(7);
 
     const res = await GET(createRequest("Bearer test-secret"));
     const json = await res.json();
@@ -47,6 +52,7 @@ describe("GET /api/cron/gdpr-retention", () => {
     expect(res.status).toBe(200);
     expect(json.success).toBe(true);
     expect(json.deletedAuditLogs).toBe(42);
+    expect(json.deletedPlatformRecords).toBe(7);
   });
 
   it("returns 500 on error", async () => {

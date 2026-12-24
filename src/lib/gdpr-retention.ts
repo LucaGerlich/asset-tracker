@@ -25,3 +25,31 @@ export async function purgeExpiredAuditLogs(): Promise<number> {
 
   return result.count;
 }
+
+/** How long records of the platform are kept that can name people. */
+const PLATFORM_RECORD_DAYS = 90;
+
+/**
+ * Deletes old records that belong to no organization. A removal of personal data
+ * stays inside its organization and does not reach them.
+ */
+export async function purgePlatformRecords(): Promise<number> {
+  const before = new Date();
+  before.setDate(before.getDate() - PLATFORM_RECORD_DAYS);
+
+  const results = await prisma.$transaction([
+    prisma.notification_queue.deleteMany({
+      where: { userId: null, organizationId: null, createdAt: { lt: before } },
+    }),
+    prisma.ldapSyncLog.deleteMany({
+      where: { organizationId: null, createdAt: { lt: before } },
+    }),
+    prisma.webhookDelivery.deleteMany({
+      where: {
+        webhook: { organizationId: null },
+        deliveredAt: { lt: before },
+      },
+    }),
+  ]);
+  return results.reduce((sum, { count }) => sum + count, 0);
+}

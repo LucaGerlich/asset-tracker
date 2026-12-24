@@ -604,6 +604,7 @@ describe("send_email action", () => {
       "ops@example.com",
       "Expiring: Laptop",
       "Check it",
+      ORG_A,
     );
   });
 
@@ -956,6 +957,7 @@ describe("send_email values", () => {
       "ops@example.com",
       "<b>A & B</b>",
       "<p>&lt;b&gt;A &amp; B&lt;/b&gt;</p>",
+      ORG_A,
     );
   });
 });

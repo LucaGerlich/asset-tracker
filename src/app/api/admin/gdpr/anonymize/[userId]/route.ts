@@ -14,12 +14,18 @@ import { getOrganizationContext } from "@/lib/organization-context";
 import { ANONYMIZED_EMAIL_DOMAIN } from "@/lib/user-status";
 import { cancelOpenBookings } from "@/lib/request-items";
 import { clearCache } from "@/lib/cache";
-import { erasePersonalData } from "@/lib/personal-data-erasure";
+import {
+  erasePersonalData,
+  findErasureMentions,
+} from "@/lib/personal-data-erasure";
 import { findHoldings } from "@/lib/user-holdings";
 import { anonymizeUserSchema, validateBody } from "@/lib/validation";
 
-/** Every table that can name a person is searched: more than the default 5s. */
+/** One write per row that names the person: more than the default 5s. */
 const ERASURE_TRANSACTION = { maxWait: 10_000, timeout: 120_000 };
+
+const NAMESAKE_NOTICE =
+  "Another person here has the same name, or a longer one that contains it, so in free text only the email address was removed, except in entries linked to this account.";
 
 interface RouteParams {
   params: Promise<{ userId: string }>;
@@ -112,7 +118,20 @@ export async function POST(req: Request, { params }: RouteParams) {
 
     const anonymizedEmail = `deleted-${randomUUID()}@${ANONYMIZED_EMAIL_DOMAIN}`;
 
+    const mentions = await findErasureMentions({
+      userId,
+      organizationId: orgId,
+      email: targetUser.email,
+      firstname: targetUser.firstname,
+      lastname: targetUser.lastname,
+      username: targetUser.username,
+    });
+
     await prisma.$transaction(async (tx) => {
+      // Removals of one organization run one after the other: each rewrites
+      // whole texts, which can name several people.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${orgId}))`;
+
       // 1. Anonymize the user record
       await tx.user.update({
         where: { userid: userId },
@@ -163,13 +182,7 @@ export async function POST(req: Request, { params }: RouteParams) {
 
       await cancelOpenBookings(tx, userId, orgId);
 
-      await erasePersonalData(tx, {
-        userId,
-        organizationId: orgId,
-        email: targetUser.email,
-        firstname: targetUser.firstname,
-        lastname: targetUser.lastname,
-      });
+      await erasePersonalData(tx, mentions);
     }, ERASURE_TRANSACTION);
 
     // Names were changed in records of many kinds, so every cached list is stale.
@@ -207,6 +220,7 @@ export async function POST(req: Request, { params }: RouteParams) {
     return NextResponse.json({
       success: true,
       message: `User ${userId} has been anonymized.`,
+      ...(mentions.subject.namesake ? { notice: NAMESAKE_NOTICE } : {}),
     });
   } catch (error) {
     const denied = apiErrorResponse(error);

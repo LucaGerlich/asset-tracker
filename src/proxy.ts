@@ -61,7 +61,6 @@ export async function proxy(req: NextRequest) {
     "/forgot-password",
     "/reset-password",
     "/robots.txt",
-    "/offline",
     "/invite",
     "/suspended",
     "/mfa-verify",

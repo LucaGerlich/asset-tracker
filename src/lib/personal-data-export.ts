@@ -4,10 +4,11 @@ import { PERSONAL_TABLES, type PersonalTable } from "@/lib/personal-data";
 import {
   delegateOf,
   findMentions,
+  hasNamesake,
   idOf,
   type Row,
 } from "@/lib/personal-data-search";
-import { personMatcher, type Person } from "@/lib/personal-data-text";
+import type { Person } from "@/lib/personal-data-text";
 
 const ADDRESS = /[^\s"'<>,;:()[\]{}=\\]+@[^\s"'<>,;:()[\]{}=\\]+\.\p{L}{2,}/gu;
 
@@ -17,14 +18,20 @@ export interface ExportSubject extends Person {
   organizationId: string | null;
 }
 
-function withoutSecrets(table: PersonalTable, row: Row, userId: string): Row {
+function exportedColumn(table: PersonalTable, column: string, value: unknown) {
+  return table.exportAs?.[column]?.(value) ?? value;
+}
+
+function exportedRow(table: PersonalTable, row: Row, userId: string): Row {
   const hidden = new Set(table.secret ?? []);
   // The network address and device on an entry belong to whoever wrote it.
   if (table.model === "audit_logs" && row.userId !== userId) {
     hidden.add("ipAddress").add("userAgent");
   }
   return Object.fromEntries(
-    Object.entries(row).filter(([column]) => !hidden.has(column)),
+    Object.entries(row)
+      .filter(([column]) => !hidden.has(column))
+      .map(([column, value]) => [column, exportedColumn(table, column, value)]),
   );
 }
 
@@ -57,34 +64,29 @@ async function ownRows(table: PersonalTable, subject: ExportSubject) {
  */
 export async function collectPersonalData(subject: ExportSubject) {
   const { userId, organizationId, email } = subject;
-  const namesakes = await prisma.user.count({
-    where: {
-      organizationId,
-      userid: { not: userId },
-      firstname: { equals: subject.firstname, mode: "insensitive" },
-      lastname: { equals: subject.lastname, mode: "insensitive" },
-    },
-  });
-  const matcher = personMatcher(subject, { includeName: namesakes === 0 });
-  const addressOnly = personMatcher(subject, { includeName: false });
+  const person = organizationId ? { ...subject, organizationId } : null;
+  const searched = person && {
+    ...person,
+    namesake: await hasNamesake(prisma, person),
+  };
   const records: Record<string, Row[]> = {};
   const mentions: { in: string; id: unknown; text: Row }[] = [];
   for (const table of PERSONAL_TABLES) {
     // The account itself is the data subject the route describes.
     if (table.model === "user") continue;
     const rows = await ownRows(table, subject);
-    records[table.key] = rows.map((row) => withoutSecrets(table, row, userId));
+    records[table.key] = rows.map((row) => exportedRow(table, row, userId));
 
     const listed = new Set(rows.map((row) => row[idOf(table)]));
-    if (!organizationId) continue;
+    if (!searched) continue;
     const found = await findMentions(
       prisma,
       table,
-      { organizationId, userId },
-      matcher,
-      addressOnly,
+      { organizationId: searched.organizationId, userId },
+      searched,
+      (table.text ?? []).filter((c) => !table.secret?.includes(c)),
     );
-    for (const { row, columns, matcher: match } of found) {
+    for (const { row, columns, matcher } of found) {
       const id = row[idOf(table)];
       if (listed.has(id)) continue;
       mentions.push({
@@ -96,7 +98,9 @@ export async function collectPersonalData(subject: ExportSubject) {
             const value = row[c];
             return [
               c,
-              Array.isArray(value) ? value.filter(match.mentions) : value,
+              Array.isArray(value)
+                ? value.filter(matcher.mentions)
+                : exportedColumn(table, c, value),
             ];
           }),
         ),

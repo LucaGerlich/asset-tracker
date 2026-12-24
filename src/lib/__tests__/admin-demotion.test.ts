@@ -91,6 +91,19 @@ describe("guardedAdminDemotion", () => {
     expect(outcome.status).toBe("conflict");
   });
 
+  it("reports a write conflict at commit as a conflict", async () => {
+    mockPrisma.$transaction.mockRejectedValueOnce(
+      Object.assign(new Error("TransactionWriteConflict"), {
+        name: "DriverAdapterError",
+        cause: { originalCode: "40001" },
+      }),
+    );
+
+    const outcome = await guardedAdminDemotion(params, vi.fn());
+
+    expect(outcome.status).toBe("conflict");
+  });
+
   it("rethrows unrelated errors", async () => {
     mockPrisma.$transaction.mockRejectedValueOnce(new Error("boom"));
     await expect(guardedAdminDemotion(params, vi.fn())).rejects.toThrow("boom");

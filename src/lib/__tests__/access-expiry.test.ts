@@ -99,6 +99,7 @@ describe("processAccessExpiry 7-day warning fires once", () => {
 
 describe("processAccessExpiry admin notice", () => {
   it("shows the name as text in the mail and plainly in the subject", async () => {
+    mockPrisma.user.updateMany.mockResolvedValue({ count: 1 });
     mockPrisma.user.findMany
       .mockResolvedValueOnce([
         {
@@ -118,5 +119,32 @@ describe("processAccessExpiry admin notice", () => {
     expect(subject).toBe("User Access Expired: <b>Ann</b> O'Neil");
     expect(body).toContain("&lt;b&gt;Ann&lt;/b&gt; O&#39;Neil");
     expect(body).not.toContain("<b>");
+  });
+});
+
+describe("processAccessExpiry and a write conflict at commit", () => {
+  it("leaves that person to the next run and goes on with the others", async () => {
+    const person = (userid: string) => ({
+      userid,
+      firstname: "A",
+      lastname: "B",
+      email: null,
+      organizationId: null,
+      accessExpiresAt: new Date(Date.now() - HOUR_MS),
+      isadmin: false,
+    });
+    mockPrisma.user.findMany.mockResolvedValueOnce([
+      person("u1"),
+      person("u2"),
+    ] as never);
+    mockPrisma.user.updateMany.mockResolvedValue({ count: 1 });
+    mockPrisma.$transaction.mockRejectedValueOnce(
+      Object.assign(new Error("TransactionWriteConflict"), {
+        name: "DriverAdapterError",
+        cause: { originalCode: "40001" },
+      }),
+    );
+
+    await expect(processAccessExpiry()).resolves.toMatchObject({ expired: 1 });
   });
 });

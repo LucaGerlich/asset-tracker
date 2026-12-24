@@ -10,6 +10,7 @@ import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { scopeToOrganization } from "@/lib/organization-context";
+import { isTransactionConflict } from "@/lib/db-errors";
 
 export const SELF_DEMOTION_MESSAGE =
   "You cannot remove your own admin rights. Ask another administrator.";
@@ -76,7 +77,7 @@ export type GuardedDemotion<T> =
  * Runs the last-admin check and the demoting write in one Serializable
  * transaction. Counting and updating separately let two admins who demote each
  * other at the same moment both pass the check; under Serializable one of the
- * two transactions aborts (P2034), which is reported as a conflict to retry.
+ * two transactions aborts, which is reported as a conflict to retry.
  */
 export async function guardedAdminDemotion<T>(
   params: DemotionParams,
@@ -92,10 +93,7 @@ export async function guardedAdminDemotion<T>(
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
     );
   } catch (error) {
-    if (
-      error instanceof Prisma.PrismaClientKnownRequestError &&
-      error.code === "P2034"
-    ) {
+    if (isTransactionConflict(error)) {
       return { status: "conflict", message: DEMOTION_CONFLICT_MESSAGE };
     }
     throw error;

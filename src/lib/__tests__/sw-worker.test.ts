@@ -82,7 +82,7 @@ function startWorker(options: WorkerOptions = {}) {
   const caches = {
     keys: async () => [],
     match: async (key: string) =>
-      key === "/offline" ? new Response("offline page") : undefined,
+      key === "/offline.html" ? new Response("offline page") : undefined,
     open: async () => ({
       match: async (key: string) => {
         const snapshot = cacheStore.get(key);
@@ -325,6 +325,13 @@ describe("service worker caching", () => {
     await settle();
 
     expect(worker.cached).toEqual([]);
+  });
+
+  it("keeps a fallback that needs no other file", () => {
+    const page = publicFile("offline.html");
+
+    expect(publicFile("sw.js")).toContain("'/offline.html'");
+    expect(page).not.toMatch(/<script|<link|src=|onclick/);
   });
 
   it("answers an offline navigation with the offline page", async () => {

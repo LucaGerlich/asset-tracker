@@ -20,40 +20,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- The audit log now records tickets, comments, maintenance work and every
-  assignment and return. The history of an item and of a person shows these
-  assignments with names.
-- On a phone the audit scan lists show the full item row: name and tag, with the
-  buttons on a line of their own.
-- A completed audit keeps the names and tags the assets had when it was
-  completed.
-- During a scan an item whose asset was deleted says so, in the list and when
-  its tag is typed in.
-- A comment on a ticket shows as a comment in the history instead of as a new
-  ticket.
-- A component handed out with a kit is recorded on the asset it goes into, not
-  in the history of the person.
-- Deleting an asset keeps its audit entries with name, tag and result, so the
-  figures of completed campaigns stay as they were.
-- Completing an audit asks first, says how many items were not scanned and
-  marks them as missing. During a scan an item can be marked as moved, with the
-  location where it was found, or as missing. A completed campaign no longer
-  changes.
-- Audit campaigns and asset templates offer locations, categories and the
-  other references by name instead of asking for internal ids, and a campaign
-  switched back to all assets can be created.
-- Monthly, quarterly and yearly maintenance keeps the day it started with: a
-  series on the 31st returns to the 31st after a shorter month.
-- Overdue maintenance is announced by email to the assigned person, or to the
-  administrators when nobody is assigned, and then weekly until it is done.
-- Maintenance due today shows as due today instead of overdue.
-- The navigation leads to the tickets of the application (My Tickets, also in
-  the mobile menu), and administrators find Ticket Management there. The
-  Freshdesk page lists its tickets again and is linked from My Tickets.
-- An open ticket window shows new comments and changes as soon as they are
-  saved, and picks up replies from others when you come back to it.
-- Ticket Management has a column for cancelled tickets, and a ticket with an
-  unknown status appears under New.
 - CSV import reads quoted fields with quotes and line breaks correctly, and files saved as Windows-1252 or UTF-16 keep their umlauts.
 - CSV import reads German and ISO numbers, dates and yes/no values. A value that could mean two things is refused instead of guessed, and every failed row names its row number and field.
 - CSV import keeps the minimum quantity of consumables.
@@ -98,6 +64,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   zone, and saving the form does not move it.
 - An expiry date cannot be set on your own account or on the last administrator
   without one, so an organization always keeps an administrator who can sign in.
+- The daily job ends the access of an expired administrator whenever the
+  organization has another one. The only administrator stays, without an expiry
+  date, and gets an email saying so.
 - Setting a new password for another user signs that user out everywhere.
 - SCIM keeps the last administrator active, refuses list filters it does not
   support, and its changes are logged as made by SCIM.
@@ -117,6 +86,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   organization, and the export lists only the lines about the person.
 - Removing personal data also takes the sign-in name sent by SCIM or SAML out of
   the audit log.
+- The personal data export leaves out the text of queued emails, the answers of
+  webhook receivers, and links and keys noted in the audit log.
+- The personal data export and removal stay inside your organization.
+- When another person has the same name, both look for the email address only in
+  free text that is not linked to the account, and the removal says so.
+- Removing personal data takes the username out of directory sync logs.
+- Two removals of personal data started at the same time now run one after the
+  other, and both take full effect.
+- A name that goes on after a hyphen is treated as somebody else's name by the
+  personal data export and removal, and a longer name that holds the whole name
+  counts as the same name.
+- When two administrator changes meet, SCIM answers with a conflict and the
+  daily job takes that person on its next run and goes on with the others.
+- The offline page shows without a connection, also on a first visit.
+- Removing personal data handles organizations with large logs much faster.
 - Asset and licence pages receive only the names they show or offer, and a
   member's asset pages only the people who hold what is on them.
 - The Users page shows the same department tree as the users API.
@@ -137,6 +121,46 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   categories of its own organization.
 - Item and person names appear in mails exactly as typed, also when they contain
   characters such as <, & or quotes.
+- Mails that automation rules send to an address without an account now belong to
+  the organization, so removing personal data covers them.
+- The daily retention job also deletes queued mails, directory sync logs and
+  webhook deliveries that belong to no organization after 90 days.
+- Two people changing the same request, check-out or user at the same moment get
+  a message to try again in every case.
+- The audit log now records tickets, comments, maintenance work and every
+  assignment and return. The history of an item and of a person shows these
+  assignments with names.
+- On a phone the audit scan lists show the full item row: name and tag, with the
+  buttons on a line of their own.
+- A completed audit keeps the names and tags the assets had when it was
+  completed.
+- During a scan an item whose asset was deleted says so, in the list and when
+  its tag is typed in.
+- A comment on a ticket shows as a comment in the history instead of as a new
+  ticket.
+- A component handed out with a kit is recorded on the asset it goes into, not
+  in the history of the person.
+- Deleting an asset keeps its audit entries with name, tag and result, so the
+  figures of completed campaigns stay as they were.
+- Completing an audit asks first, says how many items were not scanned and
+  marks them as missing. During a scan an item can be marked as moved, with the
+  location where it was found, or as missing. A completed campaign no longer
+  changes.
+- Audit campaigns and asset templates offer locations, categories and the
+  other references by name instead of asking for internal ids, and a campaign
+  switched back to all assets can be created.
+- Monthly, quarterly and yearly maintenance keeps the day it started with: a
+  series on the 31st returns to the 31st after a shorter month.
+- Overdue maintenance is announced by email to the assigned person, or to the
+  administrators when nobody is assigned, and then weekly until it is done.
+- Maintenance due today shows as due today instead of overdue.
+- The navigation leads to the tickets of the application (My Tickets, also in
+  the mobile menu), and administrators find Ticket Management there. The
+  Freshdesk page lists its tickets again and is linked from My Tickets.
+- An open ticket window shows new comments and changes as soon as they are
+  saved, and picks up replies from others when you come back to it.
+- Ticket Management has a column for cancelled tickets, and a ticket with an
+  unknown status appears under New.
 - A workflow rule that changes a status checks it against the status the asset
   has at that moment.
 - The history of accessories, licences and components names statuses, models,
