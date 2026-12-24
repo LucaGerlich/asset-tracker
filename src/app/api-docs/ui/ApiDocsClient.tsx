@@ -111,6 +111,12 @@ function EndpointCard({
             </p>
           )}
 
+          <p className="text-muted-foreground text-xs">
+            {operation.security?.some((entry) => "bearerAuth" in entry)
+              ? "Accepts a browser session or an API key."
+              : "Accepts a browser session only, no API key."}
+          </p>
+
           {operation.parameters && operation.parameters.length > 0 && (
             <div>
               <h4 className="text-muted-foreground mb-1 text-xs font-semibold uppercase">
@@ -274,7 +280,7 @@ export default function ApiDocsClient() {
             <FileJson className="h-6 w-6" />
             {spec.info.title}
           </h1>
-          <p className="text-muted-foreground mt-1 text-sm">
+          <p className="text-muted-foreground mt-1 text-sm whitespace-pre-line">
             {spec.info.description}
           </p>
           <div className="mt-2 flex items-center gap-2">
@@ -286,7 +292,7 @@ export default function ApiDocsClient() {
           href="/openapi.json"
           target="_blank"
           rel="noopener noreferrer"
-          className="text-muted-foreground hover:text-foreground flex items-center gap-1 text-sm"
+          className="text-muted-foreground hover:text-foreground flex shrink-0 items-center gap-1 text-sm"
         >
           Raw spec <ExternalLink className="h-3 w-3" />
         </a>
