@@ -13,6 +13,8 @@ const PERSON_COLUMN =
 
 interface Model {
   name: string;
+  /** Table name in the database. */
+  table: string;
   columns: Map<string, string>;
   /** Columns that are foreign keys to the user table. */
   userKeys: string[];
@@ -39,7 +41,8 @@ function schemaModels(): Model[] {
         columns.set(column, type);
         if (line.includes("@id")) id = column;
       }
-      return { name, columns, userKeys, id };
+      const table = body.match(/@@map\("(\w+)"\)/)?.[1] ?? name;
+      return { name, table, columns, userKeys, id };
     },
   );
 }
@@ -82,6 +85,24 @@ describe("the list of personal data", () => {
       },
     );
     expect(missing).toEqual([]);
+  });
+
+  it("names the database table of every table with JSON columns", () => {
+    const models = new Map(schemaModels().map((model) => [model.name, model]));
+    for (const table of PERSONAL_TABLES.filter((t) => t.json)) {
+      expect(table.dbName, table.model).toBe(models.get(table.model)?.table);
+    }
+  });
+
+  it("keeps mail bodies and webhook answers out of exports", () => {
+    expect(listed.get("notification_queue")?.secret).toEqual([
+      "body",
+      "lastError",
+    ]);
+    expect(listed.get("WebhookDelivery")?.secret).toEqual([
+      "response",
+      "error",
+    ]);
   });
 
   it("lists only columns that exist", () => {
@@ -139,6 +160,20 @@ describe("personMatcher", () => {
     expect(mentions("martina@example.com")).toBe(false);
     expect(mentions("tina@example.com.au")).toBe(false);
     expect(mentions("write to tina@example.com.")).toBe(true);
+  });
+
+  it("matches the exact username as a whole word when asked to", () => {
+    const withName = personMatcher(
+      { ...tina, username: "tohara" },
+      { includeName: false, includeUsername: true },
+    );
+    expect(withName.redact("User tohara: kept (uid=tohara,dc=x).")).toBe(
+      "User [removed]: kept (uid=[removed],dc=x).",
+    );
+    expect(withName.mentions("User tohara2: kept")).toBe(false);
+    expect(withName.mentions("User x.tohara: kept")).toBe(false);
+    expect(withName.mentions("User TOhara: kept")).toBe(false);
+    expect(personMatcher(tina).mentions("User tohara: kept")).toBe(false);
   });
 
   it("matches the address only when asked to", () => {

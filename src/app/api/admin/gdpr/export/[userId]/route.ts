@@ -67,6 +67,7 @@ export async function GET(req: Request, { params }: RouteParams) {
         email: user.email,
         firstname: user.firstname,
         lastname: user.lastname,
+        username: user.username,
       })),
     };
 

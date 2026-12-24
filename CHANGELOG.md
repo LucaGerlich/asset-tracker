@@ -80,6 +80,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   organization, and the export lists only the lines about the person.
 - Removing personal data also takes the sign-in name sent by SCIM or SAML out of
   the audit log.
+- The personal data export leaves out the text of queued emails, the answers of
+  webhook receivers, and links and keys noted in the audit log.
+- The personal data export and removal stay inside your organization.
+- When another person has the same name, both look for the email address only in
+  free text that is not linked to the account, and the removal says so.
+- Removing personal data takes the username out of directory sync logs.
+- Removing personal data handles organizations with large logs much faster.
 - Asset and licence pages receive only the names they show or offer, and a
   member's asset pages only the people who hold what is on them.
 - The Users page shows the same department tree as the users API.

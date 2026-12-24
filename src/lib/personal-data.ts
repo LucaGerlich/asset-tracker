@@ -2,7 +2,14 @@
  * Where the database holds data about a person. The data export and the erasure
  * both work from this list, and a test compares it with prisma/schema.prisma, so
  * that a new table or column cannot be forgotten.
+ *
+ * Both stay inside one organization. Rows without one (queued mails without a
+ * user, audit entries without a user, deliveries of global webhooks and sync
+ * logs without an organization) belong to the platform, not to a tenant: they
+ * are neither searched nor changed. Audit entries about the person are still
+ * found through the entity "user" and the person's id.
  */
+import { isSensitiveKey, REDACTED } from "@/lib/audit-log";
 
 type Where = Record<string, unknown>;
 
@@ -27,19 +34,23 @@ export interface PersonalTable {
   text?: string[];
   /** The text columns that are JSON values or lists, not strings. */
   json?: string[];
+  /** Table name in the database, needed to search JSON columns. */
+  dbName?: string;
+  /** The free text names people by their username too. */
+  usernames?: boolean;
   /** Personal columns that are neither: network address, device, signature. */
   personal?: string[];
-  /** Columns that never leave the database in an export. */
+  /**
+   * Columns that never leave the database in an export. Those also listed as
+   * text are still cleared of the person by the erasure.
+   */
   secret?: string[];
+  /** How a column is rewritten before it is exported. */
+  exportAs?: Record<string, (value: unknown) => unknown>;
   /** Related names added to exported rows. */
   include?: Where;
   /** Rows of the organization, searched for the name and the address. */
   scope: (scope: PersonalTableScope) => Where;
-  /**
-   * Rows that belong to no organization: only the address is searched there,
-   * which is unique across all of them.
-   */
-  unowned?: (scope: PersonalTableScope) => Where;
 }
 
 const byOrganization = ({ organizationId }: PersonalTableScope) => ({
@@ -54,6 +65,18 @@ const through =
 const assetName = {
   select: { assetid: true, assetname: true, assettag: true },
 };
+
+/** Audit details can quote a link or a key that signs somebody in. */
+function withoutLinksAndKeys(details: unknown): unknown {
+  if (typeof details !== "string") return details;
+  try {
+    return JSON.stringify(JSON.parse(details), (key, value: unknown) =>
+      key === "url" || isSensitiveKey(key) ? REDACTED : value,
+    );
+  } catch {
+    return details;
+  }
+}
 
 const attachment = (
   model: string,
@@ -151,6 +174,7 @@ export const PERSONAL_TABLES: PersonalTable[] = [
     refs: ["userId"],
     text: ["config"],
     json: ["config"],
+    dbName: "dashboard_widgets",
     scope: through("user"),
   },
   {
@@ -278,8 +302,9 @@ export const PERSONAL_TABLES: PersonalTable[] = [
     refs: ["userId"],
     emails: ["recipient"],
     text: ["subject", "body", "lastError"],
+    // Mails can carry links that set a password or accept an invitation.
+    secret: ["body", "lastError"],
     scope: through("user"),
-    unowned: () => ({ userId: null }),
   },
   {
     model: "TeamInvitation",
@@ -296,9 +321,9 @@ export const PERSONAL_TABLES: PersonalTable[] = [
     text: ["details"],
     personal: ["ipAddress", "userAgent"],
     scope: ({ organizationId, userId }) => ({
-      OR: [{ user: { organizationId } }, { entityId: userId }],
+      OR: [{ user: { organizationId } }, { entity: "user", entityId: userId }],
     }),
-    unowned: () => ({ userId: null }),
+    exportAs: { details: withoutLinksAndKeys },
   },
   {
     model: "ImportJob",
@@ -306,6 +331,7 @@ export const PERSONAL_TABLES: PersonalTable[] = [
     refs: ["userId"],
     text: ["fileName", "errors"],
     json: ["errors"],
+    dbName: "import_jobs",
     scope: through("user"),
   },
   {
@@ -375,6 +401,7 @@ export const PERSONAL_TABLES: PersonalTable[] = [
     refs: ["receivedBy"],
     text: ["notes", "items"],
     json: ["items"],
+    dbName: "goods_receipts",
     scope: through("purchaseOrder"),
   },
   {
@@ -489,14 +516,17 @@ export const PERSONAL_TABLES: PersonalTable[] = [
     key: "webhookDeliveries",
     text: ["payload", "response", "error"],
     json: ["payload"],
+    dbName: "webhook_deliveries",
+    // Whatever the receiving server answered, which can echo a token.
+    secret: ["response", "error"],
     scope: through("webhook"),
-    unowned: () => ({ webhook: { organizationId: null } }),
   },
   {
     model: "IntuneSyncLog",
     key: "intuneSyncLogs",
     text: ["errors", "triggeredBy"],
     json: ["errors"],
+    dbName: "intune_sync_logs",
     scope: byOrganization,
   },
   {
@@ -504,8 +534,9 @@ export const PERSONAL_TABLES: PersonalTable[] = [
     key: "directorySyncLogs",
     text: ["errors", "triggeredBy"],
     json: ["errors"],
+    dbName: "ldap_sync_logs",
+    usernames: true,
     scope: byOrganization,
-    unowned: () => ({ organizationId: null }),
   },
 ];
 
