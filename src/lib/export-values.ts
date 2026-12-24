@@ -1,6 +1,7 @@
 // Characters a spreadsheet reads as the start of a formula, including the
-// full-width forms some applications also accept.
-const FORMULA_START = /^\s*[=+\-@＝＋－＠]/;
+// full-width forms some applications also accept. Leading single quotes count
+// too, so that readCsvText() can tell an added quote from a typed one.
+const FORMULA_START = /^'*\s*[=+\-@＝＋－＠]/;
 
 /**
  * True for objects whose own `toString` is meaningful, such as Prisma Decimal
@@ -80,4 +81,16 @@ export function csvField(value: unknown): string {
     ? neutraliseFormula(exportText(value))
     : exportText(value);
   return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+/** One CSV line, without the line break. Every CSV the app writes uses it. */
+export function csvLine(values: readonly unknown[]): string {
+  return values.map(csvField).join(",");
+}
+
+/** A cell of a CSV file without the quote neutraliseFormula() added to it. */
+export function readCsvText(cell: string): string {
+  return cell.startsWith("'") && FORMULA_START.test(cell.slice(1))
+    ? cell.slice(1)
+    : cell;
 }
