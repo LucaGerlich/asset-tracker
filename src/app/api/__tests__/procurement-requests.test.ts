@@ -22,8 +22,16 @@ vi.mock("@/lib/organization-context", () => ({
 }));
 
 import { POST as create } from "@/app/api/procurement/requests/route";
-import { PUT as update } from "@/app/api/procurement/requests/[id]/route";
+import {
+  GET as getRequest,
+  PUT as update,
+} from "@/app/api/procurement/requests/[id]/route";
+import { POST as approve } from "@/app/api/procurement/requests/[id]/approve/route";
+import { POST as reject } from "@/app/api/procurement/requests/[id]/reject/route";
+import { POST as submit } from "@/app/api/procurement/requests/[id]/submit/route";
+import { requirePermission } from "@/lib/api-auth";
 import prisma from "@/lib/prisma";
+import { createAuditLog } from "@/lib/audit-log";
 
 const mockPrisma = vi.mocked(prisma, true);
 
@@ -115,5 +123,141 @@ describe("saving a purchase request", () => {
     expect(status).toBe(400);
     expect(body.error).toBe("Validation failed");
     expect(body.fields.title).toHaveLength(1);
+  });
+});
+
+const decide = (handler: typeof approve) =>
+  handler(
+    createMockRequest(`/api/procurement/requests/${REQUEST_ID}/decision`, {
+      method: "POST",
+      body: { reason: "Too expensive" },
+    }),
+    params,
+  );
+
+const stored = (status: string, requesterId: string) =>
+  mockPrisma.purchaseRequest.findFirst.mockResolvedValue({
+    id: REQUEST_ID,
+    title: "Laptops",
+    status,
+    requesterId,
+    notes: null,
+    _count: { items: 1 },
+  } as never);
+
+describe.each([
+  ["approve", approve, "pending_approval", "someone-else"],
+  ["reject", reject, "pending_approval", "someone-else"],
+  ["submit", submit, "draft", ADMIN],
+])("%s", (_name, handler, from, requesterId) => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    stored(from, requesterId);
+    mockPrisma.purchaseRequest.findUniqueOrThrow.mockResolvedValue({
+      id: REQUEST_ID,
+      requester: { firstname: "A", lastname: "B" },
+    } as never);
+  });
+
+  it("changes the status only from the expected one", async () => {
+    mockPrisma.purchaseRequest.updateMany.mockResolvedValue({
+      count: 1,
+    } as never);
+
+    const res = await decide(handler);
+
+    expect(res.status).toBe(200);
+    expect(mockPrisma.purchaseRequest.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          id: REQUEST_ID,
+          organizationId: "org-uuid-001",
+          status: from,
+        },
+      }),
+    );
+    expect(mockPrisma.purchaseRequest.update).not.toHaveBeenCalled();
+  });
+
+  it("answers 409 to the loser of a race and audits nothing", async () => {
+    mockPrisma.purchaseRequest.updateMany.mockResolvedValue({
+      count: 0,
+    } as never);
+
+    const res = await decide(handler);
+    const { status, body } = await parseResponse<{ error: string }>(res);
+
+    expect(status).toBe(409);
+    expect(body.error).toMatch(/no longer/);
+    expect(createAuditLog).not.toHaveBeenCalled();
+  });
+});
+
+describe("deciding on your own request", () => {
+  const member = {
+    id: "member-1",
+    isAdmin: false,
+    organizationId: "org-uuid-001",
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    stored("pending_approval", member.id);
+    vi.mocked(requirePermission).mockResolvedValue(member as never);
+    mockPrisma.purchaseRequest.updateMany.mockResolvedValue({
+      count: 1,
+    } as never);
+    mockPrisma.purchaseRequest.findUniqueOrThrow.mockResolvedValue({
+      id: REQUEST_ID,
+    } as never);
+  });
+
+  it("refuses approval by the requester", async () => {
+    const res = await decide(approve);
+    const { status, body } = await parseResponse<{ error: string }>(res);
+
+    expect(status).toBe(403);
+    expect(body.error).toBe(
+      "You cannot approve your own request. Ask another approver.",
+    );
+    expect(mockPrisma.purchaseRequest.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("lets an administrator approve their own request", async () => {
+    vi.mocked(requirePermission).mockResolvedValue({
+      ...member,
+      isAdmin: true,
+    } as never);
+
+    expect((await decide(approve)).status).toBe(200);
+  });
+
+  it("still lets the requester withdraw it", async () => {
+    expect((await decide(reject)).status).toBe(200);
+  });
+});
+
+describe("GET /api/procurement/requests/[id]", () => {
+  it("returns the approver and the linked orders", async () => {
+    mockPrisma.purchaseRequest.findFirst.mockResolvedValue({
+      id: REQUEST_ID,
+    } as never);
+
+    await getRequest(
+      createMockRequest(`/api/procurement/requests/${REQUEST_ID}`),
+      params,
+    );
+
+    expect(mockPrisma.purchaseRequest.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        include: expect.objectContaining({
+          approver: expect.anything(),
+          purchaseOrders: {
+            select: { id: true, poNumber: true, status: true },
+            orderBy: { poNumber: "asc" },
+          },
+        }),
+      }),
+    );
   });
 });
