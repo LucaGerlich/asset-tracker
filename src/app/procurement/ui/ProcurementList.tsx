@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/table";
 import { toast } from "sonner";
 import { ShoppingCart, Plus, Eye, FileText } from "lucide-react";
+import { readApiError } from "../apiError";
 
 interface PurchaseRequestUser {
   userid: string;
@@ -169,8 +170,9 @@ export default function ProcurementList() {
         `/api/procurement/requests?${params.toString()}`,
       );
       if (!response.ok) {
-        const data = await response.json();
-        toast.error(data.error || "Failed to fetch purchase requests");
+        toast.error(
+          await readApiError(response, "Failed to fetch purchase requests"),
+        );
         setRequests([]);
         return;
       }

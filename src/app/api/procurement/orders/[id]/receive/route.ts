@@ -14,8 +14,8 @@ import {
 } from "@/lib/organization-context";
 import { assertCapacity } from "@/lib/tenant-limits";
 import { logger } from "@/lib/logger";
+import { validateBody } from "@/lib/validation";
 import { isTransactionConflict } from "@/lib/db-errors";
-import { z } from "zod";
 import { randomUUID } from "node:crypto";
 import { receiveGoodsSchema } from "@/lib/procurement-receipt";
 
@@ -53,7 +53,8 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
     }
 
     const body = await req.json();
-    const validated = receiveGoodsSchema.parse(body);
+    const validated = validateBody(receiveGoodsSchema, body);
+    if (validated instanceof NextResponse) return validated;
 
     // One total per item, updated in id order: two receipts that touch the
     // same lines always lock the rows in the same order, so they cannot
@@ -272,9 +273,6 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
         { error: "Another receipt is in progress, please retry" },
         { status: 409 },
       );
-    }
-    if (error instanceof z.ZodError) {
-      return NextResponse.json({ error: error.issues }, { status: 400 });
     }
     logger.error("POST /api/procurement/orders/[id]/receive error", { error });
     return NextResponse.json(

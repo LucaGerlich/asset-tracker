@@ -20,6 +20,7 @@ import {
   type OrderListRow,
 } from "../orderViews";
 import { FileText, Eye, Download, ArrowLeft } from "lucide-react";
+import { readApiError } from "../../apiError";
 
 const formatCurrency = (amount: number): string =>
   new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(
@@ -78,8 +79,9 @@ export default function PurchaseOrderList() {
     try {
       const response = await fetch("/api/procurement/orders");
       if (!response.ok) {
-        const data = await response.json();
-        toast.error(data.error || "Failed to fetch purchase orders");
+        toast.error(
+          await readApiError(response, "Failed to fetch purchase orders"),
+        );
         setOrders([]);
         return;
       }

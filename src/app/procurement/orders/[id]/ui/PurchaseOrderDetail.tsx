@@ -55,6 +55,7 @@ import {
   ArrowLeft,
   ClipboardCheck,
 } from "lucide-react";
+import { readApiError } from "../../../apiError";
 
 const formatCurrency = (amount: number): string =>
   new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(
@@ -126,8 +127,9 @@ export default function PurchaseOrderDetail() {
     try {
       const response = await fetch(`/api/procurement/orders/${orderId}`);
       if (!response.ok) {
-        const data = await response.json();
-        toast.error(data.error || "Failed to fetch purchase order");
+        toast.error(
+          await readApiError(response, "Failed to fetch purchase order"),
+        );
         return;
       }
       const data: ApiPurchaseOrderDetail = await response.json();
@@ -211,8 +213,7 @@ export default function PurchaseOrderDetail() {
       );
 
       if (!response.ok) {
-        const data = await response.json();
-        toast.error(data.error || "Failed to record receipt");
+        toast.error(await readApiError(response, "Failed to record receipt"));
         return;
       }
 

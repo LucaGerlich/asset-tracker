@@ -42,6 +42,7 @@ import {
   FileText,
   Package,
 } from "lucide-react";
+import { readApiError } from "../../apiError";
 
 interface RequestUser {
   userid: string;
@@ -184,8 +185,9 @@ export default function ProcurementDetail() {
           router.push("/procurement");
           return;
         }
-        const data = await response.json();
-        toast.error(data.error || "Failed to fetch purchase request");
+        toast.error(
+          await readApiError(response, "Failed to fetch purchase request"),
+        );
         return;
       }
       const data = await response.json();
@@ -210,8 +212,9 @@ export default function ProcurementDetail() {
         { method: "POST" },
       );
       if (!response.ok) {
-        const data = await response.json();
-        toast.error(data.error || "Failed to submit for approval");
+        toast.error(
+          await readApiError(response, "Failed to submit for approval"),
+        );
         return;
       }
       toast.success("Request submitted for approval");
@@ -232,8 +235,7 @@ export default function ProcurementDetail() {
         { method: "POST" },
       );
       if (!response.ok) {
-        const data = await response.json();
-        toast.error(data.error || "Failed to approve request");
+        toast.error(await readApiError(response, "Failed to approve request"));
         return;
       }
       toast.success("Request approved");
@@ -262,8 +264,7 @@ export default function ProcurementDetail() {
         },
       );
       if (!response.ok) {
-        const data = await response.json();
-        toast.error(data.error || "Failed to reject request");
+        toast.error(await readApiError(response, "Failed to reject request"));
         return;
       }
       toast.success("Request rejected");
@@ -285,8 +286,7 @@ export default function ProcurementDetail() {
         method: "DELETE",
       });
       if (!response.ok) {
-        const data = await response.json();
-        toast.error(data.error || "Failed to delete request");
+        toast.error(await readApiError(response, "Failed to delete request"));
         return;
       }
       toast.success("Request deleted");
@@ -308,8 +308,9 @@ export default function ProcurementDetail() {
         { method: "POST" },
       );
       if (!response.ok) {
-        const data = await response.json();
-        toast.error(data.error || "Failed to generate purchase order");
+        toast.error(
+          await readApiError(response, "Failed to generate purchase order"),
+        );
         return;
       }
       const data = await response.json();

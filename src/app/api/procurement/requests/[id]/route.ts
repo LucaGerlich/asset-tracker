@@ -18,6 +18,7 @@ import {
   scopeToOrganization,
 } from "@/lib/organization-context";
 import { logger } from "@/lib/logger";
+import { validateBody } from "@/lib/validation";
 import { z } from "zod";
 
 interface RouteParams {
@@ -26,10 +27,10 @@ interface RouteParams {
 
 const updatePurchaseRequestSchema = z.object({
   title: z.string().min(1).max(255).optional(),
-  description: z.string().optional(),
+  description: z.string().nullish(),
   priority: z.string().max(20).optional(),
   departmentId: z.string().uuid().nullable().optional(),
-  notes: z.string().optional(),
+  notes: z.string().nullish(),
   items: z
     .array(
       z.object({
@@ -39,7 +40,7 @@ const updatePurchaseRequestSchema = z.object({
         quantity: z.number().int().min(1).default(1),
         estimatedUnitCost: z.number().min(0).optional(),
         supplierId: z.string().uuid().nullable().optional(),
-        notes: z.string().optional(),
+        notes: z.string().nullish(),
       }),
     )
     .min(1)
@@ -148,7 +149,8 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
     }
 
     const body = await req.json();
-    const validated = updatePurchaseRequestSchema.parse(body);
+    const validated = validateBody(updatePurchaseRequestSchema, body);
+    if (validated instanceof NextResponse) return validated;
 
     const foreign = await findForeignReference(orgId, {
       department: validated.departmentId,
@@ -243,9 +245,6 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
   } catch (error) {
     const denied = apiErrorResponse(error);
     if (denied) return denied;
-    if (error instanceof z.ZodError) {
-      return NextResponse.json({ error: error.issues }, { status: 400 });
-    }
     logger.error("PUT /api/procurement/requests/[id] error", { error });
     return NextResponse.json(
       { error: "Failed to update purchase request" },
