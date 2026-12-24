@@ -1,0 +1,254 @@
+import type { HelpSection } from "./help-types";
+
+export const dailySections: HelpSection[] = [
+  {
+    title: "Getting Started",
+    description: "Basics of using Asset Tracker",
+    items: [
+      {
+        question: "What is Asset Tracker?",
+        answer:
+          "Asset Tracker is an IT asset management app for hardware, software licences, accessories, consumables and components. You can use the hosted service or run it yourself. The source code is available under a source-available licence. Billing, plans and limits apply only to the hosted service.",
+      },
+      {
+        question: "What should I do first after logging in?",
+        answer:
+          "Start on the Dashboard for an overview. Then open the sidebar entries you need, such as Assets or Reservations. Which entries you see depends on your permissions.",
+        links: [{ label: "Dashboard", href: "/dashboard" }],
+      },
+      {
+        question: "What should an admin set up first?",
+        adminOnly: true,
+        answer:
+          "Create your categories, models and locations in the sidebar, then add your users. Open Admin Settings to set up roles, labels and depreciation. Create your first asset with Quick Create > New Asset in the sidebar, or bring existing data in on the Import page.",
+        links: [
+          { label: "Admin Settings", href: "/admin/settings" },
+          { label: "Import", href: "/import" },
+        ],
+      },
+      {
+        question: "What's the difference between admin and regular users?",
+        answer:
+          "Admins can manage everything in their organization. Other users see the assets assigned to them, the assets they requested and the available assets. They can request and reserve items and open support tickets. An admin can give them more rights with roles.",
+      },
+      {
+        question: "How do I customize my dashboard?",
+        answer:
+          "Click Add Widget on the dashboard and pick from Custom Widgets. You can drag widgets to reorder them and remove the ones you don't need. Widgets include Assets by Status, Recent Activity, Upcoming Maintenance, Expiring Licences, Asset Map, My Assets, My Requests and My Tickets. Some widgets are only for admins or depend on your plan.",
+        links: [{ label: "Dashboard", href: "/dashboard" }],
+      },
+    ],
+  },
+  {
+    title: "Assets",
+    description: "Managing hardware and equipment",
+    items: [
+      {
+        question: "How do I create an asset?",
+        permission: "asset:create",
+        answer:
+          "Use Quick Create > New Asset in the sidebar. Admins can also click Add New on the Assets page. Enter the name, asset tag and serial number, then add category, manufacturer, model, location and purchase details as needed. Asset Templates can pre-fill common setups.",
+        links: [
+          { label: "New Asset", href: "/assets/create" },
+          { label: "Assets", href: "/assets" },
+        ],
+      },
+      {
+        question: "How do I filter the asset list, save a view and share it?",
+        answer:
+          "On Assets, use the search box and the filters for Status, category, location, manufacturer, model and assignment. Clear filters resets them. To keep a view on a wide screen, open Saved views, choose Save current filters, enter a Filter name and click Save. You can set a view as your default, and saved views are private. To share the current search and filters, copy the address from your browser: the other person must be signed in, and sorting and columns are not part of the link.",
+        links: [{ label: "Assets", href: "/assets" }],
+      },
+      {
+        question: "What is the Asset Health Score?",
+        answer:
+          "The health score rates an asset from 0 to 100 using four equal parts: age, warranty, maintenance and depreciation. 80 or more is excellent, 60 or more is good, 40 or more is fair, 20 or more is poor, and below 20 is critical. A factor with missing data counts as neutral.",
+      },
+      {
+        question: "How does depreciation work?",
+        answer:
+          "Depreciation is set per asset category by an admin under Admin Settings > Depreciation. The methods are straight-line, declining balance and sum-of-years, with a useful life and a salvage value. An asset with a purchase price in a configured category shows its current value on its detail page.",
+        links: [
+          {
+            label: "Depreciation settings",
+            href: "/admin/settings?tab=depreciation",
+            adminOnly: true,
+          },
+        ],
+      },
+      {
+        question: "How do I use QR codes and labels?",
+        answer:
+          "On the Assets page, open a row's menu and choose QR Code to view and download the code. The QR Scanner page reads a code with your camera and offers View Details. Admins can also use Print Label in the row menu, or on a wide screen tick several rows and use Bulk Edit > Print Labels or Download QR Sheet. Admins design label templates under Admin Settings > Labels.",
+        links: [
+          { label: "QR Scanner", href: "/scanner" },
+          {
+            label: "Label templates",
+            href: "/admin/settings?tab=labels",
+            adminOnly: true,
+          },
+        ],
+      },
+      {
+        question: "How do I import data from a CSV file?",
+        permission: "import:execute",
+        answer:
+          "Open Import and choose an Entity Type: Assets, Accessories, Consumables, Licences, Users or Locations. Click Download Template to get a header row with all field names. Drop your CSV file, check Map Columns and click Import. Assets need a name, tag and serial number, and one bad row does not stop the others.",
+        links: [{ label: "Import", href: "/import" }],
+      },
+      {
+        question: "How do I schedule maintenance?",
+        permission: "asset:edit",
+        answer:
+          "Open Maintenance and click Create Schedule. Choose the Asset, a Title, a Frequency and the Next Due Date. Admins can also set Assigned To. Click Mark Complete when the work is done, and the next due date moves forward. A reminder email goes out when a task is due within 7 days.",
+        links: [{ label: "Maintenance", href: "/maintenance" }],
+      },
+      {
+        question: "How do audit campaigns work?",
+        permission: "audit_campaign:view",
+        answer:
+          "An audit campaign checks that assets are where you expect them. Admins, or roles with the right to create campaigns, click Create Campaign on the Audits page and then Activate. During Start Scan, scan each asset's QR code or type its tag and click Mark Found, then click Finish. The campaign page shows the progress and which assets were found.",
+        links: [{ label: "Audits", href: "/audits" }],
+      },
+    ],
+  },
+  {
+    title: "Inventory",
+    description: "Accessories, consumables, components, and licences",
+    items: [
+      {
+        question:
+          "What's the difference between assets, accessories, consumables, and components?",
+        answer:
+          "Assets are tracked one by one with a serial number, such as laptops and monitors. Accessories are items assigned to users, such as headsets and keyboards. Consumables are counted by quantity and get used up, such as toner. Components are parts that go into assets, such as RAM and SSDs. Licences track software and its seats.",
+      },
+      {
+        question: "How do stock alerts work?",
+        answer:
+          "Set a minimum quantity on a consumable. When the stock is at or below it, admins get an email, repeated weekly while the stock stays low. This is on by default, and each person can switch off Low stock in their notification settings. Components show a Low Stock badge on their detail page but send no email.",
+        links: [
+          { label: "Consumables", href: "/consumables" },
+          {
+            label: "Components",
+            href: "/components",
+            permission: "component:view",
+          },
+        ],
+      },
+      {
+        question: "How do I manage software licences?",
+        answer:
+          "A licence holds the key, the seat count and the expiry date. Admins and roles with licence rights create licences and assign seats from the licence detail page. The Expiring Licences dashboard widget lists licences that expire within 90 days, and email reminders start 30 days before expiry.",
+        links: [{ label: "Licences", href: "/licences" }],
+      },
+    ],
+  },
+  {
+    title: "Requests & Reservations",
+    description: "Requesting, approving, returning and buying items",
+    items: [
+      {
+        question: "How do I request an item?",
+        answer:
+          "Click Request on an asset page, or in the list of assets, accessories, consumables or licences. The button appears only for items that can be requested, and not for admins. Add a quantity, dates and notes where the form offers them, then click Submit Request. View My Requests shows the status.",
+        links: [
+          {
+            label: "My requests",
+            href: "/reservations",
+            permission: "reservation:view",
+          },
+        ],
+      },
+      {
+        question: "How are requests approved?",
+        answer:
+          "An admin reviews requests on the Approvals page and clicks Approve or Reject, with optional notes. Approving an item request assigns the item right away, and a consumable is taken from stock. You are notified of the decision.",
+        links: [{ label: "Approvals", href: "/approvals", adminOnly: true }],
+      },
+      {
+        question: "How do I return an item?",
+        answer:
+          "For an item you received through an approved request, choose Return Asset, Return Accessory or Return Licence in My Item Requests on the Reservations page. Assets can also be returned from the asset page. The request shows as return pending until an admin clicks Confirm Collection, and the item stays with you until then. If an admin assigned the item to you directly, ask an admin to check it in.",
+        links: [
+          {
+            label: "Reservations",
+            href: "/reservations",
+            permission: "reservation:view",
+          },
+        ],
+      },
+      {
+        question: "How do I reserve an asset?",
+        permission: "reservation:create",
+        answer:
+          "Open the asset and click Request Reservation in the Reservations section. Enter Start Date, End Date and optional Notes, then click Submit Request. An approval blocks the dates, but the asset is handed over with a normal check-out. You can cancel your reservation on the asset page.",
+        links: [{ label: "Assets", href: "/assets" }],
+      },
+      {
+        question: "What is the booking calendar?",
+        permission: "reservation:view",
+        answer:
+          "The Reservations page shows asset reservations in a month view. A green dot means approved and an amber dot means pending. Admins see all reservations in the organization, and everyone else sees their own. The calendar is for viewing only: create reservations on the asset page.",
+        links: [{ label: "Reservations", href: "/reservations" }],
+      },
+      {
+        question: "How do purchase requests work?",
+        permission: "procurement:view",
+        answer:
+          "Open Procurement and click New Request. Fill in Title, Description, Notes and at least one line item, then click Submit for Approval. An admin, or a role with the approve permission, clicks Approve or Reject. After approval, someone who manages orders clicks Generate Purchase Order, and Record Receipt on the order logs the delivery and creates assets for asset lines. On the hosted service this needs procurement in your plan.",
+        links: [
+          { label: "Procurement", href: "/procurement" },
+          {
+            label: "New Request",
+            href: "/procurement/create",
+            permission: "procurement:create",
+          },
+        ],
+      },
+    ],
+  },
+  {
+    title: "Support Tickets",
+    description: "Asking for help inside your organization",
+    items: [
+      {
+        question: "How do I create a ticket?",
+        answer:
+          "Open My Tickets from the user menu and click New Ticket. Enter a Title, a Description and a Priority, then click Create Ticket. Your organization's admins are notified. Open one of your tickets to read updates and use Add Comment.",
+        links: [{ label: "My Tickets", href: "/user/tickets" }],
+      },
+      {
+        question: "How do admins handle tickets?",
+        adminOnly: true,
+        answer:
+          "The Ticket Management board shows tickets as New, In Progress and Completed. Open a ticket to set Status and Priority, choose Assign To and add comments. The creator is notified when the status changes, and the assignee when a ticket is assigned.",
+        links: [{ label: "Ticket Management", href: "/admin/tickets" }],
+      },
+    ],
+  },
+  {
+    title: "Reports & Analytics",
+    description: "Data insights and exports",
+    items: [
+      {
+        question: "What reports are available?",
+        permission: "report:view",
+        answer:
+          "The Reports page has the tabs Overview, Utilization, Trends, Breakdown, Warranty, Depreciation, Advanced and TCO. Advanced and TCO depend on your plan on the hosted service.",
+        links: [{ label: "Reports", href: "/reports" }],
+      },
+      {
+        question: "What is TCO (Total Cost of Ownership)?",
+        answer:
+          "TCO adds up purchase prices and actual maintenance costs by category, plus licence purchase prices for the whole fleet. It shows what equipment really costs beyond the sticker price.",
+      },
+      {
+        question: "How do I export data?",
+        permission: "report:export",
+        answer:
+          "The Reports page has CSV, Excel and PDF buttons for assets. Other data can be downloaded from /api/export with entity set to assets, users, licences, accessories, consumables or depreciation, and format set to csv or xlsx. You need the right to view that data as well as to export reports.",
+        links: [{ label: "Reports", href: "/reports" }],
+      },
+    ],
+  },
+];

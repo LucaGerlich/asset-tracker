@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import Breadcrumb from "@/components/Breadcrumb";
+import { getUserPermissions } from "@/lib/rbac";
 import HelpPage from "./ui/HelpPage";
 
 export const metadata = {
@@ -11,6 +12,10 @@ export const metadata = {
 export default async function Page() {
   const session = await auth.api.getSession({ headers: await headers() });
   const isAdmin = !!session?.user?.isadmin;
+  const userId = session?.user?.id ?? "";
+  const permissions = userId
+    ? Array.from(await getUserPermissions(userId))
+    : [];
 
   return (
     <>
@@ -20,7 +25,7 @@ export default async function Page() {
           { label: "Help", href: "/help" },
         ]}
       />
-      <HelpPage isAdmin={isAdmin} />
+      <HelpPage isAdmin={isAdmin} userId={userId} permissions={permissions} />
     </>
   );
 }
