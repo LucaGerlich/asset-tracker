@@ -37,6 +37,7 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
         purchaseRequest: {
           include: {
             items: {
+              where: { purchaseOrderId: id },
               include: {
                 supplier: {
                   select: { supplierid: true, suppliername: true },
@@ -196,12 +197,7 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
       y -= 20;
     }
 
-    const items = purchaseOrder.purchaseRequest?.items ?? [];
-
-    // Filter to items matching this PO's supplier (or all items if no supplier filter needed)
-    const poItems = purchaseOrder.supplierId
-      ? items.filter((item) => item.supplierId === purchaseOrder.supplierId)
-      : items;
+    const poItems = purchaseOrder.purchaseRequest?.items ?? [];
 
     if (poItems.length > 0) {
       // Table header

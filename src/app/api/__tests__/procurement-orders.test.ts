@@ -36,6 +36,8 @@ vi.mock("@/lib/po-number", () => ({
 
 import { POST as generatePo } from "@/app/api/procurement/requests/[id]/generate-po/route";
 import { POST as receive } from "@/app/api/procurement/orders/[id]/receive/route";
+import { GET as getOrder } from "@/app/api/procurement/orders/[id]/route";
+import { GET as getPdf } from "@/app/api/procurement/orders/[id]/pdf/route";
 import prisma from "@/lib/prisma";
 import { getEffectiveEntitlements } from "@/lib/entitlements";
 import {
@@ -139,6 +141,28 @@ describe("POST /api/procurement/requests/[id]/generate-po", () => {
     expect(res.status).toBe(409);
     // first run plus three retries
     expect(mockPrisma.purchaseRequest.updateMany).toHaveBeenCalledTimes(4);
+  });
+
+  it("assigns every line to the order of its supplier", async () => {
+    mockPrisma.purchaseRequest.findFirst.mockResolvedValue({
+      id: REQUEST_ID,
+      title: "Laptops",
+      status: "approved",
+      items: [
+        { id: ITEM_A, supplierId: "s-1", quantity: 1 },
+        { id: ITEM_B, supplierId: null, quantity: 1 },
+      ],
+    } as never);
+    mockPrisma.purchaseOrder.create
+      .mockResolvedValueOnce({ id: "po-1", supplierId: "s-1" } as never)
+      .mockResolvedValueOnce({ id: "po-2", supplierId: null } as never);
+
+    await generate();
+
+    expect(mockPrisma.purchaseRequestItem.updateMany.mock.calls).toEqual([
+      [{ where: { id: { in: [ITEM_A] } }, data: { purchaseOrderId: "po-1" } }],
+      [{ where: { id: { in: [ITEM_B] } }, data: { purchaseOrderId: "po-2" } }],
+    ]);
   });
 
   it("keeps the 404 for a missing request", async () => {
@@ -315,6 +339,84 @@ describe("POST /api/procurement/orders/[id]/receive", () => {
     expect(res.status).toBe(409);
   });
 
+  it("reads only the lines of this order, before and after the receipt", async () => {
+    await receiveBody([{ itemId: ITEM_B, receivedQty: 1 }]);
+
+    expect(mockPrisma.purchaseRequestItem.findMany.mock.calls).toEqual([
+      [{ where: { purchaseOrderId: PO_ID } }],
+      [{ where: { purchaseOrderId: PO_ID } }],
+    ]);
+  });
+
+  describe("request completion", () => {
+    const delivered = () =>
+      mockPrisma.purchaseRequestItem.findMany
+        .mockResolvedValueOnce([line(ITEM_B, 3)] as never)
+        .mockResolvedValueOnce([
+          { ...line(ITEM_B, 3), receivedQuantity: 3 },
+        ] as never);
+
+    it("marks the request received once every order is complete", async () => {
+      delivered();
+      mockPrisma.purchaseOrder.count.mockResolvedValue(0);
+
+      const res = await receiveBody([{ itemId: ITEM_B, receivedQty: 3 }]);
+
+      expect(res.status).toBe(201);
+      expect(mockPrisma.purchaseOrder.count).toHaveBeenCalledWith({
+        where: {
+          purchaseRequestId: REQUEST_ID,
+          status: { notIn: ["received", "cancelled"] },
+        },
+      });
+      expect(mockPrisma.purchaseRequest.updateMany).toHaveBeenLastCalledWith({
+        where: { id: REQUEST_ID, organizationId: ORG, status: "ordered" },
+        data: { status: "received" },
+      });
+    });
+
+    it("keeps the request ordered while another order is open", async () => {
+      delivered();
+      mockPrisma.purchaseOrder.count.mockResolvedValue(1);
+
+      await receiveBody([{ itemId: ITEM_B, receivedQty: 3 }]);
+
+      expect(mockPrisma.purchaseRequest.updateMany).not.toHaveBeenCalledWith(
+        expect.objectContaining({ data: { status: "received" } }),
+      );
+    });
+
+    it("locks the request first, so two receipts cannot miss each other", async () => {
+      await receiveBody([{ itemId: ITEM_B, receivedQty: 1 }]);
+
+      expect(
+        mockPrisma.purchaseRequest.updateMany.mock.invocationCallOrder[0],
+      ).toBeLessThan(
+        mockPrisma.purchaseRequestItem.updateMany.mock.invocationCallOrder[0],
+      );
+    });
+  });
+
+  it("gives received assets the organization's Available status", async () => {
+    mockPrisma.statusType.findFirst.mockResolvedValue({
+      statustypeid: "status-available",
+    } as never);
+
+    await receiveBody([{ itemId: ITEM_A, receivedQty: 1 }]);
+
+    expect(mockPrisma.statusType.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          statustypename: { equals: "Available", mode: "insensitive" },
+          organizationId: ORG,
+        },
+      }),
+    );
+    expect(mockPrisma.asset.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ statustypeid: "status-available" }),
+    });
+  });
+
   it("keeps the 404 for a missing order and 400 for a foreign item", async () => {
     mockPrisma.purchaseOrder.findFirst.mockResolvedValueOnce(null);
     expect(
@@ -381,6 +483,37 @@ describe("POST /api/procurement/orders/[id]/receive", () => {
     expect(tags).toHaveLength(4);
     expect(new Set(tags).size).toBe(4);
     for (const tag of tags) expect(tag).toMatch(/^AUTO-/);
+  });
+});
+
+describe("lines of a purchase order", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockPrisma.purchaseOrder.findFirst.mockResolvedValue(null);
+  });
+
+  it.each([
+    ["GET", getOrder],
+    ["PDF", getPdf],
+  ])("%s loads only the lines of that order", async (_name, handler) => {
+    await handler(
+      createMockRequest(`/api/procurement/orders/${PO_ID}`) as NextRequest,
+      { params: Promise.resolve({ id: PO_ID }) },
+    );
+
+    expect(mockPrisma.purchaseOrder.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        include: expect.objectContaining({
+          purchaseRequest: {
+            include: expect.objectContaining({
+              items: expect.objectContaining({
+                where: { purchaseOrderId: PO_ID },
+              }),
+            }),
+          },
+        }),
+      }),
+    );
   });
 });
 

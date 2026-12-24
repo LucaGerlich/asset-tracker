@@ -13,6 +13,8 @@ import {
   scopeToOrganization,
 } from "@/lib/organization-context";
 import { assertCapacity } from "@/lib/tenant-limits";
+import { findStatusId, STATUS } from "@/lib/asset-status";
+import { invalidateCacheByPrefix } from "@/lib/cache";
 import { logger } from "@/lib/logger";
 import { validateBody } from "@/lib/validation";
 import { isTransactionConflict } from "@/lib/db-errors";
@@ -94,17 +96,25 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
         );
       }
 
-      const requestItems = purchaseOrder.purchaseRequestId
-        ? await tx.purchaseRequestItem.findMany({
-            where: { purchaseRequestId: purchaseOrder.purchaseRequestId },
-          })
-        : [];
+      // Receipts for the orders of one request take turns, so the one that
+      // completes the last order sees the others as complete.
+      const { purchaseRequestId } = purchaseOrder;
+      if (purchaseRequestId) {
+        await tx.purchaseRequest.updateMany({
+          where: { id: purchaseRequestId, organizationId: orgId },
+          data: { updatedAt: new Date() },
+        });
+      }
 
-      // All item IDs must belong to the linked purchase request
+      const requestItems = await tx.purchaseRequestItem.findMany({
+        where: { purchaseOrderId: id },
+      });
+
+      // All item IDs must be lines of this order
       for (const receiveItem of validated.items) {
         if (!requestItems.some((item) => item.id === receiveItem.itemId)) {
           throw new AppError(
-            `Item ${receiveItem.itemId} does not belong to this purchase order's request`,
+            `Item ${receiveItem.itemId} does not belong to this purchase order`,
             400,
           );
         }
@@ -146,7 +156,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       });
 
       const updatedItems = await tx.purchaseRequestItem.findMany({
-        where: { purchaseRequestId: purchaseOrder.purchaseRequestId! },
+        where: { purchaseOrderId: id },
       });
 
       const allFullyReceived = updatedItems.every(
@@ -170,6 +180,25 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
         );
       }
 
+      if (newStatus === "received" && purchaseRequestId) {
+        const openOrders = await tx.purchaseOrder.count({
+          where: {
+            purchaseRequestId,
+            status: { notIn: ["received", "cancelled"] },
+          },
+        });
+        if (openOrders === 0) {
+          await tx.purchaseRequest.updateMany({
+            where: {
+              id: purchaseRequestId,
+              organizationId: orgId,
+              status: "ordered",
+            },
+            data: { status: "received" },
+          });
+        }
+      }
+
       // Auto-create assets for items with entityType === 'asset'
       const createdAssets = [];
 
@@ -183,8 +212,10 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
           ? sum + receiveItem.receivedQty
           : sum;
       }, 0);
+      let availableId: string | null = null;
       if (assetUnits > 0) {
         await assertCapacity(tx, orgId, "assets", assetUnits);
+        availableId = await findStatusId(tx, orgId, STATUS.available);
       }
 
       for (const receiveItem of validated.items) {
@@ -204,6 +235,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
               serialnumber: `${assetTag}-SN`,
               purchaseprice: requestItem.estimatedUnitCost,
               purchasedate: new Date(),
+              statustypeid: availableId,
               organizationId: orgId,
               creation_date: new Date(),
             },
@@ -249,6 +281,14 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
           goodsReceiptId: result.goodsReceipt.id,
         },
       });
+    }
+
+    if (result.createdAssets.length > 0) {
+      await invalidateCacheByPrefix("assets_all").catch(() => {});
+      await invalidateCacheByPrefix("asset_count").catch(() => {});
+      await invalidateCacheByPrefix("asset_status_distribution").catch(
+        () => {},
+      );
     }
 
     return NextResponse.json(
