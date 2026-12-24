@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import prisma from "./prisma";
+import { nameAssetReferences } from "@/lib/audit-references";
 import { cached } from "./cache";
 import { getOrganizationContext } from "./organization-context";
 
@@ -744,7 +745,7 @@ export async function getStatusById(id: string) {
  */
 export async function getEntityHistory(entity: string, entityId: string) {
   const { organizationId } = await strictOrgWhere();
-  return prisma.audit_logs.findMany({
+  const entries = await prisma.audit_logs.findMany({
     // audit_logs has no organizationId column; scope via the acting user's org.
     where: { entity, entityId, user: { organizationId } },
     orderBy: { createdAt: "desc" },
@@ -760,4 +761,7 @@ export async function getEntityHistory(entity: string, entityId: string) {
       },
     },
   });
+  return entity === "asset"
+    ? nameAssetReferences(entries, organizationId)
+    : entries;
 }

@@ -16,6 +16,7 @@ import {
   demotionFailureResponse,
   guardedAdminDemotion,
 } from "@/lib/admin-demotion";
+import { userPermissionsSchema } from "@/lib/validation";
 
 // PATCH /api/admin/users/[id]/permissions
 export async function PATCH(
@@ -31,8 +32,14 @@ export async function PATCH(
     const user = await requireApiAdmin();
     await requireWritableOrg(user);
     const { id } = await params;
-    const body = (await req.json()) ?? {};
-    const { isadmin, canrequest } = body;
+    const parsed = userPermissionsSchema.safeParse((await req.json()) ?? {});
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0].message },
+        { status: 400 },
+      );
+    }
+    const { isadmin, canrequest } = parsed.data;
 
     if (!id) {
       logger.warn("PATCH /api/admin/users/[id]/permissions - Missing user ID");
@@ -47,10 +54,10 @@ export async function PATCH(
       canrequest?: boolean;
       change_date?: Date;
     } = {};
-    if (typeof isadmin === "boolean") {
+    if (isadmin !== undefined) {
       updateData.isadmin = isadmin;
     }
-    if (typeof canrequest === "boolean") {
+    if (canrequest !== undefined) {
       updateData.canrequest = canrequest;
     }
 

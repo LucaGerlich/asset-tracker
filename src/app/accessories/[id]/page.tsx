@@ -241,6 +241,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
           <EntityAttachments
             entityType="accessory"
             entityId={accessory.accessorieid}
+            readOnly={!ctx.permissions.has("accessory:edit")}
           />
         </div>
 

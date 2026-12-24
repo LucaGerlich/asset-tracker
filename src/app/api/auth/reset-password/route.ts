@@ -5,27 +5,22 @@ import { requireNotDemoMode } from "@/lib/api-auth";
 import { logger } from "@/lib/logger";
 import { auditPasswordFlow } from "@/lib/audit-events";
 import { hashToken } from "@/lib/token-hash";
+import { apiErrorResponse } from "@/lib/errors";
+import { resetPasswordSchema } from "@/lib/validation";
 
 export async function POST(req: Request) {
   try {
     const demoBlock = requireNotDemoMode();
     if (demoBlock) return demoBlock;
 
-    const { token, email, password } = (await req.json()) ?? {};
-
-    if (!token || !email || typeof email !== "string" || !password) {
+    const parsed = resetPasswordSchema.safeParse((await req.json()) ?? {});
+    if (!parsed.success) {
       return NextResponse.json(
-        { error: "Token, email, and password are required" },
+        { error: parsed.error.issues[0].message },
         { status: 400 },
       );
     }
-
-    if (typeof password !== "string" || password.length < 12) {
-      return NextResponse.json(
-        { error: "Password must be at least 12 characters" },
-        { status: 400 },
-      );
-    }
+    const { token, email, password } = parsed.data;
 
     // Hash password before transaction to minimize transaction duration
     const normalizedEmail = email.toLowerCase().trim();
@@ -38,7 +33,7 @@ export async function POST(req: Request) {
       const verificationToken = await tx.verification.findFirst({
         where: {
           identifier: normalizedEmail,
-          value: hashToken(String(token)),
+          value: hashToken(token),
         },
       });
 
@@ -98,6 +93,8 @@ export async function POST(req: Request) {
       { status: 200 },
     );
   } catch (error) {
+    const denied = apiErrorResponse(error);
+    if (denied) return denied;
     logger.error("POST /api/auth/reset-password error", { error });
     return NextResponse.json(
       { error: "Failed to reset password" },

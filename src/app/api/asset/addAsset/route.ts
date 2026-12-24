@@ -1,7 +1,6 @@
 import type { NextRequest } from "next/server";
 import prisma from "../../../../lib/prisma";
 import { Prisma } from "@prisma/client";
-import { z } from "zod";
 import {
   requirePermission,
   requireNotDemoMode,
@@ -26,11 +25,7 @@ import { withCapacity } from "@/lib/tenant-limits";
 import { logger, logCatchError } from "@/lib/logger";
 import { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITIES } from "@/lib/audit-log";
 
-const assetSchema = createAssetSchema
-  .extend({
-    purchaseprice: z.number().nonnegative().nullable().optional(),
-  })
-  .strict();
+const assetSchema = createAssetSchema.strict();
 
 const normalizeDateInput = (value: unknown) => {
   if (value === null || value === undefined) return value;
@@ -41,13 +36,6 @@ const normalizeDateInput = (value: unknown) => {
     return `${trimmed}T00:00:00.000Z`;
   }
   return trimmed;
-};
-
-const normalizeNumberInput = (value: unknown) => {
-  if (value === "" || value === null || value === undefined) return undefined;
-  if (typeof value === "number") return value;
-  const num = Number(value);
-  return Number.isNaN(num) ? value : num;
 };
 
 export async function POST(req: NextRequest) {
@@ -67,7 +55,9 @@ export async function POST(req: NextRequest) {
 
     const normalized = {
       ...body,
-      purchaseprice: normalizeNumberInput(body?.purchaseprice),
+      // An empty field means no price, not 0.
+      purchaseprice:
+        body?.purchaseprice === "" ? undefined : body?.purchaseprice,
       purchasedate: normalizeDateInput(body?.purchasedate),
     };
 

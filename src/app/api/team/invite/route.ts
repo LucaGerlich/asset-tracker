@@ -15,7 +15,11 @@ import {
 } from "@/lib/email/templates";
 import { requireUserCapacity } from "@/lib/tenant-limits";
 import { logger } from "@/lib/logger";
-import { updateInvitationSchema, validateBody } from "@/lib/validation";
+import {
+  createInvitationSchema,
+  updateInvitationSchema,
+  validateBody,
+} from "@/lib/validation";
 import { getBaseUrl } from "@/lib/url";
 import { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITIES } from "@/lib/audit-log";
 
@@ -36,28 +40,29 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const body = (await request.json()) ?? {};
-    const { email, roleId } = body as { email: string; roleId?: string };
-
-    if (!email || typeof email !== "string") {
-      return NextResponse.json({ error: "Email is required" }, { status: 400 });
+    const parsed = createInvitationSchema.safeParse(
+      (await request.json()) ?? {},
+    );
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0].message },
+        { status: 400 },
+      );
     }
+    const { email, roleId } = parsed.data;
 
     // An invitation can only grant a role of the inviter's own organization or
     // a global one; otherwise an admin could hand out another tenant's role.
     if (roleId) {
-      const role =
-        typeof roleId === "string"
-          ? await prisma.role.findFirst({
-              where: {
-                id: roleId,
-                OR: [
-                  { organizationId: user.organizationId },
-                  { organizationId: null },
-                ],
-              },
-            })
-          : null;
+      const role = await prisma.role.findFirst({
+        where: {
+          id: roleId,
+          OR: [
+            { organizationId: user.organizationId },
+            { organizationId: null },
+          ],
+        },
+      });
       if (!role) {
         return NextResponse.json(
           { error: "Role not found in your organization" },

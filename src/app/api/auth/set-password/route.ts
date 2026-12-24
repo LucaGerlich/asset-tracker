@@ -7,6 +7,7 @@ import { auditPasswordFlow } from "@/lib/audit-events";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { getClientIp } from "@/lib/client-ip";
 import { hashToken } from "@/lib/token-hash";
+import { apiErrorResponse } from "@/lib/errors";
 
 const setPasswordSchema = z.object({
   token: z.string().uuid(),
@@ -117,6 +118,8 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ success: true });
   } catch (error) {
+    const denied = apiErrorResponse(error);
+    if (denied) return denied;
     logger.error("POST /api/auth/set-password error", { error });
     return NextResponse.json(
       { error: "Failed to set password" },

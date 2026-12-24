@@ -3,6 +3,7 @@
 import { Skeleton } from "@/components/ui/skeleton";
 import { ListSkeleton } from "@/components/skeletons/ListSkeleton";
 import { useState, useEffect, useCallback } from "react";
+import { useRouter } from "next/navigation";
 import { useSession } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -67,6 +68,8 @@ interface AssetCheckoutHistoryProps {
   assetName: string;
   /** The people an asset can be checked out to. */
   users: UserOption[];
+  /** Who holds the asset now. A change, as after a transfer, reloads the list. */
+  holderId?: string;
 }
 
 function getStatusBadge(status: string, expectedReturn: string | null) {
@@ -107,8 +110,10 @@ export default function AssetCheckoutHistory({
   assetId,
   assetName,
   users,
+  holderId,
 }: AssetCheckoutHistoryProps) {
   const { data: session } = useSession();
+  const router = useRouter();
   const [checkouts, setCheckouts] = useState<Checkout[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -141,7 +146,7 @@ export default function AssetCheckoutHistory({
 
   useEffect(() => {
     fetchCheckouts();
-  }, [fetchCheckouts]);
+  }, [fetchCheckouts, holderId]);
 
   const handleDialogOpen = (open: boolean) => {
     setDialogOpen(open);
@@ -185,6 +190,8 @@ export default function AssetCheckoutHistory({
       setExpectedReturn("");
       setNotes("");
       fetchCheckouts();
+      // The status and holder shown above come from the server.
+      router.refresh();
     } catch (err) {
       console.error("Failed to connect to the server", err);
       toast.error("Failed to connect to the server");
@@ -209,6 +216,8 @@ export default function AssetCheckoutHistory({
 
       toast.success("Asset checked in successfully");
       fetchCheckouts();
+      // The status and holder shown above come from the server.
+      router.refresh();
     } catch (err) {
       console.error("Failed to connect to the server", err);
       toast.error("Failed to connect to the server");

@@ -15,7 +15,11 @@ import {
   renderTemplate,
   renderTextTemplate,
 } from "@/lib/email/templates";
-import { validateBody, completeMaintenanceSchema } from "@/lib/validation";
+import {
+  validateBody,
+  completeMaintenanceSchema,
+  readOptionalJson,
+} from "@/lib/validation";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -66,7 +70,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
 
     const data = validateBody(
       completeMaintenanceSchema,
-      await req.json().catch(() => ({})),
+      await readOptionalJson(req),
     );
     if (data instanceof NextResponse) return data;
     const { notes, actualCost } = data;

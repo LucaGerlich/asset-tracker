@@ -56,7 +56,7 @@ function getYear(value) {
   return date.getFullYear();
 }
 
-export default function SuppliersTable({ items }) {
+export default function SuppliersTable({ items, canManage }) {
   const [searchValue, setSearchValue] = useState("");
   const [contactFilter, setContactFilter] = useState("all");
   const [yearFilter, setYearFilter] = useState("all");
@@ -115,7 +115,7 @@ export default function SuppliersTable({ items }) {
     { key: "phonenumber", label: "Phone" },
     { key: "website", label: "Website" },
     { key: "creation_date", label: "Created" },
-    { key: "actions", label: "Actions" },
+    ...(canManage ? [{ key: "actions", label: "Actions" }] : []),
   ];
 
   const handleDelete = async (supplierId: string) => {
@@ -152,13 +152,15 @@ export default function SuppliersTable({ items }) {
   const renderCell = (item, columnKey) => {
     switch (columnKey) {
       case "suppliername":
-        return (
+        return canManage ? (
           <Link
             href={`/suppliers/${item.supplierid}/edit`}
             className="text-primary font-medium hover:underline"
           >
             {item.suppliername}
           </Link>
+        ) : (
+          <span className="font-medium">{item.suppliername}</span>
         );
       case "contact":
         const fullName =
@@ -285,12 +287,14 @@ export default function SuppliersTable({ items }) {
                 ))}
               </SelectContent>
             </Select>
-            <Button asChild>
-              <Link href="/suppliers/create">
-                <PlusIcon className="mr-2 h-4 w-4" />
-                Create
-              </Link>
-            </Button>
+            {canManage && (
+              <Button asChild>
+                <Link href="/suppliers/create">
+                  <PlusIcon className="mr-2 h-4 w-4" />
+                  Create
+                </Link>
+              </Button>
+            )}
           </div>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3">

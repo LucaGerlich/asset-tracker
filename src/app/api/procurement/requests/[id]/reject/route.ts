@@ -13,6 +13,7 @@ import {
   scopeToOrganization,
 } from "@/lib/organization-context";
 import { logger } from "@/lib/logger";
+import { rejectPurchaseSchema } from "@/lib/validation";
 import { moveRequest } from "@/lib/procurement-status";
 import { notifyProcurementDecision } from "@/lib/notifications";
 import { notifyEvent } from "@/lib/email";
@@ -46,15 +47,14 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       );
     }
 
-    const body = (await req.json()) ?? {};
-    const reason = typeof body.reason === "string" ? body.reason : null;
-
-    if (!reason) {
+    const parsed = rejectPurchaseSchema.safeParse((await req.json()) ?? {});
+    if (!parsed.success) {
       return NextResponse.json(
-        { error: "Rejection reason is required" },
+        { error: parsed.error.issues[0].message },
         { status: 400 },
       );
     }
+    const { reason } = parsed.data;
 
     const conflict = await moveRequest(
       scopeToOrganization({ id }, orgId),
