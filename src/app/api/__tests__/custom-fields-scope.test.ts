@@ -23,6 +23,7 @@ import {
 import { GET as SEARCH } from "@/app/api/search/advanced/route";
 import prisma from "@/lib/prisma";
 import {
+  hasEffectivePermission,
   requireApiAdmin,
   requireApiAuth,
   requireFeature,
@@ -449,6 +450,37 @@ describe("POST /api/custom-fields/values", () => {
         >,
       }),
     );
+
+  it.each([
+    ["asset", "asset"],
+    ["accessory", "accessory"],
+    ["consumable", "consumable"],
+    ["licence", "license"],
+    ["component", "component"],
+  ])(
+    "refuses a caller who may only view a record (%s)",
+    async (entityType, prefix) => {
+      vi.mocked(hasEffectivePermission).mockResolvedValue(false);
+
+      const res = await POST_VALUES(
+        createMockRequest("/api/custom-fields/values", {
+          method: "POST",
+          body: {
+            entityId: ENTITY_ID,
+            entityType,
+            values: { [OWN_FIELD]: "x" },
+          },
+        }),
+      );
+
+      expect(res.status).toBe(403);
+      expect(
+        vi.mocked(hasEffectivePermission).mock.calls.map(([, p]) => p),
+      ).toEqual([`${prefix}:edit`, `${prefix}:create`]);
+      expect(mockPrisma.custom_field_values.upsert).not.toHaveBeenCalled();
+      vi.mocked(hasEffectivePermission).mockResolvedValue(true);
+    },
+  );
 
   it("upserts values for fields of the caller's organization", async () => {
     const res = await post({ [OWN_FIELD]: "CC-1", [OWN_FIELD_2]: null });

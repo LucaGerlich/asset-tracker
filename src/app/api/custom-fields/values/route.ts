@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
+  hasEffectivePermission,
   requireApiAuth,
   requireFeature,
   requireNotDemoMode,
@@ -12,10 +13,38 @@ import {
 } from "@/lib/custom-fields-editable";
 import { getEffectiveEntitlements } from "@/lib/entitlements";
 import { allowsFeature } from "@/lib/entitlements-shared";
-import { apiErrorResponse } from "@/lib/errors";
+import { apiErrorResponse, ForbiddenError } from "@/lib/errors";
 import prisma from "@/lib/prisma";
 import { verifyEntityOrgOwnership } from "@/lib/organization-context";
+import type { Permission } from "@/lib/rbac";
 import { isGuid } from "@/lib/validation";
+
+/** Any of these lets a caller write the values of that record type. */
+const WRITE_PERMISSIONS = new Map<string, Permission[]>([
+  ["asset", ["asset:edit", "asset:create"]],
+  ["accessory", ["accessory:edit", "accessory:create"]],
+  ["consumable", ["consumable:edit", "consumable:create"]],
+  ["licence", ["license:edit", "license:create"]],
+  ["component", ["component:edit", "component:create"]],
+]);
+
+/**
+ * Values belong to their record: changing them needs the right to edit it.
+ * The create forms save values right after creating the record, so the create
+ * right counts too.
+ */
+async function assertMayWriteValues(
+  user: AuthUser,
+  entityType: string,
+): Promise<void> {
+  for (const permission of WRITE_PERMISSIONS.get(entityType) ?? []) {
+    if (await hasEffectivePermission(user, permission)) return;
+  }
+  throw new ForbiddenError(
+    "insufficient_permission",
+    "Insufficient permissions",
+  );
+}
 
 /**
  * True when the user's organization may still write custom field values. Uses
@@ -147,6 +176,7 @@ export async function POST(request: NextRequest) {
     if (!entityOwned) {
       return NextResponse.json({ error: "Entity not found" }, { status: 404 });
     }
+    await assertMayWriteValues(user, entityType);
 
     // Every field must be an active definition of this organization for this
     // entity type. The request is all-or-nothing: one unknown field rejects it.
