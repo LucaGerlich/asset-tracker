@@ -265,6 +265,11 @@ export const auth = betterAuth({
     },
   },
 
+  // Every page reads the session, and an office shares one address: with the
+  // default limit all of them lost their menus after 100 page loads. Attempts
+  // to sign in stay limited.
+  rateLimit: { customRules: { "/get-session": false } },
+
   session: {
     modelName: "sessions",
     fields: {

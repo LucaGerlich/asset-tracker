@@ -159,6 +159,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A monthly report subscription returns to its own day after a shorter month.
   Existing ones that had moved go back to the day they started on.
 - A locked-out organization receives no licence expiring events.
+- Many people behind one internet connection no longer lose their name and parts
+  of the menu for a moment. Attempts to sign in stay limited.
 - Mails queued by scheduled automation rules are sent by the same run.
 - Deleting an asset that was just deleted answers that it was not found.
 
