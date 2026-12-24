@@ -1839,6 +1839,8 @@ model AssetEvent {
   organizationId String?  @db.Uuid
   kind           String   @db.VarChar(20)
   userId         String?  @db.Uuid
+  assetName      String?
+  assetTag       String?
   fromStatusId   String?  @db.Uuid
   toStatusId     String?  @db.Uuid
   createdAt      DateTime @default(now()) @db.Timestamp(6)

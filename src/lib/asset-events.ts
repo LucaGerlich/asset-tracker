@@ -74,19 +74,14 @@ async function runStatusRules(events: AssetEvent[]): Promise<Results> {
 
 async function sendAssignmentEvents(events: AssetEvent[]): Promise<void> {
   const changes = events.filter((e) => e.kind !== "status");
-  if (changes.length === 0) return;
-  const assets = await prisma.asset.findMany({
-    where: { assetid: { in: changes.map((c) => c.assetId) } },
-    select: { assetid: true, assetname: true, assettag: true },
-  });
   for (const change of changes) {
-    const asset = assets.find((a) => a.assetid === change.assetId);
+    // Name and tag come with the event: the asset may have been deleted.
     await triggerWebhook(
       change.kind === "assigned" ? "asset.assigned" : "asset.unassigned",
       {
         assetId: change.assetId,
-        assetName: asset?.assetname,
-        assetTag: asset?.assettag,
+        assetName: change.assetName,
+        assetTag: change.assetTag,
         userId: change.userId,
       },
       change.organizationId,
