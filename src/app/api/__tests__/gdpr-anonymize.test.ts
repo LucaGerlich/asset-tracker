@@ -92,6 +92,21 @@ describe("POST /api/admin/gdpr/anonymize/[userId]", () => {
     });
   });
 
+  it("redacts names and free-text notes in the audit entries it keeps", async () => {
+    mockPrisma.audit_logs.findMany.mockResolvedValue([
+      {
+        id: "log-1",
+        details: JSON.stringify({ comment: "Tina broke it", name: "Tina" }),
+      },
+    ] as never);
+
+    await anonymize();
+
+    expect(JSON.stringify(mockPrisma.audit_logs.update.mock.calls)).not.toMatch(
+      /Tina/,
+    );
+  });
+
   it("removes pending set-password and reset links, however the address is spelled", async () => {
     await anonymize();
 

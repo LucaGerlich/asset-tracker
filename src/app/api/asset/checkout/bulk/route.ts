@@ -6,7 +6,11 @@ import {
   requireWritableOrg,
 } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
-import { validateBody, bulkCheckoutSchema } from "@/lib/validation";
+import {
+  validateBody,
+  bulkCheckoutSchema,
+  invalidDateMessage,
+} from "@/lib/validation";
 import { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITIES } from "@/lib/audit-log";
 import { triggerWebhook } from "@/lib/webhooks";
 import { notifyIntegrations } from "@/lib/integrations/slack-teams";
@@ -40,6 +44,10 @@ export async function POST(req: Request) {
     const orgId = orgCtx?.organization?.id;
 
     const body = await req.json();
+    const dateError = invalidDateMessage(body);
+    if (dateError) {
+      return NextResponse.json({ error: dateError }, { status: 400 });
+    }
     const data = validateBody(bulkCheckoutSchema, body);
     if (data instanceof NextResponse) return data;
 

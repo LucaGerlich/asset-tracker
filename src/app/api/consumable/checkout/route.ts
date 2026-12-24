@@ -19,6 +19,9 @@ import {
   getOrganizationContext,
   scopeToOrganization,
 } from "@/lib/organization-context";
+import { checkRecipient } from "@/lib/item-recipient";
+import { REFUSAL_MESSAGES, refusalStatus } from "@/lib/asset-assignment";
+import { isRequestRefusal, refuse } from "@/lib/request-items";
 import { logger, logCatchError } from "@/lib/logger";
 
 // GET /api/consumable/checkout?consumableId=...
@@ -106,6 +109,11 @@ export async function POST(req: Request) {
           consumable: null,
           checkout: null,
         };
+      }
+
+      const refusal = await checkRecipient(tx, userId, orgId ?? null);
+      if (refusal) {
+        throw refuse(refusalStatus(refusal), REFUSAL_MESSAGES[refusal]);
       }
 
       if (consumable.quantity < quantity) {
@@ -242,6 +250,9 @@ export async function POST(req: Request) {
   } catch (e: any) {
     const denied = apiErrorResponse(e);
     if (denied) return denied;
+    if (isRequestRefusal(e)) {
+      return NextResponse.json({ error: e.message }, { status: e.status });
+    }
     logger.error("POST /api/consumable/checkout error", { error: e });
 
     return NextResponse.json(

@@ -39,6 +39,16 @@ import {
   buildPrismaArgs,
   buildPaginatedResponse,
 } from "@/lib/pagination";
+import { checkRecipient } from "@/lib/item-recipient";
+import { REFUSAL_MESSAGES, refusalStatus } from "@/lib/asset-assignment";
+import { isRequestRefusal, refuse } from "@/lib/request-items";
+import {
+  NO_FREE_SEAT_MESSAGE,
+  countSeatsInUse,
+  holderExceedsSeats,
+} from "@/lib/licence-seats";
+import { lockItem } from "@/lib/item-lock";
+import { isTransactionConflict } from "@/lib/db-errors";
 import { logger } from "@/lib/logger";
 import { triggerWebhook } from "@/lib/webhooks";
 import { conflictResponse } from "@/lib/concurrency";
@@ -155,6 +165,14 @@ export async function GET(req: NextRequest) {
   }
 }
 
+/** The seat count has its own sentence; other fields keep the general one. */
+function validationMessage(
+  issues: { path: PropertyKey[]; message: string }[],
+): string {
+  const seats = issues.find((issue) => issue.path[0] === "seatCount");
+  return seats?.message ?? "Validation failed";
+}
+
 const DUPLICATE_LICENCE_KEY_MESSAGE =
   "A licence with this key already exists in your organization";
 
@@ -182,7 +200,7 @@ export async function POST(req: NextRequest) {
     if (!validationResult.success) {
       return NextResponse.json(
         {
-          error: "Validation failed",
+          error: validationMessage(validationResult.error.issues),
           details: validationResult.error.issues,
         },
         { status: 400 },
@@ -201,7 +219,7 @@ export async function POST(req: NextRequest) {
       licencecategorytypeid,
       manufacturerid,
       supplierid,
-      seatCount,
+      seatCount = 1,
     } = validationResult.data;
 
     const orgCtx = await getOrganizationContext();
@@ -234,24 +252,32 @@ export async function POST(req: NextRequest) {
     }
     const sealed = trimmedKey ? sealLicenceKey(trimmedKey) : null;
 
-    const created = await prisma.licence.create({
-      data: {
-        licencekey: sealed?.licencekey ?? null,
-        licencekeyHash: sealed?.licencekeyHash ?? null,
-        licenceduserid: licenceduserid ?? null,
-        licensedtoemail: licensedtoemail ?? null,
-        purchaseprice: purchaseprice ?? null,
-        purchasedate: purchasedate ? new Date(purchasedate) : null,
-        expirationdate: expirationdate ? new Date(expirationdate) : null,
-        notes: notes ?? null,
-        requestable: requestable ?? null,
-        licencecategorytypeid,
-        manufacturerid,
-        supplierid,
-        seatCount: seatCount ?? 1,
-        creation_date: new Date(),
-        organizationId: orgId,
-      } as Prisma.licenceUncheckedCreateInput,
+    const created = await prisma.$transaction(async (tx) => {
+      if (licenceduserid) {
+        const refusal = await checkRecipient(tx, licenceduserid, orgId);
+        if (refusal) {
+          throw refuse(refusalStatus(refusal), REFUSAL_MESSAGES[refusal]);
+        }
+      }
+      return tx.licence.create({
+        data: {
+          licencekey: sealed?.licencekey ?? null,
+          licencekeyHash: sealed?.licencekeyHash ?? null,
+          licenceduserid: licenceduserid ?? null,
+          licensedtoemail: licensedtoemail ?? null,
+          purchaseprice: purchaseprice ?? null,
+          purchasedate: purchasedate ? new Date(purchasedate) : null,
+          expirationdate: expirationdate ? new Date(expirationdate) : null,
+          notes: notes ?? null,
+          requestable: requestable ?? null,
+          licencecategorytypeid,
+          manufacturerid,
+          supplierid,
+          seatCount,
+          creation_date: new Date(),
+          organizationId: orgId,
+        } as Prisma.licenceUncheckedCreateInput,
+      });
     });
 
     await createAuditLog({
@@ -291,6 +317,9 @@ export async function POST(req: NextRequest) {
         { status: 409 },
       );
     }
+    if (isRequestRefusal(e)) {
+      return NextResponse.json({ error: e.message }, { status: e.status });
+    }
     logger.error("POST /api/licence error", { error: e });
 
     return NextResponse.json(
@@ -309,8 +338,17 @@ export async function PUT(req: NextRequest) {
     const admin = await requirePermission("license:edit");
     await requireWritableOrg(admin);
 
-    const data = validateBody(licenceUpdateRequestSchema, await req.json());
-    if (data instanceof NextResponse) return data;
+    const body = (await req.json()) ?? {};
+    const parsed = licenceUpdateRequestSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        {
+          error: validationMessage(parsed.error.issues),
+          details: parsed.error.issues,
+        },
+        { status: 400 },
+      );
+    }
 
     const {
       licenceid,
@@ -327,7 +365,7 @@ export async function PUT(req: NextRequest) {
       supplierid,
       seatCount,
       _expectedVersion,
-    } = data;
+    } = parsed.data;
 
     // Fetch existing licence with org scoping for concurrency check
     const putOrgCtx = await getOrganizationContext();
@@ -376,12 +414,58 @@ export async function PUT(req: NextRequest) {
     }
     const sealed = trimmedKey ? sealLicenceKey(trimmedKey) : null;
 
+    // Seat writers queue on the licence row, so a seat taken meanwhile cannot
+    // slip under a lower count.
     const updated = await prisma.$transaction(async (tx) => {
+      const where = scopeToOrganization(
+        { licenceid: existingLicence.licenceid },
+        putOrgId,
+      );
+      const current = (await lockItem(
+        tx,
+        "licence",
+        existingLicence.licenceid,
+        existingLicence.organizationId,
+      ))
+        ? await tx.licence.findFirst({ where })
+        : null;
+      if (!current) throw refuse(404, "Licence not found");
+
+      const holder =
+        licenceduserid !== undefined ? licenceduserid : current.licenceduserid;
+      if (licenceduserid && licenceduserid !== current.licenceduserid) {
+        const refusal = await checkRecipient(
+          tx,
+          licenceduserid,
+          putOrgId ?? null,
+        );
+        if (refusal) {
+          throw refuse(refusalStatus(refusal), REFUSAL_MESSAGES[refusal]);
+        }
+      }
+      if (seatCount !== undefined && seatCount < current.seatCount) {
+        const inUse = await countSeatsInUse(
+          tx,
+          existingLicence.licenceid,
+          holder,
+        );
+        if (seatCount < inUse) {
+          throw refuse(
+            409,
+            `${inUse} seats are in use. The seat count cannot be lower than that.`,
+          );
+        }
+      } else if (
+        await holderExceedsSeats(
+          tx,
+          { ...current, seatCount: seatCount ?? current.seatCount },
+          holder,
+        )
+      ) {
+        throw refuse(409, NO_FREE_SEAT_MESSAGE);
+      }
       const saved = await tx.licence.update({
-        where: scopeToOrganization(
-          { licenceid: existingLicence.licenceid },
-          putOrgId,
-        ),
+        where,
         data: {
           ...(licencekey !== undefined && {
             licencekey: sealed?.licencekey ?? null,
@@ -406,16 +490,18 @@ export async function PUT(req: NextRequest) {
           ...(requestable !== undefined && {
             requestable: requestable ?? null,
           }),
-          ...(licencecategorytypeid !== undefined && { licencecategorytypeid }),
+          ...(licencecategorytypeid !== undefined && {
+            licencecategorytypeid,
+          }),
           ...(manufacturerid !== undefined && { manufacturerid }),
           ...(supplierid !== undefined && { supplierid }),
-          ...(seatCount != null && { seatCount }),
+          ...(seatCount !== undefined && { seatCount }),
           change_date: new Date(),
         },
       });
       // A replaced or removed holder no longer has the licence on request.
       if (licenceduserid !== undefined) {
-        await closeLostRequests(tx, "licence", licenceid);
+        await closeLostRequests(tx, "licence", existingLicence.licenceid);
       }
       return saved;
     });
@@ -451,6 +537,15 @@ export async function PUT(req: NextRequest) {
     if (isUniqueViolation(e)) {
       return NextResponse.json(
         { error: DUPLICATE_LICENCE_KEY_MESSAGE },
+        { status: 409 },
+      );
+    }
+    if (isRequestRefusal(e)) {
+      return NextResponse.json({ error: e.message }, { status: e.status });
+    }
+    if (isTransactionConflict(e)) {
+      return NextResponse.json(
+        { error: "The licence changed while saving. Please retry." },
         { status: 409 },
       );
     }

@@ -14,6 +14,8 @@ import { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITIES } from "@/lib/audit-log";
 import { invalidateCacheByPrefix } from "@/lib/cache";
 import { validateBody, updateComponentSchema } from "@/lib/validation";
 import { logger } from "@/lib/logger";
+import { componentStock } from "@/lib/component-stock";
+import { isRequestRefusal } from "@/lib/request-items";
 import {
   getOrganizationContext,
   scopeToOrganization,
@@ -135,9 +137,14 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
     if (validated.locationId !== undefined)
       updateData.locationId = validated.locationId;
 
-    const updated = await prisma.component.update({
-      where: { id },
-      data: updateData,
+    const updated = await prisma.$transaction(async (tx) => {
+      const stock = await componentStock(tx, id, orgId ?? null, {
+        totalQuantity: validated.totalQuantity,
+      });
+      return tx.component.update({
+        where: { id },
+        data: { ...updateData, ...stock },
+      });
     });
 
     await createAuditLog({
@@ -154,6 +161,9 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
   } catch (e: any) {
     const denied = apiErrorResponse(e);
     if (denied) return denied;
+    if (isRequestRefusal(e)) {
+      return NextResponse.json({ error: e.message }, { status: e.status });
+    }
     logger.error("PUT /api/components/[id] error", { error: e });
 
     if (e.code === "P2025") {

@@ -157,6 +157,8 @@ export async function POST(req: Request, { params }: RouteParams) {
               "fullName",
               "phone",
               "address",
+              // The free-text note of a status change.
+              "comment",
             ];
             for (const field of piiFields) {
               if (field in parsed) {

@@ -11,7 +11,7 @@ import { invalidateCacheByPrefix } from "@/lib/cache";
 import { utcDay } from "@/lib/calendar-days";
 import { checkRecipient } from "@/lib/item-recipient";
 import { lockItem, type LockableEntity } from "@/lib/item-lock";
-import { assignLicenceSeat } from "@/lib/licence-seats";
+import { assignLicenceSeat, countSeatsInUse } from "@/lib/licence-seats";
 import type { Permission } from "@/lib/rbac";
 
 type Tx = Prisma.TransactionClient;
@@ -402,19 +402,9 @@ export async function handOutItem(tx: Tx, input: HandOutInput): Promise<void> {
         select: { seatCount: true, licenceduserid: true },
       });
       if (!licence) throw refuse(404, "Entity not found");
-      const seats = await tx.licenceSeatAssignment.findMany({
-        where: { licenceId: entityId, unassignedAt: null },
-        select: { userId: true },
-      });
-      const holderCounted =
-        licence.licenceduserid !== null &&
-        !seats.some((seat) => seat.userId === licence.licenceduserid);
-      const used = seats.length + (holderCounted ? 1 : 0);
-      const alreadyHolds =
-        licence.licenceduserid === userId ||
-        seats.some((seat) => seat.userId === userId);
-      if (alreadyHolds) return;
-      if (used >= licence.seatCount) {
+      if (await holdsItem(tx, "licence", entityId, userId)) return;
+      const inUse = await countSeatsInUse(tx, entityId, licence.licenceduserid);
+      if (inUse >= licence.seatCount) {
         throw refuse(409, "No free licence seat for this request");
       }
       await assignLicenceSeat(tx, {

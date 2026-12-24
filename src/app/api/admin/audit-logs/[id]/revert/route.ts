@@ -5,6 +5,10 @@ import { apiErrorResponse } from "@/lib/errors";
 import { createAuditLog, isSensitiveKey } from "@/lib/audit-log";
 import { logger } from "@/lib/logger";
 import {
+  isStatusChangeAllowed,
+  TRANSITION_NOT_ALLOWED_MESSAGE,
+} from "@/lib/status-transitions";
+import {
   findForeignReference,
   foreignReferenceError,
   type ReferenceKind,
@@ -291,6 +295,22 @@ export async function POST(
 
     const currentRecord = await prismaModel.findFirst({ where: targetWhere });
     if (!currentRecord) return notFound();
+
+    if (
+      mapping.model === "asset" &&
+      revertData.statustypeid !== undefined &&
+      !(await isStatusChangeAllowed(
+        prisma,
+        orgId,
+        currentRecord.statustypeid as string | null,
+        revertData.statustypeid as string | null,
+      ))
+    ) {
+      return NextResponse.json(
+        { error: TRANSITION_NOT_ALLOWED_MESSAGE },
+        { status: 400 },
+      );
+    }
 
     // 7. Apply the revert
     const { count } = await prismaModel.updateMany({

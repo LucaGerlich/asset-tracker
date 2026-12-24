@@ -109,6 +109,7 @@ const HIDDEN_FIELDS = new Set([
   "before",
   "after",
   "changes",
+  "comment",
 ]);
 
 function formatFieldName(key: string): string {
@@ -319,6 +320,12 @@ export default function HistoryTimeline({
                       {new Date(entry.createdAt).toLocaleString()}
                     </time>
                   </div>
+
+                  {typeof details?.comment === "string" && (
+                    <p className="mt-2 text-sm break-words">
+                      {details.comment}
+                    </p>
+                  )}
 
                   {/* Field-level changes */}
                   {details && <ChangesDisplay details={details} />}

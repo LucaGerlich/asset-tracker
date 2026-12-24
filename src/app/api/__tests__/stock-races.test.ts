@@ -112,6 +112,7 @@ describe("POST /api/consumable/checkout stock decrement", () => {
     mockPrisma.consumable_checkouts.create.mockResolvedValue({
       id: "cc-1",
     } as never);
+    mockPrisma.user.findFirst.mockResolvedValue({ isActive: true } as never);
   });
 
   it("decrements with a stock guard in the update itself", async () => {
@@ -139,7 +140,7 @@ describe("PUT /api/components/checkout/[id] double check-in", () => {
     checkinComponent(
       createMockRequest("/api/components/checkout/co-1", {
         method: "PUT",
-        body: { checkoutId: uuid(9) },
+        body: { notes: "Returned" },
       }) as never,
       { params: Promise.resolve({ id: "co-1" }) },
     );

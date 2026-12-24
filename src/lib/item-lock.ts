@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 
-export type LockableEntity = "asset" | "accessory" | "consumable" | "licence";
+export type LockableEntity =
+  "asset" | "accessory" | "component" | "consumable" | "licence";
 
 // Identifiers come from this fixed map only, never from input.
 const LOCK_TARGETS: Record<
@@ -9,6 +10,7 @@ const LOCK_TARGETS: Record<
 > = {
   asset: { table: "asset", idColumn: "assetid" },
   accessory: { table: "accessories", idColumn: "accessorieid" },
+  component: { table: "components", idColumn: "id" },
   consumable: { table: "consumable", idColumn: "consumableid" },
   licence: { table: "licence", idColumn: "licenceid" },
 };

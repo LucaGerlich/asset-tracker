@@ -1,7 +1,8 @@
 import { requirePageAccess } from "@/lib/page-guards";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { getKitById, getEntityHistory } from "@/lib/data";
+import { getKitById, getEntityHistory, getUserOptions } from "@/lib/data";
+import KitCheckoutButton from "./ui/KitCheckoutButton";
 import HistoryTimeline from "@/components/HistoryTimeline";
 import Breadcrumb from "@/components/Breadcrumb";
 import { Button } from "@/components/ui/button";
@@ -36,6 +37,8 @@ export default async function KitDetailPage({ params }: PageProps) {
   }
 
   const historyEntries = await getEntityHistory("kit", id);
+  const canCheckOut = ctx.permissions.has("kit:checkout") && kit.isActive;
+  const users = canCheckOut ? await getUserOptions() : [];
 
   const entityTypeLabels: Record<string, string> = {
     asset_category: "Asset Category",
@@ -65,6 +68,9 @@ export default async function KitDetailPage({ params }: PageProps) {
             <Badge variant={kit.isActive ? "default" : "secondary"}>
               {kit.isActive ? "Active" : "Inactive"}
             </Badge>
+            {canCheckOut && (
+              <KitCheckoutButton kitId={id} kitName={kit.name} users={users} />
+            )}
             {ctx.permissions.has("kit:edit") && (
               <Button variant="outline" asChild>
                 <Link href={`/kits/${id}/edit`}>Edit</Link>
@@ -87,19 +93,30 @@ export default async function KitDetailPage({ params }: PageProps) {
                 <TableHeader>
                   <TableRow className="bg-muted/50">
                     <TableHead>Type</TableHead>
-                    <TableHead>Entity ID</TableHead>
+                    <TableHead>Item</TableHead>
                     <TableHead>Quantity</TableHead>
                     <TableHead>Required</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {kit.items.map((item: any) => (
+                  {kit.items.map((item) => (
                     <TableRow key={item.id}>
                       <TableCell>
                         {entityTypeLabels[item.entityType] || item.entityType}
                       </TableCell>
-                      <TableCell className="font-mono text-xs">
-                        {item.entityId}
+                      <TableCell>
+                        {item.name && item.href ? (
+                          <Link
+                            href={item.href}
+                            className="text-link hover:underline"
+                          >
+                            {item.name}
+                          </Link>
+                        ) : (
+                          <span className="text-muted-foreground">
+                            Deleted item
+                          </span>
+                        )}
                       </TableCell>
                       <TableCell>{item.quantity}</TableCell>
                       <TableCell>{item.isRequired ? "Yes" : "No"}</TableCell>

@@ -134,12 +134,14 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
               </p>
             )}
           </div>
-          <Link
-            href={`/accessories/${accessory.accessorieid}/edit`}
-            className="bg-primary text-primary-foreground rounded-md px-3 py-1.5 text-sm font-medium hover:opacity-90"
-          >
-            Edit
-          </Link>
+          {ctx.permissions.has("accessory:edit") && (
+            <Link
+              href={`/accessories/${accessory.accessorieid}/edit`}
+              className="bg-primary text-primary-foreground rounded-md px-3 py-1.5 text-sm font-medium hover:opacity-90"
+            >
+              Edit
+            </Link>
+          )}
         </div>
         <Separator className="my-4" />
 

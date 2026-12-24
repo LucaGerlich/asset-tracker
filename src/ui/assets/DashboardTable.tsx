@@ -1,4 +1,5 @@
 "use client";
+import { assignableUsers } from "@/lib/user-status";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
@@ -71,6 +72,13 @@ import {
 } from "@/ui/assets/assetFilters";
 import { sortAssets } from "@/ui/assets/sortAssets";
 
+interface AssetUser {
+  userid: string;
+  firstname: string;
+  lastname: string;
+  isActive?: boolean | null;
+}
+
 const statusColorMap = {
   Active: "default",
   Available: "default",
@@ -105,6 +113,9 @@ export default function App({
   selectOptions,
   userAssets,
   isAdmin = true,
+  canCreate = false,
+  canEdit = false,
+  canDelete = false,
   canPrintLabels = false,
   currentUserId = null,
 }) {
@@ -893,7 +904,7 @@ export default function App({
                     View Details
                   </Link>
                 </DropdownMenuItem>
-                {isAdmin && (
+                {canEdit && (
                   <DropdownMenuItem asChild>
                     <Link href={`/assets/${asset.assetid}/edit`}>
                       <EditIcon className="mr-2 h-4 w-4" />
@@ -938,8 +949,8 @@ export default function App({
                     Return
                   </DropdownMenuItem>
                 )}
-                {isAdmin && <DropdownMenuSeparator />}
-                {isAdmin && (
+                {canEdit && <DropdownMenuSeparator />}
+                {canEdit && (
                   <DropdownMenuItem
                     onClick={() => handleOpenModal(asset, "status")}
                   >
@@ -961,7 +972,7 @@ export default function App({
                     Print Label
                   </DropdownMenuItem>
                 )}
-                {isAdmin && (
+                {canDelete && (
                   <>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
@@ -991,6 +1002,8 @@ export default function App({
       userAssetsData,
       handleOpenModal,
       isAdmin,
+      canEdit,
+      canDelete,
       canPrintLabels,
       currentUserId,
       mayRequest,
@@ -1291,7 +1304,7 @@ export default function App({
                 }}
               />
             </div>
-            {isAdmin && (
+            {(canEdit || canDelete) && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild className="hidden sm:flex">
                   <Button variant="outline" disabled={!deleteButtonActive}>
@@ -1300,29 +1313,35 @@ export default function App({
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                  <DropdownMenuItem
-                    onClick={() => setIsBulkStatusModalOpen(true)}
-                  >
-                    Change Status
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => setIsBulkLocationModalOpen(true)}
-                  >
-                    Change Location
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => {
-                      const selected = assetsData.filter((a) =>
-                        selectedKeys.has(a.assetid),
-                      );
-                      if (selected.length > 0) {
-                        setSelectedAsset(null);
-                        setIsLabelModalOpen(true);
-                      }
-                    }}
-                  >
-                    Print Labels
-                  </DropdownMenuItem>
+                  {canEdit && (
+                    <>
+                      <DropdownMenuItem
+                        onClick={() => setIsBulkStatusModalOpen(true)}
+                      >
+                        Change Status
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onClick={() => setIsBulkLocationModalOpen(true)}
+                      >
+                        Change Location
+                      </DropdownMenuItem>
+                    </>
+                  )}
+                  {canPrintLabels && (
+                    <DropdownMenuItem
+                      onClick={() => {
+                        const selected = assetsData.filter((a) =>
+                          selectedKeys.has(a.assetid),
+                        );
+                        if (selected.length > 0) {
+                          setSelectedAsset(null);
+                          setIsLabelModalOpen(true);
+                        }
+                      }}
+                    >
+                      Print Labels
+                    </DropdownMenuItem>
+                  )}
                   <DropdownMenuItem
                     onClick={async () => {
                       const ids = Array.from(selectedKeys);
@@ -1350,12 +1369,14 @@ export default function App({
                   >
                     Download QR Sheet
                   </DropdownMenuItem>
-                  <DropdownMenuItem
-                    className="text-destructive focus:text-destructive"
-                    onClick={() => handleOpenModal(null, "delete-bulk")}
-                  >
-                    Delete Entries
-                  </DropdownMenuItem>
+                  {canDelete && (
+                    <DropdownMenuItem
+                      className="text-destructive focus:text-destructive"
+                      onClick={() => handleOpenModal(null, "delete-bulk")}
+                    >
+                      Delete Entries
+                    </DropdownMenuItem>
+                  )}
                 </DropdownMenuContent>
               </DropdownMenu>
             )}
@@ -1367,7 +1388,7 @@ export default function App({
             >
               {isRefreshing ? "Refreshing..." : "Refresh"}
             </Button>
-            {isAdmin && (
+            {canCreate && (
               <Button asChild>
                 <Link href="assets/create/">
                   <PlusIcon className="mr-2 h-4 w-4" />
@@ -1522,7 +1543,10 @@ export default function App({
     setStatusFilter,
     setVisibleColumns,
     showAll,
-    isAdmin,
+    canCreate,
+    canEdit,
+    canDelete,
+    canPrintLabels,
     sortDescriptor,
     setSortDescriptor,
   ]);
@@ -1716,7 +1740,7 @@ export default function App({
                             View Details
                           </Link>
                         </DropdownMenuItem>
-                        {isAdmin && (
+                        {canEdit && (
                           <DropdownMenuItem asChild>
                             <Link href={`/assets/${item.assetid}/edit`}>
                               <EditIcon className="mr-2 h-4 w-4" />
@@ -1747,8 +1771,8 @@ export default function App({
                             Request
                           </DropdownMenuItem>
                         )}
-                        {isAdmin && <DropdownMenuSeparator />}
-                        {isAdmin && (
+                        {canEdit && <DropdownMenuSeparator />}
+                        {canEdit && (
                           <DropdownMenuItem
                             onClick={() => handleOpenModal(item, "status")}
                           >
@@ -1770,7 +1794,7 @@ export default function App({
                             Print Label
                           </DropdownMenuItem>
                         )}
-                        {isAdmin && (
+                        {canDelete && (
                           <>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem
@@ -2036,11 +2060,13 @@ export default function App({
                       <SelectValue placeholder="Select a user" />
                     </SelectTrigger>
                     <SelectContent>
-                      {user.map((u) => (
-                        <SelectItem key={u.userid} value={String(u.userid)}>
-                          {u.firstname + " " + u.lastname}
-                        </SelectItem>
-                      ))}
+                      {assignableUsers(user as AssetUser[], assignedUserId).map(
+                        (u) => (
+                          <SelectItem key={u.userid} value={String(u.userid)}>
+                            {u.firstname + " " + u.lastname}
+                          </SelectItem>
+                        ),
+                      )}
                     </SelectContent>
                   </Select>
                 </div>

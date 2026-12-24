@@ -8,15 +8,25 @@ import {
   requireWritableOrg,
 } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
-import { transitionsOfOrganization } from "@/lib/status-transitions";
+import {
+  isStatusChangeAllowed,
+  TRANSITION_NOT_ALLOWED_MESSAGE,
+} from "@/lib/status-transitions";
+import {
+  createAuditLogWithDiff,
+  AUDIT_ACTIONS,
+  AUDIT_ENTITIES,
+} from "@/lib/audit-log";
 import { triggerWebhook } from "@/lib/webhooks";
 import { notifyIntegrations } from "@/lib/integrations/slack-teams";
 import { invalidateCacheByPrefix } from "@/lib/cache";
 import { checkVersion, CONFLICT_MESSAGE } from "@/lib/concurrency";
+import { lockItem } from "@/lib/item-lock";
 import { validateBody, updateAssetStatusSchema } from "@/lib/validation";
 
 // PUT /api/asset/updateStatus
-// Body: { assetId: string, statusTypeId?: string, statusName?: string }
+// Body: { assetId: string, statusTypeId?: string, statusName?: string,
+//         comment?: string } - the comment goes into the asset's history.
 export async function PUT(req: NextRequest) {
   const startTime = Date.now();
 
@@ -29,7 +39,8 @@ export async function PUT(req: NextRequest) {
 
     const data = validateBody(updateAssetStatusSchema, await req.json());
     if (data instanceof NextResponse) return data;
-    const { assetId, statusTypeId, statusName, _expectedVersion } = data;
+    const { assetId, statusTypeId, statusName, comment, _expectedVersion } =
+      data;
 
     if (!statusTypeId && !statusName) {
       logger.warn("PUT /api/asset/updateStatus - Invalid request", {
@@ -105,9 +116,11 @@ export async function PUT(req: NextRequest) {
     // Atomic: re-read current status + validate transition + update inside transaction
     const { assetid } = existingAsset;
     let updated;
+    let previousStatusId: string | null = null;
     try {
       updated = await prisma.$transaction(async (tx) => {
-        // Re-read inside transaction to get latest status
+        // Hold the asset, so two changes cannot both start from the same status
+        await lockItem(tx, "asset", assetId, orgId);
         const current = await tx.asset.findUnique({
           where: { assetid },
           select: { statustypeid: true, change_date: true },
@@ -119,28 +132,17 @@ export async function PUT(req: NextRequest) {
           throw new Error("VERSION_CONFLICT");
         }
 
-        // Enforce status workflow transitions (if any are defined)
-        if (current.statustypeid && current.statustypeid !== statusId) {
-          // Only this organization's workflow counts: another tenant defining
-          // transitions must not lock this one's status changes.
-          const ownTransitions = transitionsOfOrganization(orgId);
-          const transitionCount = await tx.status_transitions.count({
-            where: ownTransitions,
-          });
-          if (transitionCount > 0) {
-            const allowed = await tx.status_transitions.findFirst({
-              where: {
-                ...ownTransitions,
-                fromStatusId: current.statustypeid,
-                toStatusId: statusId,
-              },
-              select: { id: true },
-            });
-            if (!allowed) {
-              throw new Error("TRANSITION_NOT_ALLOWED");
-            }
-          }
+        if (
+          !(await isStatusChangeAllowed(
+            tx,
+            orgId,
+            current.statustypeid,
+            statusId,
+          ))
+        ) {
+          throw new Error("TRANSITION_NOT_ALLOWED");
         }
+        previousStatusId = current.statustypeid;
 
         // Idempotent: if already at target status, return current
         if (current.statustypeid === statusId) {
@@ -168,12 +170,36 @@ export async function PUT(req: NextRequest) {
         }
         if (err.message === "TRANSITION_NOT_ALLOWED") {
           return new Response(
-            JSON.stringify({ error: "This status transition is not allowed" }),
+            JSON.stringify({ error: TRANSITION_NOT_ALLOWED_MESSAGE }),
             { status: 400, headers: { "Content-Type": "application/json" } },
           );
         }
       }
       throw err;
+    }
+
+    const note = typeof comment === "string" ? comment.trim() : "";
+    if (previousStatusId !== statusId || note) {
+      const names = await prisma.statusType.findMany({
+        where: {
+          statustypeid: {
+            in: [previousStatusId, statusId].filter((id) => id !== null),
+          },
+          organizationId: orgId,
+        },
+        select: { statustypeid: true, statustypename: true },
+      });
+      const nameOf = (id: string | null) =>
+        names.find((s) => s.statustypeid === id)?.statustypename ?? null;
+      await createAuditLogWithDiff({
+        userId: user.id ?? null,
+        action: AUDIT_ACTIONS.UPDATE,
+        entity: AUDIT_ENTITIES.ASSET,
+        entityId: assetId,
+        before: { status: nameOf(previousStatusId) },
+        after: { status: nameOf(statusId) },
+        details: note ? { comment: note } : undefined,
+      });
     }
 
     triggerWebhook(

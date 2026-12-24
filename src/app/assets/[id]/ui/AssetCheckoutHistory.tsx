@@ -60,13 +60,13 @@ interface UserOption {
   userid: string;
   firstname: string;
   lastname: string;
-  username: string | null;
-  email: string | null;
 }
 
 interface AssetCheckoutHistoryProps {
   assetId: string;
   assetName: string;
+  /** The people an asset can be checked out to. */
+  users: UserOption[];
 }
 
 function getStatusBadge(status: string, expectedReturn: string | null) {
@@ -106,6 +106,7 @@ function formatDate(dateStr: string | null) {
 export default function AssetCheckoutHistory({
   assetId,
   assetName,
+  users,
 }: AssetCheckoutHistoryProps) {
   const { data: session } = useSession();
   const [checkouts, setCheckouts] = useState<Checkout[]>([]);
@@ -118,10 +119,6 @@ export default function AssetCheckoutHistory({
   const [selectedUserId, setSelectedUserId] = useState("");
   const [expectedReturn, setExpectedReturn] = useState("");
   const [notes, setNotes] = useState("");
-
-  // User options for selector
-  const [users, setUsers] = useState<UserOption[]>([]);
-  const [loadingUsers, setLoadingUsers] = useState(false);
 
   const fetchCheckouts = useCallback(async () => {
     setIsLoading(true);
@@ -142,31 +139,13 @@ export default function AssetCheckoutHistory({
     }
   }, [assetId]);
 
-  const fetchUsers = useCallback(async () => {
-    setLoadingUsers(true);
-    try {
-      const res = await fetch("/api/user");
-      if (res.ok) {
-        const data: UserOption[] = await res.json();
-        setUsers(data);
-      }
-    } catch (err) {
-      console.error("Failed to load users", err);
-      toast.error("Failed to load users");
-    } finally {
-      setLoadingUsers(false);
-    }
-  }, []);
-
   useEffect(() => {
     fetchCheckouts();
   }, [fetchCheckouts]);
 
   const handleDialogOpen = (open: boolean) => {
     setDialogOpen(open);
-    if (open) {
-      fetchUsers();
-    } else {
+    if (!open) {
       setSelectedUserId("");
       setExpectedReturn("");
       setNotes("");
@@ -266,26 +245,21 @@ export default function AssetCheckoutHistory({
             <div className="space-y-4 py-4">
               <div className="space-y-2">
                 <Label htmlFor="checkout-user">User</Label>
-                {loadingUsers ? (
-                  <Skeleton className="h-10 w-full" />
-                ) : (
-                  <Select
-                    value={selectedUserId}
-                    onValueChange={setSelectedUserId}
-                  >
-                    <SelectTrigger id="checkout-user">
-                      <SelectValue placeholder="Select a user" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {users.map((u) => (
-                        <SelectItem key={u.userid} value={u.userid}>
-                          {u.firstname} {u.lastname}
-                          {u.email ? ` (${u.email})` : ""}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
+                <Select
+                  value={selectedUserId}
+                  onValueChange={setSelectedUserId}
+                >
+                  <SelectTrigger id="checkout-user">
+                    <SelectValue placeholder="Select a user" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {users.map((u) => (
+                      <SelectItem key={u.userid} value={u.userid}>
+                        {u.firstname} {u.lastname}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
 
               <div className="space-y-2">

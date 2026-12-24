@@ -5,6 +5,7 @@ import { getOrganizationContext } from "./organization-context";
 
 import { publicUserSelect } from "./user-select";
 import { isDirectoryLinked } from "./user-status";
+import { getKitItemNames, kitItemHref } from "@/lib/kit-items";
 
 export { publicUserSelect };
 
@@ -111,12 +112,13 @@ export async function getUsers() {
 /**
  * Minimal user rows for a picker, scoped to the caller's organization. Unlike
  * getUsers() this carries no email or role flags, so it is safe on pages that
- * every member of the organization can open.
+ * every member of the organization can open. Deactivated people are left out:
+ * nothing new is assigned to them.
  */
 export async function getUserOptions() {
   const where = await strictOrgWhere();
   return prisma.user.findMany({
-    where,
+    where: { ...where, isActive: true },
     select: { userid: true, firstname: true, lastname: true },
     orderBy: { firstname: "asc" },
   });
@@ -653,14 +655,24 @@ export async function getKits() {
   );
 }
 
+/** A kit with the name of, and the link to, what each of its lines is for. */
 export async function getKitById(id: string) {
   if (!id) throw new Error("Invalid ID parameter");
+  const where = await strictOrgWhere();
   const kit = await prisma.kit.findFirst({
-    where: { id, ...(await strictOrgWhere()) },
+    where: { id, ...where },
     include: { items: true },
   });
   if (!kit) throw new Error(`Kit with ID ${id} not found`);
-  return kit;
+  const names = await getKitItemNames(prisma, kit.items, where.organizationId);
+  return {
+    ...kit,
+    items: kit.items.map((item) => ({
+      ...item,
+      name: names.get(item.entityId) ?? null,
+      href: kitItemHref(item),
+    })),
+  };
 }
 
 // Audit Campaigns

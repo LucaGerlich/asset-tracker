@@ -15,6 +15,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   organizations, view and edit settings) are no longer offered for roles and API
   keys. Stored roles and keys that list them keep working.
 - API keys can be given the procurement scopes.
+- Transferring an asset checks it in and checks it out again, with the same
+  refusals as a check-out. A transfer to whoever already holds it is refused.
+- Items can no longer be handed to deactivated users.
+- Every change of an asset's status follows the configured status workflow.
+- A category, location, manufacturer, supplier, model or status that components,
+  asset templates or open check-outs still use cannot be deleted.
+- Lowering a component's total or a licence's seats below what is in use is
+  refused.
+- A kit is checked out as a whole or not at all: it hands out as many assets per
+  category as the kit asks for, and the answer says what is missing.
+- Buttons for assets, accessories, licences and consumables follow your rights
+  instead of the administrator flag.
+- People pickers for new assignments list active people only.
 - Reservation days are calendar days in UTC and both ends are included, so a
   reservation can last a single day.
 - New reservations and item requests cannot lie in the past.
@@ -30,22 +43,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- My Item Requests lists only your own requests and reservations, also for
-  approvers. A reservation can be cancelled there and offers no Return, and
-  statuses read "Overdue" and "Return Pending".
-- Booked days show the same in every time zone, and calendar entries name the
-  asset. Approving a reservation no longer says that the asset was assigned.
-- Request Reservation appears only for people who may create reservations.
-- Return requests and cancelled returns are announced as such, and a cancelled
-  reservation is announced to whoever did not cancel it.
-- The daily jobs for overdue items, expiring access and report emails send their
-  mails right away.
-- Clearing notifications no longer drops mails that are still waiting to be sent
-  or repeats reminders.
-- Accessory and licence pages offer Return to the person who holds the item.
-- Replacing the holder of a licence or an asset assignment ends the former
-  holder's request.
-- Licence expiry reminders reach the people who hold a seat.
+- Updating the status from the asset page keeps the asset's notes; the comment
+  goes into the history.
+- Kits can be checked out from their page, which now shows the names of the
+  items, as does the history.
 - A purchase request can be saved without description, notes or supplier, and
   errors on the procurement pages show as text.
 - Each purchase order lists and receives only its own lines. Orders and requests
@@ -72,6 +73,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A department can no longer be placed under one of its own sub-departments, and
   its parent can be removed again.
 - API keys with the Users read scope can list users.
+- Deleting a component category no longer deletes its components.
+- Component stock stays correct after deleting an asset or editing the total,
+  and components can be returned from their page.
+- Assigning an accessory twice at the same moment creates one assignment.
+- An accessory price can be cleared, the asset API stores warranty details, and
+  invalid dates or empty quantities are refused with a message.
+- My Item Requests lists only your own requests and reservations, also for
+  approvers. A reservation can be cancelled there and offers no Return, and
+  statuses read "Overdue" and "Return Pending".
+- Booked days show the same in every time zone, and calendar entries name the
+  asset. Approving a reservation no longer says that the asset was assigned.
+- Request Reservation appears only for people who may create reservations.
+- Return requests and cancelled returns are announced as such, and a cancelled
+  reservation is announced to whoever did not cancel it.
+- The daily jobs for overdue items, expiring access and report emails send their
+  mails right away.
+- Clearing notifications no longer drops mails that are still waiting to be sent
+  or repeats reminders.
+- Accessory and licence pages offer Return to the person who holds the item.
+- Replacing the holder of a licence or an asset assignment ends the former
+  holder's request.
+- Licence expiry reminders reach the people who hold a seat.
 - Overdue items can be returned and requested again.
 - Consumables, and items an administrator took back, can be requested again.
   Deleting an accessory, consumable or licence removes its requests.

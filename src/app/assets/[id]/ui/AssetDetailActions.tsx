@@ -1,4 +1,5 @@
 "use client";
+import { assignableUsers } from "@/lib/user-status";
 import { useState, useCallback, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,6 +25,8 @@ export default function AssetDetailActions({
   asset,
   users,
   userAssets,
+  canAssign,
+  canDuplicate,
   onAssigned,
 }) {
   const router = useRouter();
@@ -89,16 +92,20 @@ export default function AssetDetailActions({
 
   return (
     <div className="flex gap-2">
-      <Button variant="outline" onClick={() => setAssignOpen(true)}>
-        Assign User
-      </Button>
+      {canAssign && (
+        <Button variant="outline" onClick={() => setAssignOpen(true)}>
+          Assign User
+        </Button>
+      )}
       <Button variant="outline" onClick={() => setQrOpen(true)}>
         Show QR Code
       </Button>
-      <Button variant="outline" onClick={handleDuplicate}>
-        <Copy className="mr-2 h-4 w-4" />
-        Duplicate
-      </Button>
+      {canDuplicate && (
+        <Button variant="outline" onClick={handleDuplicate}>
+          <Copy className="mr-2 h-4 w-4" />
+          Duplicate
+        </Button>
+      )}
 
       <Dialog open={assignOpen} onOpenChange={setAssignOpen}>
         <DialogContent>
@@ -119,7 +126,7 @@ export default function AssetDetailActions({
                 <SelectValue placeholder="Select a user" />
               </SelectTrigger>
               <SelectContent>
-                {users.map((u) => (
+                {assignableUsers(users, assigned?.userid).map((u) => (
                   <SelectItem key={u.userid} value={u.userid}>
                     {u.firstname} {u.lastname}
                   </SelectItem>

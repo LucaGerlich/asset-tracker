@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -124,8 +125,7 @@ interface AssetLifecycleProps {
   currentStatus: string | null;
   isAssigned: boolean;
   statuses: Array<{ statustypeid: string; statustypename: string }>;
-  onStatusChange?: () => void;
-  isAdmin?: boolean;
+  canEdit: boolean;
 }
 
 export default function AssetLifecycle({
@@ -133,13 +133,13 @@ export default function AssetLifecycle({
   currentStatus,
   isAssigned,
   statuses,
-  onStatusChange,
-  isAdmin = true,
+  canEdit,
 }: AssetLifecycleProps) {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [selectedStatus, setSelectedStatus] = useState("");
-  const [notes, setNotes] = useState("");
+  const [comment, setComment] = useState("");
   const [isSaving, setIsSaving] = useState(false);
+  const router = useRouter();
 
   const currentStage = mapStatusToStage(currentStatus, isAssigned);
   const currentStageIndex = LIFECYCLE_STAGES.findIndex(
@@ -154,22 +154,23 @@ export default function AssetLifecycle({
 
     setIsSaving(true);
     try {
-      const response = await fetch("/api/asset", {
+      // The comment belongs to the history entry, not to the asset's notes.
+      const response = await fetch("/api/asset/updateStatus", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          assetid: assetId,
-          statustypeid: selectedStatus,
-          notes: notes || undefined,
+          assetId,
+          statusTypeId: selectedStatus,
+          comment: comment.trim() || undefined,
         }),
       });
 
       if (response.ok) {
         toast.success("Asset lifecycle status updated");
         setDialogOpen(false);
-        setNotes("");
+        setComment("");
         setSelectedStatus("");
-        onStatusChange?.();
+        router.refresh();
       } else {
         const error = await response.json();
         toast.error(error.error || "Failed to update status");
@@ -188,7 +189,7 @@ export default function AssetLifecycle({
         <h3 className="text-muted-foreground text-sm font-semibold">
           Lifecycle
         </h3>
-        {isAdmin && (
+        {canEdit && (
           <Button
             variant="outline"
             size="sm"
@@ -268,11 +269,12 @@ export default function AssetLifecycle({
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="lifecycle-notes">Notes (optional)</Label>
+              <Label htmlFor="lifecycle-comment">Comment (optional)</Label>
               <Input
-                id="lifecycle-notes"
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
+                id="lifecycle-comment"
+                maxLength={1000}
+                value={comment}
+                onChange={(e) => setComment(e.target.value)}
                 placeholder="Reason for status change"
               />
             </div>

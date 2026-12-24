@@ -43,6 +43,7 @@ vi.mock("@/lib/organization-context", () => ({
 }));
 
 import { POST, PUT } from "@/app/api/requests/route";
+import { POST as assignLicence } from "@/app/api/licence/assign/route";
 import { DELETE as unassignLicence } from "@/app/api/licence/unassign/route";
 import { DELETE as unassignAccessory } from "@/app/api/userAccessoires/unassign/route";
 import { DELETE as releaseSeat } from "@/app/api/licence/seats/[id]/route";
@@ -120,6 +121,12 @@ const post = (body: Record<string, unknown>) =>
       },
     }) as NextRequest,
   );
+
+/** The licence is found; nobody asked for by name holds it. */
+const givenLicence = (licence: object) =>
+  mockPrisma.licence.findFirst.mockImplementation(((args: {
+    where: { licenceduserid?: string };
+  }) => Promise.resolve(args.where.licenceduserid ? null : licence)) as never);
 
 const uniqueViolation = () =>
   new Prisma.PrismaClientKnownRequestError("unique", {
@@ -436,10 +443,7 @@ describe("PUT /api/requests: approval", () => {
       }) as never,
     );
     vi.mocked(requireApiAuth).mockResolvedValue(admin as never);
-    mockPrisma.licence.findFirst.mockResolvedValue({
-      seatCount: 2,
-      licenceduserid: "holder-1",
-    } as never);
+    givenLicence({ seatCount: 2, licenceduserid: "holder-1" });
     mockPrisma.licenceSeatAssignment.findMany.mockResolvedValue([
       { userId: "holder-2" },
     ] as never);
@@ -458,10 +462,7 @@ describe("PUT /api/requests: approval", () => {
       }) as never,
     );
     vi.mocked(requireApiAuth).mockResolvedValue(admin as never);
-    mockPrisma.licence.findFirst.mockResolvedValue({
-      seatCount: 3,
-      licenceduserid: "holder-1",
-    } as never);
+    givenLicence({ seatCount: 3, licenceduserid: "holder-1" });
     mockPrisma.licenceSeatAssignment.findMany.mockResolvedValue([
       { userId: "holder-2" },
     ] as never);
@@ -938,13 +939,11 @@ describe("requests end when the item goes back", () => {
 
   it("closes the request when the licence form removes the holder", async () => {
     vi.mocked(requirePermission).mockResolvedValue(admin as never);
-    mockPrisma.licence.findFirst
-      .mockResolvedValueOnce({
-        licenceid: "cccccccc-cccc-4ccc-8ccc-000000000007",
-        licenceduserid: "aaaaaaaa-aaaa-4aaa-8aaa-000000000001",
-        seatCount: 1,
-      } as never)
-      .mockResolvedValue(null);
+    givenLicence({
+      licenceid: "cccccccc-cccc-4ccc-8ccc-000000000007",
+      licenceduserid: "aaaaaaaa-aaaa-4aaa-8aaa-000000000001",
+      seatCount: 1,
+    });
     mockPrisma.licence.update.mockResolvedValue({
       licenceid: "cccccccc-cccc-4ccc-8ccc-000000000007",
       licencekey: null,
@@ -965,7 +964,54 @@ describe("requests end when the item goes back", () => {
     );
 
     expect(res.status).toBe(200);
-    closesHeld("licence", "0b9f4c1e-6c1a-4f55-9d1c-2f3a4b5c6d7e");
+    closesHeld("licence", "cccccccc-cccc-4ccc-8ccc-000000000007");
+  });
+
+  describe("naming a person on a licence", () => {
+    const LICENCE = "cccccccc-cccc-4ccc-8ccc-000000000007";
+    const FORMER = "aaaaaaaa-aaaa-4aaa-8aaa-000000000001";
+    const NEXT = "aaaaaaaa-aaaa-4aaa-8aaa-000000000002";
+    const assign = () =>
+      assignLicence(
+        createMockRequest("/api/licence/assign", {
+          method: "POST",
+          body: { licenceId: LICENCE, userId: NEXT },
+        }) as NextRequest,
+      );
+
+    beforeEach(() => {
+      vi.mocked(requirePermission).mockResolvedValue(admin as never);
+      mockPrisma.user.findFirst.mockResolvedValue({ isActive: true } as never);
+      mockPrisma.licence.update.mockResolvedValue({
+        licenceid: LICENCE,
+        licencekey: null,
+      } as never);
+      mockPrisma.itemRequest.findMany.mockResolvedValue([
+        { userId: FORMER },
+      ] as never);
+    });
+
+    it("ends the request of the person it replaces", async () => {
+      givenLicence({
+        licenceid: LICENCE,
+        licenceduserid: FORMER,
+        seatCount: 1,
+      });
+      mockPrisma.licenceSeatAssignment.findMany.mockResolvedValue([]);
+
+      expect((await assign()).status).toBe(200);
+      closesHeld("licence", LICENCE);
+    });
+
+    it("answers 409 when every seat is taken by someone else", async () => {
+      givenLicence({ licenceid: LICENCE, licenceduserid: null, seatCount: 1 });
+      mockPrisma.licenceSeatAssignment.findMany.mockResolvedValue([
+        { userId: "someone-else" },
+      ] as never);
+
+      expect((await assign()).status).toBe(409);
+      expect(mockPrisma.licence.update).not.toHaveBeenCalled();
+    });
   });
 
   it("closes the old holder's request when an assignment moves", async () => {

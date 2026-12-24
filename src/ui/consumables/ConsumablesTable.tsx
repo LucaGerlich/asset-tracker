@@ -64,6 +64,9 @@ interface ConsumablesTableProps {
 
   suppliers: any[];
   isAdmin?: boolean;
+  canCreate?: boolean;
+  canEdit?: boolean;
+  canDelete?: boolean;
 }
 
 export default function ConsumablesTable({
@@ -72,6 +75,9 @@ export default function ConsumablesTable({
   manufacturers,
   suppliers,
   isAdmin = true,
+  canCreate = false,
+  canEdit = false,
+  canDelete = false,
 }: ConsumablesTableProps) {
   const mayRequest = usePermissions().canRequest();
   // -- URL-synced state for shareable filter / pagination URLs --
@@ -318,64 +324,73 @@ export default function ConsumablesTable({
       case "purchasedate":
         return formatDate(item.purchasedate);
       case "actions":
-        if (!isAdmin) {
-          const qty = item.quantity ?? 0;
-          if (mayRequest && qty > 0) {
-            return (
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => {
-                  setRequestingConsumable({
-                    id: item.consumableid,
-                    name: item.consumablename,
-                    quantity: qty,
-                  });
-                  setRequestDialogOpen(true);
-                }}
-              >
-                Request
-              </Button>
-            );
-          }
-          return <span className="text-muted-foreground text-xs">-</span>;
+        const qty = item.quantity ?? 0;
+        // Requesting is for everyone but administrators, who hand out directly.
+        const requestButton =
+          !isAdmin && mayRequest && qty > 0 ? (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setRequestingConsumable({
+                  id: item.consumableid,
+                  name: item.consumablename,
+                  quantity: qty,
+                });
+                setRequestDialogOpen(true);
+              }}
+            >
+              Request
+            </Button>
+          ) : null;
+        if (!canEdit && !canDelete) {
+          return (
+            requestButton ?? (
+              <span className="text-muted-foreground text-xs">-</span>
+            )
+          );
         }
         return (
           <div className="flex items-center gap-2">
-            <Button
-              className="text-muted-foreground h-6 w-6 cursor-pointer text-lg hover:opacity-80"
-              size="icon"
-              variant="ghost"
-              asChild
-            >
-              <Link href={`/consumables/${item.consumableid}/edit`}>
-                <EditIcon />
-              </Link>
-            </Button>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  aria-label="More actions"
-                  className="text-muted-foreground h-6 w-6 cursor-pointer text-lg hover:opacity-80"
-                  size="icon"
-                  variant="ghost"
-                >
-                  <MoreVertical />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem
-                  className="text-destructive focus:text-destructive"
-                  onClick={() => {
-                    setSelectedConsumable(item);
-                    setIsDeleteModalOpen(true);
-                  }}
-                >
-                  <DeleteIcon className="mr-2 h-4 w-4" />
-                  Delete Item
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            {requestButton}
+            {canEdit && (
+              <Button
+                className="text-muted-foreground h-6 w-6 cursor-pointer text-lg hover:opacity-80"
+                size="icon"
+                variant="ghost"
+                asChild
+              >
+                <Link href={`/consumables/${item.consumableid}/edit`}>
+                  <EditIcon />
+                </Link>
+              </Button>
+            )}
+            {canDelete && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    aria-label="More actions"
+                    className="text-muted-foreground h-6 w-6 cursor-pointer text-lg hover:opacity-80"
+                    size="icon"
+                    variant="ghost"
+                  >
+                    <MoreVertical />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem
+                    className="text-destructive focus:text-destructive"
+                    onClick={() => {
+                      setSelectedConsumable(item);
+                      setIsDeleteModalOpen(true);
+                    }}
+                  >
+                    <DeleteIcon className="mr-2 h-4 w-4" />
+                    Delete Item
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
           </div>
         );
       default:
@@ -466,7 +481,7 @@ export default function ConsumablesTable({
                 </SelectContent>
               </Select>
             </div>
-            {isAdmin && (
+            {canCreate && (
               <Button asChild>
                 <Link href="/consumables/create">
                   <PlusIcon className="mr-2 h-4 w-4" />
@@ -506,11 +521,11 @@ export default function ConsumablesTable({
         emptyMessage="No consumables found"
         mobileCardView={true}
         storageKey="columns:consumables"
-        selectable={isAdmin}
+        selectable={canDelete}
         selectedKeys={selectedKeys}
         onSelectionChange={setSelectedKeys}
         bulkActions={
-          isAdmin ? (
+          canDelete ? (
             <Button
               variant="destructive"
               size="sm"

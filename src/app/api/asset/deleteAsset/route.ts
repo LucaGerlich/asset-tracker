@@ -14,6 +14,8 @@ import { triggerWebhook } from "@/lib/webhooks";
 import { invalidateCacheByPrefix } from "@/lib/cache";
 import { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITIES } from "@/lib/audit-log";
 import { logger } from "@/lib/logger";
+import { lockItem } from "@/lib/item-lock";
+import { returnComponentsOfAsset } from "@/lib/component-stock";
 import { validateBody, assetIdSchema } from "@/lib/validation";
 
 export async function DELETE(req: NextRequest) {
@@ -40,19 +42,24 @@ export async function DELETE(req: NextRequest) {
     }
 
     const assetId = asset.assetid;
-    await prisma.$transaction([
-      prisma.userAssets.deleteMany({ where: { assetid: assetId } }),
-      prisma.assetCheckout.deleteMany({ where: { assetId: assetId } }),
-      prisma.assetReservation.deleteMany({ where: { assetId: assetId } }),
-      prisma.itemRequest.deleteMany({
+    await prisma.$transaction(async (tx) => {
+      // Holds off a check-out of this asset until it is gone.
+      await lockItem(tx, "asset", assetId, orgId ?? null);
+      await returnComponentsOfAsset(tx, assetId);
+      await tx.userAssets.deleteMany({ where: { assetid: assetId } });
+      await tx.assetCheckout.deleteMany({ where: { assetId } });
+      await tx.assetReservation.deleteMany({ where: { assetId } });
+      await tx.itemRequest.deleteMany({
         where: { entityType: "asset", entityId: assetId },
-      }),
-      prisma.custom_field_values.deleteMany({ where: { entityId: assetId } }),
-      prisma.asset_attachments.deleteMany({ where: { assetId: assetId } }),
-      prisma.asset.delete({
+      });
+      await tx.custom_field_values.deleteMany({
+        where: { entityId: assetId },
+      });
+      await tx.asset_attachments.deleteMany({ where: { assetId } });
+      await tx.asset.delete({
         where: scopeToOrganization({ assetid: assetId }, orgId),
-      }),
-    ]);
+      });
+    });
 
     await createAuditLog({
       userId: admin.id ?? null,
@@ -70,6 +77,7 @@ export async function DELETE(req: NextRequest) {
 
     await invalidateCacheByPrefix("assets_all").catch(() => {});
     await invalidateCacheByPrefix("asset_count").catch(() => {});
+    await invalidateCacheByPrefix("components_all").catch(() => {});
     await invalidateCacheByPrefix("asset_status_distribution").catch(() => {});
 
     return new Response(

@@ -43,6 +43,7 @@ import AssetReservations from "./ui/AssetReservations";
 import AssetTransfers from "./ui/AssetTransfers";
 import AssetCheckoutHistory from "./ui/AssetCheckoutHistory";
 import { CustomFieldValue } from "@/components/CustomFieldValue";
+import { assignableUsers } from "@/lib/user-status";
 import ReturnItemButton from "@/components/ReturnItemButton";
 
 export const metadata = {
@@ -64,6 +65,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
   const ctx = await requirePageAccess({ permission: "asset:view" });
   const isAdmin = ctx.isAdmin;
+  const canEdit = ctx.permissions.has("asset:edit");
   // First: fetch the asset (needed by subsequent queries)
   let assetRaw;
   try {
@@ -276,6 +278,8 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
           users={users}
           userAssets={userAssets}
           isAdmin={isAdmin}
+          canEdit={canEdit}
+          canCreate={ctx.permissions.has("asset:create")}
         />
         <Separator className="my-4" />
 
@@ -553,7 +557,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
               currentStatus={statusName}
               isAssigned={!!assignedUser}
               statuses={status}
-              isAdmin={isAdmin}
+              canEdit={canEdit}
             />
           </section>
         </div>
@@ -576,17 +580,24 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
               />
             </section>
           )}
-          {isAdmin && (
+          {ctx.permissions.has("asset:assign") && (
             <section className="bg-card shadow-raised overflow-hidden rounded-xl p-4 md:col-span-2">
               <AssetCheckoutHistory
                 assetId={asset.assetid}
                 assetName={asset.assetname}
+                users={assignableUsers(users).map(
+                  ({ userid, firstname, lastname }) => ({
+                    userid,
+                    firstname,
+                    lastname,
+                  }),
+                )}
               />
             </section>
           )}
         </div>
 
-        {isAdmin && (
+        {canEdit && (
           <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-3">
             <div className="col-span-1 md:col-span-2">
               <AssetAttachments assetId={asset.assetid} />

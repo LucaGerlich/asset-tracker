@@ -32,12 +32,18 @@ import {
   validateBody,
   createAssetSchema,
   updateAssetSchema,
+  invalidDateMessage,
 } from "@/lib/validation";
 import { triggerWebhook } from "@/lib/webhooks";
+import {
+  isStatusChangeAllowed,
+  TRANSITION_NOT_ALLOWED_MESSAGE,
+} from "@/lib/status-transitions";
 import { notifyIntegrations } from "@/lib/integrations/slack-teams";
 import { withCapacity } from "@/lib/tenant-limits";
 import { logger, logCatchError } from "@/lib/logger";
 import { conflictResponse } from "@/lib/concurrency";
+import { lockItem } from "@/lib/item-lock";
 import {
   createAuditLog,
   createAuditLogWithDiff,
@@ -177,6 +183,10 @@ export async function POST(req: NextRequest) {
     const orgId = orgCtx?.organization?.id;
 
     const body = await req.json();
+    const dateError = invalidDateMessage(body);
+    if (dateError) {
+      return NextResponse.json({ error: dateError }, { status: 400 });
+    }
     const d = validateBody(createAssetSchema, body);
     if (d instanceof NextResponse) return d;
 
@@ -266,6 +276,10 @@ export async function PUT(req: NextRequest) {
     const user = await requirePermission("asset:edit");
     await requireWritableOrg(user);
     const body = (await req.json()) ?? {};
+    const dateError = invalidDateMessage(body);
+    if (dateError) {
+      return NextResponse.json({ error: dateError }, { status: 400 });
+    }
     const validated = validateBody(updateAssetSchema, body);
     if (validated instanceof NextResponse) return validated;
 
@@ -302,13 +316,37 @@ export async function PUT(req: NextRequest) {
       );
     }
 
-    const updated = await prisma.asset.update({
-      where: { assetid: existing.assetid },
-      data: {
-        ...updateData,
-        change_date: new Date(),
-      },
+    // The status rule is checked while the asset is held, so two changes cannot
+    // both start from the same status. Null means the workflow refuses.
+    const updated = await prisma.$transaction(async (tx) => {
+      if (data.statustypeid !== undefined) {
+        await lockItem(tx, "asset", existing.assetid, existing.organizationId);
+        const current = await tx.asset.findUnique({
+          where: { assetid: existing.assetid },
+          select: { statustypeid: true },
+        });
+        const allowed = await isStatusChangeAllowed(
+          tx,
+          orgId,
+          current?.statustypeid,
+          data.statustypeid,
+        );
+        if (!allowed) return null;
+      }
+      return tx.asset.update({
+        where: { assetid: existing.assetid },
+        data: {
+          ...updateData,
+          change_date: new Date(),
+        },
+      });
     });
+    if (!updated) {
+      return NextResponse.json(
+        { error: TRANSITION_NOT_ALLOWED_MESSAGE },
+        { status: 400 },
+      );
+    }
 
     invalidateCacheByPrefix("assets_all").catch(() => {});
     createAuditLogWithDiff({

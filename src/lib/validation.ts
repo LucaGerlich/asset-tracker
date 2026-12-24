@@ -46,6 +46,32 @@ const uuidField = z.guid("Must be a valid UUID");
 const optionalUuid = z.guid("Must be a valid UUID").optional().nullable();
 const trimmedString = z.string().trim().min(1, "Required");
 const optionalString = z.string().trim().optional().nullable();
+/** An ISO date or date-time; an empty form field means no date. */
+const optionalIsoDate = z
+  .preprocess(
+    (value) => (value === "" ? null : value),
+    z
+      .union([z.iso.date(), z.iso.datetime({ offset: true, local: true })])
+      .nullable(),
+  )
+  .optional();
+
+const ASSET_DATE_LABELS = {
+  purchasedate: "Purchase date",
+  warrantyExpires: "Warranty expiry",
+  expectedReturn: "Expected return date",
+} as const;
+
+/** The sentence for the first asset date in a request body that is not one. */
+export function invalidDateMessage(body: unknown): string | null {
+  const values = (body ?? {}) as Record<string, unknown>;
+  for (const [field, label] of Object.entries(ASSET_DATE_LABELS)) {
+    if (!optionalIsoDate.safeParse(values[field]).success) {
+      return `${label} must be a date in the format YYYY-MM-DD`;
+    }
+  }
+  return null;
+}
 const parseableDate = z
   .string()
   .refine((value) => !Number.isNaN(Date.parse(value)), "Must be a valid date");
@@ -146,17 +172,7 @@ export const createAssetSchema = z.object({
     .nonnegative("Must be >= 0")
     .optional()
     .nullable(),
-  purchasedate: z
-    .string()
-    .datetime({ offset: true })
-    .optional()
-    .nullable()
-    .or(
-      parseableDate
-        .regex(/^\d{4}-\d{2}-\d{2}$/)
-        .optional()
-        .nullable(),
-    ),
+  purchasedate: optionalIsoDate,
   mobile: z.boolean().optional().nullable(),
   requestable: z.boolean().optional().nullable(),
   assetcategorytypeid: optionalUuid,
@@ -165,7 +181,7 @@ export const createAssetSchema = z.object({
   locationid: optionalUuid,
   manufacturerid: optionalUuid,
   warrantyMonths: z.coerce.number().int().nonnegative().optional().nullable(),
-  warrantyExpires: optionalDate,
+  warrantyExpires: optionalIsoDate,
 });
 
 export const updateAssetSchema = z.object({
@@ -177,7 +193,7 @@ export const updateAssetSchema = z.object({
   specs: optionalString,
   notes: optionalString,
   purchaseprice: z.coerce.number().nonnegative().optional().nullable(),
-  purchasedate: parseableDate.optional().nullable(),
+  purchasedate: optionalIsoDate,
   mobile: z.boolean().optional().nullable(),
   requestable: z.boolean().optional().nullable(),
   assetcategorytypeid: optionalUuid,
@@ -186,7 +202,7 @@ export const updateAssetSchema = z.object({
   locationid: optionalUuid,
   manufacturerid: optionalUuid,
   warrantyMonths: z.coerce.number().int().nonnegative().optional().nullable(),
-  warrantyExpires: parseableDate.optional().nullable(),
+  warrantyExpires: optionalIsoDate,
   _expectedVersion: optionalDate,
 });
 
@@ -206,11 +222,25 @@ export const createAccessorySchema = z.object({
 
 export const updateAccessorySchema = createAccessorySchema.partial();
 
+const SEAT_COUNT_MESSAGE = "Seat count must be a whole number of 1 or more";
+
 export const createLicenseSchema = z.object({
   licencekey: z.string().max(255).nullable().optional(),
   licenceduserid: z.guid().nullable().optional(),
   licensedtoemail: z.string().email().nullable().optional(),
-  purchaseprice: z.coerce.number().nonnegative().nullable().optional(),
+  // An empty form field clears the price instead of becoming 0.
+  purchaseprice: z
+    .preprocess(
+      (value) => (value === "" ? null : value),
+      z.coerce.number().nonnegative().nullable(),
+    )
+    .optional(),
+  seatCount: z
+    .number({ error: SEAT_COUNT_MESSAGE })
+    .int(SEAT_COUNT_MESSAGE)
+    .min(1, SEAT_COUNT_MESSAGE)
+    .max(MAX_INT, SEAT_COUNT_MESSAGE)
+    .optional(),
   purchasedate: optionalDate,
   expirationdate: optionalDate,
   notes: z.string().nullable().optional(),
@@ -218,7 +248,6 @@ export const createLicenseSchema = z.object({
   licencecategorytypeid: z.guid(),
   manufacturerid: z.guid(),
   supplierid: z.guid(),
-  seatCount: z.number().int().min(1).max(MAX_INT).nullable().optional(),
 });
 
 export const updateLicenseSchema = createLicenseSchema.partial();
@@ -250,7 +279,11 @@ export const createConsumableSchema = z.object({
   quantity: z.number().int().nonnegative().nullable().optional(),
 });
 
-export const updateConsumableSchema = createConsumableSchema.partial();
+export const updateConsumableSchema = createConsumableSchema.partial().extend({
+  // The columns are not nullable; creating without a value means 0.
+  quantity: z.number().int().nonnegative().optional(),
+  minQuantity: z.number().int().nonnegative().optional(),
+});
 
 export const consumableUpdateRequestSchema = updateConsumableSchema.extend({
   consumableid: uuidField,
@@ -506,12 +539,6 @@ export const componentCheckoutSchema = z.object({
   notes: optionalString,
 });
 
-export const componentCheckinSchema = z.object({
-  checkoutId: uuidField,
-  quantity: z.number().int().positive("Must be a positive integer").optional(),
-  notes: optionalString,
-});
-
 export const createComponentCategorySchema = z.object({
   name: trimmedString,
 });
@@ -530,7 +557,7 @@ export const assetCheckoutSchema = z
     checkedOutTo: optionalUuid,
     checkedOutToLocationId: optionalUuid,
     checkedOutToAssetId: optionalUuid,
-    expectedReturn: optionalDate,
+    expectedReturn: optionalIsoDate,
     notes: optionalString,
   })
   .refine(
@@ -610,7 +637,7 @@ export const bulkCheckoutSchema = z
     checkedOutTo: optionalUuid,
     checkedOutToLocationId: optionalUuid,
     checkedOutToAssetId: optionalUuid,
-    expectedReturn: optionalDate,
+    expectedReturn: optionalIsoDate,
     notes: optionalString,
   })
   .refine(
@@ -649,7 +676,6 @@ export const createKitSchema = z.object({
 export const updateKitSchema = createKitSchema.partial();
 
 export const kitCheckoutSchema = z.object({
-  kitId: uuidField,
   userId: uuidField,
   notes: optionalString,
 });
@@ -847,6 +873,11 @@ export const updateAssetStatusSchema = z.object({
     .nullable()
     .optional(),
   statusName: nullableString,
+  comment: z
+    .string()
+    .max(1000, "The comment can have at most 1000 characters")
+    .nullable()
+    .optional(),
   _expectedVersion: optionalDate,
 });
 

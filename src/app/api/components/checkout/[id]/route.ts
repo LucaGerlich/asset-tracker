@@ -7,7 +7,6 @@ import {
 } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITIES } from "@/lib/audit-log";
-import { validateBody, componentCheckinSchema } from "@/lib/validation";
 import { invalidateCacheByPrefix } from "@/lib/cache";
 import { triggerWebhook } from "@/lib/webhooks";
 import { notifyIntegrations } from "@/lib/integrations/slack-teams";
@@ -59,7 +58,8 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
   }
 }
 
-// PUT /api/components/checkout/[id] — Check-in (return) component
+// PUT /api/components/checkout/[id] — Check-in (return) component. No body:
+// the whole check-out named in the path is returned.
 export async function PUT(req: NextRequest, { params }: RouteParams) {
   try {
     const demoBlock = requireNotDemoMode();
@@ -68,10 +68,6 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
     await requireWritableOrg(authUser);
 
     const { id } = await params;
-    const body = await req.json();
-    const validated = validateBody(componentCheckinSchema, body);
-    if (validated instanceof NextResponse) return validated;
-
     // Verify the checkout exists, belongs to the caller's org, and hasn't
     // already been returned.
     const existing = await prisma.componentCheckout.findFirst({

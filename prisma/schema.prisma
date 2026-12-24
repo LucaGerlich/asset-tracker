@@ -1385,7 +1385,7 @@ model Component {
   name              String            @db.VarChar(255)
   serialNumber      String?           @db.VarChar(255)
   categoryId        String            @db.Uuid
-  category          ComponentCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  category          ComponentCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   totalQuantity     Int               @default(0)
   remainingQuantity Int               @default(0)
   purchasePrice     Decimal?          @db.Decimal(10, 2)

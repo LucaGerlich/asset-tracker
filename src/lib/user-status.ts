@@ -45,6 +45,21 @@ export function matchesStatusFilter(
   return filter === "active" ? isUserActive(user) : !isUserActive(user);
 }
 
+/**
+ * The people a picker may offer for a new assignment: active ones, plus the
+ * current holder so that an existing assignment stays readable.
+ */
+export function assignableUsers<
+  T extends {
+    userid: string;
+    firstname?: string | null;
+    lastname?: string | null;
+    isActive?: boolean | null;
+  },
+>(users: T[], holderId?: string | null): T[] {
+  return users.filter((user) => isUserActive(user) || user.userid === holderId);
+}
+
 /** Users provisioned by SCIM or LDAP can be switched again by the next sync. */
 export function isDirectoryLinked(user: {
   scimProviderId?: string | null;

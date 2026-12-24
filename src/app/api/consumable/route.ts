@@ -202,7 +202,14 @@ export async function PUT(req: NextRequest) {
     const admin = await requirePermission("consumable:edit");
     await requireWritableOrg(admin);
 
-    const data = validateBody(consumableUpdateRequestSchema, await req.json());
+    const body = (await req.json()) ?? {};
+    if (body.quantity === null || body.minQuantity === null) {
+      return NextResponse.json(
+        { error: "Quantity and minimum quantity cannot be empty" },
+        { status: 400 },
+      );
+    }
+    const data = validateBody(consumableUpdateRequestSchema, body);
     if (data instanceof NextResponse) return data;
     const {
       consumableid,
