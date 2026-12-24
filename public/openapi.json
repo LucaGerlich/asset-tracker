@@ -2050,6 +2050,11 @@
       "LicenceCreate": {
         "type": "object",
         "properties": {
+          "seatCount": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Whole number."
+          },
           "licencecategorytypeid": {
             "type": "string",
             "format": "uuid"
@@ -2111,6 +2116,11 @@
       "LicenceUpdate": {
         "type": "object",
         "properties": {
+          "seatCount": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Whole number. Lowering it below the seats in use answers 409."
+          },
           "licenceid": {
             "type": "string",
             "format": "uuid"
@@ -4634,7 +4644,7 @@
       "put": {
         "tags": ["Assets"],
         "summary": "Change the status of an asset",
-        "description": "Requires permission asset:edit. Send statusTypeId or statusName. statusTypeId wins when both are sent.",
+        "description": "Requires permission asset:edit. Send statusTypeId or statusName. statusTypeId wins when both are sent. A change the status workflow does not allow answers 400.",
         "security": [
           {
             "cookieAuth": []
@@ -4661,6 +4671,11 @@
                   "statusName": {
                     "type": "string",
                     "description": "Case insensitive"
+                  },
+                  "comment": {
+                    "type": "string",
+                    "maxLength": 1000,
+                    "description": "Stored in the asset history. The asset notes are not changed."
                   },
                   "_expectedVersion": {
                     "type": "string",

@@ -54,6 +54,12 @@ export const dailySections: HelpSection[] = [
         ],
       },
       {
+        question: "What happens when an asset changes status or holder?",
+        answer:
+          "If your organization has a status workflow, every status change must follow it, also from the edit form, for several assets at once and through the API. Transferring an asset checks it in and checks it out to the new user or location in one step, so it is refused for the same reasons as a check-out, such as a deactivated user or a retired asset. Deleting an asset puts the components checked out to it back into stock.",
+        links: [{ label: "Assets", href: "/assets" }],
+      },
+      {
         question: "How do I filter the asset list and save a view?",
         answer:
           "On Assets, use the search box and the filters for Status, category, location, manufacturer, model and assignment. Clear filters resets them. To keep a view on a wide screen, open Saved views, choose Save current filters, enter a Filter name and click Save. You can set a view as your default, and saved views are private.",

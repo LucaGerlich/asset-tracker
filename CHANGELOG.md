@@ -15,6 +15,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   organizations, view and edit settings) are no longer offered for roles and API
   keys. Stored roles and keys that list them keep working.
 - API keys can be given the procurement scopes.
+- Transferring an asset checks it in and checks it out again, with the same
+  refusals as a check-out.
+- Items can no longer be handed to deactivated users.
+- Every change of an asset's status follows the configured status workflow.
+- A category, location, manufacturer, supplier, model or status that components,
+  asset templates or open check-outs still use cannot be deleted.
+- Lowering a component's total or a licence's seats below what is in use is
+  refused.
 
 ### Fixed
 
@@ -46,6 +54,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - API keys with the Users read scope can list users.
 - The help answer about depreciation says which categories can be set up today.
 - The project page on GitHub Pages builds again.
+- Deleting a component category no longer deletes its components.
+- A status change with a note keeps the asset's notes and records the note in
+  the history.
+- Component stock stays correct after deleting an asset or editing the total,
+  and components can be returned from their page.
+- Assigning an accessory twice at the same moment creates one assignment.
+- An accessory price can be cleared, the asset API stores warranty details, and
+  invalid dates or empty quantities are refused with a message.
 
 ### Removed
 
