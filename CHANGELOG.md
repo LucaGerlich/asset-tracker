@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- The Help page has new short guides and corrected answers, and the onboarding
+  and dashboard tips match the app. The API description at `public/openapi.json`
+  now covers API keys, permissions and many more endpoints.
+
 ## [0.21.5] - 2026-12-24
 
 ### Fixed
