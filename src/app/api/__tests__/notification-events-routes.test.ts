@@ -141,7 +141,10 @@ describe("a failing notification never fails the request", () => {
       organizationId: ORG,
       _count: { items: 2 },
     } as never);
-    mockPrisma.purchaseRequest.update.mockResolvedValue({
+    mockPrisma.purchaseRequest.updateMany.mockResolvedValue({
+      count: 1,
+    } as never);
+    mockPrisma.purchaseRequest.findUniqueOrThrow.mockResolvedValue({
       requester: person,
     } as never);
     failing(notifications.notifyProcurementSubmitted);
@@ -165,7 +168,10 @@ describe("a failing notification never fails the request", () => {
       organizationId: ORG,
       notes: null,
     } as never);
-    mockPrisma.purchaseRequest.update.mockResolvedValue({} as never);
+    mockPrisma.purchaseRequest.updateMany.mockResolvedValue({
+      count: 1,
+    } as never);
+    mockPrisma.purchaseRequest.findUniqueOrThrow.mockResolvedValue({} as never);
     failing(notifications.notifyProcurementDecision);
 
     const res = await handler(req(body), params);
