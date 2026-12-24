@@ -6,6 +6,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.21.5] - 2026-12-24
+
+### Fixed
+
+- Docker Compose passes `.env` to the app, so authentication, encryption and
+  cron secrets now reach it. `DB_SCHEMA` is the same for build, migrations and
+  runtime.
+- Docker Compose no longer creates obsolete tables from `sql/init` on a new
+  database, and keeps uploaded files in a volume.
+
+### Removed
+
+- The unused Redis variables.
+
+### Documentation
+
+- The deployment guide is rewritten and includes the former hosting guide. The
+  README, the database migration guide and the GitHub Pages page are corrected.
+
 ## [0.21.4] - 2026-12-15
 
 ### Changed
