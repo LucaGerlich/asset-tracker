@@ -1014,23 +1014,13 @@ planned upgrade (`better-auth` 1.7 is item 91, `maplibre-gl` 6 is item 92):
 
 ### Left open by 0.21.9
 
-129. **Two people can overwrite each other's component changes (low):** `PUT
-/api/components` does not compare `_expectedVersion` the way assets, accessories,
-     consumables and licences do. Fix: send and check it there too.
+129. **FIXED after v0.21.9: two people can overwrite each other's component changes.** Component updates compare `_expectedVersion` like the other items.
 
-130. **Two writers of a status do not take the asset lock (low):** the audit revert
-     route and the workflow engine check the status workflow without locking the asset,
-     so a change at the same moment can pass on an old status. Fix: `lockItem` first, as
-     `PUT /api/asset` does.
+130. **FIXED after v0.21.9: two writers of a status do not take the asset lock.** The undo of a change and the workflow engine lock the asset before the status check.
 
-131. **Asset page renders dates twice (low):** when the browser and the server are in
-     different time zones, React reports a hydration mismatch on `/assets/[id]` and
-     renders the page again. Fix: format those dates in one fixed time zone or after
-     mounting.
+131. **FIXED after v0.21.9: asset page renders dates twice.** Dates that a client component renders on the server are written by `LocalDate`, which formats them in the browser.
 
-132. **Accessory history shows IDs (low):** the asset history names status, model,
-     location and other references (`src/lib/audit-references.ts`), the history of
-     accessories still prints their IDs. Fix: add the accessory columns there.
+132. **FIXED after v0.21.9: accessory history shows IDs.** The history names the references of every item type.
 
 133. **Returned check-outs lose a deleted location (low):** only open check-outs keep a
      location from being deleted; the target of finished ones is emptied. Fix if the
