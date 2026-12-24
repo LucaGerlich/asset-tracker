@@ -8,6 +8,8 @@ import { stubCloudMode } from "../../../../tests/setup/cloud-mode";
 vi.mock("@/lib/prisma");
 
 vi.mock("@/lib/scim", async (importOriginal) => ({
+  scimFilterWhere: (await importOriginal<typeof import("@/lib/scim")>())
+    .scimFilterWhere,
   // The real 409/403 mapping, so the routes' email rejections are exercised.
   scimEmailRejection: (await importOriginal<typeof import("@/lib/scim")>())
     .scimEmailRejection,
@@ -115,6 +117,11 @@ afterEach(() => {
 // ---------------------------------------------------------------------------
 // GET /api/scim/v2/Users  (list)
 // ---------------------------------------------------------------------------
+// Another administrator remains, unless a test says otherwise.
+beforeEach(() => {
+  vi.mocked(prisma.user.count).mockResolvedValue(1);
+});
+
 describe("GET /api/scim/v2/Users", () => {
   it("returns list of users in SCIM format", async () => {
     mockPrisma.user.findMany.mockResolvedValue([mockUser] as any);
@@ -338,7 +345,9 @@ describe("PUT /api/scim/v2/Users/:id", () => {
     expect(status).toBe(200);
     expect(body.name.givenName).toBe("Jane");
     expect(mockPrisma.user.update).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { userid: "user-001" } }),
+      expect.objectContaining({
+        where: { userid: "user-001", organizationId: "org-uuid-001" },
+      }),
     );
   });
 });
@@ -833,7 +842,7 @@ describe("DELETE /api/scim/v2/Users/:id", () => {
     expect(res.status).toBe(204);
     expect(mockPrisma.user.update).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { userid: "user-001" },
+        where: { userid: "user-001", organizationId: "org-uuid-001" },
         data: expect.objectContaining({ isActive: false }),
       }),
     );

@@ -9,6 +9,7 @@ import {
   userToScim,
   scimListResponse,
   scimEmailRejection,
+  scimFilterWhere,
 } from "@/lib/scim";
 import { withCapacity } from "@/lib/tenant-limits";
 import { LimitError, ForbiddenError } from "@/lib/errors";
@@ -55,18 +56,18 @@ export async function GET(req: Request) {
     // Scope to the SCIM token's organization
     const where: Record<string, unknown> = { organizationId };
     if (filter) {
-      const match = filter.match(/userName\s+eq\s+"([^"]+)"/i);
-      if (match) {
-        where.username = match[1];
+      const condition = scimFilterWhere(filter);
+      if (!condition) {
+        return NextResponse.json(
+          scimError(
+            "Unsupported filter. Use userName, externalId or emails.value with eq.",
+            400,
+            "invalidFilter",
+          ),
+          { status: 400, headers: scimHeaders() },
+        );
       }
-      const emailMatch = filter.match(/emails\.value\s+eq\s+"([^"]+)"/i);
-      if (emailMatch) {
-        where.email = emailMatch[1];
-      }
-      const extMatch = filter.match(/externalId\s+eq\s+"([^"]+)"/i);
-      if (extMatch) {
-        where.externalId = extMatch[1];
-      }
+      Object.assign(where, condition);
     }
 
     const [users, total] = await Promise.all([
@@ -207,11 +208,11 @@ export async function POST(req: Request) {
       .catch(logCatchError("BetterAuth credential sync failed"));
 
     await createAuditLog({
-      userId: user.userid,
+      userId: null,
       action: AUDIT_ACTIONS.CREATE,
       entity: AUDIT_ENTITIES.USER,
       entityId: user.userid,
-      details: { method: "scim", userName },
+      details: { actor: "SCIM", method: "scim", userName },
     });
 
     return NextResponse.json(userToScim(user, baseUrl), {

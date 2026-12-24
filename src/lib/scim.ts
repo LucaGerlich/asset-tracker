@@ -182,11 +182,32 @@ export function scimHeaders(): Record<string, string> {
 export function scimError(
   detail: string,
   status: number,
+  scimType?: string,
 ): Record<string, unknown> {
   return {
     schemas: ["urn:ietf:params:scim:api:messages:2.0:Error"],
     detail,
     status,
+    ...(scimType ? { scimType } : {}),
+  };
+}
+
+/** The one comparison a list filter may hold, by attribute. */
+const SCIM_FILTER =
+  /^\s*(userName|externalId|emails(?:\.value|\[type eq "work"\]\.value)?)\s+eq\s+"([^"]*)"\s*$/i;
+
+const SCIM_FILTER_COLUMNS: Record<string, string> = {
+  username: "username",
+  externalid: "externalId",
+};
+
+/** The user condition of a list filter, or null when it is not supported. */
+export function scimFilterWhere(filter: string): Record<string, string> | null {
+  const match = SCIM_FILTER.exec(filter);
+  if (!match) return null;
+  const [, attribute, value] = match;
+  return {
+    [SCIM_FILTER_COLUMNS[attribute.toLowerCase()] ?? "email"]: value,
   };
 }
 
