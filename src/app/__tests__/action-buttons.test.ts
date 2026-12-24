@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { createElement } from "react";
+import { createElement, type ReactElement } from "react";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -14,6 +14,12 @@ vi.mock("next/navigation", () => ({
 
 import ApprovalsPageClient from "@/app/approvals/ui/ApprovalsPageClient";
 import AssetReservations from "@/app/assets/[id]/ui/AssetReservations";
+import ComponentsTable from "@/app/components/ui/ComponentsTable";
+import ComponentDetailClient from "@/app/components/[id]/ui/ComponentDetailClient";
+import KitsTable from "@/app/kits/ui/KitsTable";
+import AuditCampaignsTable from "@/app/audits/ui/AuditCampaignsTable";
+import AuditCampaignActions from "@/app/audits/[id]/ui/AuditCampaignActions";
+import { ConfirmProvider } from "@/components/ConfirmDialog";
 import UserResources from "@/app/user/[id]/ui/UserResources";
 
 const person = {
@@ -149,5 +155,129 @@ describe("user resources", () => {
 
     expect(buttons("Assign")).toHaveLength(count);
     expect(buttons("Unassign")).toHaveLength(count);
+  });
+});
+
+const withConfirm = (element: ReactElement) =>
+  render(createElement(ConfirmProvider, null, element));
+const links = (name: string | RegExp) =>
+  screen.queryAllByRole("link", { name });
+
+describe.each([false, true])("inventory actions allowed=%s", (allowed) => {
+  const count = allowed ? 1 : 0;
+
+  it("component list", () => {
+    withConfirm(
+      createElement(ComponentsTable, {
+        items: [
+          {
+            id: "c-1",
+            name: "RAM",
+            serialNumber: null,
+            totalQuantity: 1,
+            remainingQuantity: 1,
+            minQuantity: 0,
+            purchasePrice: null,
+            category: null,
+            manufacturer: null,
+            supplier: null,
+            location: null,
+          },
+        ],
+        categories: [],
+        manufacturers: [],
+        suppliers: [],
+        canCreate: allowed,
+        canEdit: allowed,
+        canDelete: allowed,
+      }),
+    );
+
+    expect(links("Create Component")).toHaveLength(count);
+    expect(links("Edit")).toHaveLength(count);
+    expect(buttons("Delete")).toHaveLength(count);
+  });
+
+  it("component checkout and return", () => {
+    withConfirm(
+      createElement(ComponentDetailClient, {
+        componentId: "c-1",
+        remainingQuantity: 1,
+        assets: [],
+        checkouts: [
+          {
+            id: "co-1",
+            quantity: 1,
+            notes: null,
+            checkedOutAt: stamp,
+            asset: reservation.asset,
+            checkedOutByUser: person,
+          },
+        ],
+        canEdit: allowed,
+      }),
+    );
+
+    expect(buttons("Checkout to Asset")).toHaveLength(count);
+    expect(buttons("Return")).toHaveLength(count);
+  });
+
+  it("kit list", () => {
+    render(
+      createElement(KitsTable, {
+        kits: [
+          {
+            id: "k-1",
+            name: "Starter",
+            isActive: true,
+            items: [],
+            createdAt: stamp,
+          },
+        ],
+        canCreate: allowed,
+        canDelete: allowed,
+      }),
+    );
+
+    expect(buttons("Delete")).toHaveLength(count);
+  });
+
+  it("audit list", () => {
+    withConfirm(
+      createElement(AuditCampaignsTable, {
+        campaigns: [
+          {
+            id: "a-1",
+            name: "Yearly",
+            status: "draft",
+            scopeType: "all",
+            createdAt: stamp,
+            creator: person,
+            _count: { entries: 0, auditors: 0 },
+          },
+        ],
+        canCreate: allowed,
+        canDelete: allowed,
+      }),
+    );
+
+    expect(buttons("Delete")).toHaveLength(count);
+  });
+
+  it("audit campaign actions", () => {
+    for (const status of ["draft", "active"]) {
+      withConfirm(
+        createElement(AuditCampaignActions, {
+          campaignId: "a-1",
+          status,
+          canEdit: allowed,
+          canScan: allowed,
+        }),
+      );
+    }
+
+    expect(buttons("Activate")).toHaveLength(count);
+    expect(buttons("Complete")).toHaveLength(count);
+    expect(links(/Start Scan/)).toHaveLength(count);
   });
 });

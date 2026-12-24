@@ -34,7 +34,7 @@ export const metadata = {
 
 export default async function AuditCampaignDetailPage({ params }: PageProps) {
   const { id } = await params;
-  await requirePageAccess({ permission: "audit_campaign:view" });
+  const ctx = await requirePageAccess({ permission: "audit_campaign:view" });
 
   let campaign;
   try {
@@ -79,7 +79,12 @@ export default async function AuditCampaignDetailPage({ params }: PageProps) {
             <Badge variant={statusVariant[campaign.status] || "secondary"}>
               {campaign.status}
             </Badge>
-            <AuditCampaignActions campaignId={id} status={campaign.status} />
+            <AuditCampaignActions
+              campaignId={id}
+              status={campaign.status}
+              canEdit={ctx.permissions.has("audit_campaign:edit")}
+              canScan={ctx.permissions.has("audit_campaign:scan")}
+            />
           </div>
         </div>
 

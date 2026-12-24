@@ -33,13 +33,20 @@ export default function ComponentsTable({
   categories,
   manufacturers: _manufacturers,
   suppliers: _suppliers,
+  canCreate,
+  canEdit,
+  canDelete,
 }: {
   items: ComponentItem[];
   categories: { id: string; name: string }[];
   manufacturers: { manufacturerid: string; manufacturername: string }[];
   suppliers: { supplierid: string; suppliername: string }[];
+  canCreate: boolean;
+  canEdit: boolean;
+  canDelete: boolean;
 }) {
   const confirmAction = useConfirm();
+  const hasActions = canEdit || canDelete;
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
 
@@ -85,9 +92,11 @@ export default function ComponentsTable({
             Track hardware parts like RAM, SSDs, and cables
           </p>
         </div>
-        <Button asChild>
-          <Link href="/components/create">Create Component</Link>
-        </Button>
+        {canCreate && (
+          <Button asChild>
+            <Link href="/components/create">Create Component</Link>
+          </Button>
+        )}
       </div>
 
       <div className="mb-4 flex flex-col gap-3 sm:flex-row">
@@ -120,9 +129,11 @@ export default function ComponentsTable({
       {filtered.length === 0 ? (
         <div className="text-muted-foreground py-12 text-center">
           <p>No components found.</p>
-          <Button asChild variant="link" className="mt-2">
-            <Link href="/components/create">Create your first component</Link>
-          </Button>
+          {canCreate && (
+            <Button asChild variant="link" className="mt-2">
+              <Link href="/components/create">Create your first component</Link>
+            </Button>
+          )}
         </div>
       ) : (
         <div className="overflow-x-auto rounded-lg border">
@@ -135,7 +146,9 @@ export default function ComponentsTable({
                 <th className="px-4 py-3 font-medium">Total</th>
                 <th className="px-4 py-3 font-medium">Min Qty</th>
                 <th className="px-4 py-3 font-medium">Location</th>
-                <th className="px-4 py-3 font-medium">Actions</th>
+                {hasActions && (
+                  <th className="px-4 py-3 font-medium">Actions</th>
+                )}
               </tr>
             </thead>
             <tbody>
@@ -175,22 +188,28 @@ export default function ComponentsTable({
                     <td className="px-4 py-3">
                       {item.location?.locationname ?? "-"}
                     </td>
-                    <td className="px-4 py-3" aria-label="Actions">
-                      <div className="flex items-center gap-2">
-                        <Link
-                          href={`/components/${item.id}/edit`}
-                          className="text-muted-foreground hover:text-foreground text-xs"
-                        >
-                          Edit
-                        </Link>
-                        <button
-                          onClick={() => handleDelete(item.id, item.name)}
-                          className="text-destructive text-xs hover:underline"
-                        >
-                          Delete
-                        </button>
-                      </div>
-                    </td>
+                    {hasActions && (
+                      <td className="px-4 py-3" aria-label="Actions">
+                        <div className="flex items-center gap-2">
+                          {canEdit && (
+                            <Link
+                              href={`/components/${item.id}/edit`}
+                              className="text-muted-foreground hover:text-foreground text-xs"
+                            >
+                              Edit
+                            </Link>
+                          )}
+                          {canDelete && (
+                            <button
+                              onClick={() => handleDelete(item.id, item.name)}
+                              className="text-destructive text-xs hover:underline"
+                            >
+                              Delete
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    )}
                   </tr>
                 );
               })}

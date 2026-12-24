@@ -15,7 +15,7 @@ export const metadata = {
 };
 
 export default async function Page() {
-  await requirePageAccess({ permission: "component:view" });
+  const ctx = await requirePageAccess({ permission: "component:view" });
 
   const [componentsRaw, categories, manufacturers, suppliers] =
     await Promise.all([
@@ -53,6 +53,9 @@ export default async function Page() {
           categories={categories}
           manufacturers={manufacturers}
           suppliers={suppliers}
+          canCreate={ctx.permissions.has("component:create")}
+          canEdit={ctx.permissions.has("component:edit")}
+          canDelete={ctx.permissions.has("component:delete")}
         />
       </Suspense>
     </div>

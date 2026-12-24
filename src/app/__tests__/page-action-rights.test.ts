@@ -50,7 +50,58 @@ vi.mock("@/app/user/[id]/ui/UserResources", () => ({
   },
 }));
 
+const stubs = vi.hoisted(() => {
+  const stub = (name: string) => {
+    const component = { [name]: () => null }[name];
+    return { default: component };
+  };
+  return { stub };
+});
+
+vi.mock("@/app/components/ui/ComponentsTable", () =>
+  stubs.stub("ComponentsTable"),
+);
+vi.mock("@/app/components/[id]/ui/ComponentDetailClient", () =>
+  stubs.stub("ComponentDetailClient"),
+);
+vi.mock("@/app/kits/ui/KitsTable", () => stubs.stub("KitsTable"));
+vi.mock("@/app/audits/ui/AuditCampaignsTable", () =>
+  stubs.stub("AuditCampaignsTable"),
+);
+vi.mock("@/app/audits/[id]/ui/AuditCampaignActions", () =>
+  stubs.stub("AuditCampaignActions"),
+);
+
 vi.mock("@/lib/data", () => ({
+  getComponents: vi.fn(async () => []),
+  getComponentCategories: vi.fn(async () => []),
+  getManufacturers: vi.fn(async () => []),
+  getSuppliers: vi.fn(async () => []),
+  getAssetOptions: vi.fn(async () => []),
+  getEntityHistory: vi.fn(async () => []),
+  getComponentById: vi.fn(async (id: string) => ({
+    id,
+    name: "RAM",
+    totalQuantity: 1,
+    remainingQuantity: 1,
+    minQuantity: 0,
+    checkouts: [],
+  })),
+  getKits: vi.fn(async () => []),
+  getKitById: vi.fn(async (id: string) => ({
+    id,
+    name: "Starter",
+    isActive: true,
+    items: [],
+  })),
+  getAuditCampaigns: vi.fn(async () => []),
+  getAuditCampaignById: vi.fn(async (id: string) => ({
+    id,
+    name: "Yearly",
+    status: "active",
+    creator: { firstname: "Ada", lastname: "Byron" },
+    entries: [],
+  })),
   getUserById: vi.fn(async (id: string) => ({
     userid: id,
     firstname: "Ada",
@@ -67,6 +118,7 @@ vi.mock("@/lib/data", () => ({
 vi.mock("@/lib/prisma", () => ({
   default: {
     userRole: { findMany: vi.fn(async () => []) },
+    component_attachments: { findFirst: vi.fn(async () => null) },
     assetCheckout: { findMany: vi.fn(async () => []) },
     audit_logs: { findMany: vi.fn(async () => []) },
   },
@@ -76,6 +128,12 @@ import ApprovalsPage from "@/app/approvals/page";
 import ReservationsPage from "@/app/reservations/page";
 import { getReservations } from "@/app/reservations/data";
 import UserPage from "@/app/user/[id]/page";
+import ComponentsPage from "@/app/components/page";
+import ComponentPage from "@/app/components/[id]/page";
+import KitsPage from "@/app/kits/page";
+import KitPage from "@/app/kits/[id]/page";
+import AuditsPage from "@/app/audits/page";
+import AuditPage from "@/app/audits/[id]/page";
 
 const params = (id: string) => ({ params: Promise.resolve({ id }) });
 
@@ -195,5 +253,84 @@ describe("user page", () => {
 
     expect(linksOf(tree)).toContain(`/user/${id}/edit`);
     expect(linksOf(tree)).toContain(`/user/${id}/settings`);
+  });
+});
+
+/** The list pages' create link, by target. */
+const creates = (tree: ReactNode, href: string) => linksOf(tree).includes(href);
+
+describe("component pages", () => {
+  it.each([
+    [["component:view"], false, false, false],
+    [["component:view", "component:create"], true, false, false],
+    [["component:view", "component:edit"], false, true, false],
+    [["component:view", "component:delete"], false, false, true],
+  ])("list actions for %s", async (rights, canCreate, canEdit, canDelete) => {
+    viewer(rights);
+
+    const props = propsOf(await ComponentsPage(), "ComponentsTable");
+
+    expect(props).toMatchObject({ canCreate, canEdit, canDelete });
+  });
+
+  it.each([
+    [["component:view"], false],
+    [["component:view", "component:edit"], true],
+  ])("detail actions for %s", async (rights, canEdit) => {
+    viewer(rights);
+
+    const tree = await ComponentPage(params("c-1"));
+
+    expect(propsOf(tree, "ComponentDetailClient").canEdit).toBe(canEdit);
+    expect(linksOf(tree).includes("/components/c-1/edit")).toBe(canEdit);
+  });
+});
+
+describe("kit pages", () => {
+  it("offers a view-only role neither create nor delete nor edit", async () => {
+    viewer(["kit:view"]);
+
+    const list = await KitsPage();
+    expect(creates(list, "/kits/create")).toBe(false);
+    expect(propsOf(list, "KitsTable")).toMatchObject({
+      canCreate: false,
+      canDelete: false,
+    });
+    expect(linksOf(await KitPage(params("k-1")))).not.toContain(
+      "/kits/k-1/edit",
+    );
+  });
+
+  it("offers each action with its own permission", async () => {
+    viewer(["kit:view", "kit:create", "kit:delete", "kit:edit"]);
+
+    const list = await KitsPage();
+    expect(creates(list, "/kits/create")).toBe(true);
+    expect(propsOf(list, "KitsTable")).toMatchObject({
+      canCreate: true,
+      canDelete: true,
+    });
+    expect(linksOf(await KitPage(params("k-1")))).toContain("/kits/k-1/edit");
+  });
+});
+
+describe("audit pages", () => {
+  it.each([
+    [["audit_campaign:view"], false, false, false],
+    [["audit_campaign:view", "audit_campaign:create"], true, false, false],
+    [["audit_campaign:view", "audit_campaign:edit"], false, true, false],
+    [["audit_campaign:view", "audit_campaign:scan"], false, false, true],
+  ])("actions for %s", async (rights, canCreate, canEdit, canScan) => {
+    viewer(rights);
+
+    const list = await AuditsPage();
+    expect(creates(list, "/audits/create")).toBe(canCreate);
+    expect(propsOf(list, "AuditCampaignsTable")).toMatchObject({
+      canCreate,
+      canDelete: canEdit,
+    });
+    expect(
+      propsOf(await AuditPage(params("a-1")), "AuditCampaignActions"),
+    ).toMatchObject({ canEdit, canScan });
   });
 });

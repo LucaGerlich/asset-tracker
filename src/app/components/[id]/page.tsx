@@ -56,7 +56,8 @@ export const metadata = {
 
 export default async function Page(props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
-  await requirePageAccess({ permission: "component:view" });
+  const ctx = await requirePageAccess({ permission: "component:view" });
+  const canEdit = ctx.permissions.has("component:edit");
   const [component, historyEntries, primaryPhoto] = await Promise.all([
     getComponentById(params.id),
     getEntityHistory("component", params.id),
@@ -115,12 +116,14 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
                 In Stock
               </span>
             )}
-            <Link
-              href={`/components/${component.id}/edit`}
-              className="bg-primary text-primary-foreground rounded-md px-3 py-1.5 text-sm font-medium hover:opacity-90"
-            >
-              Edit
-            </Link>
+            {canEdit && (
+              <Link
+                href={`/components/${component.id}/edit`}
+                className="bg-primary text-primary-foreground rounded-md px-3 py-1.5 text-sm font-medium hover:opacity-90"
+              >
+                Edit
+              </Link>
+            )}
           </div>
         </div>
         <Separator className="my-4" />
@@ -227,6 +230,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
               componentId={component.id}
               remainingQuantity={component.remainingQuantity}
               assets={assets}
+              canEdit={canEdit}
               checkouts={component.checkouts
                 .filter((c) => !c.returnedAt)
                 .map((c) => ({

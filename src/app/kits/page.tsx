@@ -11,7 +11,8 @@ export const metadata = {
 };
 
 export default async function KitsPage() {
-  await requirePageAccess({ permission: "kit:view" });
+  const ctx = await requirePageAccess({ permission: "kit:view" });
+  const canCreate = ctx.permissions.has("kit:create");
 
   const kits = await getKits();
 
@@ -25,11 +26,17 @@ export default async function KitsPage() {
       />
       <div className="flex items-center justify-between">
         <h1 className="text-title">Predefined Kits</h1>
-        <Button asChild>
-          <Link href="/kits/create">Create Kit</Link>
-        </Button>
+        {canCreate && (
+          <Button asChild>
+            <Link href="/kits/create">Create Kit</Link>
+          </Button>
+        )}
       </div>
-      <KitsTable kits={kits} />
+      <KitsTable
+        kits={kits}
+        canCreate={canCreate}
+        canDelete={ctx.permissions.has("kit:delete")}
+      />
     </div>
   );
 }
