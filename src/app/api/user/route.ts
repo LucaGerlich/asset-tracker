@@ -79,6 +79,15 @@ const stripPassword = (user) => {
 // Pagination: ?page=1&pageSize=25&sortBy=lastname&sortOrder=asc&search=keyword
 const STALE_VERSION = Symbol("stale-version");
 
+/** Columns a form clears by sending an empty value. */
+const NULLABLE_FIELDS = new Set([
+  "username",
+  "email",
+  "lan",
+  "departmentId",
+  "accessExpiresAt",
+]);
+
 export async function GET(req: NextRequest) {
   try {
     // An API key needs the user:view scope; a signed-in user may at least read
@@ -296,10 +305,26 @@ export async function PUT(req: NextRequest) {
           accessExpiresAt: true,
         });
 
-    // Convert empty strings to undefined so optional fields pass validation
+    // An empty value clears a nullable column; any other field is validated
+    // as sent, so it is refused with a sentence.
     const cleanedData: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(data)) {
-      cleanedData[key] = value === "" ? undefined : value;
+      cleanedData[key] =
+        value === "" && NULLABLE_FIELDS.has(key) ? null : value;
+    }
+    // An account signs in with its address, so a stored one can only be
+    // replaced. An account without one echoes the empty field.
+    if (cleanedData.email === null) {
+      if (targetUser.email) {
+        return NextResponse.json(
+          {
+            error:
+              "An email address cannot be removed, because the account needs it to sign in. Enter another address instead.",
+          },
+          { status: 400 },
+        );
+      }
+      delete cleanedData.email;
     }
     // Invite, SSO and SCIM users have their email as username, which the
     // no-"@" username policy rejects. The edit form echoes it back unchanged,
@@ -317,7 +342,10 @@ export async function PUT(req: NextRequest) {
 
     if (!validationResult.success) {
       return NextResponse.json(
-        { error: "Validation failed", details: validationResult.error.issues },
+        {
+          error: validationResult.error.issues[0].message,
+          details: validationResult.error.issues,
+        },
         { status: 400 },
       );
     }
@@ -505,6 +533,13 @@ export async function PUT(req: NextRequest) {
     }
     if (error instanceof EmailConflictError) {
       return NextResponse.json({ error: error.message }, { status: 409 });
+    }
+    // Usernames are unique across organizations; the answer names none.
+    if (error instanceof Object && "code" in error && error.code === "P2002") {
+      return NextResponse.json(
+        { error: "A user with this username or email already exists" },
+        { status: 409 },
+      );
     }
     logger.error("PUT /api/user error", { error });
     return NextResponse.json(

@@ -122,6 +122,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   only for yourself.
 - Directory (LDAP) users can turn on two-factor sign-in: they are asked for
   their password.
+- Clearing a user's Language or username now saves the empty value. An email
+  address cannot be removed, only replaced, and the message says so.
+- Choosing a username that is already taken now says so instead of failing with
+  a server error.
+- The description of a role can be removed.
 
 ### Removed
 
