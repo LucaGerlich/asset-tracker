@@ -1,3 +1,4 @@
+import { LocalDate } from "@/components/LocalDate";
 import { personHistoryWhere } from "@/lib/person-history";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -280,17 +281,21 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
               <div className="flex justify-between">
                 <dt className="text-muted-foreground">Created</dt>
                 <dd className="font-medium">
-                  {user.creation_date
-                    ? new Date(user.creation_date).toLocaleString()
-                    : "-"}
+                  {user.creation_date ? (
+                    <LocalDate value={user.creation_date} format="datetime" />
+                  ) : (
+                    "-"
+                  )}
                 </dd>
               </div>
               <div className="flex justify-between">
                 <dt className="text-muted-foreground">Updated</dt>
                 <dd className="font-medium">
-                  {user.change_date
-                    ? new Date(user.change_date).toLocaleString()
-                    : "-"}
+                  {user.change_date ? (
+                    <LocalDate value={user.change_date} format="datetime" />
+                  ) : (
+                    "-"
+                  )}
                 </dd>
               </div>
             </dl>
@@ -421,12 +426,14 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
                       )}
                     </TableCell>
                     <TableCell className="whitespace-nowrap">
-                      {new Date(c.checkoutDate).toLocaleDateString()}
+                      <LocalDate value={c.checkoutDate} />
                     </TableCell>
                     <TableCell className="whitespace-nowrap">
-                      {c.returnDate
-                        ? new Date(c.returnDate).toLocaleDateString()
-                        : "\u2014"}
+                      {c.returnDate ? (
+                        <LocalDate value={c.returnDate} />
+                      ) : (
+                        "\u2014"
+                      )}
                     </TableCell>
                     <TableCell>
                       {c.checkedOutByUser.firstname}{" "}

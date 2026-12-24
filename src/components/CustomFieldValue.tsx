@@ -1,4 +1,5 @@
 import React from "react";
+import { LocalDate } from "@/components/LocalDate";
 
 interface CustomFieldValueProps {
   name: string;
@@ -69,11 +70,11 @@ function renderValue(fieldType: string, value: string | null): React.ReactNode {
         .join(", ");
 
     case "date":
-      try {
-        return new Date(value).toLocaleDateString();
-      } catch {
-        return value;
-      }
+      return Number.isNaN(Date.parse(value)) ? (
+        value
+      ) : (
+        <LocalDate value={value} format="day" />
+      );
 
     case "number":
       return Number(value).toLocaleString();

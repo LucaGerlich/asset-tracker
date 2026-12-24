@@ -41,17 +41,23 @@ describe("a ticket in the history", () => {
 });
 
 describe("a date field in the history", () => {
-  it("shows the calendar day, not the stored timestamp", () => {
-    show({
-      changes: {
-        purchasedate: { from: null, to: "2026-01-31T00:00:00.000Z" },
-      },
-    });
+  it.each([
+    ["purchasedate", "2026-01-31T00:00:00.000Z"],
+    ["Checked on (custom field)", "2026-01-31"],
+  ])("shows the calendar day of %s, not the stored text", (field, stored) => {
+    show({ changes: { [field]: { from: null, to: stored } } });
 
     const day = new Date("2026-01-31").toLocaleDateString(undefined, {
       timeZone: "UTC",
     });
     expect(screen.getByText(day)).toBeTruthy();
-    expect(screen.queryByText("2026-01-31T00:00:00.000Z")).toBeNull();
+    expect(screen.queryByText(stored)).toBeNull();
+  });
+
+  it("shows a moment with its time in the reader's time zone", () => {
+    const stored = "2027-02-10T09:00:00.000Z";
+    show({ startDate: stored });
+
+    expect(screen.getByText(new Date(stored).toLocaleString())).toBeTruthy();
   });
 });

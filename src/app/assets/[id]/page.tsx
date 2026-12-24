@@ -1,3 +1,4 @@
+import { LocalDate } from "@/components/LocalDate";
 import { requirePageAccess } from "@/lib/page-guards";
 import { daysUntil, formatDay } from "@/lib/calendar-days";
 import Link from "next/link";
@@ -362,14 +363,18 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
               <KV label="Supplier">{supplierName || "-"}</KV>
               <KV label="Purchase Price">{asCurrency(asset.purchaseprice)}</KV>
               <KV label="Created">
-                {asset.creation_date
-                  ? new Date(asset.creation_date).toLocaleDateString()
-                  : "-"}
+                {asset.creation_date ? (
+                  <LocalDate value={asset.creation_date} />
+                ) : (
+                  "-"
+                )}
               </KV>
               <KV label="Updated">
-                {asset.change_date
-                  ? new Date(asset.change_date).toLocaleDateString()
-                  : "-"}
+                {asset.change_date ? (
+                  <LocalDate value={asset.change_date} />
+                ) : (
+                  "-"
+                )}
               </KV>
             </dl>
           </DetailCard>
@@ -421,9 +426,11 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
                 {asset.warrantyMonths ? `${asset.warrantyMonths} months` : "-"}
               </KV>
               <KV label="Expires">
-                {asset.warrantyExpires
-                  ? new Date(asset.warrantyExpires).toLocaleDateString()
-                  : "-"}
+                {asset.warrantyExpires ? (
+                  <LocalDate value={asset.warrantyExpires} format="day" />
+                ) : (
+                  "-"
+                )}
               </KV>
             </dl>
           </DetailCard>

@@ -1,3 +1,4 @@
+import { globSync, readFileSync } from "node:fs";
 import { createElement, type ReactElement } from "react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -109,4 +110,16 @@ describe("dates in the first render", () => {
   it.each(lists)("%s: the server renders the plain day", (_name, list) => {
     expect(renderToString(list())).toContain(`>${day}</time>`);
   });
+});
+
+// A server component keeps what it rendered: the server's locale and time zone.
+it("no server component formats a date itself", () => {
+  const files = globSync("src/{app,components,ui}/**/*.tsx").filter((file) => {
+    const source = readFileSync(file, "utf8");
+    return (
+      !/^["']use client["']/m.test(source) &&
+      /new Date\([^)]*\)\s*\.toLocale\w*String\(/.test(source)
+    );
+  });
+  expect(files).toEqual([]);
 });

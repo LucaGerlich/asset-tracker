@@ -1,3 +1,4 @@
+import { LocalDate } from "@/components/LocalDate";
 import { notFound } from "next/navigation";
 import { getAuditCampaignById } from "@/lib/data";
 import { requirePageAccess } from "@/lib/page-guards";
@@ -164,9 +165,14 @@ export default async function AuditCampaignDetailPage({ params }: PageProps) {
                           : "—"}
                       </TableCell>
                       <TableCell>
-                        {entry.auditedAt
-                          ? new Date(entry.auditedAt).toLocaleString()
-                          : "—"}
+                        {entry.auditedAt ? (
+                          <LocalDate
+                            value={entry.auditedAt}
+                            format="datetime"
+                          />
+                        ) : (
+                          "—"
+                        )}
                       </TableCell>
                       <TableCell className="max-w-xs truncate">
                         {entry.notes || "—"}

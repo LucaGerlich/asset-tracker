@@ -142,7 +142,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   assigned user set in the licence form, show in the history of the person.
 - Custom fields that share a name are each recorded in the history and set back
   by undo.
-- Date fields in a history show as dates in the reader's format.
+- Date fields in a history, and every date on the detail pages of assets,
+  components, consumables, people and audit campaigns, show in the reader's
+  format and time zone.
 - The maintenance list shows each due date on its calendar day in every time
   zone.
 - The purchase request list shows the estimated total of each request, its
@@ -155,6 +157,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Custom fields are no longer offered for kits, which do not show them.
   Existing ones can still be deleted.
 - A monthly report subscription returns to its own day after a shorter month.
+  Existing ones that had moved go back to the day they started on.
 - A locked-out organization receives no licence expiring events.
 - Mails queued by scheduled automation rules are sent by the same run.
 - Deleting an asset that was just deleted answers that it was not found.

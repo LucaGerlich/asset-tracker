@@ -150,13 +150,25 @@ function formatFieldName(key: string): string {
     .replace(/^\w/, (c) => c.toUpperCase());
 }
 
-/** A date field as the audit log stores it: a calendar day at midnight UTC. */
-const STORED_DAY = /^\d{4}-\d{2}-\d{2}T00:00:00(\.000)?Z$/;
+/**
+ * A calendar day as the audit log stores it: at midnight UTC for a date column,
+ * without a time for a custom field.
+ */
+const STORED_DAY =
+  /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])(T00:00:00(\.000)?Z)?$/;
+const STORED_MOMENT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
 
 function formatValue(value: unknown): ReactNode {
   if (value === null || value === undefined) return "-";
   if (typeof value === "string" && STORED_DAY.test(value)) {
     return <LocalDate value={value} format="day" />;
+  }
+  if (
+    typeof value === "string" &&
+    STORED_MOMENT.test(value) &&
+    !Number.isNaN(Date.parse(value))
+  ) {
+    return <LocalDate value={value} format="datetime" />;
   }
   if (typeof value === "boolean") return value ? "Yes" : "No";
   if (typeof value === "object") return JSON.stringify(value);

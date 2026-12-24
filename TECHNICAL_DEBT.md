@@ -107,7 +107,7 @@ Global settings live in the shared `system_settings` table (super-admin routes u
 
 Items 25, 26, 28, 35, 67, 129-132 and 135, the custom field half of 68 and the
 depreciation settings from item 57, plus tickets, maintenance, audits, automation,
-reports and search (details in CHANGELOG 0.22.0). What it left open is items 137-140.
+reports and search (details in CHANGELOG 0.22.0). What it left open is items 137-141.
 
 ## FIXED in v0.21.10 (2026-12-24)
 
@@ -1072,6 +1072,12 @@ planned upgrade (`better-auth` 1.7 is item 91, `maplibre-gl` 6 is item 92):
 140. **A killed process loses the events of one asset (low):** waiting changes are taken
      one asset at a time and deleted before the rules and webhooks run. Fix if it
      matters: mark them as taken and delete them afterwards.
+
+141. **A page rarely repairs its first render (low):** React error 418 (text differs)
+     showed about once in 100 loads of the asset list and the settings, without a
+     visible effect. Probable cause, not proven: the session hook of the sign-in
+     library answers before the page is hydrated, and the sidebar already shows the
+     name. Fix: read the session from the server in the layout.
 
 ## Repository loose ends (2026-09-07)
 
