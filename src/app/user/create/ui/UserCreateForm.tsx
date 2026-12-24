@@ -133,7 +133,9 @@ export default function UserCreateForm() {
       } else {
         toast.warning("User created, but the email could not be sent", {
           description:
-            'They can use "Forgot your password?" on the sign-in page.',
+            passwordMode === "invite"
+              ? "Set a password for them on their edit page."
+              : "Give them the password yourself.",
         });
       }
       router.push(`/user`);
