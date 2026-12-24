@@ -35,7 +35,12 @@ const admin = {
   organizationId: "org-uuid-001",
   orgStatus: "active" as const,
 };
-const member = { ...admin, id: "user-1", isAdmin: false };
+const member = {
+  ...admin,
+  id: "user-1",
+  isAdmin: false,
+  canRequest: true,
+};
 
 const stored = (status: string, overrides: Record<string, unknown> = {}) => ({
   id: "req-1",

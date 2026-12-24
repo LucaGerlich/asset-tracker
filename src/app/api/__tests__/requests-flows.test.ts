@@ -72,7 +72,12 @@ const admin = {
   orgStatus: "active" as const,
 };
 const assetManager = { ...admin, id: "manager-1", isAdmin: false };
-const member = { ...admin, id: "user-1", isAdmin: false };
+const member = {
+  ...admin,
+  id: "user-1",
+  isAdmin: false,
+  canRequest: true,
+};
 
 // The default Asset Manager role: no consumable permission.
 const MANAGER_PERMISSIONS = new Set<string>([
@@ -948,5 +953,36 @@ describe("deleting an item ends its requests", () => {
       where: { entityType, entityId: ID },
     });
     expect(mockPrisma.$transaction).toHaveBeenCalled();
+  });
+});
+
+describe("the right to request items", () => {
+  const barred = { ...member, canRequest: false };
+
+  it("refuses a new request without it", async () => {
+    vi.mocked(requireApiAuth).mockResolvedValue(barred as never);
+    const res = await post({});
+    const { body } = await parseResponse<{ error: string }>(res);
+    expect(res.status).toBe(403);
+    expect(body.error).toBe(
+      "You do not have permission to request items. Ask an administrator.",
+    );
+    expect(mockPrisma.itemRequest.create).not.toHaveBeenCalled();
+  });
+
+  it("never stops a return", async () => {
+    vi.mocked(requireApiAuth).mockResolvedValue(barred as never);
+    mockPrisma.itemRequest.findFirst.mockResolvedValue(
+      stored("approved") as never,
+    );
+    expect((await post({ status: "return_pending" })).status).toBe(200);
+  });
+
+  it("does not apply to administrators", async () => {
+    vi.mocked(requireApiAuth).mockResolvedValue({
+      ...admin,
+      canRequest: false,
+    } as never);
+    expect((await post({})).status).toBe(201);
   });
 });

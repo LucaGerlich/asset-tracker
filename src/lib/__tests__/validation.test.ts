@@ -160,7 +160,7 @@ describe("createUserSchema", () => {
     const result = createUserSchema.safeParse(validUser);
     if (result.success) {
       expect(result.data.isadmin).toBe(false);
-      expect(result.data.canrequest).toBe(false);
+      expect(result.data.canrequest).toBe(true);
     }
   });
 

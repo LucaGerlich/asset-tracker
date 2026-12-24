@@ -50,8 +50,18 @@ const admin = {
   organizationId: ORG,
   orgStatus: "active" as const,
 };
-const owner = { ...admin, id: "owner-1", isAdmin: false };
-const other = { ...admin, id: "other-1", isAdmin: false };
+const owner = {
+  ...admin,
+  id: "owner-1",
+  isAdmin: false,
+  canRequest: true,
+};
+const other = {
+  ...admin,
+  id: "other-1",
+  isAdmin: false,
+  canRequest: true,
+};
 
 const created = {
   id: "res-new",
@@ -591,5 +601,17 @@ describe("reservations: who and what can be booked", () => {
     expect(res.status).toBe(409);
     expect(body.error).toBe("Target user is deactivated");
     expect(mockPrisma.assetReservation.update).not.toHaveBeenCalled();
+  });
+});
+
+describe("reservations: the right to request items", () => {
+  it("refuses a booking without it", async () => {
+    vi.mocked(requirePermission).mockResolvedValue({
+      ...owner,
+      canRequest: false,
+    } as never);
+    const res = await reserve("2031-12-01", "2031-12-02");
+    expect(res.status).toBe(403);
+    expect(mockPrisma.assetReservation.create).not.toHaveBeenCalled();
   });
 });

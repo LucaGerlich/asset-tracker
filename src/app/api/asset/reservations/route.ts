@@ -20,7 +20,11 @@ import { createAuditLog, AUDIT_ACTIONS } from "@/lib/audit-log";
 import { triggerWebhook } from "@/lib/webhooks";
 import { lockItem } from "@/lib/item-lock";
 import { isBlockingStatus } from "@/lib/asset-status";
-import { assertRecipient, isRequestRefusal } from "@/lib/request-items";
+import {
+  assertRecipient,
+  isRequestRefusal,
+  MAY_NOT_REQUEST_MESSAGE,
+} from "@/lib/request-items";
 import {
   formatDay,
   isPastDay,
@@ -149,6 +153,12 @@ export async function POST(req: NextRequest) {
     if (demoBlock) return demoBlock;
     const user = await requirePermission("reservation:create");
     await requireWritableOrg(user);
+    if (!user.isAdmin && !user.canRequest) {
+      return NextResponse.json(
+        { error: MAY_NOT_REQUEST_MESSAGE },
+        { status: 403 },
+      );
+    }
 
     const body = await req.json();
     const validated = validateBody(createReservationSchema, body);

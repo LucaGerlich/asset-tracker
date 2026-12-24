@@ -25,6 +25,7 @@ import {
 } from "@/lib/organization-context";
 import {
   HAND_OUT_PERMISSIONS,
+  MAY_NOT_REQUEST_MESSAGE,
   assertCanBeRequested,
   closedStatuses,
   handOutItem,
@@ -279,6 +280,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         { error: "Invalid entity type" },
         { status: 400 },
+      );
+    }
+
+    // Returning is always possible, asking for something new is a right.
+    if (initialStatus === "pending" && !user.isAdmin && !user.canRequest) {
+      return NextResponse.json(
+        { error: MAY_NOT_REQUEST_MESSAGE },
+        { status: 403 },
       );
     }
 
