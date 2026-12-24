@@ -904,6 +904,14 @@
             "type": "string",
             "description": "ISO 8601 date or date-time",
             "nullable": true
+          },
+          "customFields": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "nullable": true
+            },
+            "description": "Values of custom fields by field id, saved with the record. When sent, types and required fields are checked and a problem refuses the whole request with 400 and a sentence per field (fieldErrors). Without it nothing about custom fields is checked or changed. Needs the custom fields feature."
           }
         },
         "required": ["assetname", "assettag", "serialnumber"]
@@ -981,6 +989,14 @@
           "requestable": {
             "type": "boolean",
             "nullable": true
+          },
+          "customFields": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "nullable": true
+            },
+            "description": "Values of custom fields by field id, saved with the record. When sent, types and required fields are checked and a problem refuses the whole request with 400 and a sentence per field (fieldErrors). Without it nothing about custom fields is checked or changed. Needs the custom fields feature."
           }
         },
         "required": ["assetname", "assettag", "serialnumber"],
@@ -1078,6 +1094,14 @@
             "type": "string",
             "format": "date-time",
             "description": "The change_date you read. A newer value on the server answers 409."
+          },
+          "customFields": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "nullable": true
+            },
+            "description": "Values of custom fields by field id, saved with the record. When sent, types and required fields are checked and a problem refuses the whole request with 400 and a sentence per field (fieldErrors). Without it nothing about custom fields is checked or changed. Needs the custom fields feature."
           }
         },
         "required": ["assetid"]
@@ -1409,6 +1433,14 @@
           "requestable": {
             "type": "boolean",
             "nullable": true
+          },
+          "customFields": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "nullable": true
+            },
+            "description": "Values of custom fields by field id, saved with the record. When sent, types and required fields are checked and a problem refuses the whole request with 400 and a sentence per field (fieldErrors). Without it nothing about custom fields is checked or changed. Needs the custom fields feature."
           }
         },
         "required": [
@@ -1481,6 +1513,14 @@
             "type": "string",
             "format": "date-time",
             "description": "The change_date you read. A newer value on the server answers 409."
+          },
+          "customFields": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "nullable": true
+            },
+            "description": "Values of custom fields by field id, saved with the record. When sent, types and required fields are checked and a problem refuses the whole request with 400 and a sentence per field (fieldErrors). Without it nothing about custom fields is checked or changed. Needs the custom fields feature."
           }
         },
         "required": ["accessorieid"],
@@ -1582,6 +1622,14 @@
             "minimum": 0,
             "default": 0,
             "nullable": true
+          },
+          "customFields": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "nullable": true
+            },
+            "description": "Values of custom fields by field id, saved with the record. When sent, types and required fields are checked and a problem refuses the whole request with 400 and a sentence per field (fieldErrors). Without it nothing about custom fields is checked or changed. Needs the custom fields feature."
           }
         },
         "required": [
@@ -1637,6 +1685,14 @@
             "type": "string",
             "format": "date-time",
             "description": "The change_date you read. A newer value on the server answers 409."
+          },
+          "customFields": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "nullable": true
+            },
+            "description": "Values of custom fields by field id, saved with the record. When sent, types and required fields are checked and a problem refuses the whole request with 400 and a sentence per field (fieldErrors). Without it nothing about custom fields is checked or changed. Needs the custom fields feature."
           }
         },
         "required": ["consumableid"]
@@ -1821,6 +1877,14 @@
             "type": "string",
             "format": "uuid",
             "nullable": true
+          },
+          "customFields": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "nullable": true
+            },
+            "description": "Values of custom fields by field id, saved with the record. When sent, types and required fields are checked and a problem refuses the whole request with 400 and a sentence per field (fieldErrors). Without it nothing about custom fields is checked or changed. Needs the custom fields feature."
           }
         },
         "required": ["name", "categoryId"]
@@ -1880,6 +1944,14 @@
           "remainingQuantity": {
             "type": "integer",
             "minimum": 0
+          },
+          "customFields": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "nullable": true
+            },
+            "description": "Values of custom fields by field id, saved with the record. When sent, types and required fields are checked and a problem refuses the whole request with 400 and a sentence per field (fieldErrors). Without it nothing about custom fields is checked or changed. Needs the custom fields feature."
           }
         },
         "required": ["id"]
@@ -2054,7 +2126,7 @@
           "seatCount": {
             "type": "integer",
             "minimum": 1,
-            "description": "Whole number."
+            "default": 1
           },
           "licencecategorytypeid": {
             "type": "string",
@@ -2106,10 +2178,13 @@
             "type": "boolean",
             "nullable": true
           },
-          "seatCount": {
-            "type": "integer",
-            "minimum": 1,
-            "default": 1
+          "customFields": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "nullable": true
+            },
+            "description": "Values of custom fields by field id, saved with the record. When sent, types and required fields are checked and a problem refuses the whole request with 400 and a sentence per field (fieldErrors). Without it nothing about custom fields is checked or changed. Needs the custom fields feature."
           }
         },
         "required": ["licencecategorytypeid", "manufacturerid", "supplierid"]
@@ -2119,8 +2194,7 @@
         "properties": {
           "seatCount": {
             "type": "integer",
-            "minimum": 1,
-            "description": "Whole number. Lowering it below the seats in use answers 409."
+            "minimum": 1
           },
           "licenceid": {
             "type": "string",
@@ -2177,14 +2251,18 @@
             "type": "boolean",
             "nullable": true
           },
-          "seatCount": {
-            "type": "integer",
-            "minimum": 1
-          },
           "_expectedVersion": {
             "type": "string",
             "format": "date-time",
             "description": "The change_date you read. A newer value on the server answers 409."
+          },
+          "customFields": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "nullable": true
+            },
+            "description": "Values of custom fields by field id, saved with the record. When sent, types and required fields are checked and a problem refuses the whole request with 400 and a sentence per field (fieldErrors). Without it nothing about custom fields is checked or changed. Needs the custom fields feature."
           }
         },
         "required": ["licenceid"]
@@ -7052,37 +7130,55 @@
           {
             "name": "format",
             "in": "query",
-            "schema": { "type": "string", "enum": ["csv", "xlsx"] }
+            "schema": {
+              "type": "string",
+              "enum": ["csv", "xlsx"]
+            }
           },
           {
             "name": "search",
             "in": "query",
-            "schema": { "type": "string" }
+            "schema": {
+              "type": "string"
+            }
           },
           {
             "name": "action",
             "in": "query",
-            "schema": { "type": "string" }
+            "schema": {
+              "type": "string"
+            }
           },
           {
             "name": "entity",
             "in": "query",
-            "schema": { "type": "string" }
+            "schema": {
+              "type": "string"
+            }
           },
           {
             "name": "userId",
             "in": "query",
-            "schema": { "type": "string", "format": "uuid" }
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           },
           {
             "name": "dateFrom",
             "in": "query",
-            "schema": { "type": "string", "format": "date" }
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
           },
           {
             "name": "dateTo",
             "in": "query",
-            "schema": { "type": "string", "format": "date" }
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
           }
         ],
         "responses": {

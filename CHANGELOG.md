@@ -17,6 +17,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   one of them was changed again since. Licence keys are not restored.
 - The button under Label Templates is called Go to Assets and says how to print
   labels there.
+- Required custom fields have to be filled in when an asset, accessory,
+  consumable, licence or component is saved in its form, and values are checked
+  by type. Imports and API requests without custom fields work as before.
+- Advanced Search shows the licence holder's address only to people who may view
+  users or assign licences.
 
 ### Fixed
 
@@ -167,6 +172,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   may view users, hand out that item or view audit logs, and always for your own
   items. Maintenance appears with the right to edit assets, and other kinds of
   records show their details only with the right to view audit logs.
+- Custom fields are on the create and edit forms and detail pages of all five
+  kinds and in Advanced Search, and their values are deleted with the item.
+- Admin Settings, Depreciation lists every asset category, so each can get a
+  method, useful life and salvage value.
+- Depreciation counts from the purchase date in every place, the forecast uses
+  the category's method and double declining balance ends at the salvage value.
 
 ## [0.21.9] - 2026-12-24
 

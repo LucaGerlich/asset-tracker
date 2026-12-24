@@ -73,11 +73,23 @@ export const dailySections: HelpSection[] = [
       {
         question: "How does depreciation work?",
         answer:
-          "Depreciation belongs to an asset category. Admin Settings > Depreciation lists the categories that have depreciation settings, and an admin can change their method (straight-line, declining balance or sum-of-years), useful life and salvage value there. Settings for further categories cannot be added in the app yet. Assets in those categories keep their purchase price as their current value.",
+          "Depreciation belongs to an asset category. Admin Settings > Depreciation lists your asset categories, and an admin can give each one a method (straight-line, double declining balance or sum-of-years), a useful life of 1 to 50 years and a salvage value in percent of the price. An asset depreciates from its purchase date, or from the day it was entered when it has none, and reaches the salvage value at the end of the useful life. Assets without a price, or in a category without settings, keep their purchase price as their current value.",
         links: [
           {
             label: "Depreciation settings",
             href: "/admin/settings?tab=depreciation",
+            adminOnly: true,
+          },
+        ],
+      },
+      {
+        question: "How do custom fields work?",
+        answer:
+          "Admins define extra fields under Admin Settings > Custom Fields for assets, accessories, consumables, licences and components. They appear on the create and edit forms, on the detail page and in Advanced Search. A required field has to be filled in before the item can be saved in these forms, also when you edit an older item that has no value yet. Imports, procurement receipts, Intune sync and API requests that send no custom fields still create items; fill the fields in at the next edit.",
+        links: [
+          {
+            label: "Custom fields",
+            href: "/admin/settings?tab=custom-fields",
             adminOnly: true,
           },
         ],
