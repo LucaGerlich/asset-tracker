@@ -367,8 +367,9 @@ function DataAnonymizationTab() {
             <DialogTitle>Confirm User Anonymization</DialogTitle>
             <DialogDescription>
               This action is permanent and cannot be undone. If another person
-              here has the same name, only the email address is removed from
-              free text, except in entries linked to this account.
+              here has the same name, or a longer one that contains it, only the
+              email address is removed from free text, except in entries linked
+              to this account.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">

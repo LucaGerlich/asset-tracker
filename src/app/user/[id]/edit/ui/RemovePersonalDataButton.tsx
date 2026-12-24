@@ -85,9 +85,9 @@ export default function RemovePersonalDataButton({
               {name || "This user"} will lose the name, email and username, be
               signed out everywhere and can no longer sign in. This cannot be
               undone. To block access only for a while, set the user to inactive
-              instead. If another person here has the same name, only the email
-              address is removed from free text, except in entries linked to
-              this account.
+              instead. If another person here has the same name, or a longer one
+              that contains it, only the email address is removed from free
+              text, except in entries linked to this account.
             </DialogDescription>
           </DialogHeader>
           <HoldingsWarning holdings={holdings} />

@@ -28,7 +28,7 @@ export const idOf = (table: PersonalTable) => table.id ?? "id";
 export interface Subject extends Person {
   userId: string;
   organizationId: string;
-  /** Another person of the organization has the same first and last name. */
+  /** Another person of the organization has a name that holds this one. */
   namesake: boolean;
 }
 
@@ -36,15 +36,19 @@ export async function hasNamesake(
   client: Client,
   person: Omit<Subject, "namesake">,
 ): Promise<boolean> {
-  const count = await client.user.count({
+  const others = await client.user.findMany({
     where: {
       organizationId: person.organizationId,
       userid: { not: person.userId },
-      firstname: { equals: person.firstname.trim(), mode: "insensitive" },
-      lastname: { equals: person.lastname.trim(), mode: "insensitive" },
     },
+    select: { firstname: true, lastname: true },
   });
-  return count > 0;
+  // The same whole-word match as in free text, so "Mary Ann Lee" counts for
+  // "Ann Lee".
+  const name = personMatcher({ ...person, email: null });
+  return others.some(({ firstname, lastname }) =>
+    name.mentions([`${firstname} ${lastname}`, `${lastname}, ${firstname}`]),
+  );
 }
 
 export interface Mention {

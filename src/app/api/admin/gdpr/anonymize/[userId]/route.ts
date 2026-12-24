@@ -25,7 +25,7 @@ import { anonymizeUserSchema, validateBody } from "@/lib/validation";
 const ERASURE_TRANSACTION = { maxWait: 10_000, timeout: 120_000 };
 
 const NAMESAKE_NOTICE =
-  "Another person here has the same name, so in free text only the email address was removed, except in entries linked to this account.";
+  "Another person here has the same name, or a longer one that contains it, so in free text only the email address was removed, except in entries linked to this account.";
 
 interface RouteParams {
   params: Promise<{ userId: string }>;
@@ -128,6 +128,10 @@ export async function POST(req: Request, { params }: RouteParams) {
     });
 
     await prisma.$transaction(async (tx) => {
+      // Removals of one organization run one after the other: each rewrites
+      // whole texts, which can name several people.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${orgId}))`;
+
       // 1. Anonymize the user record
       await tx.user.update({
         where: { userid: userId },

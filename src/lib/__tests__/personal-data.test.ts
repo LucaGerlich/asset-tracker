@@ -176,6 +176,20 @@ describe("personMatcher", () => {
     expect(personMatcher(tina).mentions("User tohara: kept")).toBe(false);
   });
 
+  it("leaves a name alone that goes on after a hyphen", () => {
+    const anna = personMatcher({
+      firstname: "Anna",
+      lastname: "Klein",
+      email: null,
+    });
+    expect(anna.mentions("I am Anna Klein-Vogel")).toBe(false);
+    expect(anna.mentions("Klein, Anna-Marie")).toBe(false);
+    expect(anna.mentions("Eva-Anna Klein")).toBe(false);
+    expect(anna.redact("- Anna Klein - laptop")).toBe(
+      "- [Deleted] User - laptop",
+    );
+  });
+
   it("matches the address only when asked to", () => {
     const addressOnly = personMatcher(tina, { includeName: false });
     expect(addressOnly.mentions("Tina O'Hara")).toBe(false);

@@ -65,7 +65,7 @@ beforeEach(() => {
   mockPrisma.audit_logs.findMany.mockResolvedValue([] as never);
   mockPrisma.itemRequest.findMany.mockResolvedValue([] as never);
   mockPrisma.tickets.findMany.mockResolvedValue([] as never);
-  mockPrisma.user.count.mockResolvedValue(0);
+  mockPrisma.user.findMany.mockResolvedValue([] as never);
 });
 
 describe("POST /api/admin/gdpr/anonymize/[userId]", () => {
@@ -292,7 +292,9 @@ describe("POST /api/admin/gdpr/anonymize/[userId]", () => {
   });
 
   it("leaves the name of a namesake, except on rows tied to the account", async () => {
-    mockPrisma.user.count.mockResolvedValue(1);
+    mockPrisma.user.findMany.mockResolvedValue([
+      { firstname: "tina", lastname: "TARGET" },
+    ] as never);
     mockPrisma.tickets.findMany.mockResolvedValue([
       {
         id: "t-own",
@@ -319,6 +321,40 @@ describe("POST /api/admin/gdpr/anonymize/[userId]", () => {
       { title: "Tina Target, [removed]" },
     ]);
     expect(body.notice).toContain("same name");
+  });
+
+  it("treats a longer name that holds the whole name like a namesake", async () => {
+    mockPrisma.user.findMany.mockResolvedValue([
+      { firstname: "Mary Tina", lastname: "Target" },
+    ] as never);
+    mockPrisma.tickets.findMany.mockResolvedValue([
+      {
+        id: "t-other",
+        createdBy: ADMIN_ID,
+        title: "Laptop for Mary Tina Target",
+        description: "tina@example.com",
+      },
+    ] as never);
+
+    const { body } = await parseResponse<{ notice?: string }>(
+      await anonymize(),
+    );
+
+    expect(
+      mockPrisma.tickets.updateMany.mock.calls.map((call) => call[0]?.data),
+    ).toEqual([{ description: "[removed]" }]);
+    expect(body.notice).toContain("same name");
+  });
+
+  it("waits for other removals of the organization before it rereads", async () => {
+    await anonymize();
+
+    const [statement, key] = mockPrisma.$executeRaw.mock.calls[0];
+    expect(String(statement)).toContain("pg_advisory_xact_lock");
+    expect(key).toBe(ADMIN_ORG);
+    expect(mockPrisma.$executeRaw.mock.invocationCallOrder[0]).toBeLessThan(
+      mockPrisma.user.update.mock.invocationCallOrder[0],
+    );
   });
 
   it("says nothing about names when there is no namesake", async () => {

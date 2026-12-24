@@ -27,7 +27,8 @@ const spellings = (value: string) => [
 ];
 
 /**
- * With `includeName` off the name is left alone, for rows where it could as
+ * A name that goes on after a hyphen belongs to somebody else. With
+ * `includeName` off the name is left alone, for rows where it could as
  * well be somebody else's. With `includeUsername` on the exact username counts
  * too, for text that names people that way.
  */
@@ -48,7 +49,8 @@ export function personMatcher(
   const username = includeUsername ? person.username?.trim() : undefined;
 
   // Whole words only. A letter after a backslash is an escaped line break in
-  // JSON, not the start of a longer word.
+  // JSON, not the start of a longer word. Names also end at no hyphen that
+  // joins them to a further part.
   const patterns: [RegExp, string][] = [
     ...addresses.map((address): [RegExp, string] => [
       new RegExp(
@@ -59,7 +61,7 @@ export function personMatcher(
     ]),
     ...names.map((name): [RegExp, string] => [
       new RegExp(
-        `(?<!(?<!\\\\)[\\p{L}\\p{N}])${escapeRegExp(name)}(?![\\p{L}\\p{N}])`,
+        `(?<!(?<!\\\\)[\\p{L}\\p{N}]-?)${escapeRegExp(name)}(?!-?[\\p{L}\\p{N}])`,
         "giu",
       ),
       REDACTED_NAME,
