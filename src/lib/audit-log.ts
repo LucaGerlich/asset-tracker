@@ -178,13 +178,15 @@ export function diffWithCustomFields(
 ) {
   const changes = computeDiff(before, after);
   if (customFields.length === 0) return { changes };
+  const used = new Set<string>();
   const listed = customFields.map((field) => {
-    // A field may be named like a column of the record.
+    // A field may be named like a column of the record, or like another field.
     const taken = field.name in after || field.name === "status";
-    return {
-      ...field,
-      key: taken ? `${field.name} (custom field)` : field.name,
-    };
+    const base = taken ? `${field.name} (custom field)` : field.name;
+    let key = base;
+    for (let n = 2; used.has(key); n++) key = `${base} (${n})`;
+    used.add(key);
+    return { ...field, key };
   });
   return {
     changes: {

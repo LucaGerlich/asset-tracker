@@ -261,8 +261,8 @@ export default function CustomFieldsAdminTab({
           <div>
             <CardTitle>Custom Fields</CardTitle>
             <CardDescription>
-              Manage custom field definitions for assets, consumables, licences,
-              and accessories
+              Manage custom field definitions for assets, accessories,
+              consumables, licences and components
             </CardDescription>
             {!canEdit && (
               <CardDescription>

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { changeSides } from "@/lib/audit-change";
+import { diffWithCustomFields } from "@/lib/audit-log";
 
 describe("changeSides", () => {
   it("returns from and to of a change object", () => {
@@ -30,5 +31,22 @@ describe("changeSides", () => {
 
   it("uses an array for both sides", () => {
     expect(changeSides(["x"])).toEqual({ from: ["x"], to: ["x"] });
+  });
+});
+
+describe("custom fields that share a name", () => {
+  it("are each recorded", () => {
+    const result = diffWithCustomFields({}, {}, [
+      { fieldId: "f1", name: "Note", from: "a1", to: "a2" },
+      { fieldId: "f2", name: "Note", from: "b1", to: "b2" },
+      { fieldId: "f3", name: "Note", from: "c1", to: "c2" },
+    ]);
+
+    expect(Object.values(result.customFields ?? {})).toEqual([
+      "f1",
+      "f2",
+      "f3",
+    ]);
+    expect(Object.keys(result.changes)).toHaveLength(3);
   });
 });
