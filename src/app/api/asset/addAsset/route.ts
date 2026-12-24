@@ -18,7 +18,7 @@ import {
   foreignReferenceError,
 } from "@/lib/org-references";
 import { getOrganizationContext } from "@/lib/organization-context";
-import { createAssetSchema } from "@/lib/validation";
+import { createAssetSchema, invalidDateMessage } from "@/lib/validation";
 import { triggerWebhook } from "@/lib/webhooks";
 import { notifyIntegrations } from "@/lib/integrations/slack-teams";
 import { invalidateCacheByPrefix } from "@/lib/cache";
@@ -58,6 +58,12 @@ export async function POST(req: NextRequest) {
     await requireWritableOrg(user);
 
     const body = await req.json();
+    const dateError = invalidDateMessage(body);
+    if (dateError) {
+      return new Response(JSON.stringify({ error: dateError }), {
+        status: 400,
+      });
+    }
 
     const normalized = {
       ...body,
@@ -116,6 +122,10 @@ export async function POST(req: NextRequest) {
             supplierid: rest.supplierid ?? null,
             locationid: rest.locationid ?? null,
             manufacturerid: rest.manufacturerid ?? null,
+            warrantyMonths: rest.warrantyMonths ?? null,
+            warrantyExpires: rest.warrantyExpires
+              ? new Date(rest.warrantyExpires)
+              : null,
             creation_date: new Date(),
             organizationId: orgContext?.organization?.id || null,
           } as Prisma.assetUncheckedCreateInput,

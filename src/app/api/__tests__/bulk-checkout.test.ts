@@ -12,6 +12,7 @@ vi.mock("@/lib/api-auth");
 vi.mock("@/lib/validation", () => ({
   validateBody: vi.fn((_schema: any, body: any) => body),
   bulkCheckoutSchema: {},
+  invalidDateMessage: () => null,
 }));
 
 vi.mock("@/lib/audit-log", () => ({

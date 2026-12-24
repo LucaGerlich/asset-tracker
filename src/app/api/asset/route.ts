@@ -32,6 +32,7 @@ import {
   validateBody,
   createAssetSchema,
   updateAssetSchema,
+  invalidDateMessage,
 } from "@/lib/validation";
 import { triggerWebhook } from "@/lib/webhooks";
 import {
@@ -181,6 +182,10 @@ export async function POST(req: NextRequest) {
     const orgId = orgCtx?.organization?.id;
 
     const body = await req.json();
+    const dateError = invalidDateMessage(body);
+    if (dateError) {
+      return NextResponse.json({ error: dateError }, { status: 400 });
+    }
     const d = validateBody(createAssetSchema, body);
     if (d instanceof NextResponse) return d;
 
@@ -271,6 +276,10 @@ export async function PUT(req: NextRequest) {
     await requireWritableOrg(user);
     const body = await req.json();
     const { _expectedVersion, ...bodyWithoutVersion } = body;
+    const dateError = invalidDateMessage(body);
+    if (dateError) {
+      return NextResponse.json({ error: dateError }, { status: 400 });
+    }
     const validated = validateBody(updateAssetSchema, bodyWithoutVersion);
     if (validated instanceof NextResponse) return validated;
 

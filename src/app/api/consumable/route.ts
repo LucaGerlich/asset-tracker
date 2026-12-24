@@ -210,6 +210,13 @@ export async function PUT(req: NextRequest) {
       );
     }
 
+    if (body.quantity === null || body.minQuantity === null) {
+      return NextResponse.json(
+        { error: "Quantity and minimum quantity cannot be empty" },
+        { status: 400 },
+      );
+    }
+
     const dataValidation = updateConsumableSchema.safeParse(body);
     if (!dataValidation.success) {
       return NextResponse.json(

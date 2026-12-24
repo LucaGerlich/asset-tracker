@@ -47,6 +47,32 @@ const optionalUuid = z
   .nullable();
 const trimmedString = z.string().trim().min(1, "Required");
 const optionalString = z.string().trim().optional().nullable();
+/** An ISO date or date-time; an empty form field means no date. */
+const optionalDate = z
+  .preprocess(
+    (value) => (value === "" ? null : value),
+    z
+      .union([z.iso.date(), z.iso.datetime({ offset: true, local: true })])
+      .nullable(),
+  )
+  .optional();
+
+const ASSET_DATE_LABELS = {
+  purchasedate: "Purchase date",
+  warrantyExpires: "Warranty expiry",
+  expectedReturn: "Expected return date",
+} as const;
+
+/** The sentence for the first asset date in a request body that is not one. */
+export function invalidDateMessage(body: unknown): string | null {
+  const values = (body ?? {}) as Record<string, unknown>;
+  for (const [field, label] of Object.entries(ASSET_DATE_LABELS)) {
+    if (!optionalDate.safeParse(values[field]).success) {
+      return `${label} must be a date in the format YYYY-MM-DD`;
+    }
+  }
+  return null;
+}
 
 export const loginSchema = z.object({
   username: z
@@ -139,18 +165,7 @@ export const createAssetSchema = z.object({
     .nonnegative("Must be >= 0")
     .optional()
     .nullable(),
-  purchasedate: z
-    .string()
-    .datetime({ offset: true })
-    .optional()
-    .nullable()
-    .or(
-      z
-        .string()
-        .regex(/^\d{4}-\d{2}-\d{2}$/)
-        .optional()
-        .nullable(),
-    ),
+  purchasedate: optionalDate,
   mobile: z.boolean().optional().nullable(),
   requestable: z.boolean().optional().nullable(),
   assetcategorytypeid: optionalUuid,
@@ -159,7 +174,7 @@ export const createAssetSchema = z.object({
   locationid: optionalUuid,
   manufacturerid: optionalUuid,
   warrantyMonths: z.coerce.number().int().nonnegative().optional().nullable(),
-  warrantyExpires: z.string().optional().nullable(),
+  warrantyExpires: optionalDate,
 });
 
 export const updateAssetSchema = z.object({
@@ -171,7 +186,7 @@ export const updateAssetSchema = z.object({
   specs: optionalString,
   notes: optionalString,
   purchaseprice: z.coerce.number().nonnegative().optional().nullable(),
-  purchasedate: z.string().optional().nullable(),
+  purchasedate: optionalDate,
   mobile: z.boolean().optional().nullable(),
   requestable: z.boolean().optional().nullable(),
   assetcategorytypeid: optionalUuid,
@@ -180,7 +195,7 @@ export const updateAssetSchema = z.object({
   locationid: optionalUuid,
   manufacturerid: optionalUuid,
   warrantyMonths: z.coerce.number().int().nonnegative().optional().nullable(),
-  warrantyExpires: z.string().optional().nullable(),
+  warrantyExpires: optionalDate,
 });
 
 export const createAccessorySchema = z.object({
@@ -239,7 +254,11 @@ export const createConsumableSchema = z.object({
   quantity: z.number().int().nonnegative().nullable().optional(),
 });
 
-export const updateConsumableSchema = createConsumableSchema.partial();
+export const updateConsumableSchema = createConsumableSchema.partial().extend({
+  // The columns are not nullable; creating without a value means 0.
+  quantity: z.number().int().nonnegative().optional(),
+  minQuantity: z.number().int().nonnegative().optional(),
+});
 
 export const consumableCheckoutSchema = z.object({
   consumableId: uuidField,
@@ -497,7 +516,7 @@ export const assetCheckoutSchema = z
     checkedOutTo: optionalUuid,
     checkedOutToLocationId: optionalUuid,
     checkedOutToAssetId: optionalUuid,
-    expectedReturn: z.string().optional().nullable(),
+    expectedReturn: optionalDate,
     notes: optionalString,
   })
   .refine(
@@ -575,7 +594,7 @@ export const bulkCheckoutSchema = z
     checkedOutTo: optionalUuid,
     checkedOutToLocationId: optionalUuid,
     checkedOutToAssetId: optionalUuid,
-    expectedReturn: z.string().optional().nullable(),
+    expectedReturn: optionalDate,
     notes: optionalString,
   })
   .refine(

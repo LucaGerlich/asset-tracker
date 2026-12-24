@@ -285,7 +285,11 @@ export async function PUT(req: NextRequest) {
 
     const normalized = {
       ...data,
-      purchaseprice: normalizeNumberInput(data?.purchaseprice),
+      // null clears the price; an absent or empty field leaves it.
+      purchaseprice:
+        data?.purchaseprice === null
+          ? null
+          : normalizeNumberInput(data?.purchaseprice),
       purchasedate: normalizeDateInput(data?.purchasedate),
     };
 
