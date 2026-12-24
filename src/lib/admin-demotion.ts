@@ -1,7 +1,9 @@
 /**
  * Guard for removing admin rights. An organization must always keep at least
- * one active admin, and an admin must not demote themself (a mis-click would
- * otherwise lock the tenant out of its own settings).
+ * one active admin without an access expiry, and an admin must not demote
+ * themself (a mis-click would otherwise lock the tenant out of its own
+ * settings). Deactivating an admin and giving one an expiry date count as
+ * removing them.
  */
 
 import { NextResponse } from "next/server";
@@ -43,13 +45,26 @@ export async function findAdminDemotionViolation(
       {
         isadmin: true,
         isActive: true,
+        accessExpiresAt: null,
         userid: { notIn: targetUserIds },
       },
       organizationId,
     ),
   });
+  if (remainingAdmins > 0) return null;
 
-  return remainingAdmins === 0 ? LAST_ADMIN_MESSAGE : null;
+  // Nothing is lost when none of the targets is an active administrator.
+  const others = await client.user.count({
+    where: scopeToOrganization(
+      {
+        userid: { in: targetUserIds },
+        OR: [{ isadmin: false }, { isActive: false }],
+      },
+      organizationId,
+    ),
+  });
+
+  return others === targetUserIds.length ? null : LAST_ADMIN_MESSAGE;
 }
 
 export type GuardedDemotion<T> =

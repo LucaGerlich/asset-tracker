@@ -56,6 +56,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   in or use the API, without waiting for the daily job.
 - The Access Expires field of the user form shows the time in your own time
   zone, and saving the form does not move it.
+- An expiry date cannot be set on your own account or on the last administrator
+  without one, so an organization always keeps an administrator who can sign in.
 
 ## [0.21.9] - 2026-12-24
 

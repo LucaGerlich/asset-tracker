@@ -40,7 +40,7 @@ describe("findAdminDemotionViolation", () => {
     );
 
     expect(message).toBe(LAST_ADMIN_MESSAGE);
-    expect(tx.user.count).toHaveBeenCalledTimes(1);
+    expect(tx.user.count).toHaveBeenCalled();
     expect(mockPrisma.user.count).not.toHaveBeenCalled();
   });
 

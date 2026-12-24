@@ -6,6 +6,7 @@
  */
 
 import prisma from "@/lib/prisma";
+import { guardedAdminDemotion } from "@/lib/admin-demotion";
 import { queueEmail } from "@/lib/email";
 import { renderTemplate, emailTemplates } from "@/lib/email/templates";
 import { logger } from "@/lib/logger";
@@ -20,6 +21,47 @@ interface ExpiryResult {
   expired: number;
   notified7d: number;
   notified1d: number;
+}
+
+/**
+ * Deactivates an expired administrator, unless that would leave the
+ * organization without one: then the expiry is removed instead, so that the
+ * person can still sign in.
+ */
+async function deactivateExpiredAdmin(user: {
+  userid: string;
+  organizationId: string | null;
+}): Promise<boolean> {
+  const where = { userid: user.userid };
+  const outcome = await guardedAdminDemotion(
+    {
+      callerId: null,
+      targetUserIds: [user.userid],
+      organizationId: user.organizationId,
+    },
+    (tx) => tx.user.update({ where, data: { isActive: false } }),
+  );
+  if (outcome.status === "ok") return true;
+  // A lost race is left for the next run.
+  if (outcome.status === "conflict") return false;
+
+  await prisma.user.update({ where, data: { accessExpiresAt: null } });
+  logger.warn(
+    "Access expiry skipped for the last active administrator; the expiry date was removed",
+    { userId: user.userid, organizationId: user.organizationId },
+  );
+  await prisma.audit_logs.create({
+    data: {
+      userId: null,
+      action: "UPDATE",
+      entity: "user",
+      entityId: user.userid,
+      details: JSON.stringify({ reason: "last_admin_expiry_removed" }),
+      ipAddress: "system",
+      userAgent: "cron/access-expiry",
+    },
+  });
+  return false;
 }
 
 export async function processAccessExpiry(): Promise<ExpiryResult> {
@@ -44,14 +86,19 @@ export async function processAccessExpiry(): Promise<ExpiryResult> {
       email: true,
       organizationId: true,
       accessExpiresAt: true,
+      isadmin: true,
     },
   });
 
   for (const user of expiredUsers) {
-    await prisma.user.update({
-      where: { userid: user.userid },
-      data: { isActive: false },
-    });
+    if (user.isadmin) {
+      if (!(await deactivateExpiredAdmin(user))) continue;
+    } else {
+      await prisma.user.update({
+        where: { userid: user.userid },
+        data: { isActive: false },
+      });
+    }
 
     // Audit log (inline to avoid headers() dependency in cron context)
     await prisma.audit_logs.create({
