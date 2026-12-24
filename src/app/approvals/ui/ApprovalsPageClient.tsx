@@ -1,5 +1,6 @@
 "use client";
 
+import { usePermissions } from "@/hooks/usePermissions";
 import { ListSkeleton } from "@/components/skeletons/ListSkeleton";
 import { TableSkeleton } from "@/components/skeletons/TableSkeleton";
 import { useState, useEffect, useCallback, useMemo } from "react";
@@ -120,6 +121,7 @@ export default function ApprovalsPageClient({
   canDecide,
   handOutTypes,
 }: ApprovalsPageClientProps) {
+  const { mayDecide } = usePermissions();
   const [approvals, setApprovals] = useState<ApprovalRequest[]>([]);
   const [reservations, setReservations] = useState<Reservation[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -597,30 +599,31 @@ export default function ApprovalsPageClient({
                       <TableCell>{getStatusBadge(approval.status)}</TableCell>
                       {canDecide && (
                         <TableCell>
-                          {approval.status === "pending" && (
-                            <div className="flex items-center gap-2">
-                              <Button
-                                size="sm"
-                                variant="default"
-                                onClick={() =>
-                                  openConfirmDialog(approval, "approve")
-                                }
-                              >
-                                <CheckCircle className="mr-1 h-4 w-4" />
-                                Approve
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="destructive"
-                                onClick={() =>
-                                  openConfirmDialog(approval, "reject")
-                                }
-                              >
-                                <XCircle className="mr-1 h-4 w-4" />
-                                Reject
-                              </Button>
-                            </div>
-                          )}
+                          {approval.status === "pending" &&
+                            mayDecide(approval.requesterId) && (
+                              <div className="flex items-center gap-2">
+                                <Button
+                                  size="sm"
+                                  variant="default"
+                                  onClick={() =>
+                                    openConfirmDialog(approval, "approve")
+                                  }
+                                >
+                                  <CheckCircle className="mr-1 h-4 w-4" />
+                                  Approve
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="destructive"
+                                  onClick={() =>
+                                    openConfirmDialog(approval, "reject")
+                                  }
+                                >
+                                  <XCircle className="mr-1 h-4 w-4" />
+                                  Reject
+                                </Button>
+                              </div>
+                            )}
                         </TableCell>
                       )}
                     </TableRow>
@@ -732,36 +735,37 @@ export default function ApprovalsPageClient({
                     <TableCell>{getStatusBadge(reservation.status)}</TableCell>
                     {canDecide && (
                       <TableCell>
-                        {reservation.status === "pending" && (
-                          <div className="flex items-center gap-2">
-                            <Button
-                              size="sm"
-                              variant="default"
-                              onClick={() =>
-                                openReservationConfirmDialog(
-                                  reservation,
-                                  "approve",
-                                )
-                              }
-                            >
-                              <CheckCircle className="mr-1 h-4 w-4" />
-                              Approve
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="destructive"
-                              onClick={() =>
-                                openReservationConfirmDialog(
-                                  reservation,
-                                  "reject",
-                                )
-                              }
-                            >
-                              <XCircle className="mr-1 h-4 w-4" />
-                              Reject
-                            </Button>
-                          </div>
-                        )}
+                        {reservation.status === "pending" &&
+                          mayDecide(reservation.userId) && (
+                            <div className="flex items-center gap-2">
+                              <Button
+                                size="sm"
+                                variant="default"
+                                onClick={() =>
+                                  openReservationConfirmDialog(
+                                    reservation,
+                                    "approve",
+                                  )
+                                }
+                              >
+                                <CheckCircle className="mr-1 h-4 w-4" />
+                                Approve
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="destructive"
+                                onClick={() =>
+                                  openReservationConfirmDialog(
+                                    reservation,
+                                    "reject",
+                                  )
+                                }
+                              >
+                                <XCircle className="mr-1 h-4 w-4" />
+                                Reject
+                              </Button>
+                            </div>
+                          )}
                       </TableCell>
                     )}
                   </TableRow>
@@ -877,7 +881,7 @@ export default function ApprovalsPageClient({
                     <TableCell>{getStatusBadge(ir.status)}</TableCell>
                     {canDecide && (
                       <TableCell>
-                        {ir.status === "pending" && (
+                        {ir.status === "pending" && mayDecide(ir.userId) && (
                           <div className="flex items-center gap-2">
                             {handOutTypes.includes(ir.entityType) && (
                               <Button
@@ -903,18 +907,19 @@ export default function ApprovalsPageClient({
                             </Button>
                           </div>
                         )}
-                        {ir.status === "return_pending" && (
-                          <Button
-                            size="sm"
-                            variant="default"
-                            onClick={() =>
-                              openItemRequestConfirmDialog(ir, "returned")
-                            }
-                          >
-                            <CheckCircle className="mr-1 h-4 w-4" />
-                            Confirm Collection
-                          </Button>
-                        )}
+                        {ir.status === "return_pending" &&
+                          mayDecide(ir.userId) && (
+                            <Button
+                              size="sm"
+                              variant="default"
+                              onClick={() =>
+                                openItemRequestConfirmDialog(ir, "returned")
+                              }
+                            >
+                              <CheckCircle className="mr-1 h-4 w-4" />
+                              Confirm Collection
+                            </Button>
+                          )}
                       </TableCell>
                     )}
                   </TableRow>

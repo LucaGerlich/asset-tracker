@@ -139,6 +139,7 @@ vi.mock("@/lib/prisma", () => ({
     component_attachments: { findFirst: vi.fn(async () => null) },
     itemRequest: { findMany: vi.fn(async () => []) },
     assetCheckout: { findMany: vi.fn(async () => []) },
+    licenceSeatAssignment: { findMany: vi.fn(async () => []) },
     audit_logs: { findMany: vi.fn(async () => []) },
   },
 }));

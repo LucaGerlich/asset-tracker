@@ -1,5 +1,6 @@
 "use client";
 
+import { usePermissions } from "@/hooks/usePermissions";
 import { ListSkeleton } from "@/components/skeletons/ListSkeleton";
 import { useState, useEffect, useCallback } from "react";
 import { useSearchParams } from "next/navigation";
@@ -88,6 +89,8 @@ export default function AssetReservations({
   assetName,
   canApprove,
 }: AssetReservationsProps) {
+  const { canRequest, mayDecide } = usePermissions();
+  const mayRequest = canRequest();
   const { data: session } = useSession();
   const [reservations, setReservations] = useState<Reservation[]>([]);
   const [loading, setLoading] = useState(true);
@@ -224,10 +227,12 @@ export default function AssetReservations({
           <Calendar className="h-5 w-5" />
           Reservations
         </h3>
-        <Button size="sm" onClick={() => setDialogOpen(true)}>
-          <Plus className="mr-1 h-4 w-4" />
-          Request Reservation
-        </Button>
+        {mayRequest && (
+          <Button size="sm" onClick={() => setDialogOpen(true)}>
+            <Plus className="mr-1 h-4 w-4" />
+            Request Reservation
+          </Button>
+        )}
       </div>
 
       {/* Reservations Table */}
@@ -276,32 +281,34 @@ export default function AssetReservations({
                     <TableCell>
                       <div className="flex items-center gap-1">
                         {/* Approver: approve/reject pending reservations */}
-                        {canApprove && reservation.status === "pending" && (
-                          <>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="h-7 px-2"
-                              onClick={() =>
-                                handleUpdateStatus(reservation.id, "approved")
-                              }
-                              title="Approve"
-                            >
-                              <Check className="h-4 w-4" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="h-7 px-2"
-                              onClick={() =>
-                                handleUpdateStatus(reservation.id, "rejected")
-                              }
-                              title="Reject"
-                            >
-                              <X className="h-4 w-4" />
-                            </Button>
-                          </>
-                        )}
+                        {canApprove &&
+                          mayDecide(reservation.userId) &&
+                          reservation.status === "pending" && (
+                            <>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-7 px-2"
+                                onClick={() =>
+                                  handleUpdateStatus(reservation.id, "approved")
+                                }
+                                title="Approve"
+                              >
+                                <Check className="h-4 w-4" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-7 px-2"
+                                onClick={() =>
+                                  handleUpdateStatus(reservation.id, "rejected")
+                                }
+                                title="Reject"
+                              >
+                                <X className="h-4 w-4" />
+                              </Button>
+                            </>
+                          )}
                         {/* Owner or approver: cancel pending/approved reservations */}
                         {(isOwner || canApprove) &&
                           (reservation.status === "pending" ||

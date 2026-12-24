@@ -1,4 +1,5 @@
 "use client";
+import { usePermissions } from "@/hooks/usePermissions";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -37,6 +38,7 @@ export default function AssetDetailHeader({
   userAssets,
   isAdmin = true,
 }) {
+  const mayRequest = usePermissions().canRequest();
   const [statusId, setStatusId] = useState(asset.statustypeid || null);
   const [requestOpen, setRequestOpen] = useState(false);
   const statusName = useMemo(
@@ -48,7 +50,8 @@ export default function AssetDetailHeader({
     [statuses],
   );
   const isAvailable = statusName?.toLowerCase().includes("available");
-  const canRequest = !isAdmin && (asset.requestable || isAvailable);
+  const canRequest =
+    !isAdmin && mayRequest && (asset.requestable || isAvailable);
 
   return (
     <div className="flex items-start justify-between gap-4">
