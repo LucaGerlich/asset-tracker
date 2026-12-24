@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { cache } from "react";
+import { apiKeyFromHeaders } from "./api-key-header";
 import prisma from "./prisma";
 import { resolveOrgAccess } from "./org-access";
 import type { OrgStatus } from "./org-suspension";
@@ -94,12 +95,16 @@ function toContext(
  */
 export const getOrganizationContext = cache(
   async function getOrganizationContext(): Promise<OrganizationContext | null> {
-    // Try session auth first
     let userId: string | undefined;
     let apiKeyScopes: string[] | undefined;
     let sessionStartedAt: number | null = null;
 
-    const session = await auth.api.getSession({ headers: await headers() });
+    // Same order as getAuthUser: an API key wins over a session cookie, so the
+    // organization always belongs to the user whose permissions were checked.
+    const requestHeaders = await headers();
+    const session = apiKeyFromHeaders(requestHeaders)
+      ? null
+      : await auth.api.getSession({ headers: requestHeaders });
     if (session?.user?.id) {
       userId = session.user.id;
       const createdAt = session.session?.createdAt;
@@ -107,7 +112,7 @@ export const getOrganizationContext = cache(
       sessionStartedAt = Number.isFinite(startedAt) ? startedAt : null;
     }
 
-    // Fall back to API key auth if no session
+    // No session was used: the caller is an API key or not signed in
     if (!userId) {
       try {
         const { getAuthUser } = await import("./api-auth");

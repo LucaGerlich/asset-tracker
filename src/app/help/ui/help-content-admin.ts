@@ -1,0 +1,95 @@
+import type { HelpSection } from "./help-types";
+
+export const adminSections: HelpSection[] = [
+  {
+    title: "Administration",
+    description: "User management, roles, and settings",
+    adminOnly: true,
+    items: [
+      {
+        question: "How do I add a new user?",
+        answer:
+          "Go to Users and click Create. Choose Generate password, Set manually or Invite only. Invite only sends an invitation email, and a generated password is shown to you while the user gets a link to set their own. Generate and invite need an email address. You can also import users from a CSV file.",
+        links: [
+          { label: "Create user", href: "/user/create" },
+          { label: "Import", href: "/import" },
+        ],
+      },
+      {
+        question: "How do roles and permissions work?",
+        answer:
+          "Create roles under Admin Settings > Roles with permissions such as asset:view, asset:create or license:assign. Assign roles on a user's edit page, and the user gets all permissions of those roles. Users without any role get the Standard User permissions.",
+        links: [{ label: "Roles", href: "/admin/settings?tab=roles" }],
+      },
+      {
+        question: "What are temporary access grants?",
+        answer:
+          "Set Access Expires on a user account. The user is deactivated after that date, and warning emails go out 7 days and 1 day before to the user and the organization's admins. This suits contractors and temporary staff.",
+        links: [{ label: "Users", href: "/user" }],
+      },
+      {
+        question: "How do automation rules work?",
+        answer:
+          "Open Workflows and click Create Rule, then choose a Trigger (Warranty Expiring, Maintenance Due, License Expiring or Stock Low) and the Webhook action. Once a day, matching records send an asset.updated event to your webhooks, so first set up a webhook with the asset updated event under Admin Settings > Webhooks. The form has no conditions, so a rule matches every record of its trigger and fires again each day while it applies. On the hosted service this needs workflow automation in your plan.",
+        links: [
+          { label: "Workflows", href: "/admin/workflows" },
+          { label: "Webhooks", href: "/admin/settings?tab=webhooks" },
+        ],
+      },
+      {
+        question: "How do API keys work?",
+        answer:
+          "Open Admin Settings > API Keys and click Create API Key. Enter a Name, an optional Expiration Date and the scopes, and copy the key right away because it is shown only once. Send it as Authorization: Bearer followed by the key. A key never has more rights than its owner and does not work on every endpoint; API Docs shows what each documented endpoint accepts. On the hosted service this needs API keys in your plan.",
+        links: [
+          { label: "API Keys", href: "/admin/settings?tab=api-keys" },
+          { label: "API Docs", href: "/api-docs" },
+        ],
+      },
+      {
+        question: "How do I configure email notifications?",
+        answer:
+          "On the hosted service only the platform operator can see the Email tab. On a self-hosted installation a super admin opens Admin Settings > Email, chooses Brevo, SendGrid, Mailgun, Postmark or Amazon SES, enters the credentials and the sender address, saves and sends a test email. Most event emails go out right away, and the daily checks run at 2 AM UTC.",
+        links: [{ label: "Email settings", href: "/admin/settings?tab=email" }],
+      },
+      {
+        question: "Which jobs run automatically?",
+        answer:
+          "Daily jobs, in UTC: session cleanup (1 AM), notifications (2 AM), automation rules and trial checks (3 AM), data retention (4 AM), LDAP sync (5 AM), cache cleanup (6 AM), report emails (7 AM), access expiry (7:30 AM), Intune sync (8 AM) and overdue reminders (9 AM). If you host the app yourself outside Vercel, your own scheduler must call the /api/cron endpoints with the CRON_SECRET as a Bearer token.",
+      },
+    ],
+  },
+  {
+    title: "Integrations",
+    description: "External service connections",
+    adminOnly: true,
+    items: [
+      {
+        question: "How do I connect Microsoft Intune?",
+        answer:
+          "Only a super admin can do this, so on the hosted service it is the platform operator. In Azure, create an app registration with the Graph application permission DeviceManagementManagedDevices.Read.All, grant admin consent and create a client secret. Then enter Tenant ID, Client ID and Client Secret under Admin Settings > Intune, click Test Connection and then Sync Now.",
+        links: [
+          { label: "Intune settings", href: "/admin/settings?tab=intune" },
+        ],
+      },
+      {
+        question: "What happens during an Intune sync?",
+        answer:
+          "The sync reads all managed devices and matches them to assets by Intune device ID or serial number. It updates matches and creates the rest as new assets with an INT- tag prefix. Missing manufacturers, models and categories are created automatically.",
+      },
+      {
+        question: "How do I set up LDAP or Active Directory sync?",
+        answer:
+          "Only a super admin can do this, so on the hosted service it is the platform operator. Under Admin Settings > LDAP, enter the server URL, port, bind credentials, search base and attribute mapping. Test the connection before you save, and enable sync to import users on a schedule.",
+        links: [{ label: "LDAP settings", href: "/admin/settings?tab=ldap" }],
+      },
+      {
+        question: "How do webhooks work?",
+        answer:
+          "Add webhooks under Admin Settings > Webhooks and choose events such as asset created, user updated or Intune sync completed. Payloads are signed with HMAC-SHA256, and failed deliveries are retried with growing delays. Enter the final endpoint URL: redirects are not followed, so a URL that redirects fails every delivery.",
+        links: [
+          { label: "Webhook settings", href: "/admin/settings?tab=webhooks" },
+        ],
+      },
+    ],
+  },
+];

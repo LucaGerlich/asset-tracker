@@ -24,19 +24,19 @@ with a recommended fix. The audits so far:
   dual-write, the guarded backfill script, the organization-route allow-list) with a
   review per task and a final whole-branch review. What it left open is item 81.
 
-## Summary (as of 2026-09-07; the cross-tenant row updated 2026-10-11)
+## Summary (as of 2026-12-24)
 
-| Area                               | Status                                                                                                         |
-| ---------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| CI (lint, typecheck, unit, build)  | green since 2026-09-07 (v0.9.5 fixed the lockfile/typings; the DB suites and the Build job first passed today) |
-| Production dependency advisories   | none reachable (2026-11-03: better-auth 1.6 and maplibre-gl listed, items 91–93)                               |
-| Cross-tenant data access           | closed for the Phase 0 scope in v0.14.0; known leftovers: items 53, 57, 63, 65, 69                             |
-| MFA login enforcement              | functional since v0.10.0 (enrolment on BetterAuth twoFactor)                                                   |
-| SSO (SAML/OIDC) login completion   | **NOT FUNCTIONAL** — decision required (D2)                                                                    |
-| TypeScript strict mode             | off; 830 errors to clear (D3)                                                                                  |
-| Paid plan feature enforcement      | **5 of 6 gated features unenforced server-side** (item 29, critical)                                           |
-| Advertised but unfinished features | 9 (items 33–36, 38–42; item 37 partly closed)                                                                  |
-| Unit coverage of auth/tenant layer | partial (api-auth, url-validation, org-suspension now tested)                                                  |
+| Area                                           | Status                                                                                                                            |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| CI (lint, design lint, typecheck, unit, build) | configured; end-to-end job disabled                                                                                               |
+| Dependency advisories                          | tracked in items 91-93 (analysis of 2026-11-03)                                                                                   |
+| Cross-tenant data access                       | closed for the Phase 0 scope in v0.14.0; known leftovers: items 53, 63, 65, 69 (57 partly resolved)                               |
+| MFA login enforcement                          | functional in the web app since v0.10.0; the mobile app is not supported                                                          |
+| SSO (SAML/OIDC) login completion               | **NOT FUNCTIONAL**, decision required (D2)                                                                                        |
+| TypeScript strict mode                         | off; 830 errors counted on 2026-09-07 (D3)                                                                                        |
+| Paid feature enforcement                       | cloud mode checks every gated feature server-side, mostly on create and write paths; the item 29 text is older                    |
+| Advertised but unfinished features             | open: items 33–36 and 38–42 (item 37 partly closed); several controls are hidden                                                  |
+| Tests of the auth and tenant layer             | route conventions, entitlement gates and page scoping are tested; coverage not measured (CI threshold: 25% of lines in `src/lib`) |
 
 ---
 
@@ -425,7 +425,7 @@ Decide per item: finish it or remove the promise.
     (`entity-registry.ts` `hasCustomFields: true`) yet render no fields anywhere.
     Effort M.
 36. **`white_label` is vaporware.** Listed as an Enterprise perk in
-    `plan-features-shared.ts` and `docs/DEVELOPMENT_NOTES.md`; no branding feature,
+    `plan-features-shared.ts`; no branding feature,
     no schema, no gate. Implement or remove from the plan matrix. Effort L / S.
 37. **Compliance dashboard hard-codes two checks**
     (`admin/compliance/ui/ComplianceDashboard.tsx`): encryption coverage says "not

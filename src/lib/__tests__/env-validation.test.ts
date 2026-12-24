@@ -34,6 +34,51 @@ describe("env-validation", () => {
     vi.unstubAllEnvs();
   });
 
+  describe("published placeholder secrets", () => {
+    const errorsFor = (name: string) =>
+      validateEnvironment().errors.filter((e) => e.includes(name));
+
+    it.each([
+      "your-super-secret-key-here-generate-with-openssl-rand-base64-32",
+      "replace-with-a-secret-of-at-least-32-characters",
+      "please-ChangeMe-before-you-deploy-this-app",
+      "please-change-me-before-you-deploy-this-app",
+      "",
+    ])("rejects BETTER_AUTH_SECRET %j", (value) => {
+      vi.stubEnv("BETTER_AUTH_SECRET", value);
+
+      expect(errorsFor("BETTER_AUTH_SECRET")).toHaveLength(1);
+    });
+
+    it.each(["your-cron-secret-here", "replace-with-your-cron-secret", ""])(
+      "rejects CRON_SECRET %j",
+      (value) => {
+        vi.stubEnv("CRON_SECRET", value);
+
+        expect(errorsFor("CRON_SECRET")).toHaveLength(1);
+      },
+    );
+
+    it("says how to generate a secret and never repeats the value", () => {
+      vi.stubEnv("CRON_SECRET", "your-cron-secret-here");
+
+      const [error] = errorsFor("CRON_SECRET");
+
+      expect(error).toContain("openssl rand");
+      expect(error).not.toContain("your-cron-secret-here");
+    });
+
+    it("accepts generated secrets", () => {
+      vi.stubEnv(
+        "BETTER_AUTH_SECRET",
+        "q0Zk3mX8vT1bN6yR4cJ9wE2sA7dF5gHhKpLuQiOoYtU=",
+      );
+      vi.stubEnv("CRON_SECRET", "ci-test-secret-not-real");
+
+      expect(validateEnvironment().valid).toBe(true);
+    });
+  });
+
   describe("validateEnvironment", () => {
     it("returns valid=true when all required variables are set", () => {
       const result = validateEnvironment();

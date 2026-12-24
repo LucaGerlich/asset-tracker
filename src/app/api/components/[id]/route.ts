@@ -42,7 +42,9 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
         checkouts: {
           include: {
             asset: true,
-            checkedOutByUser: true,
+            checkedOutByUser: {
+              select: { userid: true, firstname: true, lastname: true },
+            },
           },
           orderBy: { checkedOutAt: "desc" },
         },

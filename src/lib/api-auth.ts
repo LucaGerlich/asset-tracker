@@ -8,6 +8,7 @@ import {
   type Permission,
 } from "./rbac";
 import prisma from "./prisma";
+import { apiKeyFromHeaders } from "./api-key-header";
 import { validateApiKey } from "./api-keys";
 import type { OrgStatus } from "./org-suspension";
 import { orgAccessSelect, resolveOrgAccess } from "./org-access";
@@ -59,18 +60,6 @@ export interface AuthUser {
 }
 
 /**
- * Extract Bearer token from Authorization header if it looks like an API key.
- */
-async function getApiKeyFromHeaders(): Promise<string | null> {
-  const hdrs = await headers();
-  const authHeader = hdrs.get("authorization");
-  if (!authHeader) return null;
-
-  const match = authHeader.match(/^Bearer\s+(at_.+)$/i);
-  return match ? match[1] : null;
-}
-
-/**
  * Authenticate via API key.
  * Returns an AuthUser or null if the key is invalid.
  */
@@ -112,7 +101,7 @@ async function authenticateWithApiKey(
  */
 export async function getAuthUser(): Promise<AuthUser> {
   // Try API key authentication first
-  const apiKey = await getApiKeyFromHeaders();
+  const apiKey = apiKeyFromHeaders(await headers());
   if (apiKey) {
     const user = await authenticateWithApiKey(apiKey);
     if (!user) {
