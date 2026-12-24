@@ -8,7 +8,7 @@ Track hardware, software licences, consumables, and accessories — with role-ba
 
 [![License](https://img.shields.io/badge/license-FSL--1.1--MIT-blue.svg)](LICENSE)
 [![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=next.js)](https://nextjs.org/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178c6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-6-3178c6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Prisma](https://img.shields.io/badge/Prisma-7-2D3748?logo=prisma)](https://www.prisma.io/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind-4-06B6D4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16+-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
@@ -35,19 +35,22 @@ Track hardware, software licences, consumables, and accessories — with role-ba
 - Custom fields per asset category
 - Depreciation tracking and warranty alerts
 - Bulk import (CSV) for assets, accessories, consumables, licences, users, and locations
+- List filters and saved views
+- Request and return flow, temporary access, kits and audit campaigns
 
 </td>
 <td width="50%" valign="top">
 
 ### Users & Access Control
 
-- 35 granular RBAC permissions
+- Granular role-based permissions
 - Multi-tenancy with organization and department scoping
 - Role-based dashboard (admin stats vs. user "My Assets" view)
-- Microsoft Entra ID (Azure AD) SSO
+- Microsoft Entra ID (Azure AD) sign-in
 - LDAP / Active Directory authentication
-- SAML SSO support
 - MFA / 2FA with TOTP and backup codes
+- Deactivate and reactivate users, optional idle logout
+- API keys limited by permission
 - Per-user preferences (date, number, currency formats)
 
 </td>
@@ -68,8 +71,8 @@ Track hardware, software licences, consumables, and accessories — with role-ba
 ### Ticketing & Workflows
 
 - Built-in ticket system with Kanban board
-- Email notifications on ticket assignment, comments, and status changes
-- Automated workflow engine (conditions + 5 action types)
+- In-app notification bell and email for tickets, approvals, assignments, low stock, overdue returns and expiring licences
+- Automation rules (trigger + 5 action types)
 - Recurring maintenance scheduling with auto-calculated next due dates
 - Request and approval flows with admin email notifications
 
@@ -83,7 +86,7 @@ Track hardware, software licences, consumables, and accessories — with role-ba
 - **Slack & Microsoft Teams** notifications
 - **Webhooks** — HMAC-signed with retry and delivery logs
 - **Freshdesk** ticket sync
-- **Stripe** billing (SaaS mode)
+- **Microsoft Intune** device sync
 - **Email** — Brevo, SendGrid, Mailgun, Postmark, SES
 - **SCIM** — user provisioning (RFC 7644 compliant)
 
@@ -93,7 +96,7 @@ Track hardware, software licences, consumables, and accessories — with role-ba
 ### Security & Compliance
 
 - AES-256-GCM encryption at rest
-- Full organization scoping on all API endpoints (SaaS-ready)
+- Organization scoping across the API
 - Audit logging with full entity diffs
 - GDPR data retention enforcement (automated cron)
 - Rate limiting and account lockout
@@ -112,6 +115,7 @@ Track hardware, software licences, consumables, and accessories — with role-ba
 - Dashboard widgets: stats, expiring licences, cost overview, recent activity, upcoming maintenance
 - Charts: lifecycle, cost by category, asset age, location, maintenance, depreciation forecast
 - CSV, Excel, and PDF export
+- Scheduled reports, procurement and total cost of ownership
 - Typeahead search with filterable URLs
 
 </td>
@@ -132,235 +136,133 @@ Track hardware, software licences, consumables, and accessories — with role-ba
 
 ## Tech Stack
 
-| Layer      | Technology                                                                                 |
-| ---------- | ------------------------------------------------------------------------------------------ |
-| Framework  | [Next.js 16](https://nextjs.org/) (App Router, Turbopack)                                  |
-| Language   | [TypeScript 5.9](https://www.typescriptlang.org/)                                          |
-| Database   | [PostgreSQL](https://www.postgresql.org/) + [Prisma 7](https://www.prisma.io/) (42 models) |
-| Auth       | [BetterAuth](https://www.better-auth.com/) — sessions, SSO, MFA                            |
-| UI         | [Tailwind CSS 4](https://tailwindcss.com/) + [shadcn/ui](https://ui.shadcn.com/)           |
-| Validation | [Zod](https://zod.dev/)                                                                    |
-| Charts     | [Recharts](https://recharts.org/)                                                          |
-| Monitoring | [Sentry](https://sentry.io/) / [Glitchtip](https://glitchtip.com/)                         |
-| Testing    | [Vitest](https://vitest.dev/) + [Playwright](https://playwright.dev/)                      |
-| Caching    | PostgreSQL UNLOGGED tables (serverless-safe)                                               |
+| Layer      | Technology                                                                       |
+| ---------- | -------------------------------------------------------------------------------- |
+| Framework  | [Next.js 16](https://nextjs.org/) (App Router, Turbopack)                        |
+| Language   | [TypeScript 6](https://www.typescriptlang.org/)                                  |
+| Database   | [PostgreSQL](https://www.postgresql.org/) + [Prisma 7](https://www.prisma.io/)   |
+| Auth       | [BetterAuth](https://www.better-auth.com/) — sessions, Microsoft sign-in, MFA    |
+| UI         | [Tailwind CSS 4](https://tailwindcss.com/) + [shadcn/ui](https://ui.shadcn.com/) |
+| Validation | [Zod](https://zod.dev/)                                                          |
+| Charts     | [Recharts](https://recharts.org/)                                                |
+| Monitoring | [Sentry](https://sentry.io/) / [Glitchtip](https://glitchtip.com/)               |
+| Testing    | [Vitest](https://vitest.dev/) + [Playwright](https://playwright.dev/)            |
+| Caching    | PostgreSQL UNLOGGED tables (serverless-safe)                                     |
 
 ---
 
 ## Quick Start
 
-### Prerequisites
-
-- **Node.js 20.9+** or [Bun 1.x](https://bun.sh/)
-- **PostgreSQL** database
-
-### 1. Clone and install
+You need Docker with the Compose plugin.
 
 ```bash
 git clone https://github.com/LucaGerlich/asset-tracker.git
 cd asset-tracker
-bun install
 ```
 
-### 2. Configure environment
+Then follow [Docker Compose in the deployment guide](docs/DEPLOYMENT.md#docker-compose).
+It creates the `.env` file, starts PostgreSQL, applies the migrations and starts the app.
+Open http://localhost:3000. The `/setup` wizard creates your organization and first administrator.
+
+### Development
+
+You need Node.js 22, [Bun 1](https://bun.sh/) and a local PostgreSQL 16 database that you can throw away.
 
 ```bash
+bun install
 cp .env.example .env
 ```
 
-Set at minimum:
-
-```env
-DATABASE_URL=postgresql://user:password@localhost:5432/assettracker
-BETTER_AUTH_URL=http://localhost:3000
-BETTER_AUTH_SECRET=          # generate with: openssl rand -base64 32
-ENCRYPTION_KEY=              # generate with: openssl rand -hex 32
-CRON_SECRET=                 # generate with: openssl rand -hex 16 (required in production)
-```
-
-### 3. Set up the database
+Set `DATABASE_URL`, `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`, `ENCRYPTION_KEY` and `CRON_SECRET` in `.env`, then:
 
 ```bash
-npx prisma migrate deploy
-npx prisma generate
-```
-
-### 4. Create an admin user
-
-```bash
-npm run create-admin
-```
-
-### 5. Start the server
-
-```bash
+node prisma/set-schema.mjs
+bunx prisma generate
+bunx prisma migrate deploy
 bun run dev
 ```
 
-Open **http://localhost:3000** and sign in.
+`set-schema.mjs` rewrites files in `prisma/` to your `DB_SCHEMA` (default `assettool`). Do not commit those changes.
+
+> **Warning:** `npm run build` and `bun run build` run `prisma migrate deploy` against `DATABASE_URL`.
+> To check that the app builds, use `npx next build`.
 
 ---
 
 ## Deployment
 
-The hosted Dev, Demo and Production setup (branches, databases, release flow) is described
-in [docs/ENVIRONMENTS.md](docs/ENVIRONMENTS.md).
-
-### Docker
-
-```bash
-docker build -t asset-tracker .
-docker run -p 3000:3000 --env-file .env asset-tracker
-```
-
-### Docker Compose
-
-```yaml
-services:
-  app:
-    build: .
-    ports:
-      - "3000:3000"
-    env_file: .env
-    depends_on:
-      - db
-  db:
-    image: postgres:16-alpine
-    environment:
-      POSTGRES_DB: assettracker
-      POSTGRES_USER: assettracker
-      POSTGRES_PASSWORD: changeme
-    volumes:
-      - pgdata:/var/lib/postgresql/data
-
-volumes:
-  pgdata:
-```
-
-### Vercel
+See the [deployment guide](docs/DEPLOYMENT.md) for Docker Compose, Vercel and bare-metal installs,
+cron jobs, backups and updates.
 
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/LucaGerlich/asset-tracker)
-
-Set the environment variables in the Vercel dashboard and connect your PostgreSQL database. The build command automatically runs migrations.
-
-### Any Node.js Host
-
-```bash
-npm run build
-npm start
-```
 
 ---
 
 ## Configuration
 
-All configuration is via environment variables. Copy `.env.example` for the full reference.
+Configuration is done with environment variables. [`.env.example`](.env.example) lists all of them.
 
-| Category          | Key Variables                                                           |     Required     |
-| ----------------- | ----------------------------------------------------------------------- | :--------------: |
-| **Database**      | `DATABASE_URL`                                                          |       Yes        |
-| **Auth**          | `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`                                 |       Yes        |
-| **Encryption**    | `ENCRYPTION_KEY`                                                        |   Recommended    |
-| **Cron**          | `CRON_SECRET`                                                           | Yes (production) |
-| **Microsoft SSO** | `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET`, `MICROSOFT_TENANT_ID` |        No        |
-| **Email**         | `EMAIL_PROVIDER`, provider API keys                                     |        No        |
-| **Storage**       | `STORAGE_PROVIDER` (`local`, `s3`, `azure`)                             |        No        |
-| **Integrations**  | Slack/Teams webhooks, Freshdesk API key                                 |        No        |
-| **Billing**       | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`                            |        No        |
-| **Redis**         | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`                    |        No        |
-| **CAPTCHA**       | `TURNSTILE_SECRET_KEY`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY`                |        No        |
-| **Self-hosted**   | Nothing to set; limits and features follow the self-hosted policy       |        No        |
-| **Sign-up**       | `ALLOW_PUBLIC_SIGNUP=true` — opens `/register` (default: closed)        |        No        |
+| Variable                                                                | Required         | Purpose                                    |
+| ----------------------------------------------------------------------- | ---------------- | ------------------------------------------ |
+| `DATABASE_URL`                                                          | Yes              | PostgreSQL connection string               |
+| `BETTER_AUTH_URL`                                                       | Yes              | Public URL of the app                      |
+| `BETTER_AUTH_SECRET`                                                    | Yes              | Signs sessions, at least 32 characters     |
+| `ENCRYPTION_KEY`                                                        | Yes (production) | 64 hex characters, encrypts sensitive data |
+| `CRON_SECRET`                                                           | Yes (production) | Protects the cron endpoints                |
+| `DB_SCHEMA`                                                             | No               | PostgreSQL schema (default `assettool`)    |
+| `EMAIL_PROVIDER`, provider key, `EMAIL_FROM`                            | No               | Outgoing email                             |
+| `STORAGE_PROVIDER`, `STORAGE_*`                                         | No               | `local` (default), `s3` or `azure`         |
+| `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET`, `MICROSOFT_TENANT_ID` | No               | Microsoft sign-in                          |
+| `SSO_DEFAULT_ORGANIZATION_ID`                                           | With Microsoft   | New Microsoft users join this organization |
+
+A self-hosted install needs no plan or billing settings. `CONTROL_PLANE_SECRET` switches on cloud mode,
+which is for the hosted service only (see [Cloud mode](docs/DEPLOYMENT.md#cloud-mode-hosted-service-operator)).
 
 ---
 
 ## Scripts
 
-| Command                | Description                            |
-| ---------------------- | -------------------------------------- |
-| `npm run dev`          | Start dev server (Turbopack)           |
-| `npm run build`        | Production build (includes migrations) |
-| `npm start`            | Start production server                |
-| `npm run lint`         | ESLint                                 |
-| `npm run format`       | Prettier                               |
-| `npm run test`         | Unit tests (Vitest)                    |
-| `npm run test:e2e`     | E2E tests (Playwright)                 |
-| `npm run analyze`      | Bundle size analysis                   |
-| `npm run db:seed`      | Seed database                          |
-| `npm run create-admin` | Create admin user                      |
+| Command               | Description                                                   |
+| --------------------- | ------------------------------------------------------------- |
+| `bun run dev`         | Start the dev server                                          |
+| `bun run build`       | Production build. **Migrates the database in `DATABASE_URL`** |
+| `bun run start`       | Start the production server                                   |
+| `bun run lint`        | ESLint                                                        |
+| `bun run lint:design` | Design rules (also checked in CI)                             |
+| `bun run format`      | Prettier                                                      |
+| `bun run test:unit`   | Unit tests (Vitest)                                           |
+| `bun run test:e2e`    | End-to-end tests (Playwright)                                 |
+| `bun run analyze`     | Bundle size analysis                                          |
+| `bun run db:seed`     | Seed reference data (does not create an administrator)        |
+
+`bun run create-admin` is for recovery only, when nobody can sign in as administrator.
+The account it creates belongs to no organization. For a new install, use `/setup`.
 
 ---
 
 ## Demo data
 
-`prisma/demo-seed.js` fills an instance with three demo tenants so it looks
-like a busy multi-tenant SaaS:
-
-| Tenant              | Slug              | Plan         | Assets |
-| ------------------- | ----------------- | ------------ | -----: |
-| Northwind Logistics | `demo-northwind`  | professional |   ~250 |
-| Brightside Dental   | `demo-brightside` | starter      |    ~60 |
-| Helios Engineering  | `demo-helios`     | enterprise   |   ~400 |
+`prisma/demo-seed.js` fills an instance with three demo tenants. Use it on a demo database only.
 
 ```bash
 DATABASE_URL=postgresql://... DEMO_SEED_CONFIRM=yes node prisma/demo-seed.js
 ```
 
-- It refuses to run without `DEMO_SEED_CONFIRM=yes` and prints the target
-  database (host and name, never the password) before writing.
-- It only touches organizations whose slug starts with `demo-`: their data is
-  deleted (children first) and recreated, so it is safe to re-run. All other
-  organizations and users are left alone. It aborts before deleting anything if
-  a demo email, username, asset tag or serial number is already used outside
-  the demo organizations.
-- Output is deterministic; dates are relative to today (UTC), or to
-  `DEMO_SEED_ANCHOR` (ISO date) when set.
-- Procurement and custom fields are only seeded for plans that include them.
-
-All demo users share the password `DemoPass-2026!`:
-
-| Login                                                                | Role          |
-| -------------------------------------------------------------------- | ------------- |
-| `admin@northwind.demo`, `admin@brightside.demo`, `admin@helios.demo` | Administrator |
-| `manager1@<domain>` to `manager3@<domain>`                           | Asset Manager |
-| `user01@<domain>` and up                                             | Standard User |
-
-with `<domain>` being `northwind.demo`, `brightside.demo` or `helios.demo`.
+It prints the target database, and it only deletes and recreates organizations whose slug starts
+with `demo-`. The script lists the demo logins and the password (`DemoPass-2026!`, users such as
+`admin@northwind.demo`).
 
 ---
 
-## Project Structure
+## Documentation
 
-```
-src/
-├── app/                    # Next.js App Router — pages & API routes
-│   ├── api/                # 160+ REST API endpoints
-│   ├── assets/             # Asset management pages
-│   ├── dashboard/          # Role-based widget dashboard
-│   ├── admin/              # Admin settings & configuration
-│   └── ...                 # Licences, accessories, consumables, etc.
-├── components/             # Shared UI components (shadcn/ui)
-│   └── dashboard/          # Dashboard widgets (stats, cost, licences)
-├── hooks/                  # Custom React hooks
-├── lib/                    # Core utilities
-│   ├── email/              # Email templates and queue service
-│   ├── integrations/       # Slack / Teams notification module
-│   ├── storage/            # Pluggable file storage (local, S3, Azure)
-│   ├── errors.ts           # Typed error classes (AppError hierarchy)
-│   ├── rbac.ts             # Permission system (35 permissions)
-│   ├── notifications.ts    # Email notification service
-│   ├── workflow-engine.ts  # Automated workflow execution
-│   ├── cache.ts            # PostgreSQL-backed cache (UNLOGGED table)
-│   ├── rate-limit.ts       # Distributed rate limiting
-│   ├── url.ts              # Base URL helper (env-aware)
-│   └── ...                 # Auth, validation, encryption, webhooks
-└── ui/                     # Page-specific UI components
-prisma/
-└── schema.prisma           # Data model (42 models)
-tests/
-├── e2e/                    # Playwright E2E tests (11 test files)
-└── ...                     # Vitest unit tests (29 test files)
-```
+- [Deployment guide](docs/DEPLOYMENT.md)
+- [Database migration guide](docs/DATABASE_MIGRATION_GUIDE.md)
+- [Environments and release flow](docs/ENVIRONMENTS.md)
+- [Design language](docs/DESIGN.md)
+- [Security guide](docs/SECURITY_GUIDE.md)
+- [Technical debt](TECHNICAL_DEBT.md)
+- [Changelog](CHANGELOG.md)
 
 ---
 
@@ -370,7 +272,7 @@ Contributions are welcome! Please:
 
 1. Fork the repository
 2. Create a feature branch (`git checkout -b feature/my-feature`)
-3. Run linting and tests (`npm run lint && npm run test`)
+3. Run linting and tests (`bun run lint && bun run test:unit`)
 4. Commit with a conventional commit message
 5. Open a Pull Request
 
