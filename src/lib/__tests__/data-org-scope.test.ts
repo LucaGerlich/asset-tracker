@@ -254,3 +254,52 @@ describe("data.ts history — only the columns a timeline shows", () => {
     ]);
   });
 });
+
+describe("data.ts history — client data in details", () => {
+  // As the sign-in hook writes it.
+  const alert = JSON.stringify({
+    type: "suspicious_login",
+    reasons: [
+      "New IP address: 10.0.0.7 not seen for this user in the last 30 days",
+      "Impossible travel: login from 10.0.0.7 within 1 minute(s) of login from 10.0.0.8",
+    ],
+    ip: "10.0.0.7",
+    userAgent: "Mozilla/5.0",
+  });
+  const revoke = JSON.stringify({
+    type: "session_revoke",
+    deviceName: "macOS - Firefox",
+    ipAddress: "10.0.0.9",
+  });
+
+  const detailsFor = async (permissions: string[]) => {
+    mockGetOrgContext.mockResolvedValue({
+      organization: { id: ORG_ID },
+      permissions: new Set(permissions),
+    } as any);
+    mockPrisma.audit_logs.findMany.mockResolvedValue([
+      { id: "1", details: alert },
+      { id: "2", details: revoke },
+      { id: "3", details: null },
+      { id: "4", details: "plain text" },
+    ] as any);
+    const entries = await data.getHistory({ userId: "u-1" });
+    return entries.map((entry) => entry.details);
+  };
+
+  it("drops addresses and browser details without audit:view", async () => {
+    const details = await detailsFor([]);
+
+    expect(details.join()).not.toMatch(/10\.0\.0|Mozilla|Firefox/);
+    expect(details).toEqual([
+      JSON.stringify({ type: "suspicious_login" }),
+      JSON.stringify({ type: "session_revoke" }),
+      null,
+      "plain text",
+    ]);
+  });
+
+  it("keeps the details with audit:view", async () => {
+    expect((await detailsFor(["audit:view"]))[0]).toBe(alert);
+  });
+});

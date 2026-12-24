@@ -743,7 +743,7 @@ export async function getStatusById(id: string) {
  * The columns a history timeline renders, and nothing else: entries reach the
  * browser, and IP address and user agent belong to the audit log only.
  */
-export const historySelect = {
+const historySelect = {
   id: true,
   action: true,
   entity: true,
@@ -760,18 +760,61 @@ export const historySelect = {
   },
 } satisfies Prisma.audit_logsSelect;
 
+/** Keys of an entry's details that carry addresses or browser data. */
+const CLIENT_DATA_KEYS = new Set([
+  "ip",
+  "ipAddress",
+  "userAgent",
+  "deviceName",
+  // A sign-in alert's reasons are sentences with the addresses in them.
+  "reasons",
+]);
+
+function withoutClientData(details: string | null): string | null {
+  if (!details) return details;
+  try {
+    const parsed: unknown = JSON.parse(details);
+    if (!parsed || typeof parsed !== "object") return details;
+    return JSON.stringify(
+      Object.fromEntries(
+        Object.entries(parsed).filter(([key]) => !CLIENT_DATA_KEYS.has(key)),
+      ),
+    );
+  } catch {
+    return details;
+  }
+}
+
+/**
+ * The 50 newest audit entries for a timeline. Without audit:view their details
+ * lose addresses and browser data.
+ */
+export async function getHistory(where: Prisma.audit_logsWhereInput) {
+  const entries = await prisma.audit_logs.findMany({
+    where,
+    orderBy: { createdAt: "desc" },
+    take: 50,
+    select: historySelect,
+  });
+  const ctx = await getOrganizationContext();
+  if (ctx?.permissions.has("audit:view")) return entries;
+  return entries.map((entry) => ({
+    ...entry,
+    details: withoutClientData(entry.details),
+  }));
+}
+
 /**
  * Fetch audit history for any entity type. Returns the most recent 50 entries
  * with user info, sorted newest-first.
  */
 export async function getEntityHistory(entity: string, entityId: string) {
   const { organizationId } = await strictOrgWhere();
-  const entries = await prisma.audit_logs.findMany({
-    // audit_logs has no organizationId column; scope via the acting user's org.
-    where: { entity, entityId, user: { organizationId } },
-    orderBy: { createdAt: "desc" },
-    take: 50,
-    select: historySelect,
+  // audit_logs has no organizationId column; scope via the acting user's org.
+  const entries = await getHistory({
+    entity,
+    entityId,
+    user: { organizationId },
   });
   return entity === "asset"
     ? nameAssetReferences(entries, organizationId)

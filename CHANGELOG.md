@@ -56,8 +56,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   member's asset pages only the people who hold what is on them.
 - The Users page shows the same department tree as the users API.
 - The unused endpoint GET /api/user/getUser was removed. Use GET /api/user.
-- History timelines on detail and profile pages no longer receive IP addresses
-  or browser details; these stay in the audit log.
+- History timelines on detail and profile pages show IP addresses and browser
+  details, also those of sign-in alerts, only with the right to view audit logs.
 - Global and advanced search show only the record types your role may view;
   people appear only with the right to view users.
 - Cost, report, maintenance, attachment, custom field, checkout history and
