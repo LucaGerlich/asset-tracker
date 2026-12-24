@@ -37,6 +37,37 @@ function schedule(scheduleOrg: string | null, userOrg: string | null) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mockPrisma.reportSchedule.updateMany.mockResolvedValue({ count: 1 });
+});
+
+describe("overlapping runs of the job", () => {
+  it("send one report per due day", async () => {
+    let due = true;
+    mockPrisma.reportSchedule.findMany.mockResolvedValue([
+      schedule("org-a", "org-a"),
+    ] as never);
+    mockPrisma.reportSchedule.updateMany.mockImplementation((async () => {
+      const count = due ? 1 : 0;
+      due = false;
+      return { count };
+    }) as never);
+
+    const results = await Promise.all([
+      processScheduledReports(),
+      processScheduledReports(),
+    ]);
+
+    expect(mockQueueEmail).toHaveBeenCalledTimes(1);
+    expect(results.map((r) => r.processed).sort()).toEqual([0, 1]);
+    expect(mockPrisma.reportSchedule.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: "sched-1",
+        isActive: true,
+        nextRunAt: { lt: expect.any(Date) },
+      },
+      data: { nextRunAt: expect.any(Date) },
+    });
+  });
 });
 
 describe("processScheduledReports organization binding", () => {
@@ -106,11 +137,11 @@ describe("subscriptions run on calendar days (UTC)", () => {
       state.nextRunAt < args.where.nextRunAt.lt
         ? [{ ...schedule("org-a", "org-a"), ...state }]
         : []) as never);
-    mockPrisma.reportSchedule.update.mockImplementation((async (args: {
+    mockPrisma.reportSchedule.updateMany.mockImplementation((async (args: {
       data: { nextRunAt: Date };
     }) => {
       state.nextRunAt = args.data.nextRunAt;
-      return {};
+      return { count: 1 };
     }) as never);
 
     for (const run of runs) {

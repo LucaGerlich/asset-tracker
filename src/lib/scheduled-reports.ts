@@ -3,7 +3,8 @@
  *
  * Processes due report schedules: queues an email that links to the
  * reports page in the app (mail clients block data: URIs, and the page is
- * login-gated so no report data leaves the app), and updates the next run time.
+ * login-gated so no report data leaves the app). Each schedule gets its next
+ * run time before it is sent.
  */
 
 import prisma from "@/lib/prisma";
@@ -54,19 +55,24 @@ export async function processScheduledReports(): Promise<ProcessResult> {
   let failed = 0;
 
   for (const schedule of dueSchedules) {
+    // Move the schedule on before sending: of two overlapping runs only the
+    // one that still finds it due sends the report. A failed send is not
+    // retried, so the same failure cannot repeat forever.
+    const claimed = await prisma.reportSchedule.updateMany({
+      where: { id: schedule.id, isActive: true, nextRunAt: { lt: tomorrow } },
+      data: {
+        nextRunAt: computeNextRunAt(
+          schedule.frequency,
+          schedule.nextRunAt,
+          now,
+        ),
+      },
+    });
+    if (claimed.count === 0) continue;
     processed++;
 
-    const nextRunAt = computeNextRunAt(
-      schedule.frequency,
-      schedule.nextRunAt ?? now,
-      now,
-    );
-
     // Skip if the account may not be used or has no email
-    if (!mayUseAccount(schedule.user) || !schedule.user.email) {
-      await updateNextRun(schedule.id, nextRunAt);
-      continue;
-    }
+    if (!mayUseAccount(schedule.user) || !schedule.user.email) continue;
 
     // The schedule was created for the user's organization at that time. If the
     // user moved on, the report would leak the old tenant's data to them.
@@ -113,10 +119,7 @@ export async function processScheduledReports(): Promise<ProcessResult> {
 
       await prisma.reportSchedule.update({
         where: { id: schedule.id },
-        data: {
-          lastSentAt: now,
-          nextRunAt,
-        },
+        data: { lastSentAt: now },
       });
 
       succeeded++;
@@ -126,8 +129,6 @@ export async function processScheduledReports(): Promise<ProcessResult> {
         reportType: schedule.reportType,
         error,
       });
-      // Still advance nextRunAt to avoid retrying the same failure forever
-      await updateNextRun(schedule.id, nextRunAt);
       failed++;
     }
   }
@@ -141,16 +142,6 @@ export async function processScheduledReports(): Promise<ProcessResult> {
   }
 
   return { processed, succeeded, failed };
-}
-
-async function updateNextRun(
-  scheduleId: string,
-  nextRunAt: Date,
-): Promise<void> {
-  await prisma.reportSchedule.update({
-    where: { id: scheduleId },
-    data: { nextRunAt },
-  });
 }
 
 /** The UTC day `count` periods after a day; a short month takes its last day. */

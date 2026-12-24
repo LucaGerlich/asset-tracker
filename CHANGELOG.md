@@ -123,6 +123,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   applies only when the address has none.
 - Dates in the history of an item and on a person's page no longer make the page
   render a second time when the browser is in another time zone than the server.
+- A report subscription is sent once per due day, also when two runs of the job
+  overlap.
 
 ## [0.21.9] - 2026-12-24
 
