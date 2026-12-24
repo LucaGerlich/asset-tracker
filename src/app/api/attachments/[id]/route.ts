@@ -11,6 +11,7 @@ import { getOrganizationContext } from "@/lib/organization-context";
 import { getOrgStorage } from "@/lib/storage";
 import { ATTACHMENT_EDIT_PERMISSION } from "@/lib/attachment-permissions";
 import { deleteThumbnails } from "@/lib/storage/thumbnails";
+import { validateBody, primaryAttachmentSchema } from "@/lib/validation";
 
 type EntityType = "accessory" | "consumable" | "component";
 
@@ -164,11 +165,8 @@ export async function PATCH(
     const orgId = orgCtx?.organization?.id;
 
     const { id } = await params;
-    const body = (await req.json()) as {
-      isPrimary: boolean;
-      entityType: EntityType;
-    };
-    const { isPrimary, entityType } = body;
+    const body = await req.json();
+    const entityType = body?.entityType as EntityType | undefined;
 
     if (!entityType || !VALID_ENTITY_TYPES.has(entityType)) {
       return NextResponse.json(
@@ -177,6 +175,9 @@ export async function PATCH(
       );
     }
     await requirePermission(ATTACHMENT_EDIT_PERMISSION[entityType]);
+    const data = validateBody(primaryAttachmentSchema, body);
+    if (data instanceof NextResponse) return data;
+    const { isPrimary } = data;
 
     if (!orgId) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
@@ -217,21 +218,21 @@ export async function PATCH(
       case "accessory":
         return NextResponse.json(
           await prisma.accessory_attachments.update({
-            where: { id },
+            where: { id: attachment.id },
             data: { isPrimary },
           }),
         );
       case "consumable":
         return NextResponse.json(
           await prisma.consumable_attachments.update({
-            where: { id },
+            where: { id: attachment.id },
             data: { isPrimary },
           }),
         );
       case "component":
         return NextResponse.json(
           await prisma.component_attachments.update({
-            where: { id },
+            where: { id: attachment.id },
             data: { isPrimary },
           }),
         );

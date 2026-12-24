@@ -25,6 +25,7 @@ import { createAuditLog } from "@/lib/audit-log";
 import { LimitError } from "@/lib/errors";
 import { requireUserCapacity } from "@/lib/tenant-limits";
 
+const INVITATION_ID = "aaaaaaaa-0000-4000-8000-000000000001";
 const mockPrisma = vi.mocked(prisma, true);
 
 // Matches the organizationId of the default mocked admin in lib/__mocks__/api-auth.
@@ -66,7 +67,7 @@ beforeEach(() => {
   mockPrisma.teamInvitation.findFirst.mockResolvedValue(null);
   stubRoleTable();
   mockPrisma.teamInvitation.create.mockResolvedValue({
-    id: "invitation-uuid-1",
+    id: INVITATION_ID,
     token: "secret-token",
     organization: { name: "Org" },
     role: { name: "Technician" },
@@ -156,8 +157,8 @@ describe("audit entries", () => {
     expect(createAuditLog).toHaveBeenCalledWith(
       expect.objectContaining({
         entity: "team_invitation",
-        entityId: "invitation-uuid-1",
-        details: { invitationId: "invitation-uuid-1", role: "Technician" },
+        entityId: INVITATION_ID,
+        details: { invitationId: INVITATION_ID, role: "Technician" },
       }),
     );
   });
@@ -170,7 +171,7 @@ describe("audit entries", () => {
 
   it("records a cancelled invitation", async () => {
     mockPrisma.teamInvitation.findFirst.mockResolvedValue({
-      id: "invitation-uuid-1",
+      id: INVITATION_ID,
       status: "pending",
     } as never);
     mockPrisma.teamInvitation.update.mockResolvedValue({} as never);
@@ -179,7 +180,7 @@ describe("audit entries", () => {
       await PUT(
         createMockRequest("/api/team/invite", {
           method: "PUT",
-          body: { id: "invitation-uuid-1", status: "cancelled" },
+          body: { id: INVITATION_ID, status: "cancelled" },
         }),
       ),
     );
@@ -187,8 +188,8 @@ describe("audit entries", () => {
     expect(status).toBe(200);
     expect(createAuditLog).toHaveBeenCalledWith(
       expect.objectContaining({
-        entityId: "invitation-uuid-1",
-        details: { event: "cancelled", invitationId: "invitation-uuid-1" },
+        entityId: INVITATION_ID,
+        details: { event: "cancelled", invitationId: INVITATION_ID },
       }),
     );
   });
@@ -197,7 +198,7 @@ describe("audit entries", () => {
 describe("token exposure", () => {
   it("lists invitations without selecting the token", async () => {
     mockPrisma.teamInvitation.findMany.mockResolvedValue([
-      { id: "invitation-uuid-1", email: "a@example.com" },
+      { id: INVITATION_ID, email: "a@example.com" },
     ] as never);
 
     const { status, body } = await parseResponse<Record<string, unknown>[]>(
@@ -224,11 +225,11 @@ describe("token exposure", () => {
 
   it("does not return the token when an invitation is cancelled", async () => {
     mockPrisma.teamInvitation.findFirst.mockResolvedValue({
-      id: "invitation-uuid-1",
+      id: INVITATION_ID,
       status: "pending",
     } as never);
     mockPrisma.teamInvitation.update.mockResolvedValue({
-      id: "invitation-uuid-1",
+      id: INVITATION_ID,
       status: "cancelled",
       token: "secret-token",
     } as never);
@@ -237,7 +238,7 @@ describe("token exposure", () => {
       await PUT(
         createMockRequest("/api/team/invite", {
           method: "PUT",
-          body: { id: "invitation-uuid-1", status: "cancelled" },
+          body: { id: INVITATION_ID, status: "cancelled" },
         }),
       ),
     );

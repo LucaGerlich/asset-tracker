@@ -3,6 +3,7 @@ import prisma from "@/lib/prisma";
 import { requireNotDemoMode } from "@/lib/api-auth";
 import { setUserPassword } from "@/lib/auth-utils";
 import { logger } from "@/lib/logger";
+import { acceptInvitationSchema, validateBody } from "@/lib/validation";
 import { apiErrorResponse } from "@/lib/errors";
 import {
   assertEmailAssignable,
@@ -160,12 +161,9 @@ export async function POST(
       return NextResponse.json({ error }, { status });
     }
 
-    const body = await request.json();
-    const { firstname, lastname, password } = body as {
-      firstname: string;
-      lastname: string;
-      password: string;
-    };
+    const data = validateBody(acceptInvitationSchema, await request.json());
+    if (data instanceof NextResponse) return data;
+    const { firstname, lastname, password } = data;
 
     const existingUser = await findUserByEmailInsensitive(invitation.email);
     let acceptedUserId: string;

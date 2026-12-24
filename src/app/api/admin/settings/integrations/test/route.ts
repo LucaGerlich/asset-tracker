@@ -2,14 +2,16 @@ import { NextResponse } from "next/server";
 import { requireSuperAdmin } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import { logger } from "@/lib/logger";
+import { integrationTestSchema, validateBody } from "@/lib/validation";
 import { validateHttpsOutboundUrl } from "@/lib/url-validation";
 
 export async function POST(req: Request) {
   try {
     await requireSuperAdmin();
 
-    const body = await req.json();
-    const { type, webhookUrl, channel } = body;
+    const data = validateBody(integrationTestSchema, await req.json());
+    if (data instanceof NextResponse) return data;
+    const { type, webhookUrl, channel } = data;
 
     if (!webhookUrl) {
       return NextResponse.json(
@@ -67,7 +69,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const response = await fetch(webhookUrl, {
+    const response = await fetch(webhookUrl as string, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),

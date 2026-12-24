@@ -28,11 +28,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Deciding an approval that was already decided answers 409.
 - A licence page shows who holds the licence to people who may assign it.
 
-### Removed
-
-- `POST /api/requests/self-return`. Returns are requested with
-  `POST /api/requests` and confirmed by an approver.
-
 ### Fixed
 
 - My Item Requests lists only your own requests and reservations, also for
@@ -77,8 +72,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A department can no longer be placed under one of its own sub-departments, and
   its parent can be removed again.
 - API keys with the Users read scope can list users.
-- The help answer about depreciation says which categories can be set up today.
-- The project page on GitHub Pages builds again.
 - Overdue items can be returned and requested again.
 - Consumables, and items an administrator took back, can be requested again.
   Deleting an accessory, consumable or licence removes its requests.
@@ -86,6 +79,32 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Items are handed out and reservations approved only for active people.
   Erasing a person cancels their pending requests and upcoming reservations.
 - Retired, lost and broken assets cannot be reserved.
+
+### Removed
+
+- `POST /api/requests/self-return`. Returns are requested with
+  `POST /api/requests` and confirmed by an approver.
+
+## [0.21.8] - 2026-12-24
+
+### Security
+
+- Every API route validates the values of a request before they reach the
+  database. Updating is recommended, above all for installations with more than
+  one organization.
+
+### Changed
+
+- The help answer about depreciation says which categories can be set up today.
+
+### Fixed
+
+- The project page on GitHub Pages builds again.
+- A request with a value of the wrong type, such as an ID that is not a UUID or
+  a date that cannot be read, is answered with 400 and changes nothing. This
+  includes an empty (`null`) body, notification preferences, SCIM patches and
+  the text of workflow actions.
+- SCIM reads "True" and "False" sent as text for a user's active flag.
 
 ### Removed
 

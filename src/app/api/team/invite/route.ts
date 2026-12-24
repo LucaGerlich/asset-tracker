@@ -15,6 +15,7 @@ import {
 } from "@/lib/email/templates";
 import { requireUserCapacity } from "@/lib/tenant-limits";
 import { logger } from "@/lib/logger";
+import { updateInvitationSchema, validateBody } from "@/lib/validation";
 import { getBaseUrl } from "@/lib/url";
 import { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITIES } from "@/lib/audit-log";
 
@@ -35,7 +36,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const body = await request.json();
+    const body = (await request.json()) ?? {};
     const { email, roleId } = body as { email: string; roleId?: string };
 
     if (!email || typeof email !== "string") {
@@ -178,21 +179,9 @@ export async function PUT(request: NextRequest) {
       );
     }
 
-    const body = await request.json();
-    const { id, status } = body as { id: string; status: string };
-
-    const allowedStatuses = ["cancelled", "revoked"];
-    if (!id || !status || !allowedStatuses.includes(status)) {
-      return NextResponse.json(
-        {
-          error:
-            !id || !status
-              ? "Invitation ID and status are required"
-              : `Status must be one of: ${allowedStatuses.join(", ")}`,
-        },
-        { status: 400 },
-      );
-    }
+    const data = validateBody(updateInvitationSchema, await request.json());
+    if (data instanceof NextResponse) return data;
+    const { id, status } = data;
 
     // Verify invitation belongs to the same organization
     const invitation = await prisma.teamInvitation.findFirst({
@@ -217,7 +206,7 @@ export async function PUT(request: NextRequest) {
     }
 
     const { token: _token, ...updated } = await prisma.teamInvitation.update({
-      where: { id },
+      where: { id: invitation.id, organizationId: user.organizationId },
       data: { status },
     });
 

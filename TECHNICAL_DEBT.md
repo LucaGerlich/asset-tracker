@@ -1,6 +1,6 @@
 # Technical Debt
 
-Last updated: 2026-12-08 (v0.19.3, gating and navigation)
+Last updated: 2026-12-24 (v0.21.8, request validation)
 
 This document tracks issues found by whole-application audits. Items marked
 **FIXED** were resolved in the version noted; **DEFERRED** items are documented
@@ -102,6 +102,13 @@ Global settings live in the shared `system_settings` table (super-admin routes u
   purge step in `src/app/api/cron/gdpr-retention`.
 
 ---
+
+## FIXED in v0.21.8 (2026-12-24)
+
+Request bodies go through a schema before a route uses them (details in CHANGELOG
+0.21.8). `src/app/api/__tests__/request-body-validation.test.ts` fails when a new
+handler reads a body without one; handlers that check their few values by hand are
+listed there with a reason.
 
 ## FIXED in v0.16.1 (2026-11-03)
 

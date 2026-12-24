@@ -3,13 +3,15 @@ import { requireSuperAdmin } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import { sendEmail } from "@/lib/email";
 import { logger } from "@/lib/logger";
+import { emailTestSchema, validateBody } from "@/lib/validation";
 
 export async function POST(req: Request) {
   try {
     await requireSuperAdmin();
 
-    const body = await req.json();
-    const { email } = body;
+    const data = validateBody(emailTestSchema, await req.json());
+    if (data instanceof NextResponse) return data;
+    const { email } = data;
 
     if (!email) {
       return NextResponse.json(

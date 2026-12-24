@@ -238,7 +238,7 @@ describe("org-less callers: writes answer 404 without writing", () => {
         method: "POST",
         body: {
           title: "Service",
-          assetId: "asset-1",
+          assetId: "cccccccc-cccc-4ccc-8ccc-000000000003",
           frequency: "monthly",
           nextDueDate: "2026-12-01",
         },
@@ -369,7 +369,7 @@ describe("callers with an organization stay scoped to it", () => {
 
   it("rejects an assignee from another organization on create and update", async () => {
     mockPrisma.asset.findFirst.mockResolvedValue({
-      assetid: "asset-1",
+      assetid: "cccccccc-cccc-4ccc-8ccc-000000000003",
     } as never);
     mockPrisma.maintenance_schedules.findFirst.mockResolvedValue({
       id: SCHEDULE_ID,
@@ -377,7 +377,7 @@ describe("callers with an organization stay scoped to it", () => {
     // No user of the caller's organization matches.
     mockPrisma.user.findFirst.mockResolvedValue(null);
     mockPrisma.user.findUnique.mockResolvedValue({
-      userid: "foreign",
+      userid: "cccccccc-cccc-4ccc-8ccc-000000000004",
     } as never);
 
     const created = await createSchedule(
@@ -385,17 +385,17 @@ describe("callers with an organization stay scoped to it", () => {
         method: "POST",
         body: {
           title: "Service",
-          assetId: "asset-1",
+          assetId: "cccccccc-cccc-4ccc-8ccc-000000000003",
           frequency: "monthly",
           nextDueDate: "2026-12-01",
-          assignedTo: "foreign",
+          assignedTo: "cccccccc-cccc-4ccc-8ccc-000000000004",
         },
       }) as never,
     );
     const updated = await putSchedule(
       createMockRequest(`/api/maintenance/${SCHEDULE_ID}`, {
         method: "PUT",
-        body: { assignedTo: "foreign" },
+        body: { assignedTo: "cccccccc-cccc-4ccc-8ccc-000000000004" },
       }) as never,
       params(SCHEDULE_ID),
     );
@@ -404,7 +404,10 @@ describe("callers with an organization stay scoped to it", () => {
     expect(updated.status).toBe(404);
     expect(mockPrisma.user.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { userid: "foreign", organizationId: OWN_ORG },
+        where: {
+          userid: "cccccccc-cccc-4ccc-8ccc-000000000004",
+          organizationId: OWN_ORG,
+        },
       }),
     );
     expect(mockPrisma.maintenance_schedules.create).not.toHaveBeenCalled();

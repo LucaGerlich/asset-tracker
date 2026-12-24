@@ -11,7 +11,7 @@ import { createFreshdeskClient } from "@/lib/freshdesk";
 import { logger } from "@/lib/logger";
 import { notifyAfterResponse } from "@/lib/email";
 import { decrypt } from "@/lib/encryption";
-import { z } from "zod";
+import { updateTicketSchema, validateBody } from "@/lib/validation";
 import {
   notifyTicketAssigned,
   notifyTicketStatusChanged,
@@ -98,9 +98,9 @@ export async function PATCH(req: Request, { params }: RouteParams) {
     const user = await requireApiAdmin();
     await requireWritableOrg(user);
     const { id } = await params;
-    const body = await req.json();
-
-    const { status, priority, assignedTo } = body || {};
+    const data = validateBody(updateTicketSchema, await req.json());
+    if (data instanceof NextResponse) return data;
+    const { status, priority, assignedTo } = data;
 
     // Fetch the existing ticket and verify it belongs to admin's org. A user
     // without an org owns no tickets: never widen the filter to every org.
@@ -122,16 +122,9 @@ export async function PATCH(req: Request, { params }: RouteParams) {
     // The assignee is notified and shown the ticket: it must be a user of the
     // caller's org. `null` unassigns.
     if (assignedTo !== undefined && assignedTo !== null) {
-      const assigneeId = z.string().uuid().safeParse(assignedTo);
-      if (!assigneeId.success) {
-        return NextResponse.json(
-          { error: "assignedTo must be a user id or null" },
-          { status: 400 },
-        );
-      }
       const assignee = await prisma.user.findFirst({
         where: {
-          userid: assigneeId.data,
+          userid: assignedTo,
           organizationId: user.organizationId,
         },
         select: { userid: true },

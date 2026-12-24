@@ -6,6 +6,7 @@ import { S3StorageProvider } from "@/lib/storage/s3";
 import { decrypt } from "@/lib/encryption";
 import prisma from "@/lib/prisma";
 import { logger } from "@/lib/logger";
+import { storageSettingsSchema, validateBody } from "@/lib/validation";
 import { validateStorageEndpoint } from "@/lib/url-validation";
 import crypto from "crypto";
 
@@ -16,16 +17,11 @@ export async function POST(req: Request) {
 
     await requireApiAdmin();
 
-    const body = await req.json();
-    const { endpoint, bucket, region, accessKey, secretKey } = body as {
-      endpoint: string;
-      bucket: string;
-      region?: string;
-      accessKey?: string;
-      secretKey?: string;
-    };
+    const data = validateBody(storageSettingsSchema, await req.json());
+    if (data instanceof NextResponse) return data;
+    const { endpoint, bucket, region, accessKey, secretKey } = data;
 
-    if (typeof endpoint !== "string" || !endpoint || !bucket) {
+    if (!endpoint || !bucket) {
       return NextResponse.json(
         { success: false, error: "endpoint and bucket are required" },
         { status: 400 },

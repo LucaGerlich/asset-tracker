@@ -15,8 +15,10 @@ import {
 import { invalidateCacheByPrefix } from "@/lib/cache";
 import {
   createConsumableSchema,
-  updateConsumableSchema,
+  consumableUpdateRequestSchema,
+  consumableRestockSchema,
   uuidSchema,
+  validateBody,
 } from "@/lib/validation";
 import { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITIES } from "@/lib/audit-log";
 import {
@@ -200,27 +202,8 @@ export async function PUT(req: NextRequest) {
     const admin = await requirePermission("consumable:edit");
     await requireWritableOrg(admin);
 
-    const body = await req.json();
-
-    const idValidation = uuidSchema.safeParse(body.consumableid);
-    if (!idValidation.success) {
-      return NextResponse.json(
-        { error: "Invalid consumable ID" },
-        { status: 400 },
-      );
-    }
-
-    const dataValidation = updateConsumableSchema.safeParse(body);
-    if (!dataValidation.success) {
-      return NextResponse.json(
-        {
-          error: "Validation failed",
-          details: dataValidation.error.issues,
-        },
-        { status: 400 },
-      );
-    }
-
+    const data = validateBody(consumableUpdateRequestSchema, await req.json());
+    if (data instanceof NextResponse) return data;
     const {
       consumableid,
       consumablename,
@@ -232,7 +215,7 @@ export async function PUT(req: NextRequest) {
       minQuantity,
       quantity,
       _expectedVersion,
-    } = body;
+    } = data;
 
     const orgCtx = await getOrganizationContext();
     const orgId = orgCtx?.organization?.id;
@@ -248,7 +231,7 @@ export async function PUT(req: NextRequest) {
 
     // Optimistic concurrency check
     const conflict = conflictResponse(
-      _expectedVersion,
+      _expectedVersion ?? undefined,
       existingConsumable.change_date,
     );
     if (conflict) return conflict;
@@ -265,7 +248,10 @@ export async function PUT(req: NextRequest) {
     }
 
     const updated = await prisma.consumable.update({
-      where: { consumableid: existingConsumable.consumableid },
+      where: scopeToOrganization(
+        { consumableid: existingConsumable.consumableid },
+        orgId,
+      ),
       data: {
         ...(consumablename !== undefined && { consumablename }),
         ...(consumablecategorytypeid !== undefined && {
@@ -322,7 +308,7 @@ export async function DELETE(req: NextRequest) {
     const admin = await requirePermission("consumable:delete");
     await requireWritableOrg(admin);
 
-    const body = await req.json();
+    const body = (await req.json()) ?? {};
     const { consumableid } = body;
 
     const idValidation = uuidSchema.safeParse(consumableid);
@@ -397,15 +383,9 @@ export async function PATCH(req: NextRequest) {
     if (demoBlock) return demoBlock;
     const admin = await requirePermission("consumable:edit");
     await requireWritableOrg(admin);
-    const body = await req.json();
-    const { consumableid, addQuantity } = body;
-
-    if (!consumableid || typeof addQuantity !== "number" || addQuantity <= 0) {
-      return NextResponse.json(
-        { error: "consumableid and positive addQuantity required" },
-        { status: 400 },
-      );
-    }
+    const data = validateBody(consumableRestockSchema, await req.json());
+    if (data instanceof NextResponse) return data;
+    const { consumableid, addQuantity } = data;
 
     const orgCtx = await getOrganizationContext();
     const orgId = orgCtx?.organization?.id;
@@ -420,7 +400,10 @@ export async function PATCH(req: NextRequest) {
     }
 
     const updated = await prisma.consumable.update({
-      where: { consumableid: existingConsumable.consumableid },
+      where: scopeToOrganization(
+        { consumableid: existingConsumable.consumableid },
+        orgId,
+      ),
       data: { quantity: { increment: addQuantity }, change_date: new Date() },
     });
 

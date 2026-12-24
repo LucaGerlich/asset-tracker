@@ -9,6 +9,7 @@ import {
 import { apiErrorResponse } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import { auditSettingsChange } from "@/lib/audit-events";
+import { validateBody, freshdeskSettingsSchema } from "@/lib/validation";
 
 /**
  * GET /api/admin/settings/freshdesk
@@ -61,8 +62,9 @@ export async function POST(req: Request) {
     const user = await requireSuperAdmin();
     await requireWritableOrg(user);
 
-    const body = await req.json();
-    const { domain, apiKey } = body;
+    const data = validateBody(freshdeskSettingsSchema, await req.json());
+    if (data instanceof NextResponse) return data;
+    const { domain, apiKey } = data;
 
     if (!domain) {
       return NextResponse.json(

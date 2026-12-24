@@ -76,7 +76,7 @@ beforeEach(() => {
 
 function assetWithStatus(name: string) {
   return {
-    assetid: "asset-1",
+    assetid: "cccccccc-cccc-4ccc-8ccc-000000000008",
     requestable: true,
     statusType: { statustypename: name },
   } as never;
@@ -87,7 +87,10 @@ describe("request status changes use the caller's organization's statuses", () =
     const res = await createRequest(
       createMockRequest("/api/requests", {
         method: "POST",
-        body: { entityType: "asset", entityId: "asset-1" },
+        body: {
+          entityType: "asset",
+          entityId: "cccccccc-cccc-4ccc-8ccc-000000000008",
+        },
       }),
     );
 
@@ -109,7 +112,7 @@ describe("request status changes use the caller's organization's statuses", () =
     mockPrisma.itemRequest.findUnique.mockResolvedValue({
       id: "req-1",
       entityType: "asset",
-      entityId: "asset-1",
+      entityId: "cccccccc-cccc-4ccc-8ccc-000000000008",
       userId: "user-1",
       status: existingStatus,
       quantity: 1,
@@ -130,7 +133,7 @@ describe("request status changes use the caller's organization's statuses", () =
     expect(checkOutAsset).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({
-        assetId: "asset-1",
+        assetId: "cccccccc-cccc-4ccc-8ccc-000000000008",
         organizationId: OWN_ORG,
         target: { type: "user", userId: "user-1" },
       }),
@@ -156,7 +159,7 @@ describe("request status changes use the caller's organization's statuses", () =
     expect(checkInAsset).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({
-        assetId: "asset-1",
+        assetId: "cccccccc-cccc-4ccc-8ccc-000000000008",
         organizationId: OWN_ORG,
         userId: "user-1",
       }),

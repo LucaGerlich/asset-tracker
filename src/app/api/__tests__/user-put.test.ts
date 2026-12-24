@@ -35,7 +35,7 @@ const LOADED_AT = new Date("2026-10-01T10:00:00.000Z");
 const STALE = new Date("2026-09-01T10:00:00.000Z");
 
 const admin = {
-  id: "admin-uuid-001",
+  id: "aaaaaaaa-0000-4000-8000-000000000004",
   isAdmin: true,
   organizationId: OWN_ORG,
   orgStatus: "active" as const,
@@ -57,13 +57,13 @@ const users: UserRow[] = [
     email: "admin@example.com",
   },
   {
-    userid: "user-own",
+    userid: "aaaaaaaa-0000-4000-8000-000000000001",
     organizationId: OWN_ORG,
     change_date: LOADED_AT,
     username: "member@example.com",
   },
   {
-    userid: "user-foreign",
+    userid: "aaaaaaaa-0000-4000-8000-000000000002",
     organizationId: "other-org",
     change_date: LOADED_AT,
   },
@@ -98,7 +98,7 @@ beforeEach(() => {
   );
   mockPrisma.user.updateMany.mockResolvedValue({ count: 1 });
   mockPrisma.user.update.mockResolvedValue({
-    userid: "user-own",
+    userid: "aaaaaaaa-0000-4000-8000-000000000001",
     organizationId: OWN_ORG,
   } as never);
 });
@@ -106,7 +106,7 @@ beforeEach(() => {
 describe("PUT /api/user", () => {
   it("answers 404, not 409, for a user of another org with a stale version", async () => {
     const res = await put({
-      userid: "user-foreign",
+      userid: "aaaaaaaa-0000-4000-8000-000000000002",
       firstname: "Changed",
       _expectedVersion: STALE.toISOString(),
     });
@@ -118,7 +118,10 @@ describe("PUT /api/user", () => {
 
   it("answers the same 404 for a foreign and a missing user with a version", async () => {
     const [foreign, missing] = await Promise.all(
-      ["user-foreign", "user-missing"].map((userid) =>
+      [
+        "aaaaaaaa-0000-4000-8000-000000000002",
+        "aaaaaaaa-0000-4000-8000-000000000003",
+      ].map((userid) =>
         put({
           userid,
           firstname: "Changed",
@@ -134,7 +137,7 @@ describe("PUT /api/user", () => {
 
   it("answers 404 for a user of another org even when the version matches", async () => {
     const res = await put({
-      userid: "user-foreign",
+      userid: "aaaaaaaa-0000-4000-8000-000000000002",
       firstname: "Changed",
       _expectedVersion: LOADED_AT.toISOString(),
     });
@@ -150,7 +153,7 @@ describe("PUT /api/user", () => {
     } as never);
 
     const res = await put({
-      userid: "user-own",
+      userid: "aaaaaaaa-0000-4000-8000-000000000001",
       firstname: "Changed",
       _expectedVersion: STALE.toISOString(),
     });
@@ -161,7 +164,7 @@ describe("PUT /api/user", () => {
 
   it("answers 409 for a user of the caller's org with a stale version", async () => {
     const res = await put({
-      userid: "user-own",
+      userid: "aaaaaaaa-0000-4000-8000-000000000001",
       firstname: "Changed",
       _expectedVersion: STALE.toISOString(),
     });
@@ -183,12 +186,12 @@ describe("PUT /api/user", () => {
 
   it("updates a user of the caller's org when the version matches", async () => {
     mockPrisma.user.findUnique.mockResolvedValue({
-      userid: "user-own",
+      userid: "aaaaaaaa-0000-4000-8000-000000000001",
       organizationId: OWN_ORG,
     } as never);
 
     const res = await put({
-      userid: "user-own",
+      userid: "aaaaaaaa-0000-4000-8000-000000000001",
       firstname: "Changed",
       _expectedVersion: LOADED_AT.toISOString(),
     });
@@ -200,12 +203,12 @@ describe("PUT /api/user", () => {
   it("answers 403 to a non-admin editing another user, whatever the version", async () => {
     vi.mocked(requireApiAuth).mockResolvedValue({
       ...admin,
-      id: "member-uuid-001",
+      id: "aaaaaaaa-0000-4000-8000-000000000005",
       isAdmin: false,
     } as never);
 
     const res = await put({
-      userid: "user-foreign",
+      userid: "aaaaaaaa-0000-4000-8000-000000000002",
       firstname: "Changed",
       _expectedVersion: STALE.toISOString(),
     });
@@ -220,7 +223,10 @@ describe("PUT /api/user", () => {
       new ForbiddenError("org_read_only", "Organization is in read-only mode"),
     );
 
-    const res = await put({ userid: "user-own", firstname: "Changed" });
+    const res = await put({
+      userid: "aaaaaaaa-0000-4000-8000-000000000001",
+      firstname: "Changed",
+    });
 
     expect(res.status).toBe(403);
     expect(mockPrisma.user.update).not.toHaveBeenCalled();
@@ -229,7 +235,7 @@ describe("PUT /api/user", () => {
   describe("self-service credentials", () => {
     const member = {
       ...admin,
-      id: "member-uuid-001",
+      id: "aaaaaaaa-0000-4000-8000-000000000005",
       isAdmin: false,
     };
 
@@ -308,14 +314,14 @@ describe("PUT /api/user", () => {
       vi.mocked(requireApiAuth).mockResolvedValue(admin as never);
 
       const res = await put({
-        userid: "user-own",
+        userid: "aaaaaaaa-0000-4000-8000-000000000001",
         password: "a-very-long-new-password",
         email: "new@example.com",
       });
 
       expect(res.status).toBe(200);
       expect(setUserPassword).toHaveBeenCalledWith(
-        "user-own",
+        "aaaaaaaa-0000-4000-8000-000000000001",
         "a-very-long-new-password",
       );
     });
@@ -334,7 +340,10 @@ describe("PUT /api/user", () => {
     it("refuses demoting the last active admin of the org", async () => {
       mockPrisma.user.count.mockResolvedValue(0);
 
-      const res = await put({ userid: "user-own", isadmin: false });
+      const res = await put({
+        userid: "aaaaaaaa-0000-4000-8000-000000000001",
+        isadmin: false,
+      });
 
       expect(res.status).toBe(400);
       expect(mockPrisma.user.update).not.toHaveBeenCalled();
@@ -343,14 +352,20 @@ describe("PUT /api/user", () => {
     it("allows demoting another admin while one remains", async () => {
       mockPrisma.user.count.mockResolvedValue(1);
 
-      const res = await put({ userid: "user-own", isadmin: false });
+      const res = await put({
+        userid: "aaaaaaaa-0000-4000-8000-000000000001",
+        isadmin: false,
+      });
 
       expect(res.status).toBe(200);
       expect(mockPrisma.user.update).toHaveBeenCalledTimes(1);
     });
 
     it("does not run the guard when isadmin is not being removed", async () => {
-      const res = await put({ userid: "user-own", isadmin: true });
+      const res = await put({
+        userid: "aaaaaaaa-0000-4000-8000-000000000001",
+        isadmin: true,
+      });
 
       expect(res.status).toBe(200);
       expect(mockPrisma.user.count).not.toHaveBeenCalled();
@@ -360,7 +375,7 @@ describe("PUT /api/user", () => {
   describe("username with an at sign", () => {
     it("accepts an unchanged email-style username echoed by the edit form", async () => {
       const res = await put({
-        userid: "user-own",
+        userid: "aaaaaaaa-0000-4000-8000-000000000001",
         username: "member@example.com",
         firstname: "Changed",
       });
@@ -371,7 +386,7 @@ describe("PUT /api/user", () => {
 
     it("still refuses changing the username to one with an at sign", async () => {
       const res = await put({
-        userid: "user-own",
+        userid: "aaaaaaaa-0000-4000-8000-000000000001",
         username: "other@example.com",
       });
 
@@ -381,7 +396,11 @@ describe("PUT /api/user", () => {
   });
 
   describe("own email when none is stored", () => {
-    const member = { ...admin, id: "member-no-email", isAdmin: false };
+    const member = {
+      ...admin,
+      id: "aaaaaaaa-0000-4000-8000-000000000006",
+      isAdmin: false,
+    };
 
     beforeEach(() => {
       users.push({
