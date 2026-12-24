@@ -69,7 +69,7 @@ Do this right after the first start: whoever opens `/setup` first owns the insta
 
 Point a DNS record at the server and put a [reverse proxy](#reverse-proxy) in front of the app.
 Then add `APP_PORT=127.0.0.1:3000` to `.env`, so that only the proxy reaches the app, and run
-`docker compose --profile with-db up -d`.
+`docker compose --profile with-db up -d --build`.
 
 ### 6. Set up cron jobs
 
@@ -109,8 +109,8 @@ same value, and Compose passes it to all three. Do not change it on an existing 
 
 ### Values fixed at build time
 
-`NEXT_PUBLIC_TURNSTILE_SITE_KEY` and `NEXT_PUBLIC_SENTRY_DSN` are compiled into the browser code.
-After you change one, rebuild with `docker compose --profile with-db up -d --build`.
+`BETTER_AUTH_URL`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and `NEXT_PUBLIC_SENTRY_DSN` are also used when
+the image is built. After you change one, rebuild with `docker compose --profile with-db up -d --build`.
 
 ### Client address behind a proxy
 

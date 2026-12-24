@@ -35,7 +35,11 @@ COPY . .
 # Normalize the Prisma schema name, generate the client, and build.
 # No `prisma migrate deploy` here — the build stage has no DB connection;
 # migrations are run separately (see docker-compose.yml's `migrate` service).
-RUN node prisma/set-schema.mjs && bunx prisma generate && bunx next build
+# `next build` loads the auth setup, which needs a URL and a secret. The secret
+# is random, exists only for this command and is not used at runtime.
+ARG BETTER_AUTH_URL=http://localhost:3000
+RUN node prisma/set-schema.mjs && bunx prisma generate && \
+  BETTER_AUTH_SECRET="$(head -c 32 /dev/urandom | base64)" bunx next build
 
 # Stage 2: Production
 FROM node:22-alpine AS runner
