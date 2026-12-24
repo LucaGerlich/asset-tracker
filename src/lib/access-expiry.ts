@@ -16,6 +16,7 @@ import {
   withMarker,
 } from "@/lib/notifications";
 import { escapeHtml } from "@/lib/html-escape";
+import { isTransactionConflict } from "@/lib/db-errors";
 
 interface ExpiryResult {
   expired: number;
@@ -89,12 +90,7 @@ async function endExpiredAccess(
     );
   } catch (error) {
     // Another change happened at the same time: the next run decides.
-    if (
-      error instanceof Prisma.PrismaClientKnownRequestError &&
-      error.code === "P2034"
-    ) {
-      return "skipped";
-    }
+    if (isTransactionConflict(error)) return "skipped";
     throw error;
   }
 }
