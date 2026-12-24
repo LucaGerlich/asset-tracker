@@ -35,6 +35,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   log, the histories, the compliance report and the personal data export of its
   organization, marked as done by the system. A rule's status change names the
   rule and both statuses and can be undone.
+- My Tickets loads without an error when the browser and the server are in
+  different time zones.
 - The audit coverage on the compliance page counts only items of the inventory
   and is at most 100 percent.
 
