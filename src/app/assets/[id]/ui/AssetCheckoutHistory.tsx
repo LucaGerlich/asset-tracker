@@ -3,6 +3,7 @@
 import { Skeleton } from "@/components/ui/skeleton";
 import { ListSkeleton } from "@/components/skeletons/ListSkeleton";
 import { useState, useEffect, useCallback } from "react";
+import { useRouter } from "next/navigation";
 import { useSession } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -109,6 +110,7 @@ export default function AssetCheckoutHistory({
   users,
 }: AssetCheckoutHistoryProps) {
   const { data: session } = useSession();
+  const router = useRouter();
   const [checkouts, setCheckouts] = useState<Checkout[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -185,6 +187,8 @@ export default function AssetCheckoutHistory({
       setExpectedReturn("");
       setNotes("");
       fetchCheckouts();
+      // The status and holder shown above come from the server.
+      router.refresh();
     } catch (err) {
       console.error("Failed to connect to the server", err);
       toast.error("Failed to connect to the server");
@@ -209,6 +213,8 @@ export default function AssetCheckoutHistory({
 
       toast.success("Asset checked in successfully");
       fetchCheckouts();
+      // The status and holder shown above come from the server.
+      router.refresh();
     } catch (err) {
       console.error("Failed to connect to the server", err);
       toast.error("Failed to connect to the server");

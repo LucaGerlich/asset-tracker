@@ -111,6 +111,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Retired, lost and broken assets cannot be reserved.
 - The My Requests widget on the dashboard shows a loan past its end date as
   overdue.
+- The asset and consumable pages show the new status, holder and stock right
+  after a change, without reloading the page.
 
 ### Removed
 

@@ -27,7 +27,6 @@ export default function AssetDetailActions({
   userAssets,
   canAssign,
   canDuplicate,
-  onAssigned,
 }) {
   const router = useRouter();
   const [assignOpen, setAssignOpen] = useState(false);
@@ -51,11 +50,11 @@ export default function AssetDetailActions({
       if (!res.ok) throw new Error("Failed to assign user");
       toast.success("Assigned", { description: asset.assettag });
       setAssignOpen(false);
-      onAssigned?.(selectedUser);
+      router.refresh();
     } catch (e) {
       toast.error("Assign failed", { description: e.message });
     }
-  }, [asset, selectedUser, onAssigned]);
+  }, [asset, selectedUser, router]);
 
   const handleDownload = useCallback(() => {
     const canvas = qrRef.current?.querySelector("canvas");
