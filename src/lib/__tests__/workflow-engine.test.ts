@@ -1135,3 +1135,28 @@ describe("placeholders", () => {
     },
   );
 });
+
+describe("send_email subject", () => {
+  it("is shortened to what the mail queue holds", async () => {
+    givenRules(
+      rule([
+        {
+          type: "send_email",
+          config: {
+            to: "ops@example.com",
+            subject: "Warranty: {{assetName}}",
+            body: "B",
+          },
+        },
+      ]),
+    );
+
+    await processWorkflowTrigger(
+      "warranty_expiring",
+      { assetName: "x".repeat(300) },
+      ORG_A,
+    );
+
+    expect(mockQueueEmail.mock.calls[0][3]).toHaveLength(255);
+  });
+});

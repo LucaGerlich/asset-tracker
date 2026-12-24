@@ -154,7 +154,10 @@ export async function runAction(
 
   switch (action.type) {
     case "send_email": {
-      const subject = oneLine(resolveTemplate(action.config.subject, data));
+      // As long as the queue can hold, however long the placeholders turn out.
+      const subject = oneLine(
+        resolveTemplate(action.config.subject, data),
+      ).slice(0, 255);
       const body = mailBody(action.config.body, data);
       for (const to of parseRecipients(action.config.to)) {
         await queueEmail(null, "workflow", to, subject, body);
