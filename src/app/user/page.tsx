@@ -30,13 +30,12 @@ export default async function Page() {
     { uid: "actions", name: "Actions" },
   ];
 
-  const allUsers = await getUsers();
-
-  // Scope users to the current organization
-  const orgId = ctx.organization?.id;
-  const databaseUsers = orgId
-    ? allUsers.filter((u) => u.organizationId === orgId)
-    : allUsers;
+  const databaseUsers = await getUsers({
+    id: ctx.userId,
+    isAdmin: ctx.isAdmin,
+    departmentId: ctx.departmentId,
+    organizationId: ctx.organization?.id,
+  });
 
   return (
     <div>

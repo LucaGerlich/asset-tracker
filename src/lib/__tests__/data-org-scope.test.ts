@@ -130,6 +130,54 @@ describe("data.ts getUserById — no secrets in the returned row", () => {
   });
 });
 
+describe("data.ts getUsers — the department tree of the viewer", () => {
+  const viewer = {
+    id: "viewer-1",
+    isAdmin: false,
+    departmentId: "dept-a",
+    organizationId: ORG_ID,
+  };
+  const listWhere = () => mockPrisma.user.findMany.mock.calls[0][0]?.where;
+
+  beforeEach(() => {
+    mockPrisma.user.findUnique.mockResolvedValue(null);
+    mockPrisma.user.findMany.mockResolvedValue([]);
+    mockPrisma.department.findMany.mockResolvedValue([
+      { id: "dept-a", parentId: null },
+      { id: "dept-a1", parentId: "dept-a" },
+      { id: "dept-b", parentId: null },
+    ] as never);
+  });
+
+  it("limits a viewer to the own department and those below it", async () => {
+    await data.getUsers(viewer);
+
+    expect(listWhere()).toEqual({
+      organizationId: ORG_ID,
+      departmentId: { in: ["dept-a", "dept-a1"] },
+    });
+  });
+
+  it("shows a viewer without a department only the own record", async () => {
+    await data.getUsers({ ...viewer, departmentId: null });
+
+    expect(listWhere()).toEqual({
+      organizationId: ORG_ID,
+      userid: "viewer-1",
+    });
+  });
+
+  it("shows an administrator the whole organization, without secrets", async () => {
+    await data.getUsers({ ...viewer, isAdmin: true });
+
+    expect(listWhere()).toEqual({ organizationId: ORG_ID });
+    const args = mockPrisma.user.findMany.mock.calls[0][0];
+    for (const column of SECRET_USER_COLUMNS) {
+      expect(args?.select).not.toHaveProperty(column);
+    }
+  });
+});
+
 describe("data.ts picker options — scoped to the caller's organization", () => {
   it("getUserOptions reads names only, of the organization", async () => {
     await getUserOptions();

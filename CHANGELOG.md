@@ -54,6 +54,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   name, like the user forms.
 - Asset and licence pages receive only the names they show or offer, and a
   member's asset pages only the people who hold what is on them.
+- The Users page shows the same department tree as the users API.
+- The unused endpoint GET /api/user/getUser was removed. Use GET /api/user.
 
 ## [0.21.9] - 2026-12-24
 

@@ -6,6 +6,7 @@ import { getOrganizationContext } from "./organization-context";
 
 import { publicUserSelect } from "./user-select";
 import { isDirectoryLinked } from "./user-status";
+import { applyDepartmentScopeToUsers } from "./department-access";
 import { getKitItemNames, kitItemHref } from "@/lib/kit-items";
 
 export { publicUserSelect };
@@ -83,31 +84,30 @@ export async function getAssetStatusDistribution() {
   );
 }
 
-export async function getUsers() {
-  const where = await strictOrgWhere();
-  const key = `users:${JSON.stringify(where)}`;
-  return cached(
-    key,
-    () =>
-      prisma.user.findMany({
-        where,
-        select: {
-          userid: true,
-          username: true,
-          firstname: true,
-          lastname: true,
-          email: true,
-          isadmin: true,
-          canrequest: true,
-          isActive: true,
-          lan: true,
-          creation_date: true,
-          change_date: true,
-          organizationId: true,
-        },
-      }),
-    2 * 60 * 1000,
-  );
+/**
+ * The rows of the user directory, for holders of user:view. Like GET /api/user
+ * it is limited to the viewer's department tree.
+ */
+export async function getUsers(
+  viewer: Parameters<typeof applyDepartmentScopeToUsers>[1],
+) {
+  return prisma.user.findMany({
+    where: await applyDepartmentScopeToUsers(await strictOrgWhere(), viewer),
+    select: {
+      userid: true,
+      username: true,
+      firstname: true,
+      lastname: true,
+      email: true,
+      isadmin: true,
+      canrequest: true,
+      isActive: true,
+      lan: true,
+      creation_date: true,
+      change_date: true,
+      organizationId: true,
+    },
+  });
 }
 
 /**
