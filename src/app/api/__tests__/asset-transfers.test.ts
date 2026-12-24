@@ -25,6 +25,7 @@ vi.mock("@/lib/audit-log", async (importOriginal) => ({
 import { POST } from "@/app/api/asset/transfers/route";
 import prisma from "@/lib/prisma";
 import { invalidateCacheByPrefix } from "@/lib/cache";
+import { createAuditLog } from "@/lib/audit-log";
 
 const mockPrisma = vi.mocked(prisma, true);
 
@@ -53,6 +54,10 @@ beforeEach(() => {
   mockPrisma.$queryRaw.mockResolvedValue([{}]);
   mockPrisma.assetCheckout.findFirst.mockResolvedValue(null);
   mockPrisma.userAssets.findFirst.mockResolvedValue(null);
+  mockPrisma.assetTransfer.create.mockResolvedValue({
+    id: "transfer-0",
+    transferType: "user",
+  } as never);
 });
 
 const activeUser = { userid: USER_ID, isActive: true } as Awaited<
@@ -162,5 +167,59 @@ describe("POST /api/asset/transfers", () => {
     expect(body.error).toBe(error);
     expect(mockPrisma.assetTransfer.create).not.toHaveBeenCalled();
     expect(invalidateCacheByPrefix).not.toHaveBeenCalled();
+  });
+
+  it("refuses the person who already holds the asset", async () => {
+    mockPrisma.user.findFirst.mockResolvedValue(activeUser);
+    mockPrisma.userAssets.findFirst.mockResolvedValue({
+      userid: USER_ID,
+    } as never);
+
+    const { status, body } = await parseResponse<{ error: string }>(
+      await transfer({ transferType: "user", toUserId: USER_ID }),
+    );
+
+    expect(status).toBe(409);
+    expect(body.error).toBe("The asset is already held by this person");
+    expect(mockPrisma.itemRequest.updateMany).not.toHaveBeenCalled();
+    expect(mockPrisma.assetTransfer.create).not.toHaveBeenCalled();
+  });
+
+  it("refuses the location the asset is already checked out to", async () => {
+    mockPrisma.location.findFirst.mockResolvedValue({
+      locationid: LOCATION_ID,
+    } as Awaited<ReturnType<typeof prisma.location.findFirst>>);
+    mockPrisma.assetCheckout.findFirst.mockResolvedValue({
+      checkedOutToLocationId: LOCATION_ID,
+    } as never);
+
+    const { status, body } = await parseResponse<{ error: string }>(
+      await transfer({ transferType: "location", toLocationId: LOCATION_ID }),
+    );
+
+    expect(status).toBe(409);
+    expect(body.error).toBe(
+      "The asset is already checked out to this location",
+    );
+    expect(mockPrisma.assetCheckout.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("names the new holder in the history instead of an internal ID", async () => {
+    mockPrisma.user.findFirst.mockResolvedValue({
+      ...activeUser,
+      firstname: "Jane",
+      lastname: "Doe",
+    } as never);
+    mockPrisma.assetTransfer.create.mockResolvedValue({
+      id: "transfer-1",
+      transferType: "user",
+    } as never);
+
+    await transfer({ transferType: "user", toUserId: USER_ID });
+
+    expect(vi.mocked(createAuditLog).mock.calls[0][0].details).toEqual({
+      transferType: "user",
+      transferredTo: "Jane Doe",
+    });
   });
 });

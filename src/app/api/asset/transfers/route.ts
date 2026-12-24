@@ -15,6 +15,7 @@ import {
   refusalStatus,
   type CheckoutTarget,
 } from "@/lib/asset-assignment";
+import { ACTIVE_CHECKOUT_STATUSES } from "@/lib/asset-checkout";
 import { lockItem } from "@/lib/item-lock";
 import { isRequestRefusal, refuse } from "@/lib/request-items";
 import { validateBody, createTransferSchema } from "@/lib/validation";
@@ -75,10 +76,11 @@ export async function POST(req: Request) {
     }
 
     let target: CheckoutTarget;
+    let targetName: string;
     if (validated.transferType === "user") {
       const found = await prisma.user.findFirst({
         where: { userid: validated.toUserId, organizationId: orgId },
-        select: { userid: true },
+        select: { firstname: true, lastname: true },
       });
       if (!found) {
         return NextResponse.json(
@@ -87,10 +89,11 @@ export async function POST(req: Request) {
         );
       }
       target = { type: "user", userId: validated.toUserId };
+      targetName = `${found.firstname} ${found.lastname}`;
     } else {
       const found = await prisma.location.findFirst({
         where: { locationid: validated.toLocationId, organizationId: orgId },
-        select: { locationid: true },
+        select: { locationname: true },
       });
       if (!found) {
         return NextResponse.json(
@@ -99,6 +102,7 @@ export async function POST(req: Request) {
         );
       }
       target = { type: "location", locationId: validated.toLocationId };
+      targetName = found.locationname ?? "Unnamed location";
     }
 
     // A transfer is a check-in followed by a check-out, so it closes the old
@@ -111,6 +115,23 @@ export async function POST(req: Request) {
         where: { assetid: assetId },
         select: { userid: true },
       });
+      // Checking in and out again for the same holder would only close what
+      // belongs to the running hand-over, such as an approved request.
+      if (target.type === "user" && holder?.userid === target.userId) {
+        throw refuse(409, "The asset is already held by this person");
+      }
+      if (target.type === "location") {
+        const open = await tx.assetCheckout.findFirst({
+          where: { assetId, status: { in: ACTIVE_CHECKOUT_STATUSES } },
+          select: { checkedOutToLocationId: true },
+        });
+        if (open?.checkedOutToLocationId === target.locationId) {
+          throw refuse(
+            409,
+            "The asset is already checked out to this location",
+          );
+        }
+      }
 
       const released = await checkInAsset(tx, {
         assetId,
@@ -160,7 +181,10 @@ export async function POST(req: Request) {
       action: AUDIT_ACTIONS.UPDATE,
       entity: AUDIT_ENTITIES.ASSET,
       entityId: assetId,
-      details: { transferType: transfer.transferType, transferId: transfer.id },
+      details: {
+        transferType: transfer.transferType,
+        transferredTo: targetName,
+      },
     });
 
     return NextResponse.json(transfer, { status: 201 });
