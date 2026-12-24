@@ -103,6 +103,11 @@ Global settings live in the shared `system_settings` table (super-admin routes u
 
 ---
 
+## FIXED in v0.22.0
+
+Items 35 and the custom field half of 68, plus depreciation settings from item 57
+(details in CHANGELOG). Kits can still be given custom fields that no page shows.
+
 ## FIXED in v0.21.9 (2026-12-24)
 
 Item 118, plus rights without a role, requests and returns, stock, kits, transfers
@@ -431,12 +436,11 @@ Decide per item: finish it or remove the promise.
     legacy `system_settings` key); nothing in the codebase ever creates one, so every
     SCIM request returns 403 "SCIM is not configured". Needs an admin UI to
     generate/rotate a per-org token. Effort M.
-35. **Custom fields only round-trip for assets.** `CustomFieldsSection` is rendered in
-    the accessory/consumable/licence/component create forms, but none of their edit
-    forms or detail pages read `GET /api/custom-fields/values`, so values are entered
-    once and never seen again. Kits are offered as a custom-field entity
-    (`entity-registry.ts` `hasCustomFields: true`) yet render no fields anywhere.
-    Effort M.
+35. **FIXED in v0.22.0. Custom fields only round-trip for assets:** assets,
+    accessories, consumables, licences and components show and save them on the
+    create form, the edit form and the detail page, and in Advanced Search. Still
+    open: kits are offered as a custom-field entity (`entity-registry.ts`
+    `hasCustomFields: true`) yet render no fields anywhere. Effort S.
 36. **`white_label` is vaporware.** Listed as an Enterprise perk in
     `plan-features-shared.ts`; no branding feature,
     no schema, no gate. Implement or remove from the plan matrix. Effort L / S.
@@ -565,8 +569,9 @@ heuristic (item 74). File:line references are from the tree at the end of Phase 
     taken", which enumerates accounts wherever `ALLOW_PUBLIC_SIGNUP=true`. _Recommended:_
     item 5 for the header (platform header on Vercel, trusted-proxy setting
     self-hosted); one generic answer plus an email confirmation step for register.
-57. _Label templates resolved in 0.17.1 (scoped to their organization); the other
-    parts are still open._ **Label templates are platform-wide (high); email templates and depreciation
+57. _Label templates resolved in 0.17.1 (scoped to their organization), depreciation
+    settings can be created in v0.22.0 (`PUT /api/admin/depreciation`, scoped through
+    the category); email templates are still open._ **Label templates are platform-wide (high); email templates and depreciation
     settings are mostly contained** (`email_templates`, `label_templates`,
     `depreciation_settings` in `prisma/schema.prisma` have no `organizationId`). Label
     templates: every org admin can list, edit, delete and default every tenant's label
@@ -668,7 +673,9 @@ heuristic (item 74). File:line references are from the tree at the end of Phase 
     _Done:_ one schema per action type (`lib/automation-actions.ts`), and database
     triggers record status changes. Legacy assets without an organization still
     trigger no rules.
-68. **Custom field leftovers** (`lib/organization-context.ts:174-180`,
+68. _FIXED in v0.22.0: component values can be read and saved, and values are
+    checked by type and written in one transaction with their record._
+    **Custom field leftovers** (`lib/organization-context.ts:174-180`,
     `lib/validation.ts` custom field schema, `api/custom-fields/values/route.ts:152`).
     `verifyEntityOrgOwnership` maps `component` to the delegate `"Component"` and has no
     `kit`, so values for components and kits answer 404 (fail closed; see item 35).

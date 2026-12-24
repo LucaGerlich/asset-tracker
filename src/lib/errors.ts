@@ -126,6 +126,17 @@ export class ValidationError extends AppError {
   }
 }
 
+/** 400: custom field values that cannot be saved, with a sentence per field. */
+export class CustomFieldError extends AppError {
+  /** By field id. */
+  readonly fields: Record<string, string>;
+
+  constructor(fields: Record<string, string>) {
+    super(Object.values(fields).join(" "), 400);
+    this.fields = fields;
+  }
+}
+
 /** 429 — Rate limited */
 export class RateLimitError extends AppError {
   constructor(message = "Too many requests") {
@@ -218,6 +229,12 @@ export function apiErrorResponse(error: unknown): NextResponse | null {
   if (error instanceof UnauthorizedError) {
     return NextResponse.json(
       { error: error.message, code: error.code },
+      { status: error.statusCode },
+    );
+  }
+  if (error instanceof CustomFieldError) {
+    return NextResponse.json(
+      { error: error.message, fieldErrors: error.fields },
       { status: error.statusCode },
     );
   }

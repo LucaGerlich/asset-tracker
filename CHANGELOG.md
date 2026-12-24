@@ -19,6 +19,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   labels there.
 - "EULA accepted" is no longer offered as a webhook event. Webhooks that
   subscribe to it can still be edited.
+- Required custom fields have to be filled in when an asset, accessory,
+  consumable, licence or component is saved in its form, and values are checked
+  by type. Imports and API requests without custom fields work as before.
+- Advanced Search shows the licence holder's address only to people who may view
+  users or assign licences.
 
 ### Fixed
 
@@ -205,6 +210,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   An action whose chosen record is gone is marked and skipped; the others run.
 - An automation rule counts a run only when something was done, and shows its
   last error in the list.
+- Custom fields are on the create and edit forms and detail pages of all five
+  kinds and in Advanced Search, and their values are deleted with the item.
+- Admin Settings, Depreciation lists every asset category, so each can get a
+  method, useful life and salvage value.
+- Depreciation counts from the purchase date in every place, the forecast uses
+  the category's method and double declining balance ends at the salvage value.
 
 ## [0.21.9] - 2026-12-24
 

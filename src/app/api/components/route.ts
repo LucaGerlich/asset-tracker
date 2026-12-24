@@ -8,6 +8,7 @@ import {
   requireWritableOrg,
 } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
+import { customFieldsToSave, saveCustomFields } from "@/lib/custom-fields";
 import { conflictResponse } from "@/lib/concurrency";
 import {
   findForeignReference,
@@ -174,21 +175,36 @@ export async function POST(req: Request) {
       });
     }
 
-    const created = await prisma.component.create({
-      data: {
-        name,
-        serialNumber: serialNumber ?? null,
-        categoryId: categoryId ?? null,
-        totalQuantity: totalQuantity ?? 0,
-        remainingQuantity: totalQuantity ?? 0,
-        purchasePrice: purchasePrice ?? null,
-        purchaseDate: purchaseDate ? new Date(purchaseDate) : null,
-        minQuantity: minQuantity ?? 0,
-        manufacturerId: manufacturerId ?? null,
-        supplierId: supplierId ?? null,
-        locationId: locationId ?? null,
-        organizationId: orgId ?? null,
-      } as Prisma.ComponentUncheckedCreateInput,
+    const customFields = await customFieldsToSave(
+      authUser,
+      validated.customFields,
+    );
+
+    const created = await prisma.$transaction(async (tx) => {
+      const component = await tx.component.create({
+        data: {
+          name,
+          serialNumber: serialNumber ?? null,
+          categoryId: categoryId ?? null,
+          totalQuantity: totalQuantity ?? 0,
+          remainingQuantity: totalQuantity ?? 0,
+          purchasePrice: purchasePrice ?? null,
+          purchaseDate: purchaseDate ? new Date(purchaseDate) : null,
+          minQuantity: minQuantity ?? 0,
+          manufacturerId: manufacturerId ?? null,
+          supplierId: supplierId ?? null,
+          locationId: locationId ?? null,
+          organizationId: orgId ?? null,
+        } as Prisma.ComponentUncheckedCreateInput,
+      });
+      await saveCustomFields(tx, {
+        orgId,
+        entityType: "component",
+        entityId: component.id,
+        values: customFields,
+        requireAll: true,
+      });
+      return component;
     });
 
     await createAuditLog({
@@ -242,7 +258,12 @@ export async function PUT(req: Request) {
       await req.json(),
     );
     if (validated instanceof NextResponse) return validated;
-    const { id, _expectedVersion, ...data } = validated;
+    const {
+      id,
+      _expectedVersion,
+      customFields: sentFields,
+      ...data
+    } = validated;
 
     const orgCtx = await getOrganizationContext();
     const orgId = orgCtx?.organization?.id;
@@ -297,15 +318,25 @@ export async function PUT(req: Request) {
     if (data.supplierId !== undefined) updateData.supplierId = data.supplierId;
     if (data.locationId !== undefined) updateData.locationId = data.locationId;
 
+    const customFields = await customFieldsToSave(authUser, sentFields);
+
     const updated = await prisma.$transaction(async (tx) => {
       const stock = await componentStock(tx, existing.id, orgId ?? null, {
         totalQuantity: data.totalQuantity,
         remainingQuantity: data.remainingQuantity,
       });
-      return tx.component.update({
+      const saved = await tx.component.update({
         where: scopeToOrganization({ id: existing.id }, orgId),
         data: { ...updateData, ...stock },
       });
+      await saveCustomFields(tx, {
+        orgId,
+        entityType: "component",
+        entityId: existing.id,
+        values: customFields,
+        requireAll: true,
+      });
+      return saved;
     });
 
     await createAuditLogWithDiff({
@@ -384,9 +415,14 @@ export async function DELETE(req: Request) {
       );
     }
 
-    await prisma.component.delete({
-      where: scopeToOrganization({ id: component.id }, orgId),
-    });
+    await prisma.$transaction([
+      prisma.component.delete({
+        where: scopeToOrganization({ id: component.id }, orgId),
+      }),
+      prisma.custom_field_values.deleteMany({
+        where: { entityId: component.id },
+      }),
+    ]);
 
     await createAuditLog({
       userId: authUser.id,

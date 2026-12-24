@@ -8,6 +8,7 @@ import {
   requireWritableOrg,
 } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
+import { customFieldsToSave, saveCustomFields } from "@/lib/custom-fields";
 import { invalidateCacheByPrefix } from "@/lib/cache";
 import {
   createAccessorySchema,
@@ -202,22 +203,37 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const created = await prisma.accessories.create({
-      data: {
-        accessoriename,
-        accessorietag,
-        manufacturerid,
-        statustypeid,
-        accessoriecategorytypeid,
-        locationid,
-        supplierid,
-        modelid,
-        purchaseprice: purchaseprice ?? null,
-        purchasedate: purchasedate ? new Date(purchasedate) : null,
-        requestable: typeof requestable === "boolean" ? requestable : null,
-        organizationId: orgId || null,
-        creation_date: new Date(),
-      } as Prisma.accessoriesUncheckedCreateInput,
+    const customFields = await customFieldsToSave(
+      user,
+      validationResult.data.customFields,
+    );
+
+    const created = await prisma.$transaction(async (tx) => {
+      const accessory = await tx.accessories.create({
+        data: {
+          accessoriename,
+          accessorietag,
+          manufacturerid,
+          statustypeid,
+          accessoriecategorytypeid,
+          locationid,
+          supplierid,
+          modelid,
+          purchaseprice: purchaseprice ?? null,
+          purchasedate: purchasedate ? new Date(purchasedate) : null,
+          requestable: typeof requestable === "boolean" ? requestable : null,
+          organizationId: orgId || null,
+          creation_date: new Date(),
+        } as Prisma.accessoriesUncheckedCreateInput,
+      });
+      await saveCustomFields(tx, {
+        orgId,
+        entityType: "accessory",
+        entityId: accessory.accessorieid,
+        values: customFields,
+        requireAll: true,
+      });
+      return accessory;
     });
 
     invalidateCacheByPrefix("accessories_all").catch(() => {});
@@ -317,7 +333,9 @@ export async function PUT(req: NextRequest) {
       });
     }
 
-    const updateData = { ...validationResult.data } as Record<string, unknown>;
+    const { customFields: sentFields, ...changes } = validationResult.data;
+    const customFields = await customFieldsToSave(user, sentFields);
+    const updateData = { ...changes } as Record<string, unknown>;
     if (
       Object.prototype.hasOwnProperty.call(updateData, "purchasedate") &&
       updateData.purchasedate
@@ -325,15 +343,25 @@ export async function PUT(req: NextRequest) {
       updateData.purchasedate = new Date(updateData.purchasedate as string);
     }
 
-    const updated = await prisma.accessories.update({
-      where: scopeToOrganization(
-        { accessorieid: existing.accessorieid },
+    const updated = await prisma.$transaction(async (tx) => {
+      const saved = await tx.accessories.update({
+        where: scopeToOrganization(
+          { accessorieid: existing.accessorieid },
+          orgId,
+        ),
+        data: {
+          ...updateData,
+          change_date: new Date(),
+        },
+      });
+      await saveCustomFields(tx, {
         orgId,
-      ),
-      data: {
-        ...updateData,
-        change_date: new Date(),
-      },
+        entityType: "accessory",
+        entityId: existing.accessorieid,
+        values: customFields,
+        requireAll: true,
+      });
+      return saved;
     });
 
     invalidateCacheByPrefix("accessories_all").catch(() => {});

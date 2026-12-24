@@ -17,6 +17,7 @@ import {
 } from "@/lib/data";
 import prisma from "@/lib/prisma";
 import HistoryTimeline from "@/components/HistoryTimeline";
+import { CustomFieldsCard } from "@/components/CustomFieldsCard";
 import EntityAttachments from "@/components/EntityAttachments";
 import { LazyImage } from "@/components/LazyImage";
 import { ReturnHeldItem } from "@/components/ReturnHeldItem";
@@ -234,6 +235,13 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
             </dl>
           </DetailCard>
         </div>
+
+        <CustomFieldsCard
+          organizationId={ctx.organization?.id}
+          entityType="accessory"
+          entityId={accessory.accessorieid}
+          className="mt-4"
+        />
 
         <Separator className="my-6" />
 

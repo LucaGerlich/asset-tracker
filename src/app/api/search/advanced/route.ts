@@ -1,7 +1,11 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import prisma from "@/lib/prisma";
-import { requireApiAuth, requireEffectivePermission } from "@/lib/api-auth";
+import {
+  hasEffectivePermission,
+  requireApiAuth,
+  requireEffectivePermission,
+} from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import {
   getOrganizationContext,
@@ -15,6 +19,7 @@ import { logger } from "@/lib/logger";
 import { isGuid } from "@/lib/validation";
 import { canViewLicenceKey, presentLicenceRow } from "@/lib/licence-key";
 import {
+  RESTRICTED_SEARCH_FIELDS,
   SEARCHABLE_FIELDS,
   ENTITY_ID_FIELD,
   SEARCH_VIEW_PERMISSION,
@@ -218,6 +223,7 @@ function getPrismaDelegate(entity: SearchableEntity) {
  */
 async function getOrgCustomFields(
   orgId: string | undefined,
+  entityType: SearchableEntity,
   requestedFieldIds: unknown[],
 ): Promise<Map<string, string>> {
   if (!orgId) return new Map();
@@ -225,7 +231,7 @@ async function getOrgCustomFields(
   if (wellFormed.length === 0) return new Map();
 
   const definitions = await prisma.custom_field_definitions.findMany({
-    where: { id: { in: wellFormed }, organizationId: orgId },
+    where: { id: { in: wellFormed }, organizationId: orgId, entityType },
     select: { id: true, fieldType: true },
   });
   return new Map(definitions.map((d) => [d.id, d.fieldType]));
@@ -294,6 +300,22 @@ export async function GET(req: NextRequest) {
       }
     }
 
+    // Restricted fields are neither filtered on nor returned without the right.
+    const closedFields: string[] = [];
+    for (const [field, permissions] of Object.entries(
+      RESTRICTED_SEARCH_FIELDS,
+    )) {
+      if (!getFieldType(entity, field)) continue;
+      const allowed = await Promise.all(
+        permissions.map((p) => hasEffectivePermission(user, p)),
+      );
+      if (allowed.includes(true)) continue;
+      closedFields.push(field);
+      if (validFilters.some((f) => !f.isCustom && f.field === field)) {
+        await requireEffectivePermission(user, ...permissions);
+      }
+    }
+
     // Separate standard and custom field filters
     const standardFilters = validFilters.filter((f) => !f.isCustom);
     const customFilters = validFilters.filter((f) => f.isCustom);
@@ -333,6 +355,7 @@ export async function GET(req: NextRequest) {
       // any other field matches nothing, and its values are never read.
       const fieldTypes = await getOrgCustomFields(
         orgId,
+        entity,
         customFilters.map((f) => f.field),
       );
 
@@ -396,9 +419,15 @@ export async function GET(req: NextRequest) {
           )
         : results;
 
+    const visible = (presented as Record<string, unknown>[]).map((row) =>
+      Object.fromEntries(
+        Object.entries(row).filter(([key]) => !closedFields.includes(key)),
+      ),
+    );
+
     return NextResponse.json(
       buildPaginatedResponse(
-        presented as Record<string, unknown>[],
+        visible,
         total,
         parsePaginationParams(searchParams),
       ),

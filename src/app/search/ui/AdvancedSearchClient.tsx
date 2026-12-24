@@ -132,7 +132,10 @@ function getOperatorLabel(
 
 export default function AdvancedSearchClient({
   entities,
+  hiddenFields,
 }: {
+  /** Standard field keys the viewer may not search. */
+  hiddenFields: string[];
   /** The record types the viewer may view; at least one. */
   entities: SearchableEntity[];
 }) {
@@ -146,6 +149,9 @@ export default function AdvancedSearchClient({
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
+  const standardFields = SEARCHABLE_FIELDS[entity].filter(
+    (field) => !hiddenFields.includes(field.key),
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -153,7 +159,7 @@ export default function AdvancedSearchClient({
       setLoadingCustomFields(true);
       try {
         const res = await fetch(
-          `/api/custom-fields/values?entityType=${entity}&entityId=_schema_only`,
+          `/api/custom-fields/values?entityType=${entity}`,
         );
         if (res.ok) {
           const data = await res.json();
@@ -220,7 +226,7 @@ export default function AdvancedSearchClient({
   /** All available fields: standard + custom */
   const allFields = useMemo<(SearchableField & { isCustom?: boolean })[]>(
     () => [
-      ...SEARCHABLE_FIELDS[entity],
+      ...standardFields,
       ...customFields.map((cf) => ({
         key: cf.id,
         label: `${cf.name} (custom)`,
@@ -228,7 +234,7 @@ export default function AdvancedSearchClient({
         isCustom: true,
       })),
     ],
-    [entity, customFields],
+    [standardFields, customFields],
   );
 
   const getFieldDef = useCallback(
@@ -364,7 +370,7 @@ export default function AdvancedSearchClient({
                         <SelectValue placeholder="Select field" />
                       </SelectTrigger>
                       <SelectContent>
-                        {SEARCHABLE_FIELDS[entity].map((f) => (
+                        {standardFields.map((f) => (
                           <SelectItem key={f.key} value={f.key}>
                             {f.label}
                           </SelectItem>

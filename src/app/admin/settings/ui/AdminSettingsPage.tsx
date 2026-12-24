@@ -40,7 +40,9 @@ import {
 import EmailSettingsTab from "./EmailSettingsTab";
 import UsersSettingsTab from "./UsersSettingsTab";
 import LabelSettingsTab from "./LabelSettingsTab";
-import DepreciationSettingsTab from "./DepreciationSettingsTab";
+import DepreciationSettingsTab, {
+  type DepreciationCategory,
+} from "./DepreciationSettingsTab";
 import CustomFieldsAdminTab from "./CustomFieldsAdminTab";
 import GeneralSettingsTab from "./GeneralSettingsTab";
 import FreshdeskSettingsTab from "./FreshdeskSettingsTab";
@@ -178,17 +180,7 @@ interface AdminSettingsPageProps {
     isRequired: boolean;
     isActive: boolean;
   }>;
-  depreciationSettings: Array<{
-    id: string;
-    categoryId: string;
-    method: string;
-    usefulLifeYears: number;
-    salvagePercent: unknown;
-    assetCategoryType: {
-      assetcategorytypeid: string;
-      assetcategorytypename: string;
-    };
-  }>;
+  depreciationCategories: DepreciationCategory[];
   envEmailConfig?: {
     provider: string;
     fromEmail: string;
@@ -216,7 +208,7 @@ export default function AdminSettingsPage({
   emailTemplates: _emailTemplates,
   labelTemplates,
   customFields: _customFields,
-  depreciationSettings,
+  depreciationCategories,
   envEmailConfig,
   statuses = [],
   isSuperAdmin = false,
@@ -345,7 +337,7 @@ export default function AdminSettingsPage({
             <LabelSettingsTab templates={labelTemplates} />
           )}
           {activeTab === "depreciation" && (
-            <DepreciationSettingsTab settings={depreciationSettings} />
+            <DepreciationSettingsTab categories={depreciationCategories} />
           )}
           {activeTab === "custom-fields" && (
             <CustomFieldsAdminTab

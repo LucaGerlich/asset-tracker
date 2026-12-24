@@ -27,6 +27,23 @@ export const SEARCH_VIEW_PERMISSION: Record<SearchableEntity, Permission> = {
   component: "component:view",
 };
 
+/**
+ * Fields that name a person, searchable and returned only with one of the
+ * listed permissions, the same ones that show a licence's holders.
+ */
+export const RESTRICTED_SEARCH_FIELDS: Record<string, Permission[]> = {
+  licensedtoemail: ["user:view", "license:assign"],
+};
+
+/** The restricted fields closed to someone with these permissions. */
+export function restrictedSearchFields(
+  permissions: ReadonlySet<string>,
+): string[] {
+  return Object.entries(RESTRICTED_SEARCH_FIELDS)
+    .filter(([, needed]) => !needed.some((p) => permissions.has(p)))
+    .map(([field]) => field);
+}
+
 export const ENTITY_ID_FIELD = Object.fromEntries(
   searchable.map((e) => [e.key, e.idField]),
 ) as Record<SearchableEntity, string>;

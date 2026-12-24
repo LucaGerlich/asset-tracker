@@ -6,6 +6,7 @@ import {
 } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITIES } from "@/lib/audit-log";
+import { invalidateCacheByPrefix } from "@/lib/cache";
 import { logger } from "@/lib/logger";
 import { getOrganizationContext } from "@/lib/organization-context";
 import prisma from "@/lib/prisma";
@@ -58,6 +59,10 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
       data: { ...validated, updatedAt: new Date() },
     });
 
+    await Promise.all([
+      invalidateCacheByPrefix("tco_dashboard"),
+      invalidateCacheByPrefix("health_score_dashboard"),
+    ]);
     await createAuditLog({
       userId: admin.id,
       action: AUDIT_ACTIONS.UPDATE,

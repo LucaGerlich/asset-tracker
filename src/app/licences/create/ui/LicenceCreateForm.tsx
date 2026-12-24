@@ -117,6 +117,7 @@ export default function LicenceCreateForm({
     try {
       const payload: Record<string, unknown> = {
         ...form,
+        customFields: customFieldValues,
         licenceduserid:
           form.licenceduserid === "__none__"
             ? null
@@ -160,22 +161,6 @@ export default function LicenceCreateForm({
       }
 
       const created = await res.json();
-      if (mode === "create" && Object.keys(customFieldValues).length > 0) {
-        const cfRes = await fetch("/api/custom-fields/values", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            entityId: created.licenceid,
-            entityType: "licence",
-            values: customFieldValues,
-          }),
-        });
-        if (!cfRes.ok) {
-          toast.warning("Saved, but custom fields could not be saved", {
-            description: "Open the item to re-enter them.",
-          });
-        }
-      }
       toast.success(mode === "edit" ? "Licence updated" : "Licence created", {
         description: created.licencekey || created.licenceid,
       });

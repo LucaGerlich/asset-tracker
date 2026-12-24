@@ -41,18 +41,18 @@ import {
   type DepreciationMethod,
 } from "@/lib/depreciation";
 
-interface DepreciationSettingsTabProps {
-  settings: Array<{
-    id: string;
-    categoryId: string;
+export interface DepreciationCategory {
+  categoryId: string;
+  name: string;
+  setting: {
     method: string;
     usefulLifeYears: number;
-    salvagePercent: unknown;
-    assetCategoryType: {
-      assetcategorytypeid: string;
-      assetcategorytypename: string;
-    };
-  }>;
+    salvagePercent: number;
+  } | null;
+}
+
+interface DepreciationSettingsTabProps {
+  categories: DepreciationCategory[];
 }
 
 const DEPRECIATION_METHODS = [
@@ -74,11 +74,11 @@ const DEPRECIATION_METHODS = [
 ];
 
 export default function DepreciationSettingsTab({
-  settings: initialSettings,
+  categories: initialCategories,
 }: DepreciationSettingsTabProps) {
-  const [settings, setSettings] = useState(initialSettings);
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const [categories, setCategories] = useState(initialCategories);
+  const [editing, setEditing] = useState<DepreciationCategory | null>(null);
+  const [saving, setSaving] = useState(false);
   const [formData, setFormData] = useState({
     method: "straight_line" as DepreciationMethod,
     usefulLifeYears: 5,
@@ -86,47 +86,45 @@ export default function DepreciationSettingsTab({
   });
 
   const handleSave = async () => {
-    if (!editingId) return;
+    if (!editing) return;
+    setSaving(true);
 
     try {
-      const response = await fetch(`/api/admin/depreciation/${editingId}`, {
+      const response = await fetch("/api/admin/depreciation", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formData),
+        body: JSON.stringify({ categoryId: editing.categoryId, ...formData }),
       });
 
       if (response.ok) {
-        setSettings(
-          settings.map((s) =>
-            s.id === editingId
-              ? {
-                  ...s,
-                  method: formData.method,
-                  usefulLifeYears: formData.usefulLifeYears,
-                  salvagePercent: formData.salvagePercent,
-                }
-              : s,
+        setCategories(
+          categories.map((c) =>
+            c.categoryId === editing.categoryId
+              ? { ...c, setting: formData }
+              : c,
           ),
         );
-        setIsDialogOpen(false);
-        toast.success("Depreciation settings updated");
+        setEditing(null);
+        toast.success("Depreciation settings saved");
       } else {
-        toast.error("Failed to update settings");
+        const body = await response.json().catch(() => ({}));
+        toast.error(body.error || "Failed to save settings");
       }
-    } catch (err) {
-      console.error("Failed to update settings", err);
-      toast.error("Failed to update settings");
+    } catch {
+      toast.error("Failed to save settings");
+    } finally {
+      setSaving(false);
     }
   };
 
-  const openEditDialog = (setting: (typeof settings)[0]) => {
-    setEditingId(setting.id);
+  const openEditDialog = (category: DepreciationCategory) => {
+    setEditing(category);
     setFormData({
-      method: setting.method as DepreciationMethod,
-      usefulLifeYears: setting.usefulLifeYears,
-      salvagePercent: Number(setting.salvagePercent),
+      method: (category.setting?.method ??
+        "straight_line") as DepreciationMethod,
+      usefulLifeYears: category.setting?.usefulLifeYears ?? 5,
+      salvagePercent: category.setting?.salvagePercent ?? 10,
     });
-    setIsDialogOpen(true);
   };
 
   return (
@@ -161,34 +159,43 @@ export default function DepreciationSettingsTab({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {settings.map((setting) => (
-                <TableRow key={setting.id}>
-                  <TableCell className="font-medium">
-                    {setting.assetCategoryType.assetcategorytypename}
-                  </TableCell>
-                  <TableCell>
-                    {getMethodDisplayName(setting.method as DepreciationMethod)}
-                  </TableCell>
-                  <TableCell>{setting.usefulLifeYears} years</TableCell>
-                  <TableCell>{Number(setting.salvagePercent)}%</TableCell>
+              {categories.map((category) => (
+                <TableRow key={category.categoryId}>
+                  <TableCell className="font-medium">{category.name}</TableCell>
+                  {category.setting ? (
+                    <>
+                      <TableCell>
+                        {getMethodDisplayName(
+                          category.setting.method as DepreciationMethod,
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        {category.setting.usefulLifeYears} years
+                      </TableCell>
+                      <TableCell>{category.setting.salvagePercent}%</TableCell>
+                    </>
+                  ) : (
+                    <TableCell colSpan={3} className="text-muted-foreground">
+                      Not set, assets keep their purchase price
+                    </TableCell>
+                  )}
                   <TableCell className="text-right">
                     <Button
-                      aria-label="Edit"
+                      aria-label={`Edit ${category.name}`}
                       variant="ghost"
                       size="sm"
-                      onClick={() => openEditDialog(setting)}
+                      onClick={() => openEditDialog(category)}
                     >
                       <Edit className="h-4 w-4" />
                     </Button>
                   </TableCell>
                 </TableRow>
               ))}
-              {settings.length === 0 && (
+              {categories.length === 0 && (
                 <TableRow>
                   <TableCell colSpan={5} className="py-8 text-center">
                     <p className="text-muted-foreground">
-                      No depreciation settings configured. Add asset categories
-                      first.
+                      No asset categories yet. Create a category first.
                     </p>
                   </TableCell>
                 </TableRow>
@@ -232,10 +239,13 @@ export default function DepreciationSettingsTab({
         </CardContent>
       </Card>
 
-      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+      <Dialog
+        open={editing !== null}
+        onOpenChange={(open) => !open && setEditing(null)}
+      >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Edit Depreciation Settings</DialogTitle>
+            <DialogTitle>Depreciation for {editing?.name}</DialogTitle>
             <DialogDescription>
               Configure depreciation parameters for this asset category
             </DialogDescription>
@@ -291,6 +301,7 @@ export default function DepreciationSettingsTab({
                 type="number"
                 min={0}
                 max={100}
+                step="any"
                 value={formData.salvagePercent}
                 onChange={(e) =>
                   setFormData({
@@ -307,10 +318,12 @@ export default function DepreciationSettingsTab({
           </div>
 
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsDialogOpen(false)}>
+            <Button variant="outline" onClick={() => setEditing(null)}>
               Cancel
             </Button>
-            <Button onClick={handleSave}>Save Changes</Button>
+            <Button onClick={handleSave} disabled={saving}>
+              {saving ? "Saving..." : "Save Changes"}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

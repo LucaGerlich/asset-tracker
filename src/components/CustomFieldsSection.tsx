@@ -118,7 +118,7 @@ export default function CustomFieldsSection({
             <div key={field.id}>
               <Label htmlFor={`cf-${field.id}`}>
                 {field.name}
-                {field.isRequired && (
+                {field.isRequired && field.fieldType !== "checkbox" && (
                   <span className="text-destructive"> *</span>
                 )}
               </Label>
@@ -142,6 +142,7 @@ function renderFieldInput(
         <Input
           id={`cf-${field.id}`}
           value={value}
+          maxLength={500}
           onChange={(e) => handleChange(field.id, e.target.value)}
           required={field.isRequired}
         />
@@ -153,6 +154,7 @@ function renderFieldInput(
           value={value}
           onChange={(e) => handleChange(field.id, e.target.value)}
           rows={2}
+          maxLength={5000}
           required={field.isRequired}
         />
       );
@@ -161,6 +163,7 @@ function renderFieldInput(
         <Input
           id={`cf-${field.id}`}
           type="number"
+          step="any"
           value={value}
           onChange={(e) => handleChange(field.id, e.target.value)}
           required={field.isRequired}
