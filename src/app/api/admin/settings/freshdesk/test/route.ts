@@ -5,7 +5,11 @@ import prisma from "@/lib/prisma";
 import { createFreshdeskClient } from "@/lib/freshdesk";
 import { decrypt } from "@/lib/encryption";
 import { logger } from "@/lib/logger";
-import { freshdeskSettingsSchema, validateBody } from "@/lib/validation";
+import {
+  FRESHDESK_DOMAIN,
+  freshdeskSettingsSchema,
+  validateBody,
+} from "@/lib/validation";
 
 /**
  * POST /api/admin/settings/freshdesk/test
@@ -32,6 +36,13 @@ export async function POST(req: Request) {
     if (!domain || !apiKey) {
       return NextResponse.json(
         { error: "Freshdesk domain and API key are required" },
+        { status: 400 },
+      );
+    }
+
+    if (!FRESHDESK_DOMAIN.test(domain)) {
+      return NextResponse.json(
+        { error: "Invalid Freshdesk domain" },
         { status: 400 },
       );
     }

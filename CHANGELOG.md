@@ -43,6 +43,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Values of the wrong type in a request are refused with 400: number fields
+  take a number or a numeric string, and API key expiry dates, decision notes,
+  permission flags, invitation roles, reset tokens and SCIM e-mail lists are
+  checked the same way. Bodies that are not JSON, unreadable dates, NUL
+  characters and over-long SCIM external ids answer 400 instead of failing.
 - Updating the status from the asset page keeps the asset's notes; the comment
   goes into the history.
 - Kits can be checked out from their page, which now shows the names of the

@@ -7,6 +7,7 @@ import {
 import { apiErrorResponse } from "@/lib/errors";
 import prisma from "@/lib/prisma";
 import { logger } from "@/lib/logger";
+import { readOptionalJson } from "@/lib/validation";
 
 // PATCH /api/notifications/[id] - Mark a notification as read
 export async function PATCH(
@@ -21,8 +22,9 @@ export async function PATCH(
     await requireWritableOrg(user);
 
     const { id } = await params;
-    const body: { read?: unknown } =
-      (await request.json().catch(() => null)) ?? {};
+    const body = ((await readOptionalJson(request)) ?? {}) as {
+      read?: unknown;
+    };
 
     // Reading never changes the email status; only readAt moves. Without a
     // `read` field the request means "mark as read".

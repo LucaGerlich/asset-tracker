@@ -14,6 +14,7 @@ import {
   scopeToOrganization,
 } from "@/lib/organization-context";
 import { logger } from "@/lib/logger";
+import { approvePurchaseSchema, readOptionalJson } from "@/lib/validation";
 import { moveRequest } from "@/lib/procurement-status";
 import { notifyProcurementDecision } from "@/lib/notifications";
 import { notifyEvent } from "@/lib/email";
@@ -56,8 +57,16 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       );
     }
 
-    const body = (await req.json().catch(() => null)) ?? {};
-    const notes = typeof body.notes === "string" ? body.notes : undefined;
+    const parsed = approvePurchaseSchema.safeParse(
+      (await readOptionalJson(req)) ?? {},
+    );
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0].message },
+        { status: 400 },
+      );
+    }
+    const notes = parsed.data.notes ?? undefined;
 
     const conflict = await moveRequest(
       scopeToOrganization({ id }, orgId),

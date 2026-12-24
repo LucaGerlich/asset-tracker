@@ -30,9 +30,9 @@ const mockPrisma = vi.mocked(prisma, true);
 
 // Matches the organizationId of the default mocked admin in lib/__mocks__/api-auth.
 const ADMIN_ORG = "org-uuid-001";
-const OWN_ROLE = "role-own";
-const GLOBAL_ROLE = "role-global";
-const FOREIGN_ROLE = "role-of-another-org";
+const OWN_ROLE = "bbbbbbbb-0000-4000-8000-000000000001";
+const GLOBAL_ROLE = "bbbbbbbb-0000-4000-8000-000000000002";
+const FOREIGN_ROLE = "bbbbbbbb-0000-4000-8000-000000000003";
 
 const roleTable = [
   { id: OWN_ROLE, organizationId: ADMIN_ORG },

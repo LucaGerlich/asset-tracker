@@ -723,8 +723,8 @@ export const createItemRequestSchema = z
       message: "Invalid entity type",
     }),
     entityId: uuidField,
-    // Only "return_pending" has a meaning; anything else creates a request.
-    status: z.unknown().optional(),
+    // Only "return_pending" has a meaning; any other text creates a request.
+    status: z.string().optional(),
     quantity: z.number().int().positive().max(1_000_000).optional(),
     startDate: parseableDate.optional().nullable(),
     endDate: parseableDate.optional().nullable(),
@@ -1148,3 +1148,86 @@ export const integrationTestSchema = z.object({
   webhookUrl: z.unknown().optional(),
   channel: z.string().nullish(),
 });
+
+/**
+ * The JSON body of a request that may come without one. Text that is not JSON
+ * throws, and apiErrorResponse answers that with 400.
+ */
+export async function readOptionalJson(req: Request): Promise<unknown> {
+  const text = await req.text();
+  return text.trim() ? JSON.parse(text) : {};
+}
+
+// The messages of the schemas below are sent to the client as they are.
+const NAME_MESSAGE = "Name is required";
+const SCOPES_MESSAGE = "At least one scope is required";
+
+export const createApiKeySchema = z.object({
+  name: z
+    .string(NAME_MESSAGE)
+    .max(100, "Name must be 100 characters or less")
+    .refine((value) => value.trim() !== "", NAME_MESSAGE),
+  scopes: z
+    .array(
+      z.string({
+        error: (issue) => `Invalid scopes: ${String(issue.input)}`,
+      }),
+      SCOPES_MESSAGE,
+    )
+    .min(1, SCOPES_MESSAGE),
+  // The form sends the date of its date input, or leaves the key out.
+  expiresAt: z
+    .union(
+      [
+        z.iso.date(),
+        z.iso.datetime({ offset: true, local: true }),
+        z.literal(""),
+      ],
+      "expiresAt must be a valid future date",
+    )
+    .nullish(),
+});
+
+export const approvePurchaseSchema = z.object({
+  notes: z.string("Notes must be text").nullish(),
+});
+
+const REASON_MESSAGE = "Rejection reason is required";
+
+export const rejectPurchaseSchema = z.object({
+  reason: z
+    .string({
+      error: (issue) =>
+        issue.input == null ? REASON_MESSAGE : "Rejection reason must be text",
+    })
+    .min(1, REASON_MESSAGE),
+});
+
+const EMAIL_MESSAGE = "Email is required";
+
+export const createInvitationSchema = z.object({
+  email: z.string(EMAIL_MESSAGE).min(1, EMAIL_MESSAGE),
+  roleId: z.guid("Role not found in your organization").nullish(),
+});
+
+const RESET_MESSAGE = "Token, email, and password are required";
+
+export const resetPasswordSchema = z.object({
+  token: z.string(RESET_MESSAGE).min(1, RESET_MESSAGE),
+  email: dbText.min(1, RESET_MESSAGE),
+  password: z
+    .string(RESET_MESSAGE)
+    .min(1, RESET_MESSAGE)
+    .min(12, "Password must be at least 12 characters"),
+});
+
+const flag = (name: string) =>
+  z.boolean(`${name} must be true or false`).optional();
+
+export const userPermissionsSchema = z.object({
+  isadmin: flag("isadmin"),
+  canrequest: flag("canrequest"),
+});
+
+/** The domain becomes part of https://<domain>.freshdesk.com. */
+export const FRESHDESK_DOMAIN = /^[a-z0-9-]{1,63}$/i;
