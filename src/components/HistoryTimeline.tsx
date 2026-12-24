@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { changeSides } from "@/lib/audit-change";
+import { changesByField, changeSides } from "@/lib/audit-change";
 import { LocalDate } from "@/components/LocalDate";
 import {
   UserPlus,
@@ -149,11 +149,14 @@ function parseDetails(details: string | null): ParsedDetails | null {
 
 /** Render field-level changes (before → after) */
 function ChangesDisplay({ details }: { details: ParsedDetails }) {
+  if (Array.isArray(details.changes)) return null;
+
   // Snapshot-style audit log with changes object
-  if (details.changes && typeof details.changes === "object") {
-    const changeEntries = Object.entries(
-      details.changes as Record<string, unknown>,
-    ).filter(([key]) => !HIDDEN_FIELDS.has(key));
+  const changes = changesByField(details.changes);
+  if (changes) {
+    const changeEntries = Object.entries(changes).filter(
+      ([key]) => !HIDDEN_FIELDS.has(key),
+    );
 
     if (changeEntries.length === 0) return null;
 

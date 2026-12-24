@@ -22,7 +22,11 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { toast } from "sonner";
-import { changeSides, recordedChanges } from "@/lib/audit-change";
+import {
+  changeSides,
+  recordedChanges,
+  changesByField,
+} from "@/lib/audit-change";
 import {
   Dialog,
   DialogContent,
@@ -171,9 +175,10 @@ function DetailPanel({
     );
   }
 
-  const changes = parsed.changes as Record<string, unknown> | undefined;
+  const changes = changesByField(parsed.changes);
   const otherDetails = { ...parsed };
-  delete otherDetails.changes;
+  // A list of changed field names stays with the other details.
+  if (changes) delete otherDetails.changes;
   delete otherDetails.before;
   delete otherDetails.after;
   delete otherDetails.statusIds;

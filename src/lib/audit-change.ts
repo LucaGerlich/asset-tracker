@@ -15,6 +15,20 @@ export function changeSides(change: unknown): { from: unknown; to: unknown } {
   return { from: change, to: change };
 }
 
+/**
+ * The changes of an entry by field. Older entries list only the names of the
+ * changed fields, which have no values to show.
+ */
+export function changesByField(
+  changes: unknown,
+): Record<string, unknown> | undefined {
+  return typeof changes === "object" &&
+    changes !== null &&
+    !Array.isArray(changes)
+    ? (changes as Record<string, unknown>)
+    : undefined;
+}
+
 /** The items whose recorded updates can be undone, and the right that takes. */
 export const UNDO_PERMISSIONS = {
   asset: "asset:edit",

@@ -125,6 +125,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   render a second time when the browser is in another time zone than the server.
 - A report subscription is sent once per due day, also when two runs of the job
   overlap.
+- Older history entries that list only the changed field names no longer show
+  them as changed values.
 
 ## [0.21.9] - 2026-12-24
 
