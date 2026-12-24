@@ -98,14 +98,25 @@ export async function prepareActions(
   return missing ? { error: missing } : { actions: parsed.actions };
 }
 
-/** Why a stored rule does not run, in one sentence, or null. */
+/**
+ * What the list says about a stored rule, each in one sentence or null: why it
+ * does not run at all, or why one of its actions is left out while the others
+ * run.
+ */
 export async function findRuleProblem(
   rule: { trigger: string; conditions: string; actions: string },
   organizationId: string,
-): Promise<string | null> {
+): Promise<{ problem: string | null; skippedAction: string | null }> {
+  const blocked = (problem: string) => ({ problem, skippedAction: null });
   const conditions = parseStoredConditions(rule.conditions);
-  if (conditions.ok === false) return conditions.reason;
+  if (conditions.ok === false) return blocked(conditions.reason);
   const actions = parseAutomationActions(rule.trigger, rule.actions);
-  if (actions.ok === false) return actions.reason;
-  return findMissingActionReference(actions.actions, organizationId);
+  if (actions.ok === false) return blocked(actions.reason);
+  return {
+    problem: null,
+    skippedAction: await findMissingActionReference(
+      actions.actions,
+      organizationId,
+    ),
+  };
 }

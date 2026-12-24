@@ -162,3 +162,25 @@ describe("listing rules", () => {
     ]);
   });
 });
+
+describe("listing rules that name a record that is gone", () => {
+  it("reports the skipped action and not that the rule does not run", async () => {
+    mockPrisma.automationRule.findMany.mockResolvedValue([
+      {
+        id: "gone",
+        trigger: "warranty_expiring",
+        conditions: "[]",
+        actions: JSON.stringify([
+          { type: "trigger_webhook", config: { webhookId: OTHER_ID } },
+        ]),
+      },
+    ] as never);
+
+    const [rule] = await (await GET()).json();
+
+    expect(rule.problem).toBeNull();
+    expect(rule.skippedAction).toBe(
+      "Webhook: the chosen webhook does not exist.",
+    );
+  });
+});

@@ -38,7 +38,7 @@ export async function GET() {
     const listed = await Promise.all(
       rules.map(async (rule) => ({
         ...rule,
-        problem: await findRuleProblem(rule, orgId),
+        ...(await findRuleProblem(rule, orgId)),
       })),
     );
 

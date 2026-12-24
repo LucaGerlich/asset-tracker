@@ -57,6 +57,8 @@ interface AutomationRule {
   lastError: string | null;
   /** Why the rule does not run, or null. */
   problem: string | null;
+  /** Why one of its actions is left out while the others run, or null. */
+  skippedAction: string | null;
   createdBy: string;
   creator: {
     userid: string;
@@ -363,6 +365,17 @@ export default function WorkflowsPageClient({
                             Incomplete
                           </Badge>
                           {rule.problem}
+                        </p>
+                      )}
+                      {rule.skippedAction && (
+                        <p className="mt-1 text-xs whitespace-normal">
+                          <Badge
+                            variant="outline"
+                            className="bg-secondary text-secondary-foreground dot-amber mr-2"
+                          >
+                            Action skipped
+                          </Badge>
+                          {rule.skippedAction}
                         </p>
                       )}
                       {rule.lastError && !rule.problem && (
