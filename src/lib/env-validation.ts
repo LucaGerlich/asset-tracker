@@ -97,21 +97,7 @@ export const ENV_CONFIG: EnvVarConfig[] = [
     validateMessage: "Must be 'true' or 'false'",
   },
 
-  // Rate Limiting (Optional - Upstash Redis)
-  {
-    name: "UPSTASH_REDIS_REST_URL",
-    required: false,
-    description: "Upstash Redis REST URL for distributed rate limiting",
-    sensitive: true,
-  },
-  {
-    name: "UPSTASH_REDIS_REST_TOKEN",
-    required: false,
-    description: "Upstash Redis REST token for authentication",
-    sensitive: true,
-  },
-
-  // Cron (Required in production — all 7 cron jobs fail silently without it)
+  // Cron (Required in production — all cron jobs fail without it)
   {
     name: "CRON_SECRET",
     required: true,
