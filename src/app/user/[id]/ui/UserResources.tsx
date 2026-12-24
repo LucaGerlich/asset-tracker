@@ -23,7 +23,7 @@ export default function UserResources({
   licences,
   allAccessories,
   allLicences,
-  seatLicenceIds,
+  seatLicenceIds = [],
   canAssignAccessories,
   canAssignLicences,
 }) {
