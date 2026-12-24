@@ -594,11 +594,17 @@ async function createEntity(
 
     case "user": {
       const username = text("username");
-      if (username && !isValidUsername(username)) {
+      const address = text("email");
+      // Accounts created by invitation or single sign-on use their address as
+      // the username. Only the row's own address: no other may be claimed.
+      if (
+        username &&
+        !isValidUsername(username) &&
+        username.toLowerCase() !== address?.toLowerCase()
+      ) {
         throw new ImportRowError(USERNAME_AT_SIGN_MESSAGE);
       }
       // A rejected address fails only this row; the import job records it.
-      const address = text("email");
       const email = address
         ? await assertEmailAssignable(address, { callerIsSuperAdmin })
         : null;

@@ -232,4 +232,20 @@ describe("an export can be imported again", () => {
 
     expect(firstCreated(mockPrisma.user.create)).toMatchObject(user);
   });
+
+  it("keeps a user whose username is their email address", async () => {
+    const user = {
+      username: "Grace@Example.test",
+      firstname: "Grace",
+      lastname: "Hopper",
+      email: "grace@example.test",
+      isadmin: false,
+      canrequest: true,
+    };
+    mockPrisma.user.findMany.mockResolvedValueOnce([user] as never);
+
+    await roundTrip("users", "user");
+
+    expect(firstCreated(mockPrisma.user.create)).toMatchObject(user);
+  });
 });
