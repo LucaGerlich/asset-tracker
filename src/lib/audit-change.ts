@@ -14,3 +14,55 @@ export function changeSides(change: unknown): { from: unknown; to: unknown } {
   }
   return { from: change, to: change };
 }
+
+/** The items whose recorded updates can be undone, and the right that takes. */
+export const UNDO_PERMISSIONS = {
+  asset: "asset:edit",
+  accessory: "accessory:edit",
+  license: "license:edit",
+  consumable: "consumable:edit",
+  component: "component:edit",
+} as const;
+
+export type UndoEntity = keyof typeof UNDO_PERMISSIONS;
+
+export function isUndoEntity(entity: string): entity is UndoEntity {
+  return Object.hasOwn(UNDO_PERMISSIONS, entity);
+}
+
+/** Set by the database or by every write; nothing to set back. */
+const WRITE_STAMPS = new Set(["change_date", "updatedAt"]);
+
+export interface RecordedChange {
+  from: unknown;
+  to: unknown;
+}
+
+function isRecordedChange(value: unknown): value is RecordedChange {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "from" in value &&
+    "to" in value
+  );
+}
+
+/**
+ * The field changes of an entry's details that hold both values. A status
+ * change is shown by name, so its ids are recorded next to it.
+ */
+export function recordedChanges(
+  details: Record<string, unknown>,
+): [string, RecordedChange][] {
+  const { changes, statusIds } = details;
+  if (typeof changes !== "object" || changes === null) return [];
+  return Object.entries(changes).flatMap<[string, RecordedChange]>(
+    ([field, change]) => {
+      if (WRITE_STAMPS.has(field)) return [];
+      if (field === "status") {
+        return isRecordedChange(statusIds) ? [["statustypeid", statusIds]] : [];
+      }
+      return isRecordedChange(change) ? [[field, change]] : [];
+    },
+  );
+}

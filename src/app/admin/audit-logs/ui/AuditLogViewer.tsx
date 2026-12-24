@@ -22,7 +22,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { toast } from "sonner";
-import { changeSides } from "@/lib/audit-change";
+import { changeSides, recordedChanges } from "@/lib/audit-change";
 import {
   Dialog,
   DialogContent,
@@ -154,9 +154,11 @@ function formatEntityLabel(entity: string): string {
 
 function DetailPanel({
   log,
+  undoable,
   onRevert,
 }: {
   log: AuditLogEntry;
+  undoable: string[];
   onRevert: (log: AuditLogEntry) => void;
 }) {
   const parsed = parseDetails(log.details);
@@ -174,8 +176,12 @@ function DetailPanel({
   delete otherDetails.changes;
   delete otherDetails.before;
   delete otherDetails.after;
+  delete otherDetails.statusIds;
 
-  const canRevert = log.action === "UPDATE" && parsed.before != null;
+  const canRevert =
+    log.action === "UPDATE" &&
+    undoable.includes(log.entity) &&
+    recordedChanges(parsed).length > 0;
 
   return (
     <div className="space-y-4 px-6 py-4">
@@ -254,7 +260,14 @@ function DetailPanel({
   );
 }
 
-export default function AuditLogViewer({ canExport }: { canExport: boolean }) {
+export default function AuditLogViewer({
+  canExport,
+  undoable,
+}: {
+  canExport: boolean;
+  /** Entities whose updates this person may undo. */
+  undoable: string[];
+}) {
   const [logs, setLogs] = useState<AuditLogEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
@@ -301,7 +314,8 @@ export default function AuditLogViewer({ canExport }: { canExport: boolean }) {
         const errorData = await res.json().catch(() => ({}));
         throw new Error(errorData.error || "Failed to revert change");
       }
-      toast.success("Change reverted successfully");
+      const { message } = await res.json();
+      toast.success(message);
       setRevertTarget(null);
       fetchLogs();
     } catch (err) {
@@ -625,7 +639,11 @@ export default function AuditLogViewer({ canExport }: { canExport: boolean }) {
                     {expandedRows.has(log.id) && (
                       <TableRow>
                         <TableCell colSpan={7} className="bg-muted/30 p-0">
-                          <DetailPanel log={log} onRevert={setRevertTarget} />
+                          <DetailPanel
+                            log={log}
+                            undoable={undoable}
+                            onRevert={setRevertTarget}
+                          />
                         </TableCell>
                       </TableRow>
                     )}
@@ -726,13 +744,14 @@ export default function AuditLogViewer({ canExport }: { canExport: boolean }) {
             <DialogTitle>Confirm Revert</DialogTitle>
             <DialogDescription>
               {revertTarget
-                ? `Revert ${formatEntityLabel(revertTarget.entity)} to its state before this ${revertTarget.action.toLowerCase()}?`
+                ? `Set the fields of this ${formatEntityLabel(revertTarget.entity).toLowerCase()} change back to their earlier values?`
                 : ""}
             </DialogDescription>
           </DialogHeader>
           <p className="text-muted-foreground text-sm">
-            This will update the record to match its previous state. A new audit
-            log entry will be created to document the revert.
+            Only the fields listed in this entry are changed, and nothing is
+            written if one of them was changed again since. The undo gets its
+            own audit entry.
           </p>
           <DialogFooter>
             <Button
