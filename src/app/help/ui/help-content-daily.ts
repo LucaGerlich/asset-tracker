@@ -67,7 +67,7 @@ export const dailySections: HelpSection[] = [
       {
         question: "How does depreciation work?",
         answer:
-          "Depreciation is set per asset category by an admin under Admin Settings > Depreciation. The methods are straight-line, declining balance and sum-of-years, with a useful life and a salvage value. An asset with a purchase price in a configured category shows its current value on its detail page.",
+          "Depreciation belongs to an asset category. Admin Settings > Depreciation lists the categories that have depreciation settings, and an admin can change their method (straight-line, declining balance or sum-of-years), useful life and salvage value there. Settings for further categories cannot be added in the app yet. Assets in those categories keep their purchase price as their current value.",
         links: [
           {
             label: "Depreciation settings",

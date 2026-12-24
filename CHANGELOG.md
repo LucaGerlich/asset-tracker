@@ -27,6 +27,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A department can no longer be placed under one of its own sub-departments, and
   its parent can be removed again.
 - API keys with the Users read scope can list users.
+- The help answer about depreciation says which categories can be set up today.
+- The project page on GitHub Pages builds again.
+
+### Removed
+
+- The old `install.sh` and the SQL scripts from before the Prisma migrations.
+  `docs/DEPLOYMENT.md` describes the current setup.
 
 ## [0.21.7] - 2026-12-24
 
