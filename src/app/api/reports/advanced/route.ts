@@ -179,25 +179,25 @@ export async function GET() {
     for (const row of assetCosts) {
       const name = assetCatMap.get(row.assetcategorytypeid!) || "Unknown";
       ensureCategory(name);
-      costMap.get(name)!.assets = Number(row._sum.purchaseprice || 0);
+      costMap.get(name)!.assets += Number(row._sum.purchaseprice || 0);
     }
 
     for (const row of accessoryCosts) {
       const name = accCatMap.get(row.accessoriecategorytypeid) || "Unknown";
       ensureCategory(name);
-      costMap.get(name)!.accessories = Number(row._sum.purchaseprice || 0);
+      costMap.get(name)!.accessories += Number(row._sum.purchaseprice || 0);
     }
 
     for (const row of consumableCosts) {
       const name = conCatMap.get(row.consumablecategorytypeid) || "Unknown";
       ensureCategory(name);
-      costMap.get(name)!.consumables = Number(row._sum.purchaseprice || 0);
+      costMap.get(name)!.consumables += Number(row._sum.purchaseprice || 0);
     }
 
     for (const row of licenceCosts) {
       const name = licCatMap.get(row.licencecategorytypeid) || "Unknown";
       ensureCategory(name);
-      costMap.get(name)!.licences = Number(row._sum.purchaseprice || 0);
+      costMap.get(name)!.licences += Number(row._sum.purchaseprice || 0);
     }
 
     const costBreakdown = Array.from(costMap.entries()).map(

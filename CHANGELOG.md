@@ -112,6 +112,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Advanced search applies every filter, also two on the same field. Date
   filters compare whole days (UTC), and custom number and date fields compare as
   numbers and dates.
+- The cost breakdown report adds up categories that share a name.
 
 ## [0.21.9] - 2026-12-24
 
