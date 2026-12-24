@@ -6,10 +6,7 @@ import {
   getOrganizationContext,
   scopeToOrganization,
 } from "@/lib/organization-context";
-import {
-  calculateDepreciation,
-  type DepreciationMethod,
-} from "@/lib/depreciation";
+import { assetDepreciation } from "@/lib/depreciation";
 import { calculateHealthScore, frequencyToDays } from "@/lib/health-score";
 import { logger } from "@/lib/logger";
 
@@ -44,26 +41,14 @@ export async function GET(
     }
 
     // Depreciation
-    let percentDepreciated: number | null = null;
     const settings = asset.assetcategorytypeid
       ? await prisma.depreciation_settings.findUnique({
           where: { categoryId: asset.assetcategorytypeid },
         })
       : null;
 
-    if (settings && asset.purchaseprice && Number(asset.purchaseprice) > 0) {
-      const purchaseDate = asset.purchasedate ?? asset.creation_date;
-      if (purchaseDate) {
-        const depResult = calculateDepreciation({
-          purchasePrice: Number(asset.purchaseprice),
-          purchaseDate: new Date(purchaseDate),
-          method: settings.method as DepreciationMethod,
-          usefulLifeYears: settings.usefulLifeYears,
-          salvagePercent: Number(settings.salvagePercent),
-        });
-        percentDepreciated = depResult.percentDepreciated;
-      }
-    }
+    const percentDepreciated =
+      assetDepreciation(asset, settings)?.percentDepreciated ?? null;
 
     // Maintenance
     const schedules = await prisma.maintenance_schedules.findMany({

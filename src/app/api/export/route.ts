@@ -14,7 +14,8 @@ import {
   type ExportFormat,
 } from "@/lib/export";
 import {
-  calculateDepreciation,
+  assetDepreciation,
+  depreciationStart,
   getMethodDisplayName,
   type DepreciationMethod,
 } from "@/lib/depreciation";
@@ -436,9 +437,10 @@ function buildDepreciationRows(
     const settings = asset.assetcategorytypeid
       ? settingsMap.get(asset.assetcategorytypeid)
       : null;
-    const purchaseDate = asset.purchasedate ?? asset.creation_date;
+    const purchaseDate = depreciationStart(asset);
+    const result = assetDepreciation(asset, settings);
 
-    if (!settings || !price || price <= 0 || !purchaseDate) {
+    if (!settings || !result || !purchaseDate) {
       return {
         assetName: asset.assetname,
         assetTag: asset.assettag,
@@ -446,9 +448,7 @@ function buildDepreciationRows(
         category:
           asset.assetCategoryType?.assetcategorytypename ?? "Uncategorized",
         purchasePrice: price || 0,
-        purchaseDate: purchaseDate
-          ? new Date(purchaseDate).toISOString().split("T")[0]
-          : "",
+        purchaseDate: purchaseDate?.toISOString().split("T")[0] ?? "",
         depreciationMethod: "N/A",
         usefulLifeYears: "",
         salvagePercent: "",
@@ -461,14 +461,6 @@ function buildDepreciationRows(
       };
     }
 
-    const result = calculateDepreciation({
-      purchasePrice: price,
-      purchaseDate: new Date(purchaseDate),
-      method: settings.method as DepreciationMethod,
-      usefulLifeYears: settings.usefulLifeYears,
-      salvagePercent: Number(settings.salvagePercent),
-    });
-
     // Annual depreciation: for straight-line all years are equal;
     // for accelerated methods use year-1 rate as the representative value
     const annualDep = result.depreciationPerYear[0] ?? 0;
@@ -480,7 +472,7 @@ function buildDepreciationRows(
       category:
         asset.assetCategoryType?.assetcategorytypename ?? "Uncategorized",
       purchasePrice: price,
-      purchaseDate: new Date(purchaseDate).toISOString().split("T")[0],
+      purchaseDate: purchaseDate.toISOString().split("T")[0],
       depreciationMethod: getMethodDisplayName(
         settings.method as DepreciationMethod,
       ),

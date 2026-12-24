@@ -163,11 +163,24 @@ export const createReportScheduleSchema = z.object({
   format: z.enum(["csv", "xlsx"]),
 });
 
+const USEFUL_LIFE_MESSAGE = "Useful life must be 1 to 50 whole years";
+const SALVAGE_MESSAGE = "Salvage value must be 0 to 100 percent";
+
 export const updateDepreciationSettingsSchema = z.object({
   method: z.enum(["straight_line", "declining_balance", "sum_of_years"]),
-  usefulLifeYears: z.number().int().min(1).max(100),
-  salvagePercent: z.number().min(0).max(100),
+  usefulLifeYears: z
+    .number({ error: USEFUL_LIFE_MESSAGE })
+    .int(USEFUL_LIFE_MESSAGE)
+    .min(1, USEFUL_LIFE_MESSAGE)
+    .max(50, USEFUL_LIFE_MESSAGE),
+  salvagePercent: z
+    .number({ error: SALVAGE_MESSAGE })
+    .min(0, SALVAGE_MESSAGE)
+    .max(100, SALVAGE_MESSAGE),
 });
+
+export const saveDepreciationSettingsSchema =
+  updateDepreciationSettingsSchema.extend({ categoryId: z.guid() });
 
 export const deleteAssetCategoryTypeSchema = z.object({
   assetcategorytypeid: z.guid(),

@@ -10,10 +10,7 @@ import {
   getOrganizationContext,
   scopeToOrganization,
 } from "@/lib/organization-context";
-import {
-  calculateDepreciation,
-  type DepreciationMethod,
-} from "@/lib/depreciation";
+import { assetDepreciation } from "@/lib/depreciation";
 import type { TCOCategoryBreakdown, TCOSummary } from "@/lib/tco";
 import { cached } from "@/lib/cache";
 import { logger } from "@/lib/logger";
@@ -99,24 +96,12 @@ export async function GET() {
           const price = Number(asset.purchaseprice);
           if (!price || price <= 0) continue;
 
-          const settings = catId ? settingsMap.get(catId) : null;
-          let accDep = 0;
-          let currentVal = price;
-
-          if (settings) {
-            const purchaseDate = asset.purchasedate ?? asset.creation_date;
-            if (purchaseDate) {
-              const result = calculateDepreciation({
-                purchasePrice: price,
-                purchaseDate: new Date(purchaseDate),
-                method: settings.method as DepreciationMethod,
-                usefulLifeYears: settings.usefulLifeYears,
-                salvagePercent: Number(settings.salvagePercent),
-              });
-              accDep = result.accumulatedDepreciation;
-              currentVal = result.currentValue;
-            }
-          }
+          const result = assetDepreciation(
+            asset,
+            catId ? settingsMap.get(catId) : null,
+          );
+          const accDep = result?.accumulatedDepreciation ?? 0;
+          const currentVal = result?.currentValue ?? price;
 
           const existing = depByCat.get(catId) ?? {
             accDep: 0,

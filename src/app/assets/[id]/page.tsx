@@ -27,7 +27,7 @@ import {
 } from "@/lib/data";
 import prisma from "@/lib/prisma";
 import {
-  calculateDepreciation,
+  assetDepreciation,
   formatCurrency,
   getMethodDisplayName,
   type DepreciationMethod,
@@ -132,26 +132,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
     }),
   ]);
 
-  // Compute depreciation if we have settings and a purchase price
-  let depreciationData: {
-    currentValue: number;
-    accumulatedDepreciation: number;
-    percentDepreciated: number;
-  } | null = null;
-  if (
-    depreciationSettings &&
-    asset.purchaseprice != null &&
-    asset.creation_date
-  ) {
-    const result = calculateDepreciation({
-      purchasePrice: asset.purchaseprice,
-      purchaseDate: new Date(asset.creation_date),
-      method: depreciationSettings.method as DepreciationMethod,
-      usefulLifeYears: depreciationSettings.usefulLifeYears,
-      salvagePercent: Number(depreciationSettings.salvagePercent),
-    });
-    depreciationData = result;
-  }
+  const depreciationData = assetDepreciation(asset, depreciationSettings);
 
   // Compute warranty status
   let warrantyStatus: { label: string; color: string } | null = null;
