@@ -56,7 +56,7 @@ export const dailySections: HelpSection[] = [
       {
         question: "What happens when an asset changes status or holder?",
         answer:
-          "With the right to edit assets, Update Status on the asset page changes the status; an optional comment is kept in the asset history. If your organization has a status workflow, every status change must follow it, also from the edit form, for several assets at once and through the API. Transferring an asset checks it in and checks it out to the new user or location in one step, so it is refused for the same reasons as a check-out, such as a deactivated user or a retired asset. Deleting an asset puts the components checked out to it back into stock.",
+          "With the right to edit assets, Update Status on the asset page changes the status; an optional comment is kept in the asset history. If your organization has a status workflow, every status change must follow it, also from the edit form, for several assets at once and through the API. Transferring an asset checks it in and checks it out to the new user or location in one step, so it is refused for the same reasons as a check-out, such as a deactivated user or a retired asset, and when the target already holds it. Deleting an asset puts the components checked out to it back into stock.",
         links: [{ label: "Assets", href: "/assets" }],
       },
       {

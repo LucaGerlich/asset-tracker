@@ -16,7 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   keys. Stored roles and keys that list them keep working.
 - API keys can be given the procurement scopes.
 - Transferring an asset checks it in and checks it out again, with the same
-  refusals as a check-out.
+  refusals as a check-out. A transfer to whoever already holds it is refused.
 - Items can no longer be handed to deactivated users.
 - Every change of an asset's status follows the configured status workflow.
 - A category, location, manufacturer, supplier, model or status that components,
@@ -34,7 +34,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Updating the status from the asset page keeps the asset's notes; the comment
   goes into the history.
 - Kits can be checked out from their page, which now shows the names of the
-  items.
+  items, as does the history.
 - A purchase request can be saved without description, notes or supplier, and
   errors on the procurement pages show as text.
 - Each purchase order lists and receives only its own lines. Orders and requests
@@ -64,8 +64,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The help answer about depreciation says which categories can be set up today.
 - The project page on GitHub Pages builds again.
 - Deleting a component category no longer deletes its components.
-- A status change with a note keeps the asset's notes and records the note in
-  the history.
 - Component stock stays correct after deleting an asset or editing the total,
   and components can be returned from their page.
 - Assigning an accessory twice at the same moment creates one assignment.
