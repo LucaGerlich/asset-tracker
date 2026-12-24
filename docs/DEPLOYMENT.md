@@ -1,344 +1,338 @@
 # Asset Tracker — Deployment Guide
 
-Two deployment options: **VPS with Docker** (recommended for client deployments) or **Vercel** (faster setup, managed hosting).
+Docker Compose is the main way to self-host. [Vercel](#vercel) and [bare metal](#bare-metal) work too.
 
----
+You need PostgreSQL 16. The Compose setup includes it.
 
-## Prerequisites (both options)
+## Docker Compose
 
-### 1. PostgreSQL Database
+You need a server with Docker and the Compose plugin, `git` and `openssl`.
 
-You need a PostgreSQL 15+ database. Options:
-
-| Provider                         | Free Tier | Notes                                |
-| -------------------------------- | --------- | ------------------------------------ |
-| [Supabase](https://supabase.com) | 500 MB    | Easiest, includes connection pooling |
-| [Neon](https://neon.tech)        | 512 MB    | Serverless Postgres, good for Vercel |
-| [Railway](https://railway.app)   | $5 credit | Simple setup                         |
-| Self-hosted (VPS)                | Unlimited | Included in Docker Compose setup     |
-
-### 2. Generate Secrets
-
-Run these locally and save the output — you'll need them for env vars:
+### 1. Get the code
 
 ```bash
-# BETTER_AUTH_SECRET — signs sessions and encrypts TOTP secrets (must be at least 32 characters)
-openssl rand -base64 32
-
-# ENCRYPTION_KEY — encrypts sensitive data at rest (API keys, integration credentials)
-openssl rand -hex 32
-
-# CRON_SECRET — protects cron job endpoints
-openssl rand -hex 16
+git clone https://github.com/LucaGerlich/asset-tracker.git
+cd asset-tracker
 ```
 
-### 3. Clone the Repository
+### 2. Create `.env`
 
-On your deployment machine (or wherever you're building):
-
-```bash
-git clone https://github.com/YOUR_USERNAME/assettTracker.git
-cd assettTracker
-```
-
----
-
-## Option A: VPS with Docker (Recommended)
-
-Works on any VPS: Hetzner, DigitalOcean, Contabo, AWS EC2, etc.
-
-### Step 1: Server Setup
-
-SSH into your VPS and install Docker:
+Generate `BETTER_AUTH_SECRET`, `ENCRYPTION_KEY` and `CRON_SECRET` before the first `up`. The app
+refuses to start when one is missing or still an example value. The commands below copy the example
+file and append your settings with fresh secrets. Later lines win. Run them once.
 
 ```bash
-# Ubuntu/Debian
-sudo apt update && sudo apt install -y docker.io docker-compose-plugin
-sudo systemctl enable docker
-sudo usermod -aG docker $USER
-# Log out and back in for group to take effect
-```
-
-### Step 2: Clone and Configure
-
-```bash
-git clone https://github.com/YOUR_USERNAME/assettTracker.git
-cd assettTracker
-
-# Create production environment file
 cp .env.example .env
+DB_PASSWORD=$(openssl rand -hex 24)
+cat >> .env <<EOF
+
+# Docker Compose install
+POSTGRES_PASSWORD=$DB_PASSWORD
+DATABASE_URL=postgresql://assettracker:$DB_PASSWORD@db:5432/assettracker?schema=assettool
+DB_PORT=127.0.0.1:5432
+BETTER_AUTH_URL=http://localhost:3000
+BETTER_AUTH_SECRET=$(openssl rand -base64 32)
+ENCRYPTION_KEY=$(openssl rand -hex 32)
+CRON_SECRET=$(openssl rand -hex 32)
+EOF
+chmod 600 .env
 ```
 
-Edit `.env` with your production values:
+`BETTER_AUTH_URL` is the address you open in the browser. Keep `http://localhost:3000` for a local
+test. On a server, change it to your `https://` domain.
+
+Keep a copy of `.env` somewhere safe. Without `ENCRYPTION_KEY` and `BETTER_AUTH_SECRET`,
+encrypted data and MFA enrolments are lost.
+
+### 3. Build and start
 
 ```bash
-nano .env
-```
-
-```env
-# Database (using the Docker Compose database)
-DATABASE_URL=postgresql://assettracker:STRONG_PASSWORD_HERE@db:5432/assettracker
-POSTGRES_USER=assettracker
-POSTGRES_PASSWORD=STRONG_PASSWORD_HERE
-POSTGRES_DB=assettracker
-
-# Auth — CRITICAL: set these
-BETTER_AUTH_URL=https://assets.yourclient.com
-BETTER_AUTH_SECRET=<output from openssl rand -base64 32>
-
-# Encryption — REQUIRED in production
-ENCRYPTION_KEY=<output from openssl rand -hex 32>
-
-# Cron security
-CRON_SECRET=<output from openssl rand -hex 16>
-
-# Nothing to set for a self-hosted install: without CONTROL_PLANE_SECRET the
-# deployment follows the self-hosted policy for limits and features.
-# CONTROL_PLANE_SECRET switches on cloud mode (hosted service only).
-
-# Public sign-up (/register) is closed by default. Do NOT set this for a
-# single-organization install; it is only for multi-tenant SaaS deployments.
-# ALLOW_PUBLIC_SIGNUP=true
-
-# Email (optional — can configure later via Admin Settings UI)
-# EMAIL_PROVIDER=brevo
-# BREVO_API_KEY=your_key
-# EMAIL_FROM=noreply@yourclient.com
-# EMAIL_FROM_NAME=Asset Tracker
-```
-
-### Step 3: Build and Start
-
-```bash
-# Start with bundled PostgreSQL database
 docker compose --profile with-db up -d --build
-
-# Wait for database to be healthy (~10 seconds)
-docker compose logs -f db  # Ctrl+C when you see "ready to accept connections"
 ```
 
-### Step 4: Initialize Database
+This starts the database, runs the migrations once (the `migrate` service) and then starts the app.
+Check that the app is ready:
 
 ```bash
-# Run Prisma migrations to create all tables
-docker compose exec app npx prisma migrate deploy
-
-# Create the first admin user (interactive prompt)
-docker compose exec app node scripts/create-admin.mjs
+curl -fsS --retry 30 --retry-delay 2 --retry-all-errors http://localhost:3000/api/health/ready
 ```
 
-### Step 5: Reverse Proxy with HTTPS (Caddy)
+### 4. Create the first administrator
 
-Install Caddy for automatic HTTPS:
+Open your `BETTER_AUTH_URL` in a browser and go to `/setup`. The sign-in page sends you there while
+there are no users. The wizard creates your organization and the first administrator (password:
+12 characters or more). After that, `/setup` is closed.
+
+Do this right after the first start: whoever opens `/setup` first owns the instance.
+
+### 5. Add HTTPS
+
+Point a DNS record at the server and put a [reverse proxy](#reverse-proxy) in front of the app.
+Then add `APP_PORT=127.0.0.1:3000` to `.env`, so that only the proxy reaches the app, and run
+`docker compose --profile with-db up -d --build`.
+
+### 6. Set up cron jobs
+
+See [Cron jobs](#cron-jobs). Without them, no scheduled notifications, reports or cleanups run.
+
+### External database
+
+Set `DATABASE_URL` in `.env` to your database, ending in `?schema=assettool`, and start without the bundled one:
 
 ```bash
-sudo apt install -y caddy
+docker compose --profile app-only up -d --build
 ```
 
-Edit `/etc/caddy/Caddyfile`:
+Use `--profile app-only` wherever this guide says `--profile with-db`.
+
+## Settings
+
+[`.env.example`](../.env.example) documents every variable. Compose passes `.env` to the app.
+After a change, run `docker compose --profile with-db up -d` to apply it.
+
+| Variable                                       | Notes                                                                         |
+| ---------------------------------------------- | ----------------------------------------------------------------------------- |
+| `EMAIL_PROVIDER`, provider key, `EMAIL_FROM`   | Outgoing email. You can also set it under Admin Settings > Email              |
+| `STORAGE_PROVIDER`                             | `local` (default), `s3` or `azure`. See [File storage](#file-storage)         |
+| `MICROSOFT_CLIENT_ID`, `_SECRET`, `_TENANT_ID` | Microsoft sign-in. The redirect URI is in `.env.example`                      |
+| `SSO_DEFAULT_ORGANIZATION_ID`                  | New Microsoft users join this organization. Without it they are refused       |
+| `SUPER_ADMIN_EMAILS`                           | Needed for platform admin pages once you have more than one organization      |
+| `TRUSTED_PROXY_HOPS`                           | Number of reverse proxies in front of the app (default 1)                     |
+| `ALLOW_PUBLIC_SIGNUP`                          | Leave unset. `true` lets anyone create an organization at `/register`         |
+| `CONTROL_PLANE_SECRET`                         | Leave unset. It switches on [cloud mode](#cloud-mode-hosted-service-operator) |
+
+### Database schema
+
+The app uses the PostgreSQL schema `assettool`. `DATABASE_URL` must end with `?schema=assettool`,
+otherwise migrating an empty database fails with error `P1014`. To use another schema, set
+`DB_SCHEMA` (for example `public`) and the same `?schema=` value **before the first build**. The image, the migrations and the running app must use the
+same value, and Compose passes it to all three. Do not change it on an existing database.
+
+### Values fixed at build time
+
+`BETTER_AUTH_URL`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and `NEXT_PUBLIC_SENTRY_DSN` are also used when
+the image is built. After you change one, rebuild with `docker compose --profile with-db up -d --build`.
+
+### Client address behind a proxy
+
+Rate limits, sign-in limits and audit entries use the client address from `X-Forwarded-For`,
+counted from the right. Set `TRUSTED_PROXY_HOPS` to the real number of proxies that append to that
+header: `1` for a single Caddy, nginx or Vercel (default), `2` with a CDN in front of nginx, `0` to
+ignore the header. With `0`, or when the header is shorter than the setting, all clients share one
+rate-limit bucket.
+
+## Reverse proxy
+
+### Caddy
+
+Install Caddy (`sudo apt install -y caddy`) and put this in `/etc/caddy/Caddyfile`:
 
 ```
-assets.yourclient.com {
+assets.example.com {
     reverse_proxy localhost:3000
 }
 ```
 
-```bash
-sudo systemctl restart caddy
-```
+Then run `sudo systemctl restart caddy`. Caddy gets and renews the certificate itself.
 
-Caddy automatically provisions Let's Encrypt certificates. Make sure your DNS A record points to the VPS IP.
+### nginx
 
-### Step 6: Verify
+```nginx
+server {
+    server_name assets.example.com;
 
-1. Open `https://assets.yourclient.com` — should show the login page (the app has no landing page)
-2. Log in with the admin credentials you created
-3. Go to Admin Settings > Email to configure email if needed
-4. Go to Admin Settings > General to set company name, etc.
-
-### Optional: Using an External Database
-
-If using Supabase/Neon instead of Docker Postgres:
-
-```bash
-# Start app only (no bundled database)
-docker compose --profile app-only up -d --build
-```
-
-Set `DATABASE_URL` to your external database connection string in `.env`.
-
-### Updating
-
-```bash
-cd assettTracker
-git pull
-docker compose --profile with-db up -d --build
-docker compose exec app npx prisma migrate deploy
-```
-
----
-
-## Option B: Vercel
-
-### Step 1: Create Vercel Account
-
-Create a separate Vercel account for the client (or use a Vercel Team). Do NOT deploy from your personal account if the client should own it.
-
-### Step 2: Database
-
-Create a PostgreSQL database (Supabase or Neon recommended for Vercel):
-
-**Supabase:**
-
-1. Go to [supabase.com](https://supabase.com), create a project
-2. Go to Settings > Database > Connection string > URI
-3. Copy the connection string (use the "Transaction" pooler URL for Vercel)
-
-### Step 3: Connect Repository
-
-1. Fork the repo to a GitHub account the client's Vercel can access (or add it as a private repo connection)
-2. In Vercel: New Project > Import from GitHub > select the repo
-3. Framework preset: **Next.js** (auto-detected)
-4. Root directory: `.` (default)
-
-### Step 4: Environment Variables
-
-In Vercel Project Settings > Environment Variables, add:
-
-| Variable             | Value                                   | Environment |
-| -------------------- | --------------------------------------- | ----------- |
-| `DATABASE_URL`       | `postgresql://...` (from Supabase/Neon) | Production  |
-| `BETTER_AUTH_URL`    | `https://assets.yourclient.com`         | Production  |
-| `BETTER_AUTH_SECRET` | `<openssl rand -base64 32>`             | Production  |
-| `ENCRYPTION_KEY`     | `<openssl rand -hex 32>`                | Production  |
-| `CRON_SECRET`        | `<openssl rand -hex 16>`                | Production  |
-
-Public sign-up is closed by default. Leave `ALLOW_PUBLIC_SIGNUP` unset unless you intend to let anyone create an organization at `/register` (SaaS).
-
-Optional email vars:
-
-| Variable          | Value                    | Environment |
-| ----------------- | ------------------------ | ----------- |
-| `EMAIL_PROVIDER`  | `brevo`                  | Production  |
-| `BREVO_API_KEY`   | `your_key`               | Production  |
-| `EMAIL_FROM`      | `noreply@yourclient.com` | Production  |
-| `EMAIL_FROM_NAME` | `Asset Tracker`          | Production  |
-
-### Step 5: Preview Builds Warning
-
-**Important:** Since v0.10.0 the build command runs `prisma migrate deploy` only when `VERCEL_ENV=production`; Preview builds compile against whatever schema the preview database already has, so a preview of a branch that adds columns will fail on those pages until it is merged and released. Preview environments should still have their own `DATABASE_URL` (never share the production database): before v0.10.0 a preview build of a column-dropping migration was applied to production this way. Additionally, set `DB_SCHEMA=public` if using the public schema instead of the default `assettool` schema.
-
-### Step 6: Deploy
-
-Click "Deploy". After the first deployment:
-
-```bash
-# Run migrations against the production database (from your local machine)
-DATABASE_URL="postgresql://..." npx prisma migrate deploy
-
-# Create admin user
-DATABASE_URL="postgresql://..." node scripts/create-admin.mjs
-```
-
-Or use Vercel's build command override to run migrations automatically. In Vercel Settings > General > Build Command:
-
-```
-npx prisma migrate deploy && next build
-```
-
-### Step 7: Custom Domain
-
-In Vercel Project Settings > Domains:
-
-1. Add `assets.yourclient.com`
-2. Add the DNS records Vercel shows you (CNAME or A record)
-3. HTTPS is automatic
-
-### Step 8: Cron Jobs (Optional)
-
-For automated notifications (license expiry, maintenance due, low stock alerts), add to `vercel.json`:
-
-```json
-{
-  "crons": [
-    {
-      "path": "/api/cron/notifications",
-      "schedule": "0 9 * * *"
-    },
-    {
-      "path": "/api/cron/sessions",
-      "schedule": "0 */6 * * *"
-    },
-    {
-      "path": "/api/cron/workflows",
-      "schedule": "*/15 * * * *"
+    location / {
+        proxy_pass http://localhost:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        client_max_body_size 50m;
     }
-  ]
 }
 ```
 
-Vercel Cron automatically sends the `CRON_SECRET` as the Bearer token.
+Add a certificate with `sudo certbot --nginx -d assets.example.com`.
 
-**For VPS**, use system cron:
+## Cron jobs
+
+Each job is a `GET` request with `Authorization: Bearer <CRON_SECRET>`. Vercel runs them from
+`vercel.json`, in UTC. Everywhere else, use your own scheduler.
+
+| Endpoint                      | Schedule     | Purpose                                     |
+| ----------------------------- | ------------ | ------------------------------------------- |
+| `/api/cron/sessions`          | `0 1 * * *`  | Remove expired sessions                     |
+| `/api/cron/notifications`     | `0 2 * * *`  | Notifications and reminders                 |
+| `/api/cron/workflows`         | `0 3 * * *`  | Scheduled automation rules                  |
+| `/api/cron/check-trials`      | `0 3 * * *`  | Legacy billing only; does nothing otherwise |
+| `/api/cron/gdpr-retention`    | `0 4 * * *`  | Data retention                              |
+| `/api/cron/ldap-sync`         | `0 5 * * *`  | LDAP user sync                              |
+| `/api/cron/cleanup`           | `0 6 * * *`  | Remove expired cache and rate-limit rows    |
+| `/api/cron/scheduled-reports` | `0 7 * * *`  | Send scheduled reports                      |
+| `/api/cron/access-expiry`     | `30 7 * * *` | End temporary access                        |
+| `/api/cron/intune-sync`       | `0 8 * * *`  | Microsoft Intune sync                       |
+| `/api/cron/overdue-returns`   | `0 9 * * *`  | Overdue return notices                      |
+
+On a server, run `crontab -e` and add these lines. Put your `CRON_SECRET` in the first line.
+
+```cron
+CRON_SECRET=replace-with-your-cron-secret
+APP=http://127.0.0.1:3000
+
+0 1 * * * curl -fsS -H "Authorization: Bearer $CRON_SECRET" $APP/api/cron/sessions >/dev/null
+0 2 * * * curl -fsS -H "Authorization: Bearer $CRON_SECRET" $APP/api/cron/notifications >/dev/null
+0 3 * * * curl -fsS -H "Authorization: Bearer $CRON_SECRET" $APP/api/cron/workflows >/dev/null
+0 3 * * * curl -fsS -H "Authorization: Bearer $CRON_SECRET" $APP/api/cron/check-trials >/dev/null
+0 4 * * * curl -fsS -H "Authorization: Bearer $CRON_SECRET" $APP/api/cron/gdpr-retention >/dev/null
+0 5 * * * curl -fsS -H "Authorization: Bearer $CRON_SECRET" $APP/api/cron/ldap-sync >/dev/null
+0 6 * * * curl -fsS -H "Authorization: Bearer $CRON_SECRET" $APP/api/cron/cleanup >/dev/null
+0 7 * * * curl -fsS -H "Authorization: Bearer $CRON_SECRET" $APP/api/cron/scheduled-reports >/dev/null
+30 7 * * * curl -fsS -H "Authorization: Bearer $CRON_SECRET" $APP/api/cron/access-expiry >/dev/null
+0 8 * * * curl -fsS -H "Authorization: Bearer $CRON_SECRET" $APP/api/cron/intune-sync >/dev/null
+0 9 * * * curl -fsS -H "Authorization: Bearer $CRON_SECRET" $APP/api/cron/overdue-returns >/dev/null
+```
+
+## File storage
+
+With `STORAGE_PROVIDER=local`, attachments are written to `/app/uploads`. Compose keeps them in the
+`uploads_data` volume.
+
+For S3 or an S3-compatible service:
+
+```env
+STORAGE_PROVIDER=s3
+STORAGE_BUCKET=assettracker-files
+STORAGE_REGION=eu-central-1
+STORAGE_ACCESS_KEY=...
+STORAGE_SECRET_KEY=...
+# STORAGE_ENDPOINT=https://s3.example.com
+```
+
+For Azure Blob Storage, set `STORAGE_PROVIDER=azure`, `STORAGE_AZURE_CONNECTION_STRING` and
+`STORAGE_AZURE_CONTAINER`.
+
+Storage endpoints that an organization sets under Admin > Settings > Storage must be public https
+URLs. To allow an internal one such as `http://minio:9000`, set
+`ALLOW_PRIVATE_STORAGE_ENDPOINTS=true` (ignored in cloud mode).
+
+## Backups
+
+Back up three things: the database, the uploaded files and `.env`.
 
 ```bash
-crontab -e
+docker compose exec -T db pg_dump -U assettracker assettracker | gzip > backup.sql.gz
+docker compose cp app:/app/uploads ./uploads-backup
 ```
 
-```
-# Daily notifications at 9 AM
-0 9 * * * curl -s -H "Authorization: Bearer YOUR_CRON_SECRET" https://assets.yourclient.com/api/cron/notifications
+A daily database backup in `crontab -e` (create `/backups` first):
 
-# Clean expired sessions every 6 hours
-0 */6 * * * curl -s -H "Authorization: Bearer YOUR_CRON_SECRET" https://assets.yourclient.com/api/cron/sessions
-
-# Process workflows every 15 minutes
-*/15 * * * * curl -s -H "Authorization: Bearer YOUR_CRON_SECRET" https://assets.yourclient.com/api/cron/workflows
+```cron
+0 2 * * * cd /opt/asset-tracker && docker compose exec -T db pg_dump -U assettracker assettracker | gzip > /backups/assettracker_$(date +\%Y\%m\%d).sql.gz
 ```
 
----
-
-## Post-Deployment Checklist
-
-- [ ] Can access the app at the custom domain with HTTPS
-- [ ] Can log in with admin credentials
-- [ ] Admin Settings > General — set company name and defaults
-- [ ] Admin Settings > Email — configure or verify email provider
-- [ ] Send a test email from Admin Settings > Email
-- [ ] Create initial asset categories, locations, status types
-- [ ] Create additional user accounts as needed
-- [ ] Verify cron jobs are running (check audit logs after 24h)
-- [ ] Take a database backup
-
-## Backups (VPS)
+Restore into an **empty** database, before the app has run its migrations:
 
 ```bash
-# Manual backup
-docker compose exec db pg_dump -U assettracker assettracker > backup_$(date +%Y%m%d).sql
-
-# Automated daily backup (add to crontab)
-0 2 * * * cd /path/to/assettTracker && docker compose exec -T db pg_dump -U assettracker assettracker | gzip > /backups/assettracker_$(date +\%Y\%m\%d).sql.gz
+docker compose --profile with-db up -d --wait db
+gunzip -c backup.sql.gz | docker compose exec -T db psql -v ON_ERROR_STOP=1 -U assettracker assettracker
+docker compose --profile with-db up -d
 ```
+
+To move to another server or provider, see the
+[database migration guide](DATABASE_MIGRATION_GUIDE.md).
+
+## Updating
+
+Take a backup first. Then:
+
+```bash
+git pull
+docker compose --profile with-db up -d --build
+```
+
+The `migrate` service applies new migrations before the app starts. To run it by hand:
+
+```bash
+docker compose run --rm migrate
+```
+
+## Vercel
+
+1. Fork the repository and import it in Vercel. The framework preset is Next.js.
+2. Create a PostgreSQL 16 database. End `DATABASE_URL` with `?schema=assettool`
+   (see [Database schema](#database-schema)).
+3. Add these variables for Production: `DATABASE_URL`, `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`,
+   `ENCRYPTION_KEY`, `CRON_SECRET`.
+4. Use S3 or Azure [file storage](#file-storage). Files on Vercel's disk do not persist.
+5. Deploy, then open `/setup`.
+
+`vercel.json` already sets the build command and the cron jobs. **Do not override the build command
+in the dashboard.** On production builds it checks the environment, runs the migrations and encrypts
+any plain licence keys. Preview builds do not migrate. Give Preview its own `DATABASE_URL`, never
+the production database.
+
+## Bare metal
+
+You need Node.js 22, [Bun 1](https://bun.sh/) and PostgreSQL 16.
+
+```bash
+sudo -u postgres psql -c "CREATE USER assettracker WITH PASSWORD 'choose-a-password';"
+sudo -u postgres createdb -O assettracker assettracker
+
+git clone https://github.com/LucaGerlich/asset-tracker.git
+cd asset-tracker
+cp .env.example .env
+```
+
+Edit `.env`: set `DATABASE_URL`
+(`postgresql://assettracker:choose-a-password@localhost:5432/assettracker?schema=assettool`),
+`BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`,
+`ENCRYPTION_KEY` and `CRON_SECRET`. `.env.example` shows how to generate the secrets. Then:
+
+```bash
+bun install --frozen-lockfile
+bun run build     # also runs the migrations against DATABASE_URL
+bun run start
+```
+
+Keep `bun run start` running with a process manager such as systemd or PM2. Then open `/setup`, and
+add the [reverse proxy](#reverse-proxy) and [cron jobs](#cron-jobs).
+
+To update, first discard the schema rewrite that the build made in `prisma/`:
+
+```bash
+git restore prisma
+git pull
+bun install --frozen-lockfile
+bun run build
+```
+
+Then restart the app.
 
 ## Troubleshooting
 
-**App won't start:**
+**The app does not start.** The log names any missing or invalid variable.
 
 ```bash
-docker compose logs app          # Check app logs
-docker compose logs db           # Check database logs
-docker compose exec app npx prisma migrate status  # Check migration state
+docker compose logs app --tail 50
+docker compose logs migrate
+docker compose run --rm migrate bunx prisma migrate status
 ```
 
-**"no matching decryption secret" error:**
-The `BETTER_AUTH_SECRET` changed. Users need to clear cookies / log in again. Because it also encrypts TOTP secrets and backup codes, every MFA enrolment is invalidated and users must set up MFA again.
+**"relation does not exist".** Migrations are missing, or `DB_SCHEMA` differs between build and
+runtime. Run `docker compose --profile with-db up -d --build`.
 
-**Email not sending:**
-Check Admin Settings > Email for env config status. Send a test email. Check logs:
+**Database password rejected.** PostgreSQL sets the password only when it creates the volume.
+Changing `POSTGRES_PASSWORD` later has no effect on an existing database.
 
-```bash
-docker compose logs app | grep "email"
-```
+**"no matching decryption secret".** `BETTER_AUTH_SECRET` changed. Restore the old value. Otherwise
+users must sign in again and set up MFA again.
+
+**Email is not sent.** Send a test email from Admin Settings > Email, then check
+`docker compose logs app | grep -i email`.
+
+**Locked out as the only administrator.** `docker compose run --rm migrate node scripts/create-admin.mjs`
+creates a new administrator. It belongs to no organization, so use it for recovery only.
 
 ## Marketing site and the app
 
