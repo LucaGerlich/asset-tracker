@@ -6,6 +6,18 @@ const values = (kind: ValueKind, ...cells: string[]) =>
   read(kind, ...cells).map((cell) => ("value" in cell ? cell.value : cell));
 const day = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
 
+describe("over-long cells", () => {
+  it.each(["money", "integer", "date", "boolean"] as const)(
+    "refuses them as %s at once, with a short message",
+    (kind) => {
+      const started = performance.now();
+      const [cell] = read(kind, `1${" ".repeat(200_000)}x`);
+      expect(performance.now() - started).toBeLessThan(200);
+      expect("error" in cell && cell.error.length).toBeLessThan(200);
+    },
+  );
+});
+
 describe("money", () => {
   it.each([
     ["1299.99", 1299.99],

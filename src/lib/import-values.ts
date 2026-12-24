@@ -18,14 +18,15 @@ interface Readings {
   en?: Reading;
 }
 
-const CURRENCY =
-  /^(?:€|\$|£|EUR|USD|CHF|GBP)\s*|\s*(?:€|\$|£|EUR|USD|CHF|GBP)$/gi;
+const CURRENCY = /^(?:€|\$|£|EUR|USD|CHF|GBP)|(?:€|\$|£|EUR|USD|CHF|GBP)$/gi;
 // German: 1.299,99. International: 1,299.99.
 const NUMBER_DE = /^-?(?:\d+|[1-9]\d{0,2}(?:\.\d{3})+)(?:,\d+)?$/;
 const NUMBER_EN = /^-?(?:\d+|[1-9]\d{0,2}(?:,\d{3})+)(?:\.\d+)?$/;
 
 const MAX_MONEY = 99_999_999.99;
 const MAX_INTEGER = 2_147_483_647;
+/** No number, date or yes/no is longer. Checked before any pattern runs. */
+const MAX_CELL_LENGTH = 64;
 
 const TRUE_WORDS = new Set(["true", "yes", "ja", "wahr", "1"]);
 const FALSE_WORDS = new Set(["false", "no", "nein", "falsch", "0"]);
@@ -110,12 +111,24 @@ function readBoolean(cell: string): CellValue {
 
 /** Read all cells of one column; the column as a whole settles its form. */
 export function readColumn(kind: ValueKind, cells: string[]): CellValue[] {
+  const tooLong = cells.map((cell) => cell.length > MAX_CELL_LENGTH);
+  const short = cells.map((cell, index) => (tooLong[index] ? "" : cell));
+  return readShortCells(kind, short).map((value, index) =>
+    tooLong[index]
+      ? {
+          error: `"${cells[index].slice(0, MAX_CELL_LENGTH)}…" is too long for this column.`,
+        }
+      : value,
+  );
+}
+
+function readShortCells(kind: ValueKind, cells: string[]): CellValue[] {
   if (kind === "boolean") return cells.map(readBoolean);
 
   const readings = cells.map((cell) =>
     kind === "date"
       ? dateReadings(cell)
-      : numberReadings(cell.replace(CURRENCY, "")),
+      : numberReadings(cell.replace(CURRENCY, "").trim()),
   );
   const forms = new Set(readings.map(onlyForm).filter((form) => !!form));
   const columnForm = forms.size === 1 ? [...forms][0] : undefined;

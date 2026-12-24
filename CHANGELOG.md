@@ -51,7 +51,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The CSV export of the Reports page keeps names with quotes and commas in one column, writes dates as YYYY-MM-DD and leaves a missing price empty.
 - A CSV export of the app can be imported again: values that start like a formula come back unchanged.
 - The export endpoint asks for a sign-in before it checks its parameters.
-- The audit log export contains every entry that matches the filters, not only the page on screen. It holds up to 10,000 entries and says when there are more.
+- The audit log export contains every entry that matches the filters, not only the page on screen. It holds up to 10,000 entries and says when there are more, and it needs the right to export reports.
+- CSV exports neutralise formula characters after a semicolon or a line break too, and an import removes the added quotes again.
 - CSV import accepts a username that is the email address of the same row, so
   such users can be imported from an export.
 - The import form also offers a default for a reference column that has empty
