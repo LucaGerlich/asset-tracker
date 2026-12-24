@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, type Mock } from "vitest";
 import { parseResponse } from "../../../../tests/setup/test-helpers";
 
 vi.mock("@/lib/prisma");
@@ -33,13 +33,21 @@ const named = (id: string, name: string) =>
 
 describe("GET /api/reports/advanced cost breakdown", () => {
   it("adds up categories that share a name", async () => {
-    db.asset.groupBy.mockImplementation((async (args: { by: string[] }) =>
+    (db.asset.groupBy as unknown as Mock).mockImplementation((async (args: {
+      by: string[];
+    }) =>
       args.by[0] === "assetcategorytypeid"
         ? sums("assetcategorytypeid")
         : []) as never);
-    db.accessories.groupBy.mockResolvedValue(sums("accessoriecategorytypeid"));
-    db.consumable.groupBy.mockResolvedValue(sums("consumablecategorytypeid"));
-    db.licence.groupBy.mockResolvedValue(sums("licencecategorytypeid"));
+    (db.accessories.groupBy as unknown as Mock).mockResolvedValue(
+      sums("accessoriecategorytypeid"),
+    );
+    (db.consumable.groupBy as unknown as Mock).mockResolvedValue(
+      sums("consumablecategorytypeid"),
+    );
+    (db.licence.groupBy as unknown as Mock).mockResolvedValue(
+      sums("licencecategorytypeid"),
+    );
     db.assetCategoryType.findMany.mockResolvedValue(
       named("assetcategorytypeid", "assetcategorytypename"),
     );
