@@ -125,6 +125,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   to people who may edit the item.
 - The catalogue lists, such as locations, suppliers and categories, show
   create, edit and delete only to people who may use them.
+- The printable report shows names exactly as entered, and its print button
+  works.
 
 ### Removed
 
