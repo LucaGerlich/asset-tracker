@@ -9,6 +9,7 @@
  */
 
 import { escapeHtml } from "@/lib/html-escape";
+import { lockItem } from "@/lib/item-lock";
 import { isStatusChangeAllowed } from "@/lib/status-transitions";
 import { TICKET_PRIORITIES } from "@/lib/validation";
 import { z } from "zod";
@@ -236,20 +237,29 @@ async function executeAction(
         );
       }
 
-      if (
-        !(await isStatusChangeAllowed(
-          prisma,
-          organizationId,
-          asset.statustypeid,
-          statusId,
-        ))
-      ) {
-        throw actionNotAllowed("the status workflow forbids this change");
-      }
-
-      await prisma.asset.updateMany({
-        where: { assetid: assetId, organizationId },
-        data: { statustypeid: statusId, change_date: new Date() },
+      // The asset is held while the rule is checked, so the status cannot
+      // change between the check and the write.
+      await prisma.$transaction(async (tx) => {
+        await lockItem(tx, "asset", assetId, organizationId);
+        const held = await tx.asset.findFirst({
+          where: { assetid: assetId, organizationId },
+          select: { statustypeid: true },
+        });
+        if (
+          !held ||
+          !(await isStatusChangeAllowed(
+            tx,
+            organizationId,
+            held.statustypeid,
+            statusId,
+          ))
+        ) {
+          throw actionNotAllowed("the status workflow forbids this change");
+        }
+        await tx.asset.updateMany({
+          where: { assetid: assetId, organizationId },
+          data: { statustypeid: statusId, change_date: new Date() },
+        });
       });
       break;
     }

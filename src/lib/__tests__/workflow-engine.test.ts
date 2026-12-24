@@ -317,6 +317,23 @@ describe("update_status action", () => {
     expect(mockPrisma.asset.update).not.toHaveBeenCalled();
   });
 
+  it("holds the asset before it reads the status it changes from", async () => {
+    mockPrisma.$queryRaw.mockResolvedValue([{}]);
+    mockPrisma.asset.findFirst.mockResolvedValue({
+      assetid: ASSET_ID,
+    } as never);
+    mockPrisma.statusType.findFirst.mockResolvedValue({
+      statustypeid: STATUS_ID,
+    } as never);
+    givenRules(rule([action]));
+
+    await processWorkflowTrigger("warranty_expiring", {}, ORG_A);
+
+    const lock = mockPrisma.$queryRaw.mock.invocationCallOrder[0];
+    const reads = mockPrisma.asset.findFirst.mock.invocationCallOrder;
+    expect(lock).toBeLessThan(reads[reads.length - 1]);
+  });
+
   it("does not make a change the status workflow forbids", async () => {
     mockPrisma.asset.findFirst.mockResolvedValue({
       assetid: ASSET_ID,
