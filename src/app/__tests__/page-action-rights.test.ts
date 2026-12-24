@@ -66,6 +66,9 @@ vi.mock("@/lib/auth", () => ({
 vi.mock("@/app/assets/ui/AssetsTableClient", () =>
   stubs.stub("AssetsTableClient"),
 );
+vi.mock("@/app/maintenance/ui/MaintenancePageClient", () =>
+  stubs.stub("MaintenancePageClient"),
+);
 vi.mock("@/app/components/ui/ComponentsTable", () =>
   stubs.stub("ComponentsTable"),
 );
@@ -82,6 +85,9 @@ vi.mock("@/app/audits/[id]/ui/AuditCampaignActions", () =>
 
 vi.mock("@/lib/data", () => ({
   getComponents: vi.fn(async () => []),
+  getUserOptions: vi.fn(async () => [
+    { userid: "user-2", firstname: "Ada", lastname: "Byron" },
+  ]),
   getLocation: vi.fn(async () => []),
   getUsers: vi.fn(async () => []),
   getModel: vi.fn(async () => []),
@@ -141,6 +147,7 @@ import ApprovalsPage from "@/app/approvals/page";
 import ReservationsPage from "@/app/reservations/page";
 import { getReservations } from "@/app/reservations/data";
 import AssetsPage from "@/app/assets/page";
+import MaintenancePage from "@/app/maintenance/page";
 import UserPage from "@/app/user/[id]/page";
 import ComponentsPage from "@/app/components/page";
 import ComponentPage from "@/app/components/[id]/page";
@@ -359,5 +366,17 @@ describe("asset list", () => {
     const props = propsOf(await AssetsPage(), "AssetsTableClient");
 
     expect(props.canPrintLabels).toBe(canPrintLabels);
+  });
+});
+
+describe("maintenance page", () => {
+  it("hands the assignee names to a role without user:view", async () => {
+    viewer(["asset:edit"]);
+
+    const props = propsOf(await MaintenancePage(), "MaintenancePageClient");
+
+    expect(props.users).toEqual([
+      { userid: "user-2", firstname: "Ada", lastname: "Byron" },
+    ]);
   });
 });

@@ -98,10 +98,9 @@ function getStatusInfo(nextDueDate: string): {
   };
 }
 
-export default function MaintenancePageClient() {
+export default function MaintenancePageClient({ users }: { users: User[] }) {
   const [schedules, setSchedules] = useState<MaintenanceSchedule[]>([]);
   const [assets, setAssets] = useState<Asset[]>([]);
-  const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
@@ -144,23 +143,10 @@ export default function MaintenancePageClient() {
     }
   }, []);
 
-  const fetchUsers = useCallback(async () => {
-    try {
-      const res = await fetch("/api/user");
-      if (!res.ok) throw new Error("Failed to fetch users");
-      const data = await res.json();
-      setUsers(data.data || data);
-    } catch (err) {
-      console.error("Error fetching users:", err);
-      toast.error("Failed to load users");
-    }
-  }, []);
-
   useEffect(() => {
     fetchSchedules();
     fetchAssets();
-    fetchUsers();
-  }, [fetchSchedules, fetchAssets, fetchUsers]);
+  }, [fetchSchedules, fetchAssets]);
 
   const resetForm = () => {
     setFormAssetId("");
