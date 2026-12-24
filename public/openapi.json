@@ -3239,7 +3239,7 @@
       "get": {
         "tags": ["Webhooks"],
         "summary": "List webhooks",
-        "description": "Requires permission webhook:view.",
+        "description": "Requires permission webhook:view. Webhooks without an organization are listed only to super admins.",
         "security": [
           {
             "cookieAuth": []
@@ -3767,7 +3767,7 @@
       "get": {
         "tags": ["Stock Alerts"],
         "summary": "List stock alerts",
-        "description": "Session only: API keys get 403.",
+        "description": "Session only: API keys get 403. Requires permission consumable:view.",
         "security": [
           {
             "cookieAuth": []
@@ -4740,7 +4740,7 @@
       "get": {
         "tags": ["Checkouts"],
         "summary": "List the checkouts of an asset",
-        "description": "Session only: API keys get 403.",
+        "description": "Session only: API keys get 403. Requires permission asset:assign.",
         "security": [
           {
             "cookieAuth": []
