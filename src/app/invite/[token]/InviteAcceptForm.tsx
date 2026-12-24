@@ -86,6 +86,7 @@ export default function InviteAcceptForm({
           value={firstname}
           onChange={(e) => setFirstname(e.target.value)}
           required
+          maxLength={100}
           placeholder="Enter your first name"
           className="mt-1"
         />
@@ -98,6 +99,7 @@ export default function InviteAcceptForm({
           value={lastname}
           onChange={(e) => setLastname(e.target.value)}
           required
+          maxLength={100}
           placeholder="Enter your last name"
           className="mt-1"
         />

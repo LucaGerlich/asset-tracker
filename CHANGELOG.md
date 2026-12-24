@@ -130,6 +130,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The invitation and password reset forms ask for at least 12 characters, as the
   server does.
 - The sign-in page confirms that an invitation was accepted.
+- The user list shows a new name or account as soon as an invitation is
+  accepted.
+- Accepting an invitation allows at most 100 characters for the first and last
+  name, like the user forms.
 
 ### Removed
 

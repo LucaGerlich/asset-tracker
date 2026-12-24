@@ -1153,9 +1153,16 @@ export const updateInvitationSchema = z.object({
 
 // Which fields are required depends on whether the invited account exists.
 export const acceptInvitationSchema = z.object({
-  firstname: z.string().nullish(),
-  lastname: z.string().nullish(),
-  password: z.string().max(128).nullish(),
+  firstname: dbText
+    .max(100, "First name must be 100 characters or less")
+    .nullish(),
+  lastname: dbText
+    .max(100, "Last name must be 100 characters or less")
+    .nullish(),
+  password: z
+    .string()
+    .max(128, "Password must be 128 characters or less")
+    .nullish(),
 });
 
 export const emailTestSchema = z.object({ email: z.string().nullish() });

@@ -7,7 +7,8 @@ import {
   MIN_PASSWORD_MESSAGE,
 } from "@/lib/password-policy";
 import { logger } from "@/lib/logger";
-import { acceptInvitationSchema, validateBody } from "@/lib/validation";
+import { acceptInvitationSchema } from "@/lib/validation";
+import { invalidateCacheByPrefix } from "@/lib/cache";
 import { apiErrorResponse } from "@/lib/errors";
 import {
   assertEmailAssignable,
@@ -191,9 +192,15 @@ export async function POST(
       return NextResponse.json({ error }, { status });
     }
 
-    const data = validateBody(acceptInvitationSchema, await request.json());
-    if (data instanceof NextResponse) return data;
-    const { firstname, lastname, password } = data;
+    const parsed = acceptInvitationSchema.safeParse(await request.json());
+    if (!parsed.success) {
+      // The form shows the error as it is, so it has to name the field.
+      return NextResponse.json(
+        { error: parsed.error.issues.map((i) => i.message).join(". ") },
+        { status: 400 },
+      );
+    }
+    const { firstname, lastname, password } = parsed.data;
 
     const existingUser = await findUserByEmailInsensitive(invitation.email);
     let acceptedUserId: string;
@@ -374,6 +381,10 @@ export async function POST(
         throw creationError;
       }
     }
+
+    // Acceptance adds a user or changes one: drop the cached user lists.
+    await invalidateCacheByPrefix("users").catch(() => {});
+    await invalidateCacheByPrefix("user_count").catch(() => {});
 
     await createAuditLog({
       userId: acceptedUserId,
