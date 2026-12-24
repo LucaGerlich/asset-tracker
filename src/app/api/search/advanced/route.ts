@@ -19,6 +19,7 @@ import {
   ENTITY_ID_FIELD,
   SEARCH_VIEW_PERMISSION,
   type SearchableEntity,
+  type SearchableField,
   type SearchFilter,
   type FilterOperator,
 } from "@/lib/search-fields";
@@ -56,83 +57,122 @@ const VALID_OPS: FilterOperator[] = [
   "contains",
 ];
 
-/**
- * Turn a filter operator + value into a Prisma where condition for a standard field.
- */
-function buildFieldCondition(
-  fieldType: "text" | "number" | "date",
+type FieldType = SearchableField["type"];
+
+/** The UTC day of a date value, as [start, start of the next day). */
+function utcDay(rawValue: string): [Date, Date] | undefined {
+  const start = new Date(rawValue);
+  if (isNaN(start.getTime())) return undefined;
+  start.setUTCHours(0, 0, 0, 0);
+  const next = new Date(start);
+  next.setUTCDate(next.getUTCDate() + 1);
+  return [start, next];
+}
+
+/** The where clause of one filter on a standard field. */
+function buildClause(
+  field: string,
+  fieldType: FieldType,
   op: FilterOperator,
   rawValue: string,
-): unknown {
+): Record<string, unknown> | undefined {
+  const on = (condition: unknown) => ({ [field]: condition });
+
   if (fieldType === "number") {
     const num = parseFloat(rawValue);
     if (isNaN(num)) return undefined;
-    switch (op) {
-      case "eq":
-        return num;
-      case "neq":
-        return { not: num };
-      case "gt":
-        return { gt: num };
-      case "lt":
-        return { lt: num };
-      case "gte":
-        return { gte: num };
-      case "lte":
-        return { lte: num };
-      case "contains":
-        return num; // fallback to equality for numbers
-    }
+    if (op === "eq" || op === "contains") return on(num);
+    return on(op === "neq" ? { not: num } : { [op]: num });
   }
 
   if (fieldType === "date") {
-    const date = new Date(rawValue);
-    if (isNaN(date.getTime())) return undefined;
+    const day = utcDay(rawValue);
+    if (!day) return undefined;
+    const [start, next] = day;
     switch (op) {
       case "eq":
-        // For dates, equals means same day: >= start of day, < next day
-        const startOfDay = new Date(date);
-        startOfDay.setUTCHours(0, 0, 0, 0);
-        const nextDay = new Date(startOfDay);
-        nextDay.setUTCDate(nextDay.getUTCDate() + 1);
-        return { gte: startOfDay, lt: nextDay };
-      case "neq":
-        // Not in that day
-        const dayStart = new Date(date);
-        dayStart.setUTCHours(0, 0, 0, 0);
-        const dayEnd = new Date(dayStart);
-        dayEnd.setUTCDate(dayEnd.getUTCDate() + 1);
-        return { OR: [{ lt: dayStart }, { gte: dayEnd }] };
-      case "gt":
-        return { gt: date };
-      case "lt":
-        return { lt: date };
-      case "gte":
-        return { gte: date };
-      case "lte":
-        return { lte: date };
       case "contains":
-        return { gte: date }; // fallback
+        return on({ gte: start, lt: next });
+      case "neq":
+        return { OR: [on({ lt: start }), on({ gte: next })] };
+      case "gt":
+        return on({ gte: next });
+      case "gte":
+        return on({ gte: start });
+      case "lt":
+        return on({ lt: start });
+      case "lte":
+        return on({ lt: next });
     }
   }
 
-  // text
-  switch (op) {
-    case "eq":
-      return rawValue;
-    case "neq":
-      return { not: rawValue };
-    case "contains":
-      return { contains: rawValue, mode: "insensitive" };
-    case "gt":
-      return { gt: rawValue };
-    case "lt":
-      return { lt: rawValue };
-    case "gte":
-      return { gte: rawValue };
-    case "lte":
-      return { lte: rawValue };
+  if (op === "eq") return on(rawValue);
+  if (op === "neq") return on({ not: rawValue });
+  if (op === "contains") {
+    return on({ contains: rawValue, mode: "insensitive" });
   }
+  return on({ [op]: rawValue });
+}
+
+/** A stored number or date as a comparable number; undefined when it is none. */
+function comparable(
+  fieldType: "number" | "date",
+  value: string,
+): number | undefined {
+  const result =
+    fieldType === "number"
+      ? parseFloat(value)
+      : (utcDay(value)?.[0].getTime() ?? NaN);
+  return isNaN(result) ? undefined : result;
+}
+
+const COMPARE: Record<FilterOperator, (a: number, b: number) => boolean> = {
+  eq: (a, b) => a === b,
+  contains: (a, b) => a === b,
+  neq: (a, b) => a !== b,
+  gt: (a, b) => a > b,
+  gte: (a, b) => a >= b,
+  lt: (a, b) => a < b,
+  lte: (a, b) => a <= b,
+};
+
+/**
+ * The ids of the records whose value of one custom field matches. Values are
+ * stored as text, so numbers and dates are compared here and not as text.
+ */
+async function customFieldMatches(
+  fieldId: string,
+  fieldType: string,
+  { op, value }: SearchFilter,
+): Promise<string[]> {
+  if (fieldType !== "number" && fieldType !== "date") {
+    const condition =
+      op === "eq"
+        ? value
+        : op === "neq"
+          ? { not: value }
+          : op === "contains"
+            ? { contains: value, mode: "insensitive" as const }
+            : { [op]: value };
+    const rows = await prisma.custom_field_values.findMany({
+      where: { fieldId, value: condition },
+      select: { entityId: true },
+    });
+    return rows.map((row) => row.entityId);
+  }
+
+  const wanted = comparable(fieldType, value);
+  if (wanted === undefined) return [];
+  const rows = await prisma.custom_field_values.findMany({
+    where: { fieldId },
+    select: { entityId: true, value: true },
+  });
+  return rows
+    .filter((row) => {
+      const stored = comparable(fieldType, row.value ?? "");
+      return stored !== undefined && COMPARE[op](stored, wanted);
+    })
+    .map((row) => row.entityId);
 }
 
 /**
@@ -141,7 +181,7 @@ function buildFieldCondition(
 function getFieldType(
   entity: SearchableEntity,
   fieldKey: string,
-): "text" | "number" | "date" | null {
+): FieldType | null {
   const fields = SEARCHABLE_FIELDS[entity];
   const found = fields.find((f) => f.key === fieldKey);
   return found ? found.type : null;
@@ -166,24 +206,24 @@ function getPrismaDelegate(entity: SearchableEntity) {
 }
 
 /**
- * The subset of the requested custom field ids that are definitions of the
- * organization. A user without an organization owns none: the lookup is
+ * The types of those requested custom fields that are definitions of the
+ * organization, by id. A user without an organization owns none: the lookup is
  * skipped so an undefined organizationId can never reach Prisma, where it would
  * drop the filter and match every org.
  */
-async function getOrgCustomFieldIds(
+async function getOrgCustomFields(
   orgId: string | undefined,
   requestedFieldIds: unknown[],
-): Promise<Set<string>> {
-  if (!orgId) return new Set();
+): Promise<Map<string, string>> {
+  if (!orgId) return new Map();
   const wellFormed = requestedFieldIds.filter(isGuid);
-  if (wellFormed.length === 0) return new Set();
+  if (wellFormed.length === 0) return new Map();
 
   const definitions = await prisma.custom_field_definitions.findMany({
     where: { id: { in: wellFormed }, organizationId: orgId },
-    select: { id: true },
+    select: { id: true, fieldType: true },
   });
-  return new Set(definitions.map((d) => d.id));
+  return new Map(definitions.map((d) => [d.id, d.fieldType]));
 }
 
 // GET /api/search/advanced?entity=asset&filters=[...]&page=1&pageSize=25
@@ -254,6 +294,8 @@ export async function GET(req: NextRequest) {
     const customFilters = validFilters.filter((f) => f.isCustom);
 
     const where: Record<string, unknown> = scopeToOrganization({}, orgId);
+    // Every filter is its own clause, so two on one field both apply.
+    const clauses: Record<string, unknown>[] = [];
 
     for (const f of standardFilters) {
       const fieldType = getFieldType(entity, f.field);
@@ -265,8 +307,8 @@ export async function GET(req: NextRequest) {
           { status: 400 },
         );
       }
-      const condition = buildFieldCondition(fieldType, f.op, f.value);
-      if (condition === undefined) {
+      const clause = buildClause(f.field, fieldType, f.op, f.value);
+      if (!clause) {
         return NextResponse.json(
           {
             error: `Invalid value "${f.value}" for field "${f.field}"`,
@@ -274,27 +316,9 @@ export async function GET(req: NextRequest) {
           { status: 400 },
         );
       }
-
-      // Handle date neq special case (returns OR condition at field level)
-      if (
-        fieldType === "date" &&
-        f.op === "neq" &&
-        typeof condition === "object" &&
-        condition !== null &&
-        "OR" in condition
-      ) {
-        const neqCondition = condition as { OR: unknown[] };
-        // Wrap in AND to combine with other conditions
-        if (!where.AND) {
-          where.AND = [];
-        }
-        (where.AND as unknown[]).push({
-          OR: neqCondition.OR.map((c) => ({ [f.field]: c })),
-        });
-      } else {
-        where[f.field] = condition;
-      }
+      clauses.push(clause);
     }
+    if (clauses.length > 0) where.AND = clauses;
 
     if (customFilters.length > 0) {
       const idField = ENTITY_ID_FIELD[entity];
@@ -302,54 +326,19 @@ export async function GET(req: NextRequest) {
 
       // Only the organization's own definitions may be searched. A filter on
       // any other field matches nothing, and its values are never read.
-      const allowedFieldIds = await getOrgCustomFieldIds(
+      const fieldTypes = await getOrgCustomFields(
         orgId,
         customFilters.map((f) => f.field),
       );
 
       for (const f of customFilters) {
-        if (!allowedFieldIds.has(f.field)) {
+        const fieldType = fieldTypes.get(f.field);
+        if (fieldType === undefined) {
           matchingEntityIds = [];
           break;
         }
 
-        // For each custom field filter, query custom_field_values
-        const cfWhere: Record<string, unknown> = {
-          fieldId: f.field,
-        };
-
-        // Custom field values are stored as text, so we do text comparison
-        switch (f.op) {
-          case "eq":
-            cfWhere.value = f.value;
-            break;
-          case "neq":
-            cfWhere.value = { not: f.value };
-            break;
-          case "contains":
-            cfWhere.value = { contains: f.value, mode: "insensitive" };
-            break;
-          case "gt":
-            cfWhere.value = { gt: f.value };
-            break;
-          case "lt":
-            cfWhere.value = { lt: f.value };
-            break;
-          case "gte":
-            cfWhere.value = { gte: f.value };
-            break;
-          case "lte":
-            cfWhere.value = { lte: f.value };
-            break;
-        }
-
-        const cfValues = await prisma.custom_field_values.findMany({
-          where: cfWhere,
-          select: { entityId: true },
-        });
-
-        const ids = cfValues.map((v) => v.entityId);
-
+        const ids = await customFieldMatches(f.field, fieldType, f);
         if (matchingEntityIds === null) {
           matchingEntityIds = ids;
         } else {
