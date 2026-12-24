@@ -115,8 +115,8 @@ describe("reservations: input validation", () => {
         method: "POST",
         body: {
           assetId: ASSET,
-          startDate: "2026-12-01T00:00:00Z",
-          endDate: "2026-12-03T00:00:00Z",
+          startDate: "2031-12-01T00:00:00Z",
+          endDate: "2031-12-03T00:00:00Z",
           ...body,
         },
       }) as NextRequest,
@@ -159,8 +159,8 @@ describe("reservations: input validation", () => {
 });
 
 describe("POST /api/asset/reservations: dates", () => {
-  it("locks the asset, then checks overlap against pending and approved with half-open periods", async () => {
-    const res = await reserve("2026-12-01T00:00:00Z", "2026-12-03T00:00:00Z");
+  it("locks the asset, then checks overlap against pending and approved by whole calendar days", async () => {
+    const res = await reserve("2031-12-01T00:00:00Z", "2031-12-03T00:00:00Z");
 
     expect(res.status).toBe(201);
     expect(lockItem).toHaveBeenCalledWith(
@@ -173,8 +173,8 @@ describe("POST /api/asset/reservations: dates", () => {
       where: {
         assetId: ASSET,
         status: { in: ["pending", "approved"] },
-        startDate: { lt: new Date("2026-12-03T00:00:00Z") },
-        endDate: { gt: new Date("2026-12-01T00:00:00Z") },
+        startDate: { lt: new Date("2031-12-04T00:00:00Z") },
+        endDate: { gte: new Date("2031-12-01T00:00:00Z") },
       },
       select: { id: true },
     });
@@ -188,7 +188,7 @@ describe("POST /api/asset/reservations: dates", () => {
       id: "res-x",
     } as never);
 
-    const res = await reserve("2026-12-02T00:00:00Z", "2026-12-04T00:00:00Z");
+    const res = await reserve("2031-12-02T00:00:00Z", "2031-12-04T00:00:00Z");
 
     expect(res.status).toBe(409);
     expect(mockPrisma.assetReservation.create).not.toHaveBeenCalled();
@@ -196,11 +196,11 @@ describe("POST /api/asset/reservations: dates", () => {
 
   it("answers 404 when the lock finds no asset", async () => {
     vi.mocked(lockItem).mockResolvedValue(false);
-    const res = await reserve("2026-12-01T00:00:00Z", "2026-12-03T00:00:00Z");
+    const res = await reserve("2031-12-01T00:00:00Z", "2031-12-03T00:00:00Z");
     expect(res.status).toBe(404);
   });
 
-  it("allows back-to-back reservations and one concurrent create wins", async () => {
+  it("lets one of two concurrent creates win and accepts the day after", async () => {
     // Simulate the row lock with a mutex and an in-memory table.
     const rows: { start: number; end: number; status: string }[] = [];
     let tail: Promise<unknown> = Promise.resolve();
@@ -217,7 +217,7 @@ describe("POST /api/asset/reservations: dates", () => {
       const hit = rows.find(
         (row) =>
           row.start < args.where.startDate.lt.getTime() &&
-          row.end > args.where.endDate.gt.getTime(),
+          row.end >= args.where.endDate.gte.getTime(),
       );
       return hit ? { id: "hit" } : null;
     }) as never);
@@ -234,16 +234,50 @@ describe("POST /api/asset/reservations: dates", () => {
     }) as never);
 
     const [first, second] = await Promise.all([
-      reserve("2026-12-01T00:00:00Z", "2026-12-03T00:00:00Z"),
-      reserve("2026-12-02T00:00:00Z", "2026-12-04T00:00:00Z"),
+      reserve("2031-12-01T00:00:00Z", "2031-12-03T00:00:00Z"),
+      reserve("2031-12-02T00:00:00Z", "2031-12-04T00:00:00Z"),
     ]);
     expect([first.status, second.status].sort()).toEqual([201, 409]);
 
-    const backToBack = await reserve(
-      "2026-12-03T00:00:00Z",
-      "2026-12-05T00:00:00Z",
+    // The last day is part of the booking, so the next one starts a day later.
+    expect((await reserve("2031-12-03", "2031-12-05")).status).toBe(409);
+    expect((await reserve("2031-12-04", "2031-12-05")).status).toBe(201);
+  });
+
+  it("accepts a booking of a single day", async () => {
+    const res = await reserve("2031-12-01", "2031-12-01");
+    expect(res.status).toBe(201);
+    expect(mockPrisma.assetReservation.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          startDate: new Date("2031-12-01T00:00:00Z"),
+          endDate: new Date("2031-12-01T00:00:00Z"),
+        }),
+      }),
     );
-    expect(backToBack.status).toBe(201);
+  });
+
+  it("refuses an end before the start", async () => {
+    const res = await reserve("2031-12-02", "2031-12-01");
+    const { body } = await parseResponse<{ error: string }>(res);
+    expect(res.status).toBe(400);
+    expect(body.error).toBe("End date must not be before start date");
+  });
+
+  it.each([
+    ["2020-01-01", "2020-01-05"],
+    ["2020-01-01", "2031-12-05"],
+  ])("refuses the past period %s to %s", async (start, end) => {
+    const res = await reserve(start, end);
+    const { body } = await parseResponse<{ error: string }>(res);
+    expect(res.status).toBe(400);
+    expect(body.error).toBe("Reservation dates must not be in the past");
+    expect(mockPrisma.assetReservation.create).not.toHaveBeenCalled();
+  });
+
+  it("accepts a booking for today", async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    expect((await reserve(today, today)).status).toBe(201);
   });
 });
 
@@ -456,7 +490,7 @@ describe("POST /api/asset/reservations: gates and records", () => {
       requestable: true,
       organizationId: ORG,
     } as never);
-    const res = await reserve("2026-12-01T00:00:00Z", "2026-12-03T00:00:00Z");
+    const res = await reserve("2031-12-01T00:00:00Z", "2031-12-03T00:00:00Z");
     expect(res.status).toBe(201);
     expect(createAuditLog).toHaveBeenCalledWith(
       expect.objectContaining({

@@ -245,11 +245,22 @@ describe("POST /api/requests input validation", () => {
     expect(res.status).toBe(400);
   });
 
+  it.each([{ endDate: "2020-02-01" }, { startDate: "2020-02-01" }])(
+    "refuses a past date %o with a sentence",
+    async (dates) => {
+      const res = await post(dates);
+      const { body } = await parseResponse<{ error: string }>(res);
+      expect(res.status).toBe(400);
+      expect(body.error).toBe("Request dates must not be in the past");
+      expect(mockPrisma.itemRequest.create).not.toHaveBeenCalled();
+    },
+  );
+
   it("creates the request with a valid quantity and dates", async () => {
     const res = await post({
       quantity: 3,
-      startDate: "2026-12-01",
-      endDate: "2026-12-10",
+      startDate: "2031-12-01",
+      endDate: "2031-12-10",
     });
     expect(res.status).toBe(201);
     expect(mockPrisma.itemRequest.create).toHaveBeenCalledWith({

@@ -19,6 +19,12 @@ import { logger, logCatchError } from "@/lib/logger";
 import { createAuditLog, AUDIT_ACTIONS } from "@/lib/audit-log";
 import { triggerWebhook } from "@/lib/webhooks";
 import { lockItem } from "@/lib/item-lock";
+import {
+  formatDay,
+  isPastDay,
+  reservedDuring,
+  utcDay,
+} from "@/lib/calendar-days";
 import { notifyAfterResponse } from "@/lib/email";
 import {
   notifyReservationRequest,
@@ -40,7 +46,7 @@ const ASSET_NOT_FOUND = "RESERVATION_ASSET_NOT_FOUND";
 
 /**
  * True when another pending or approved reservation of the asset covers part of
- * the period. Periods are half-open: one may end when the next begins.
+ * the period. The first and the last day both belong to a reservation.
  */
 async function hasOverlap(
   tx: Prisma.TransactionClient,
@@ -54,8 +60,7 @@ async function hasOverlap(
       assetId,
       ...(excludeId ? { id: { not: excludeId } } : {}),
       status: { in: ["pending", "approved"] },
-      startDate: { lt: end },
-      endDate: { gt: start },
+      ...reservedDuring(start, end),
     },
     select: { id: true },
   });
@@ -138,19 +143,25 @@ export async function POST(req: NextRequest) {
     if (validated instanceof NextResponse) return validated;
     const { assetId, startDate, endDate, notes } = validated;
 
-    const start = new Date(startDate);
-    const end = new Date(endDate);
-
-    if (isNaN(start.getTime()) || isNaN(end.getTime())) {
+    if (isNaN(Date.parse(startDate)) || isNaN(Date.parse(endDate))) {
       return NextResponse.json(
         { error: "Invalid date format" },
         { status: 400 },
       );
     }
+    const start = utcDay(startDate);
+    const end = utcDay(endDate);
 
-    if (start >= end) {
+    if (start > end) {
       return NextResponse.json(
-        { error: "End date must be after start date" },
+        { error: "End date must not be before start date" },
+        { status: 400 },
+      );
+    }
+
+    if (isPastDay(start) || isPastDay(end)) {
+      return NextResponse.json(
+        { error: "Reservation dates must not be in the past" },
         { status: 400 },
       );
     }
@@ -244,8 +255,8 @@ export async function POST(req: NextRequest) {
           assetName: reservation.asset.assetname,
           assetTag: reservation.asset.assettag,
           requesterName: `${reservation.user.firstname} ${reservation.user.lastname}`,
-          startDate: start.toLocaleDateString(),
-          endDate: end.toLocaleDateString(),
+          startDate: formatDay(start),
+          endDate: formatDay(end),
           notes: notes || null,
           organizationId: user.organizationId ?? null,
         }),
@@ -441,8 +452,8 @@ export async function PUT(req: NextRequest) {
             userName: `${reservation.user.firstname} ${reservation.user.lastname}`,
             userEmail: reservation.user.email || "",
             userId: reservation.user.userid,
-            startDate: new Date(existing.startDate).toLocaleDateString(),
-            endDate: new Date(existing.endDate).toLocaleDateString(),
+            startDate: formatDay(existing.startDate),
+            endDate: formatDay(existing.endDate),
             status,
             approverName,
             notes: notes || null,

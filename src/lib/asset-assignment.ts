@@ -1,6 +1,7 @@
 import type { AssetCheckout, Prisma, userAssets } from "@prisma/client";
 import { ACTIVE_CHECKOUT_STATUSES } from "@/lib/asset-checkout";
 import { findStatusId, isBlockingStatus, STATUS } from "@/lib/asset-status";
+import { reservedDuring } from "@/lib/calendar-days";
 import { lockItem } from "@/lib/item-lock";
 import { checkRecipient, type RecipientRefusal } from "@/lib/item-recipient";
 
@@ -73,14 +74,6 @@ function refuse(reason: CheckOutRefusal, message?: string): CheckOutResult {
   return { ok: false, reason, message: message ?? REFUSAL_MESSAGES[reason] };
 }
 
-function todayBounds(): { start: Date; end: Date } {
-  const start = new Date();
-  start.setHours(0, 0, 0, 0);
-  const end = new Date(start);
-  end.setDate(end.getDate() + 1);
-  return { start, end };
-}
-
 /**
  * Hands an asset out: lock, checks, checkout record, assignment and status.
  * Must run inside the caller's transaction. Refusals are returned, not thrown,
@@ -134,13 +127,12 @@ export async function checkOutAsset(
     );
   }
 
-  const { start, end } = todayBounds();
+  const today = new Date();
   const reservation = await tx.assetReservation.findFirst({
     where: {
       assetId,
       status: "approved",
-      startDate: { lt: end },
-      endDate: { gt: start },
+      ...reservedDuring(today, today),
       ...(targetUserId ? { userId: { not: targetUserId } } : {}),
     },
     select: { id: true },

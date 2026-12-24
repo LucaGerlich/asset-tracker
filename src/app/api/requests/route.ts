@@ -7,6 +7,7 @@ import {
   requireWritableOrg,
   hasEffectivePermission,
 } from "@/lib/api-auth";
+import { isPastDay } from "@/lib/calendar-days";
 import { presentLicenceKey } from "@/lib/licence-key";
 import { apiErrorResponse } from "@/lib/errors";
 import {
@@ -239,6 +240,12 @@ export async function POST(req: NextRequest) {
     const details = validateBody(createItemRequestSchema, body);
     if (details instanceof NextResponse) return details;
     const { startDate, endDate, notes, quantity } = details;
+    if ([startDate, endDate].some((day) => day && isPastDay(day))) {
+      return NextResponse.json(
+        { error: "Request dates must not be in the past" },
+        { status: 400 },
+      );
+    }
 
     // Verify the target entity belongs to the requester's organization
     const orgContext = await getOrganizationContext();

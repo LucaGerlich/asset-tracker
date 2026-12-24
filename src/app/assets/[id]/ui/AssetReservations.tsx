@@ -4,6 +4,7 @@ import { ListSkeleton } from "@/components/skeletons/ListSkeleton";
 import { useState, useEffect, useCallback } from "react";
 import { useSearchParams } from "next/navigation";
 import { useSession } from "@/lib/auth-client";
+import { todayInputValue } from "@/lib/calendar-days";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -135,8 +136,8 @@ export default function AssetReservations({
       return;
     }
 
-    if (new Date(startDate) >= new Date(endDate)) {
-      toast.error("End date must be after start date");
+    if (new Date(startDate) > new Date(endDate)) {
+      toast.error("End date must not be before start date");
       return;
     }
 
@@ -344,6 +345,7 @@ export default function AssetReservations({
               <Input
                 id="startDate"
                 type="date"
+                min={todayInputValue()}
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
               />
@@ -354,6 +356,7 @@ export default function AssetReservations({
               <Input
                 id="endDate"
                 type="date"
+                min={startDate || todayInputValue()}
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
               />
