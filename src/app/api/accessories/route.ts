@@ -2,7 +2,6 @@ import { type NextRequest, NextResponse } from "next/server";
 import prisma from "../../../lib/prisma";
 import { searchIdsByFullText } from "@/lib/fulltext-search";
 import { Prisma } from "@prisma/client";
-import { z } from "zod";
 import {
   requirePermission,
   requireNotDemoMode,
@@ -40,11 +39,7 @@ import {
 
 const ACCESSORY_SORT_FIELDS = ["accessoriename", "creation_date"];
 
-const accessorySchema = createAccessorySchema
-  .extend({
-    purchaseprice: z.number().nonnegative().nullable().optional(),
-  })
-  .strict();
+const accessorySchema = createAccessorySchema.strict();
 
 const updateSchema = accessorySchema.partial().strict();
 
@@ -57,13 +52,6 @@ const normalizeDateInput = (value: unknown) => {
     return `${trimmed}T00:00:00.000Z`;
   }
   return trimmed;
-};
-
-const normalizeNumberInput = (value: unknown) => {
-  if (value === "" || value === null || value === undefined) return undefined;
-  if (typeof value === "number") return value;
-  const num = Number(value);
-  return Number.isNaN(num) ? value : num;
 };
 
 // Pagination: ?page=1&pageSize=25&sortBy=accessoriename&sortOrder=asc&search=keyword
@@ -169,7 +157,9 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const normalized = {
       ...body,
-      purchaseprice: normalizeNumberInput(body?.purchaseprice),
+      // An empty field means no price, not 0.
+      purchaseprice:
+        body?.purchaseprice === "" ? undefined : body?.purchaseprice,
       purchasedate: normalizeDateInput(body?.purchasedate),
     };
 
@@ -297,9 +287,7 @@ export async function PUT(req: NextRequest) {
       ...data,
       // null clears the price; an absent or empty field leaves it.
       purchaseprice:
-        data?.purchaseprice === null
-          ? null
-          : normalizeNumberInput(data?.purchaseprice),
+        data?.purchaseprice === "" ? undefined : data?.purchaseprice,
       purchasedate: normalizeDateInput(data?.purchasedate),
     };
 

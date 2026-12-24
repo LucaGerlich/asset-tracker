@@ -46,6 +46,19 @@ const uuidField = z.guid("Must be a valid UUID");
 const optionalUuid = z.guid("Must be a valid UUID").optional().nullable();
 const trimmedString = z.string().trim().min(1, "Required");
 const optionalString = z.string().trim().optional().nullable();
+/**
+ * A number, or the numeric string a form field holds. Anything else is refused:
+ * z.coerce would turn true into 1 and [] into 0.
+ */
+const numberValue = (schema: z.ZodNumber) =>
+  z.preprocess(
+    (value) => (typeof value === "string" ? Number(value) : value),
+    schema,
+  );
+/** A Postgres text column cannot hold a NUL character. */
+export const dbText = z
+  .string()
+  .refine((value) => !value.includes("\0"), "Must not contain NUL characters");
 /** An ISO date or date-time; an empty form field means no date. */
 const optionalIsoDate = z
   .preprocess(
@@ -167,9 +180,7 @@ export const createAssetSchema = z.object({
   modelid: optionalUuid,
   specs: optionalString,
   notes: optionalString,
-  purchaseprice: z.coerce
-    .number()
-    .nonnegative("Must be >= 0")
+  purchaseprice: numberValue(z.number().nonnegative("Must be >= 0"))
     .optional()
     .nullable(),
   purchasedate: optionalIsoDate,
@@ -180,7 +191,9 @@ export const createAssetSchema = z.object({
   supplierid: optionalUuid,
   locationid: optionalUuid,
   manufacturerid: optionalUuid,
-  warrantyMonths: z.coerce.number().int().nonnegative().optional().nullable(),
+  warrantyMonths: numberValue(z.number().int().nonnegative())
+    .optional()
+    .nullable(),
   warrantyExpires: optionalIsoDate,
 });
 
@@ -192,7 +205,7 @@ export const updateAssetSchema = z.object({
   modelid: optionalUuid,
   specs: optionalString,
   notes: optionalString,
-  purchaseprice: z.coerce.number().nonnegative().optional().nullable(),
+  purchaseprice: numberValue(z.number().nonnegative()).optional().nullable(),
   purchasedate: optionalIsoDate,
   mobile: z.boolean().optional().nullable(),
   requestable: z.boolean().optional().nullable(),
@@ -201,7 +214,9 @@ export const updateAssetSchema = z.object({
   supplierid: optionalUuid,
   locationid: optionalUuid,
   manufacturerid: optionalUuid,
-  warrantyMonths: z.coerce.number().int().nonnegative().optional().nullable(),
+  warrantyMonths: numberValue(z.number().int().nonnegative())
+    .optional()
+    .nullable(),
   warrantyExpires: optionalIsoDate,
   _expectedVersion: optionalDate,
 });
@@ -209,8 +224,8 @@ export const updateAssetSchema = z.object({
 export const createAccessorySchema = z.object({
   accessoriename: z.string().min(1).max(255),
   accessorietag: z.string().min(1).max(50),
-  purchaseprice: z.coerce.number().nonnegative().nullable().optional(),
-  purchasedate: z.string().nullable().optional(),
+  purchaseprice: numberValue(z.number().nonnegative()).nullable().optional(),
+  purchasedate: optionalDate,
   requestable: z.boolean().nullable().optional(),
   manufacturerid: z.guid(),
   statustypeid: z.guid(),
@@ -232,7 +247,7 @@ export const createLicenseSchema = z.object({
   purchaseprice: z
     .preprocess(
       (value) => (value === "" ? null : value),
-      z.coerce.number().nonnegative().nullable(),
+      numberValue(z.number().nonnegative()).nullable(),
     )
     .optional(),
   seatCount: z
@@ -273,7 +288,7 @@ export const createConsumableSchema = z.object({
   consumablecategorytypeid: z.guid(),
   manufacturerid: z.guid(),
   supplierid: z.guid(),
-  purchaseprice: z.coerce.number().nonnegative().nullable().optional(),
+  purchaseprice: numberValue(z.number().nonnegative()).nullable().optional(),
   purchasedate: optionalDate,
   minQuantity: z.number().int().nonnegative().nullable().optional(),
   quantity: z.number().int().nonnegative().nullable().optional(),
@@ -509,9 +524,7 @@ const componentFields = z.object({
   serialNumber: optionalString,
   categoryId: uuidField,
   totalQuantity: z.number().int().nonnegative("Must be >= 0"),
-  purchasePrice: z.coerce
-    .number()
-    .nonnegative("Must be >= 0")
+  purchasePrice: numberValue(z.number().nonnegative("Must be >= 0"))
     .optional()
     .nullable(),
   purchaseDate: optionalDate,
