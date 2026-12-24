@@ -24,6 +24,7 @@ export default async function Page() {
         data={reportData}
         warrantyAssets={reportData.warrantyAssets}
         depreciationAssets={reportData.depreciationAssets}
+        canExport={ctx.permissions.has("report:export")}
         features={ctx.entitlements.features}
         billingEnabled={
           pageFeatureState(ctx, "advanced_reports").billingEnabled

@@ -3,6 +3,7 @@
 import { useDraggable } from "@dnd-kit/core";
 import { Clock, User } from "lucide-react";
 import { Ticket } from "@/types/ticket";
+import { LocalDate } from "@/components/LocalDate";
 
 interface TicketCardProps {
   ticket: Ticket;
@@ -68,7 +69,9 @@ export function TicketCard({ ticket, onClick }: TicketCardProps) {
         </div>
         <div className="flex items-center gap-1">
           <Clock className="h-3 w-3" />
-          <span>{new Date(ticket.createdAt).toLocaleDateString()}</span>
+          <span>
+            <LocalDate value={ticket.createdAt} />
+          </span>
         </div>
       </div>
 

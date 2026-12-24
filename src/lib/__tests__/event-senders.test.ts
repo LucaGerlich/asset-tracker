@@ -37,10 +37,13 @@ describe("assignment events", () => {
       assetTag: "T1",
       organizationId: ORG,
     });
-    mockPrisma.$queryRaw.mockResolvedValue([
-      event(2, "assigned", "u2"),
-      event(1, "unassigned", "u1"),
-    ]);
+    mockPrisma.$queryRaw
+      .mockResolvedValueOnce([{ last: 2 }])
+      .mockResolvedValueOnce([
+        event(2, "assigned", "u2"),
+        event(1, "unassigned", "u1"),
+      ])
+      .mockResolvedValue([]);
     // Deleted together with the assignment: nothing left to look up.
     mockPrisma.asset.findMany.mockResolvedValue([]);
 

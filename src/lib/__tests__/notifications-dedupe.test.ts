@@ -304,3 +304,23 @@ describe("low-stock alert de-duplication", () => {
     );
   });
 });
+
+describe("one reminder for runs at the same moment", () => {
+  it("locks the reminder before looking for it", async () => {
+    mockPrisma.licence.findMany.mockResolvedValue([licence] as never);
+    mockPrisma.notification_queue.findFirst.mockResolvedValue(null);
+
+    await checkExpiringLicenses();
+
+    const [sql, key] = vi.mocked(mockPrisma.$executeRaw).mock.calls[0];
+    expect((sql as TemplateStringsArray).join("")).toContain(
+      "pg_advisory_xact_lock",
+    );
+    expect(key).toContain(`ref:lic-1:${isoDate(licenceExpiry)}`);
+    expect(
+      vi.mocked(mockPrisma.$executeRaw).mock.invocationCallOrder[0],
+    ).toBeLessThan(
+      mockPrisma.notification_queue.findFirst.mock.invocationCallOrder[0],
+    );
+  });
+});

@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/table";
 import { toast } from "sonner";
 import { useConfirm } from "@/components/ConfirmDialog";
+import { LocalDate } from "@/components/LocalDate";
 
 interface Campaign {
   id: string;
@@ -119,7 +120,7 @@ export default function AuditCampaignsTable({
               <TableCell className="capitalize">{c.scopeType}</TableCell>
               <TableCell>{c._count.entries}</TableCell>
               <TableCell>
-                {c.dueDate ? new Date(c.dueDate).toLocaleDateString() : "—"}
+                {c.dueDate ? <LocalDate value={c.dueDate} format="day" /> : "—"}
               </TableCell>
               <TableCell>
                 {c.creator.firstname} {c.creator.lastname}

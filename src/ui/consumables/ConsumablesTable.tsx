@@ -1,5 +1,6 @@
 "use client";
 
+import { LocalDate } from "@/components/LocalDate";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useMemo, useState, useCallback } from "react";
 import { useUrlState } from "@/hooks/useUrlState";
@@ -52,7 +53,7 @@ function formatDate(value) {
   if (!value) return "-";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "-";
-  return date.toLocaleDateString();
+  return <LocalDate value={date} format="day" />;
 }
 
 interface ConsumablesTableProps {

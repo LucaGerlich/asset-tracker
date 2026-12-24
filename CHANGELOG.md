@@ -27,6 +27,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Lists, ticket overviews, the ticket board, the audit campaigns and the licence
+  and accessory pages show dates in the reader's own format and time zone
+  without a second render, and expiry, purchase and due dates keep their
+  calendar day in every time zone.
+- The reservation calendar is drawn in the browser, with the reader's month
+  names and today.
+- The buttons on a kit's page are reachable on a narrow screen.
+- The Reports page shows its export buttons to people who may export reports.
+- On the dashboard, Recent Activity shows to people who may view audit logs, and
+  Assets by Status shows the distribution itself, to people who may view assets.
+- Deleting an organization also removes the asset changes that still wait for
+  it.
+- Reminders about expiring access, licences, warranties, maintenance, low stock
+  and overdue assets go out once, also when the daily jobs run several times at
+  the same moment.
+- Changes to assets that wait for their automation rules and webhooks are
+  processed one asset at a time, so a restart in between keeps the rest for the
+  next run. A change to many assets at once is handled in one run.
 - What the application does by itself, such as a status change by an automation
   rule, directory provisioning or the end of temporary access, shows in the audit
   log, the histories, the compliance report and the personal data export of its

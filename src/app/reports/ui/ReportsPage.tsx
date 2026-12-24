@@ -124,6 +124,8 @@ interface ReportsPageProps {
   features: readonly GatedFeature[];
   /** Whether the "not available" panel may link to billing. */
   billingEnabled: boolean;
+  /** Whether the viewer may export reports. */
+  canExport: boolean;
 }
 
 const COLORS = [
@@ -431,6 +433,7 @@ export default function ReportsPage({
   depreciationAssets,
   features,
   billingEnabled,
+  canExport,
 }: ReportsPageProps) {
   const [activeTab, setActiveTab] = useState("overview");
 
@@ -614,20 +617,22 @@ export default function ReportsPage({
             View insights and export reports about your assets
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" onClick={exportToCSV}>
-            <Download className="mr-2 h-4 w-4" />
-            CSV
-          </Button>
-          <Button variant="outline" size="sm" onClick={exportToExcel}>
-            <FileSpreadsheet className="mr-2 h-4 w-4" />
-            Excel
-          </Button>
-          <Button variant="outline" size="sm" onClick={exportToPDF}>
-            <FileText className="mr-2 h-4 w-4" />
-            PDF
-          </Button>
-        </div>
+        {canExport && (
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" onClick={exportToCSV}>
+              <Download className="mr-2 h-4 w-4" />
+              CSV
+            </Button>
+            <Button variant="outline" size="sm" onClick={exportToExcel}>
+              <FileSpreadsheet className="mr-2 h-4 w-4" />
+              Excel
+            </Button>
+            <Button variant="outline" size="sm" onClick={exportToPDF}>
+              <FileText className="mr-2 h-4 w-4" />
+              PDF
+            </Button>
+          </div>
+        )}
       </div>
 
       <Separator />

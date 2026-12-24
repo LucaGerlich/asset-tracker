@@ -22,6 +22,25 @@ export const metadata = {
   title: "Asset Tracker - Dashboard",
 };
 
+/** Assets per status, in the order of the statuses. */
+async function getStatusChartData() {
+  const [distribution, statuses] = await Promise.all([
+    getAssetStatusDistribution(),
+    getStatus(),
+  ]);
+  const counts = new Map(
+    distribution.map((entry) => [entry.statustypeid, entry.count]),
+  );
+  const chartData = statuses.map((status) => ({
+    name: status.statustypename ?? "Unknown",
+    value: counts.get(status.statustypeid) ?? 0,
+  }));
+  const unassigned = counts.get(null);
+  return unassigned
+    ? [...chartData, { name: "Unassigned", value: unassigned }]
+    : chartData;
+}
+
 export default async function DashboardPage() {
   let ctx: Awaited<ReturnType<typeof getOrganizationContext>> = null;
   try {
@@ -36,6 +55,9 @@ export default async function DashboardPage() {
   const features = ctx.entitlements.features;
 
   if (!isAdmin && ctx?.userId) {
+    const statusData = ctx.permissions.has("asset:view")
+      ? await getStatusChartData()
+      : undefined;
     return (
       <main>
         <Breadcrumb
@@ -48,6 +70,7 @@ export default async function DashboardPage() {
         <div className="mt-6">
           <DashboardGrid
             isAdmin={false}
+            statusData={statusData}
             features={features}
             permissions={[...ctx.permissions]}
           />
@@ -60,14 +83,14 @@ export default async function DashboardPage() {
     userCount,
     assetCount,
     accessoryCount,
-    statusDistribution,
+    chartData,
     accessoryStatusDistribution,
     statuses,
   ] = await Promise.all([
     getUserCount(),
     getAssetCount(),
     getAccessoryCount(),
-    getAssetStatusDistribution(),
+    getStatusChartData(),
     getAccessoryStatusDistribution(),
     getStatus(),
   ]);
@@ -122,27 +145,6 @@ export default async function DashboardPage() {
     });
   } catch {
     // latitude/longitude columns may not exist yet
-  }
-
-  const statusCounts = new Map<string, number>();
-  let totalCounted = 0;
-
-  statusDistribution.forEach((entry) => {
-    const key = entry.statustypeid ?? "__unassigned";
-    statusCounts.set(key, entry.count);
-    totalCounted += entry.count;
-  });
-
-  const chartData = [];
-
-  statuses.forEach((status) => {
-    const count = statusCounts.get(status.statustypeid) ?? 0;
-    chartData.push({ name: status.statustypename ?? "Unknown", value: count });
-  });
-
-  const unassignedCount = statusCounts.get("__unassigned");
-  if (unassignedCount) {
-    chartData.push({ name: "Unassigned", value: unassignedCount });
   }
 
   const accStatusCounts = new Map<string, number>();
@@ -212,6 +214,7 @@ export default async function DashboardPage() {
       </div>
       <div className="mt-6 sm:mt-8 md:mt-10">
         <DashboardGrid
+          statusData={chartData}
           serverStats={{
             assets: assetCount,
             accessories: accessoryCount,

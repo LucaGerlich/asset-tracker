@@ -1,4 +1,5 @@
 import { requirePageAccess } from "@/lib/page-guards";
+import { LocalDate } from "@/components/LocalDate";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Breadcrumb from "@/components/Breadcrumb";
@@ -239,17 +240,21 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
               <div className="flex justify-between">
                 <dt className="text-muted-foreground">Purchase Date</dt>
                 <dd className="font-medium">
-                  {licence.purchasedate
-                    ? new Date(licence.purchasedate).toLocaleDateString()
-                    : "-"}
+                  {licence.purchasedate ? (
+                    <LocalDate value={licence.purchasedate} format="day" />
+                  ) : (
+                    "-"
+                  )}
                 </dd>
               </div>
               <div className="flex items-center justify-between">
                 <dt className="text-muted-foreground">Expiration Date</dt>
                 <dd className="flex items-center gap-2 font-medium">
-                  {licence.expirationdate
-                    ? new Date(licence.expirationdate).toLocaleDateString()
-                    : "-"}
+                  {licence.expirationdate ? (
+                    <LocalDate value={licence.expirationdate} format="day" />
+                  ) : (
+                    "-"
+                  )}
                   <Badge variant={expiryStatus.variant} className="text-[10px]">
                     {expiryStatus.label}
                   </Badge>
@@ -259,17 +264,24 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
               <div className="flex justify-between">
                 <dt className="text-muted-foreground">Created</dt>
                 <dd className="font-medium">
-                  {licence.creation_date
-                    ? new Date(licence.creation_date).toLocaleString()
-                    : "-"}
+                  {licence.creation_date ? (
+                    <LocalDate
+                      value={licence.creation_date}
+                      format="datetime"
+                    />
+                  ) : (
+                    "-"
+                  )}
                 </dd>
               </div>
               <div className="flex justify-between">
                 <dt className="text-muted-foreground">Updated</dt>
                 <dd className="font-medium">
-                  {licence.change_date
-                    ? new Date(licence.change_date).toLocaleString()
-                    : "-"}
+                  {licence.change_date ? (
+                    <LocalDate value={licence.change_date} format="datetime" />
+                  ) : (
+                    "-"
+                  )}
                 </dd>
               </div>
             </dl>

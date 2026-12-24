@@ -1,12 +1,10 @@
 import prisma from "@/lib/prisma";
-import { queueEmail } from "@/lib/email";
 import { escapeHtml } from "@/lib/html-escape";
 import { ACTIVE_CHECKOUT_STATUSES } from "@/lib/asset-checkout";
 import {
   getOrgRecipients,
+  queueEmailOnce,
   reminderMarker,
-  wasAlreadyQueued,
-  withMarker,
   type OrgRecipient,
 } from "@/lib/notifications";
 
@@ -95,25 +93,16 @@ export async function notifyOverdueCheckouts(): Promise<number> {
       }));
 
     for (const mail of holderMail ? [holderMail, ...adminMails] : adminMails) {
-      if (
-        await wasAlreadyQueued({
-          recipient: mail.recipient.email,
-          type: mail.type,
-          subject: mail.subject,
-          marker,
-          windowDays: OVERDUE_REMINDER_DAYS,
-        })
-      ) {
-        continue;
-      }
-      await queueEmail(
-        mail.recipient.userid,
-        mail.type,
-        mail.recipient.email,
-        mail.subject,
-        withMarker(mail.body, marker),
-      );
-      queued++;
+      const sent = await queueEmailOnce({
+        userId: mail.recipient.userid,
+        type: mail.type,
+        recipient: mail.recipient.email,
+        subject: mail.subject,
+        body: mail.body,
+        marker,
+        windowDays: OVERDUE_REMINDER_DAYS,
+      });
+      if (sent) queued++;
     }
   }
 
