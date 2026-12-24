@@ -59,6 +59,7 @@ function givenWorkflow(allowed: boolean) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mockPrisma.$queryRaw.mockResolvedValue([{}]);
   const asset = { assetid: ASSET_ID, statustypeid: AVAILABLE };
   mockPrisma.asset.findFirst.mockResolvedValue(asset as never);
   mockPrisma.asset.findUnique.mockResolvedValue(asset as never);
@@ -81,6 +82,20 @@ describe("PUT /api/asset and the status workflow", () => {
     expect(status).toBe(400);
     expect(body.error).toBe("This status transition is not allowed");
     expect(mockPrisma.asset.update).not.toHaveBeenCalled();
+  });
+
+  it("checks the status it reads while holding the asset", async () => {
+    givenWorkflow(true);
+
+    await put(putAsset, { assetid: ASSET_ID, statustypeid: RETIRED });
+
+    const [locked] = mockPrisma.$queryRaw.mock.invocationCallOrder;
+    expect(locked).toBeLessThan(
+      mockPrisma.asset.findUnique.mock.invocationCallOrder[0],
+    );
+    expect(
+      mockPrisma.asset.findUnique.mock.invocationCallOrder[0],
+    ).toBeLessThan(mockPrisma.asset.update.mock.invocationCallOrder[0]);
   });
 
   it("does not let an empty status sidestep the workflow", async () => {
@@ -119,6 +134,14 @@ describe("PUT /api/asset/updateStatus with a comment", () => {
       { statustypeid: AVAILABLE, statustypename: "Available" },
       { statustypeid: RETIRED, statustypename: "Retired" },
     ] as never);
+  });
+
+  it("holds the asset before it reads the status", async () => {
+    await put(updateStatus, { assetId: ASSET_ID, statusTypeId: RETIRED });
+
+    expect(mockPrisma.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
+      mockPrisma.asset.findUnique.mock.invocationCallOrder[0],
+    );
   });
 
   it("records the comment in the history and leaves the notes alone", async () => {

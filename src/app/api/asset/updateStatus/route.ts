@@ -21,6 +21,7 @@ import { triggerWebhook } from "@/lib/webhooks";
 import { notifyIntegrations } from "@/lib/integrations/slack-teams";
 import { invalidateCacheByPrefix } from "@/lib/cache";
 import { checkVersion, CONFLICT_MESSAGE } from "@/lib/concurrency";
+import { lockItem } from "@/lib/item-lock";
 
 const MAX_COMMENT_LENGTH = 1000;
 
@@ -141,7 +142,8 @@ export async function PUT(req: NextRequest) {
     let previousStatusId: string | null = null;
     try {
       updated = await prisma.$transaction(async (tx) => {
-        // Re-read inside transaction to get latest status
+        // Hold the asset, so two changes cannot both start from the same status
+        await lockItem(tx, "asset", assetId, orgId);
         const current = await tx.asset.findUnique({
           where: { assetid: assetId },
           select: { statustypeid: true, change_date: true },

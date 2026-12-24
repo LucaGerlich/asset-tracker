@@ -43,6 +43,7 @@ import { notifyIntegrations } from "@/lib/integrations/slack-teams";
 import { withCapacity } from "@/lib/tenant-limits";
 import { logger, logCatchError } from "@/lib/logger";
 import { conflictResponse } from "@/lib/concurrency";
+import { lockItem } from "@/lib/item-lock";
 import {
   createAuditLog,
   createAuditLogWithDiff,
@@ -305,21 +306,6 @@ export async function PUT(req: NextRequest) {
       });
     }
 
-    if (
-      data.statustypeid !== undefined &&
-      !(await isStatusChangeAllowed(
-        prisma,
-        orgId,
-        existing.statustypeid,
-        data.statustypeid,
-      ))
-    ) {
-      return NextResponse.json(
-        { error: TRANSITION_NOT_ALLOWED_MESSAGE },
-        { status: 400 },
-      );
-    }
-
     // Normalize date types
     const updateData: Record<string, unknown> = { ...data };
     if (updateData.purchasedate) {
@@ -331,13 +317,37 @@ export async function PUT(req: NextRequest) {
       );
     }
 
-    const updated = await prisma.asset.update({
-      where: { assetid: existing.assetid },
-      data: {
-        ...updateData,
-        change_date: new Date(),
-      },
+    // The status rule is checked while the asset is held, so two changes cannot
+    // both start from the same status. Null means the workflow refuses.
+    const updated = await prisma.$transaction(async (tx) => {
+      if (data.statustypeid !== undefined) {
+        await lockItem(tx, "asset", existing.assetid, existing.organizationId);
+        const current = await tx.asset.findUnique({
+          where: { assetid: existing.assetid },
+          select: { statustypeid: true },
+        });
+        const allowed = await isStatusChangeAllowed(
+          tx,
+          orgId,
+          current?.statustypeid,
+          data.statustypeid,
+        );
+        if (!allowed) return null;
+      }
+      return tx.asset.update({
+        where: { assetid: existing.assetid },
+        data: {
+          ...updateData,
+          change_date: new Date(),
+        },
+      });
     });
+    if (!updated) {
+      return NextResponse.json(
+        { error: TRANSITION_NOT_ALLOWED_MESSAGE },
+        { status: 400 },
+      );
+    }
 
     invalidateCacheByPrefix("assets_all").catch(() => {});
     createAuditLogWithDiff({
