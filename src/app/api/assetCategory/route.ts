@@ -271,6 +271,20 @@ export async function DELETE(req: NextRequest) {
       );
     }
 
+    const inTemplate = await prisma.assetTemplate.findFirst({
+      where: { assetcategorytypeid },
+      select: { id: true },
+    });
+    if (inTemplate) {
+      return NextResponse.json(
+        {
+          error:
+            "Category is still used by an asset template. Change or delete the template first.",
+        },
+        { status: 409 },
+      );
+    }
+
     await prisma.assetCategoryType.delete({ where: { assetcategorytypeid } });
 
     await createAuditLog({
