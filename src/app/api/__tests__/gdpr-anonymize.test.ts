@@ -111,6 +111,24 @@ describe("POST /api/admin/gdpr/anonymize/[userId]", () => {
     );
   });
 
+  it("redacts the sign-in name a directory sent", async () => {
+    mockPrisma.audit_logs.findMany.mockResolvedValue([
+      {
+        id: "log-1",
+        details: JSON.stringify({
+          userName: "upn.tina@corp.example",
+          nameID: "tina@idp.example",
+        }),
+      },
+    ] as never);
+
+    await anonymize();
+
+    expect(
+      JSON.stringify(mockPrisma.audit_logs.update.mock.calls),
+    ).not.toContain("tina");
+  });
+
   it("removes pending set-password and reset links, however the address is spelled", async () => {
     await anonymize();
 

@@ -10,6 +10,9 @@ const AUDIT_PII_FIELDS = [
   "firstname",
   "lastname",
   "username",
+  // The sign-in names a directory or identity provider sends.
+  "userName",
+  "nameID",
   "name",
   "fullName",
   "phone",
