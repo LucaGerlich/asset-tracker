@@ -55,7 +55,16 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-function setup() {
+const laptop = {
+  id: "e-1",
+  assetId: "a-1" as string | null,
+  status: "unscanned",
+  auditedAt: null,
+  assetName: "Laptop",
+  assetTag: "T-1",
+};
+
+function setup(entries = [laptop]) {
   const fetchMock = vi.fn(async () => new Response("{}", { status: 200 }));
   vi.stubGlobal("fetch", fetchMock);
   render(
@@ -63,16 +72,7 @@ function setup() {
       campaignId: "c-1",
       campaignName: "Q1",
       locations: [{ locationid: "loc-1", locationname: "Hamburg" }],
-      entries: [
-        {
-          id: "e-1",
-          assetId: "a-1",
-          status: "unscanned",
-          auditedAt: null,
-          assetName: "Laptop",
-          assetTag: "T-1",
-        },
-      ],
+      entries,
     }),
   );
   return fetchMock;
@@ -106,5 +106,31 @@ describe("marking an item during a scan", () => {
       status: "moved",
       locationId: "loc-1",
     });
+  });
+});
+
+describe("an item whose asset was deleted", () => {
+  const deleted = { ...laptop, assetId: null };
+
+  it("says so in its row", () => {
+    setup([deleted]);
+
+    expect(screen.getByText("Asset deleted, counts as missing")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Missing:/ })).toBeNull();
+  });
+
+  it("says so when its tag is typed in", async () => {
+    const fetchMock = setup([deleted]);
+    fireEvent.change(screen.getByPlaceholderText("Enter asset tag..."), {
+      target: { value: "t-1" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Mark Found" }));
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        "T-1: Asset deleted, counts as missing",
+      ),
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

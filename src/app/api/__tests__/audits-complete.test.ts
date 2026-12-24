@@ -177,6 +177,29 @@ describe("POST /api/audits/[id]/complete organization scope", () => {
     );
   });
 
+  it("keeps the names the assets have when the campaign is completed", async () => {
+    mockPrisma.auditCampaign.findFirst.mockResolvedValue(
+      activeCampaign as never,
+    );
+    const asset = { assetname: "New name", assettag: "T-1" };
+    mockPrisma.auditEntry.findMany.mockResolvedValue([
+      { id: "renamed", assetName: "Old name", assetTag: "T-1", asset },
+      { id: "same", assetName: "New name", assetTag: "T-1", asset },
+      { id: "deleted", assetName: "Gone", assetTag: "T-2", asset: null },
+    ] as never);
+
+    await complete();
+
+    expect(mockPrisma.auditEntry.update.mock.calls).toEqual([
+      [
+        {
+          where: { id: "renamed" },
+          data: { assetName: "New name", assetTag: "T-1" },
+        },
+      ],
+    ]);
+  });
+
   it("rejects a campaign that is not active without writing", async () => {
     mockPrisma.auditCampaign.findFirst.mockResolvedValue({
       ...activeCampaign,

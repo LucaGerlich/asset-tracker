@@ -67,6 +67,29 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
         where: { campaignId: campaign.id, status: "unscanned" },
         data: { status: "missing" },
       });
+      // From now on the campaign shows the copies, so they are brought up to
+      // date: an asset may have been renamed since it was copied.
+      const entries = await tx.auditEntry.findMany({
+        where: { campaignId: campaign.id, assetId: { not: null } },
+        select: {
+          id: true,
+          assetName: true,
+          assetTag: true,
+          asset: { select: { assetname: true, assettag: true } },
+        },
+      });
+      for (const { id: entryId, asset, assetName, assetTag } of entries) {
+        if (
+          !asset ||
+          (asset.assetname === assetName && asset.assettag === assetTag)
+        ) {
+          continue;
+        }
+        await tx.auditEntry.update({
+          where: { id: entryId },
+          data: { assetName: asset.assetname, assetTag: asset.assettag },
+        });
+      }
       return tx.auditCampaign.findFirstOrThrow({
         where: { id: campaign.id },
         include: { entries: true },

@@ -17,6 +17,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The audit log now records tickets, comments, maintenance work and every
   assignment and return. The history of an item and of a person shows these
   assignments with names.
+- On a phone the audit scan lists show the full item row: name and tag, with the
+  buttons on a line of their own.
+- A completed audit keeps the names and tags the assets had when it was
+  completed.
+- During a scan an item whose asset was deleted says so, in the list and when
+  its tag is typed in.
+- A comment on a ticket shows as a comment in the history instead of as a new
+  ticket.
+- A component handed out with a kit is recorded on the asset it goes into, not
+  in the history of the person.
 - Deleting an asset keeps its audit entries with name, tag and result, so the
   figures of completed campaigns stay as they were.
 - Completing an audit asks first, says how many items were not scanned and

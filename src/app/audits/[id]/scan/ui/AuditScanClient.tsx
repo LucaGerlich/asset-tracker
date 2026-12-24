@@ -37,6 +37,12 @@ interface ScanEntry {
   assetTag: string;
 }
 
+/** Why nothing can be recorded for an item whose asset is gone. */
+const deletedNote = (entry: ScanEntry) =>
+  entry.status === "unscanned"
+    ? "Asset deleted, counts as missing"
+    : "Asset deleted";
+
 interface AuditScanProps {
   campaignId: string;
   campaignName: string;
@@ -296,13 +302,18 @@ export default function AuditScanClient({
 
     setManualLoading(true);
 
-    // Find matching entry by asset tag
-    const matchedEntry = entries.find(
+    // Find matching entry by asset tag, one whose asset still exists first
+    const matches = entries.filter(
       (e) => e.assetTag.toLowerCase() === tag.toLowerCase(),
     );
+    const matchedEntry = matches.find((e) => e.assetId) ?? matches[0];
 
     if (!matchedEntry?.assetId) {
-      toast.error(`No asset with tag "${tag}" found in this audit`);
+      toast.error(
+        matchedEntry
+          ? `${matchedEntry.assetTag}: ${deletedNote(matchedEntry)}`
+          : `No asset with tag "${tag}" found in this audit`,
+      );
       setManualLoading(false);
       return;
     }
@@ -315,7 +326,13 @@ export default function AuditScanClient({
   // What else a person can say about an item than "here it is"
   const itemActions = (entry: ScanEntry) => {
     const { assetId } = entry;
-    if (!assetId) return null;
+    if (!assetId) {
+      return (
+        <span className="text-muted-foreground shrink-0 text-xs">
+          {deletedNote(entry)}
+        </span>
+      );
+    }
     return (
       <div className="flex shrink-0 gap-1">
         {entry.status !== "moved" && (
@@ -492,7 +509,7 @@ export default function AuditScanClient({
               {scanned.map((entry) => (
                 <div
                   key={entry.id}
-                  className="shadow-border flex items-center justify-between gap-2 rounded-lg p-3"
+                  className="shadow-border flex flex-col gap-2 rounded-lg p-3 sm:flex-row sm:items-center"
                 >
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium">
@@ -502,8 +519,10 @@ export default function AuditScanClient({
                       {entry.assetTag}
                     </p>
                   </div>
-                  <StatusBadge status={entry.status} />
-                  {itemActions(entry)}
+                  <div className="flex items-center justify-between gap-2">
+                    <StatusBadge status={entry.status} />
+                    {itemActions(entry)}
+                  </div>
                 </div>
               ))}
             </div>
@@ -525,14 +544,16 @@ export default function AuditScanClient({
               {remaining.map((entry) => (
                 <div
                   key={entry.id}
-                  className="text-muted-foreground flex items-center justify-between gap-2 py-1 text-sm"
+                  className="text-muted-foreground flex flex-col gap-1 py-1 text-sm sm:flex-row sm:items-center sm:gap-2"
                 >
-                  <span className="min-w-0 flex-1 truncate">
-                    {entry.assetName}
-                  </span>
-                  <span className="shrink-0 font-mono text-xs">
-                    {entry.assetTag}
-                  </span>
+                  <div className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:gap-2">
+                    <span className="min-w-0 flex-1 truncate">
+                      {entry.assetName}
+                    </span>
+                    <span className="shrink-0 font-mono text-xs">
+                      {entry.assetTag}
+                    </span>
+                  </div>
                   {itemActions(entry)}
                 </div>
               ))}
