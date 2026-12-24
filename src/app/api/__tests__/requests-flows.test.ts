@@ -760,6 +760,60 @@ describe("PUT /api/requests: decision notification", () => {
   });
 });
 
+describe("return notifications", () => {
+  const queued = () =>
+    mockPrisma.notification_queue.create.mock.calls.map((call) => ({
+      subject: call[0].data.subject,
+      body: call[0].data.body,
+    }));
+
+  beforeEach(() => {
+    mockPrisma.notification_queue.create.mockResolvedValue({
+      id: "row-1",
+    } as never);
+    mockPrisma.user.findUnique.mockResolvedValue({
+      userid: "user-1",
+      email: "u@x",
+    } as never);
+  });
+
+  it("tells approvers that a return is waiting", async () => {
+    mockPrisma.user.findMany.mockResolvedValue([
+      { userid: "approver-1", email: "a@x", firstname: "A", lastname: "B" },
+    ] as never);
+    mockPrisma.itemRequest.findFirst.mockResolvedValue(
+      stored("approved") as never,
+    );
+
+    await post({ status: "return_pending" });
+
+    expect(queued()).toEqual([
+      {
+        subject: "New return request",
+        body: expect.stringMatching(/wants to return .+ Confirm/),
+      },
+    ]);
+  });
+
+  it.each([new Date(), null])(
+    "calls a cancelled return what it is (approved: %s)",
+    async (approvedAt) => {
+      mockPrisma.itemRequest.findUnique.mockResolvedValue(
+        stored("return_pending", { approvedAt }) as never,
+      );
+
+      await put({ status: "cancelled" });
+
+      expect(queued()).toEqual([
+        {
+          subject: "Return request cancelled",
+          body: expect.stringContaining("has been cancelled"),
+        },
+      ]);
+    },
+  );
+});
+
 describe("PUT /api/requests: recipient", () => {
   it.each(["accessory", "consumable", "licence"])(
     "does not hand a %s to a deactivated user",

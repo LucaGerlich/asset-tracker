@@ -416,6 +416,17 @@ export async function POST(req: NextRequest) {
         "reservation:approve",
       );
       const entityName = await getEntityName(entityType, entityId);
+      const requester = user.name || user.email || "A user";
+      const message =
+        initialStatus === "return_pending"
+          ? {
+              subject: "New return request",
+              body: `${requester} wants to return ${entityName}. Confirm the collection under Approvals.`,
+            }
+          : {
+              subject: `New ${entityType} request`,
+              body: `${requester} requested ${entityName}`,
+            };
       const queuedIds: string[] = [];
       for (const admin of approvers) {
         if (admin.userid === user.id) continue;
@@ -425,8 +436,7 @@ export async function POST(req: NextRequest) {
             userId: admin.userid,
             type: "request",
             recipient: admin.email,
-            subject: `New ${entityType} request`,
-            body: `${user.name || user.email || "A user"} requested ${entityName}`,
+            ...message,
             status: "pending",
           },
         });
@@ -693,14 +703,24 @@ export async function PUT(req: NextRequest) {
           existing.entityType,
           existing.entityId,
         );
+        // A cancelled return says nothing about the request itself.
+        const message =
+          existing.status === "return_pending" && status === "cancelled"
+            ? {
+                subject: "Return request cancelled",
+                body: `The request to return ${reqEntityName} has been cancelled. It stays assigned to you.`,
+              }
+            : {
+                subject: `Request ${storedStatus}`,
+                body: `Your request for ${reqEntityName} has been ${storedStatus}`,
+              };
         const row = await prisma.notification_queue.create({
           select: { id: true },
           data: {
             userId: requester.userid,
             type: "request_decision",
             recipient: requester.email || "",
-            subject: `Request ${storedStatus}`,
-            body: `Your request for ${reqEntityName} has been ${storedStatus}`,
+            ...message,
             status: "pending",
           },
         });
