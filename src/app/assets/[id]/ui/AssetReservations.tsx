@@ -59,6 +59,8 @@ interface AssetReservationsProps {
   assetName: string;
   /** The viewer holds reservation:approve. */
   canApprove: boolean;
+  /** The viewer holds reservation:create. */
+  canReserve: boolean;
 }
 
 function statusBadgeClass(status: string): string {
@@ -90,9 +92,10 @@ export default function AssetReservations({
   assetId,
   assetName,
   canApprove,
+  canReserve,
 }: AssetReservationsProps) {
   const { canRequest, mayDecide } = usePermissions();
-  const mayRequest = canRequest();
+  const mayRequest = canReserve && canRequest();
   const { data: session } = useSession();
   const [reservations, setReservations] = useState<Reservation[]>([]);
   const [loading, setLoading] = useState(true);
@@ -102,10 +105,10 @@ export default function AssetReservations({
 
   // Auto-open reservation dialog when ?action=request
   useEffect(() => {
-    if (searchParams.get("action") === "request") {
+    if (mayRequest && searchParams.get("action") === "request") {
       setDialogOpen(true);
     }
-  }, [searchParams]);
+  }, [mayRequest, searchParams]);
 
   // Form state
   const [startDate, setStartDate] = useState("");
