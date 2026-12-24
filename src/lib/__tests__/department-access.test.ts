@@ -266,3 +266,25 @@ describe("applyDepartmentScopeToUsers", () => {
     expect(result).toHaveProperty("departmentId");
   });
 });
+
+describe("getDepartmentAndDescendants", () => {
+  it("lists each department once, whatever the stored parents are", async () => {
+    let reads = 0;
+    const row = (id: string, parentId: string) => ({
+      id,
+      get parentId() {
+        if (++reads > 100) throw new Error("too many reads");
+        return parentId;
+      },
+    });
+    mockPrisma.department.findMany.mockResolvedValue([
+      row("dept-1", "dept-2"),
+      row("dept-2", "dept-1"),
+      row("dept-3", "dept-2"),
+    ] as never);
+
+    const ids = await getDepartmentAndDescendants("dept-1");
+
+    expect(ids).toEqual(["dept-1", "dept-2", "dept-3"]);
+  });
+});

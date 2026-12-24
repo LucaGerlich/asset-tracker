@@ -31,6 +31,7 @@ import {
 } from "@/components/ui/table";
 import { Plus, Edit, Trash2, FolderTree } from "lucide-react";
 import { useConfirm } from "@/components/ConfirmDialog";
+import { getDescendantIds } from "@/lib/department-tree";
 
 interface Department {
   id: string;
@@ -125,8 +126,9 @@ export default function DepartmentsTab() {
         description: form.description.trim() || null,
         organizationId: form.organizationId,
       };
-      if (form.parentId && form.parentId !== "none")
-        body.parentId = form.parentId;
+      // null removes the parent; an omitted field would leave it as it is
+      body.parentId =
+        form.parentId && form.parentId !== "none" ? form.parentId : null;
 
       const res = await fetch(url, {
         method,
@@ -176,9 +178,13 @@ export default function DepartmentsTab() {
   const orgById = new Map(organizations.map((o) => [o.id, o.name]));
   const deptById = new Map(departments.map((d) => [d.id, d.name]));
 
-  // Departments available as parents (same org, not self)
+  // Departments available as parents: same org, and not the department itself
+  // or anything below it
+  const ownSubtree = new Set(
+    editing ? getDescendantIds(departments, editing.id) : [],
+  );
   const parentOptions = departments.filter(
-    (d) => d.organizationId === form.organizationId && d.id !== editing?.id,
+    (d) => d.organizationId === form.organizationId && !ownSubtree.has(d.id),
   );
 
   if (loading) {

@@ -12,6 +12,7 @@ import {
   getOrganizationContext,
   scopeToOrganization,
 } from "@/lib/organization-context";
+import { getDepartmentAndDescendants } from "@/lib/department-access";
 import { z } from "zod";
 import { logger } from "@/lib/logger";
 
@@ -111,6 +112,20 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
         return NextResponse.json(
           { error: "Parent department not found in this organization" },
           { status: 404 },
+        );
+      }
+
+      const ownSubtree = await getDepartmentAndDescendants(
+        id,
+        existingDepartment.organizationId,
+      );
+      if (ownSubtree.includes(validated.parentId)) {
+        return NextResponse.json(
+          {
+            error:
+              "A department cannot be placed under one of its own sub-departments",
+          },
+          { status: 400 },
         );
       }
     }

@@ -10,7 +10,11 @@ import { apiErrorResponse } from "@/lib/errors";
 import { generateApiKey } from "@/lib/api-keys";
 import { logger } from "@/lib/logger";
 import { AUDIT_ACTIONS, AUDIT_ENTITIES, createAuditLog } from "@/lib/audit-log";
-import { PERMISSIONS, getUserPermissions } from "@/lib/rbac";
+import {
+  PERMISSIONS,
+  getUserPermissions,
+  withoutRetiredPermissions,
+} from "@/lib/rbac";
 
 // Valid scopes = all RBAC permission keys
 const VALID_SCOPES = Object.keys(PERMISSIONS);
@@ -26,7 +30,10 @@ export async function POST(req: Request) {
     await requireFeature(user, "api_keys");
 
     const body = (await req.json()) ?? {};
-    const { name, scopes, expiresAt } = body;
+    const { name, expiresAt } = body;
+    const scopes: unknown = Array.isArray(body.scopes)
+      ? withoutRetiredPermissions(body.scopes)
+      : body.scopes;
 
     if (!name || typeof name !== "string" || name.trim().length === 0) {
       return NextResponse.json({ error: "Name is required" }, { status: 400 });

@@ -87,6 +87,7 @@ async function authenticateWithApiKey(
     isAdmin: dbUser.isadmin,
     canRequest: dbUser.canrequest,
     organizationId: dbUser.organizationId || undefined,
+    departmentId: dbUser.departmentId,
     orgStatus: access.status,
     entitlements: access.entitlements,
     apiKeyId: record.id,

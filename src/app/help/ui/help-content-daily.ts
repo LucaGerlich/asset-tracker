@@ -79,7 +79,7 @@ export const dailySections: HelpSection[] = [
       {
         question: "How do I use QR codes and labels?",
         answer:
-          "On the Assets page, open a row's menu and choose QR Code to view and download the code. The QR Scanner page reads a code with your camera and offers View Details. Admins can also use Print Label in the row menu, or on a wide screen tick several rows and use Bulk Edit > Print Labels or Download QR Sheet. Admins design label templates under Admin Settings > Labels.",
+          "On the Assets page, open a row's menu and choose QR Code to view and download the code. The QR Scanner page reads a code with your camera and offers View Details. With the right to edit assets you can also use Print Label in the row menu. Admins can also tick several rows on a wide screen and use Bulk Edit > Print Labels or Download QR Sheet. Admins design label templates under Admin Settings > Labels.",
         links: [
           { label: "QR Scanner", href: "/scanner" },
           {
@@ -100,7 +100,7 @@ export const dailySections: HelpSection[] = [
         question: "How do I schedule maintenance?",
         permission: "asset:edit",
         answer:
-          "Open Maintenance and click Create Schedule. Choose the Asset, a Title, a Frequency and the Next Due Date. Admins can also set Assigned To. Click Mark Complete when the work is done, and the next due date moves forward. A reminder email goes out when a task is due within 7 days.",
+          "Open Maintenance and click Create Schedule. Choose the Asset, a Title, a Frequency and the Next Due Date. Assigned To is optional. Click Mark Complete when the work is done, and the next due date moves forward. A reminder email goes out when a task is due within 7 days.",
         links: [{ label: "Maintenance", href: "/maintenance" }],
       },
       {
@@ -138,7 +138,7 @@ export const dailySections: HelpSection[] = [
       {
         question: "How do I manage software licences?",
         answer:
-          "A licence holds the key and the expiry date. Admins and roles with licence rights create one with Quick Create > New Licence. To assign it, an admin opens Users, opens the person and clicks Assign under Licences. The Expiring Licences dashboard widget lists licences that expire within 90 days, and email reminders start 30 days before expiry.",
+          "A licence holds the key and the expiry date. Admins and roles with licence rights create one with Quick Create > New Licence. To assign it, open Users, open the person and click Assign under Licences. This needs the right to view users and to assign licences. The Expiring Licences dashboard widget lists licences that expire within 90 days, and email reminders start 30 days before expiry.",
         links: [{ label: "Licences", href: "/licences" }],
       },
     ],
@@ -162,13 +162,19 @@ export const dailySections: HelpSection[] = [
       {
         question: "How are requests approved?",
         answer:
-          "An admin reviews requests on the Approvals page and clicks Approve or Reject, with optional notes. Approving an item request assigns the item right away, and a consumable is taken from stock. You are notified of the decision.",
-        links: [{ label: "Approvals", href: "/approvals", adminOnly: true }],
+          "Admins and roles with the approval right, such as Asset Manager, review requests on the Approvals page and click Approve or Reject, with optional notes. Approving an item request assigns the item right away, and a consumable is taken from stock. It also needs the right to hand out that kind of item. You are notified of the decision.",
+        links: [
+          {
+            label: "Approvals",
+            href: "/approvals",
+            permission: "reservation:approve",
+          },
+        ],
       },
       {
         question: "How do I return an item?",
         answer:
-          "For an item you received through an approved request, choose Return Asset, Return Accessory or Return Licence in My Item Requests on the Reservations page. Assets can also be returned from the asset page. The request shows as return pending until an admin clicks Confirm Collection, and the item stays with you until then. If an admin assigned the item to you directly, ask an admin to check it in.",
+          "For an item you received through an approved request, choose Return Asset, Return Accessory or Return Licence in My Item Requests on the Reservations page. Assets can also be returned from the asset page. The request shows as return pending until an approver clicks Confirm Collection, and the item stays with you until then. If an admin assigned the item to you directly, ask an admin to check it in.",
         links: [
           {
             label: "Reservations",
@@ -188,7 +194,7 @@ export const dailySections: HelpSection[] = [
         question: "What is the booking calendar?",
         permission: "reservation:view",
         answer:
-          "The Reservations page shows asset reservations in a month view. A green dot means approved and an amber dot means pending. Admins see all reservations in the organization, and everyone else sees their own. The calendar is for viewing only: create reservations on the asset page.",
+          "The Reservations page shows asset reservations in a month view. A green dot means approved and an amber dot means pending. Admins and roles with the approval right see all reservations in the organization, and everyone else sees their own. The calendar is for viewing only: create reservations on the asset page.",
         links: [{ label: "Reservations", href: "/reservations" }],
       },
       {

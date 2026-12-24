@@ -23,6 +23,8 @@ export default function UserResources({
   licences,
   allAccessories,
   allLicences,
+  canAssignAccessories,
+  canAssignLicences,
 }) {
   const [accList, setAccList] = useState(accessories);
   const [licList, setLicList] = useState(licences);
@@ -187,15 +189,17 @@ export default function UserResources({
       <section className="bg-card shadow-raised col-span-1 rounded-xl p-4">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-sm font-semibold">Accessories</h2>
-          <div className="flex gap-2">
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setAssignAccOpen(true)}
-            >
-              Assign
-            </Button>
-          </div>
+          {canAssignAccessories && (
+            <div className="flex gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setAssignAccOpen(true)}
+              >
+                Assign
+              </Button>
+            </div>
+          )}
         </div>
         {accList.length === 0 ? (
           <p className="text-muted-foreground text-sm">
@@ -214,14 +218,16 @@ export default function UserResources({
                     ({acc.accessorietag})
                   </span>
                 </span>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="text-destructive hover:text-destructive"
-                  onClick={() => unassignAcc(acc.accessorieid)}
-                >
-                  Unassign
-                </Button>
+                {canAssignAccessories && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="text-destructive hover:text-destructive"
+                    onClick={() => unassignAcc(acc.accessorieid)}
+                  >
+                    Unassign
+                  </Button>
+                )}
               </li>
             ))}
           </ul>
@@ -231,15 +237,17 @@ export default function UserResources({
       <section className="bg-card shadow-raised col-span-1 rounded-xl p-4">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-sm font-semibold">Licences</h2>
-          <div className="flex gap-2">
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setAssignLicOpen(true)}
-            >
-              Assign
-            </Button>
-          </div>
+          {canAssignLicences && (
+            <div className="flex gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setAssignLicOpen(true)}
+              >
+                Assign
+              </Button>
+            </div>
+          )}
         </div>
         {licList.length === 0 ? (
           <p className="text-muted-foreground text-sm">No licences assigned.</p>
@@ -260,14 +268,16 @@ export default function UserResources({
                     </span>
                   ) : null}
                 </span>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="text-destructive hover:text-destructive"
-                  onClick={() => unassignLic(lic.licenceid)}
-                >
-                  Unassign
-                </Button>
+                {canAssignLicences && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="text-destructive hover:text-destructive"
+                    onClick={() => unassignLic(lic.licenceid)}
+                  >
+                    Unassign
+                  </Button>
+                )}
               </li>
             ))}
           </ul>

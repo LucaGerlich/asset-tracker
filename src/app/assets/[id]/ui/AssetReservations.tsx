@@ -3,7 +3,7 @@
 import { ListSkeleton } from "@/components/skeletons/ListSkeleton";
 import { useState, useEffect, useCallback } from "react";
 import { useSearchParams } from "next/navigation";
-import { useSession, type SessionUser } from "@/lib/auth-client";
+import { useSession } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -55,6 +55,8 @@ interface Reservation {
 interface AssetReservationsProps {
   assetId: string;
   assetName: string;
+  /** The viewer holds reservation:approve. */
+  canApprove: boolean;
 }
 
 function statusBadgeClass(status: string): string {
@@ -83,11 +85,9 @@ function formatDate(dateString: string): string {
 export default function AssetReservations({
   assetId,
   assetName,
+  canApprove,
 }: AssetReservationsProps) {
   const { data: session } = useSession();
-  const user = session?.user as SessionUser | undefined;
-  const isAdmin = user?.isadmin ?? false;
-
   const [reservations, setReservations] = useState<Reservation[]>([]);
   const [loading, setLoading] = useState(true);
   const searchParams = useSearchParams();
@@ -274,8 +274,8 @@ export default function AssetReservations({
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-1">
-                        {/* Admin: approve/reject pending reservations */}
-                        {isAdmin && reservation.status === "pending" && (
+                        {/* Approver: approve/reject pending reservations */}
+                        {canApprove && reservation.status === "pending" && (
                           <>
                             <Button
                               variant="ghost"
@@ -301,8 +301,8 @@ export default function AssetReservations({
                             </Button>
                           </>
                         )}
-                        {/* Owner or Admin: cancel pending/approved reservations */}
-                        {(isOwner || isAdmin) &&
+                        {/* Owner or approver: cancel pending/approved reservations */}
+                        {(isOwner || canApprove) &&
                           (reservation.status === "pending" ||
                             reservation.status === "approved") && (
                             <Button

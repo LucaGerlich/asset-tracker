@@ -3,15 +3,17 @@ import prisma from "@/lib/prisma";
 import {
   requireApiAdmin,
   requireNotDemoMode,
+  requirePermission,
   requireWritableOrg,
 } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import { validateBody, createLabelTemplateSchema } from "@/lib/validation";
 
+// Reading the templates is part of printing a label; managing them is admin-only.
 export async function GET() {
   try {
-    const user = await requireApiAdmin();
+    const user = await requirePermission("asset:edit");
     // A caller without an organization owns no templates.
     if (!user.organizationId) {
       return NextResponse.json([], { status: 200 });

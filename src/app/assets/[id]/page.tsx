@@ -563,6 +563,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
             <AssetReservations
               assetId={asset.assetid}
               assetName={asset.assetname}
+              canApprove={ctx.permissions.has("reservation:approve")}
             />
           </section>
           {isAdmin && (

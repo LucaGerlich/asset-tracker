@@ -664,3 +664,50 @@ describe("DELETE /api/roles/[id]", () => {
     expect(mockPrisma.role.delete).not.toHaveBeenCalled();
   });
 });
+
+describe("roles that still list a permission that no longer exists", () => {
+  const stored = ["asset:view", "user:edit", "settings:view"];
+
+  it("creates the role without it", async () => {
+    mockPrisma.role.findFirst.mockResolvedValue(null);
+    mockPrisma.role.create.mockResolvedValue({ id: "role-1" } as never);
+
+    const res = await POST(
+      createMockRequest("/api/roles", {
+        method: "POST",
+        body: { name: "Support", permissions: stored },
+      }),
+    );
+
+    expect(res.status).toBe(201);
+    expect(mockPrisma.role.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ permissions: ["asset:view"] }),
+    });
+  });
+
+  it("saves the role again without it", async () => {
+    mockPrisma.role.findUnique.mockResolvedValue({
+      id: "role-1",
+      name: "Support",
+      isSystem: false,
+      organizationId: "org-uuid-001",
+      permissions: stored,
+    } as never);
+    mockPrisma.role.update.mockResolvedValue({ id: "role-1" } as never);
+
+    const res = await PUT_ROLE(
+      createMockRequest("/api/roles/role-1", {
+        method: "PUT",
+        body: { name: "Support", permissions: stored },
+      }),
+      { params: Promise.resolve({ id: "role-1" }) },
+    );
+
+    expect(res.status).toBe(200);
+    expect(mockPrisma.role.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ permissions: ["asset:view"] }),
+      }),
+    );
+  });
+});

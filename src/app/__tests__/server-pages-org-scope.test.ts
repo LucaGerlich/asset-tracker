@@ -179,10 +179,10 @@ describe("admin settings loaders", () => {
 });
 
 describe("reservations getReservations", () => {
-  it("scopes an admin to reservations on their organization's assets", async () => {
+  it("scopes an approver to reservations on their organization's assets", async () => {
     await getReservations({
       userId: VIEWER_ID,
-      isAdmin: true,
+      canApprove: true,
       organizationId: ORG_ID,
     });
 
@@ -194,10 +194,10 @@ describe("reservations getReservations", () => {
     });
   });
 
-  it("keeps a non-admin on their own reservations", async () => {
+  it("keeps a non-approver on their own reservations", async () => {
     await getReservations({
       userId: VIEWER_ID,
-      isAdmin: false,
+      canApprove: false,
       organizationId: ORG_ID,
     });
 
@@ -207,11 +207,11 @@ describe("reservations getReservations", () => {
     expect(where).not.toHaveProperty("asset");
   });
 
-  it("returns [] for an admin without an organization instead of listing every tenant", async () => {
+  it("returns [] for an approver without an organization instead of listing every tenant", async () => {
     await expect(
       getReservations({
         userId: VIEWER_ID,
-        isAdmin: true,
+        canApprove: true,
         organizationId: null,
       }),
     ).resolves.toEqual([]);

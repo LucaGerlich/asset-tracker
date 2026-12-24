@@ -36,11 +36,13 @@ export default function ComponentDetailClient({
   remainingQuantity,
   assets,
   checkouts,
+  canEdit,
 }: {
   componentId: string;
   remainingQuantity: number;
   assets: Asset[];
   checkouts: Checkout[];
+  canEdit: boolean;
 }) {
   const confirmAction = useConfirm();
   const [showCheckout, setShowCheckout] = useState(false);
@@ -112,7 +114,7 @@ export default function ComponentDetailClient({
         Actions & Active Checkouts
       </h2>
 
-      {remainingQuantity > 0 && (
+      {canEdit && remainingQuantity > 0 && (
         <Button
           size="sm"
           className="mb-4 w-full"
@@ -183,13 +185,15 @@ export default function ComponentDetailClient({
                   x{c.quantity}
                 </span>
               </div>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => handleCheckin(c.id)}
-              >
-                Return
-              </Button>
+              {canEdit && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => handleCheckin(c.id)}
+                >
+                  Return
+                </Button>
+              )}
             </div>
           ))}
         </div>
