@@ -243,7 +243,7 @@ export default function FreshdeskSettingsTab({
           <CardTitle>Ticket Types</CardTitle>
           <CardDescription>
             The following Freshdesk ticket types will be synced and displayed in
-            your IT Tickets section
+            the Freshdesk Tickets page
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -252,8 +252,8 @@ export default function FreshdeskSettingsTab({
             <Badge variant="secondary">Problem</Badge>
           </div>
           <p className="text-muted-foreground mt-4 text-sm">
-            Tickets with these types will appear in the IT Tickets page. Make
-            sure these ticket types are configured in your Freshdesk admin
+            Tickets with these types will appear on the Freshdesk Tickets page.
+            Make sure these ticket types are configured in your Freshdesk admin
             settings.
           </p>
         </CardContent>

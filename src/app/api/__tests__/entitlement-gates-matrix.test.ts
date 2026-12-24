@@ -144,7 +144,12 @@ const probes: Probe[] = [
           name: "Warranty alert",
           trigger: "warranty_expiring",
           conditions: [],
-          actions: [],
+          actions: [
+            {
+              type: "send_email",
+              config: { to: "ops@example.com", subject: "S", body: "B" },
+            },
+          ],
           isActive: true,
         }),
       ),

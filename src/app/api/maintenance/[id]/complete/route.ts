@@ -1,3 +1,4 @@
+import { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITIES } from "@/lib/audit-log";
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import {
@@ -80,6 +81,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       schedule.nextDueDate,
       schedule.frequency,
       now,
+      schedule.startDate,
     );
 
     // Claim the schedule by the due date we just read: a concurrent or repeated
@@ -137,6 +139,20 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       );
     }
     const { log, updatedSchedule } = completed;
+
+    await createAuditLog({
+      userId: user.id ?? null,
+      action: AUDIT_ACTIONS.UPDATE,
+      entity: AUDIT_ENTITIES.MAINTENANCE,
+      entityId: id,
+      details: {
+        type: "completed",
+        title: updatedSchedule.title,
+        asset: updatedSchedule.asset?.assetname,
+        assetId: updatedSchedule.asset?.assetid,
+        nextDueDate: newNextDueDate.toISOString().slice(0, 10),
+      },
+    });
 
     // Send notification to assigned user about completion and next due date.
     // A legacy schedule may still name an assignee of another organization

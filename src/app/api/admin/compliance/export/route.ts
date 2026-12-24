@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { requireApiAdmin } from "@/lib/api-auth";
+import { auditScope } from "@/lib/audit-scope";
 import { apiErrorResponse } from "@/lib/errors";
 import {
   getOrganizationContext,
@@ -40,9 +41,7 @@ export async function GET() {
     const adminUsersList = users.filter((u) => u.isadmin);
     const regularUsersList = users.filter((u) => !u.isadmin);
 
-    // audit_logs has no organizationId; scope through the author, like the
-    // compliance dashboard route does.
-    const auditWhere = { user: { organizationId: orgId ?? null } };
+    const auditWhere = auditScope(orgId);
 
     const [totalAuditLogs, lastAuditEntry, oldestAuditEntry] =
       await Promise.all([

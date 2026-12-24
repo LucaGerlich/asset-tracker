@@ -19,8 +19,10 @@ vi.mock("@/lib/organization-context", () => ({
   getOrganizationContext: vi
     .fn()
     .mockResolvedValue({ organization: { id: "org-uuid-001" } }),
+  scopeToOrganization: (where: object) => where,
 }));
 
+import { DELETE as deleteAsset } from "@/app/api/asset/deleteAsset/route";
 import { DELETE as deleteComponentCategory } from "@/app/api/componentCategory/route";
 import { DELETE as deleteAssetCategory } from "@/app/api/assetCategory/route";
 import { DELETE as deleteLocation } from "@/app/api/location/route";
@@ -166,5 +168,22 @@ describe("DELETE /api/location with sub-locations", () => {
       where: { parentId: ID },
     });
     expect(mockPrisma.location.delete).not.toHaveBeenCalled();
+  });
+});
+
+describe("DELETE /api/asset/deleteAsset after another delete took it", () => {
+  it("answers 404", async () => {
+    mockPrisma.asset.findFirst.mockResolvedValue({
+      assetid: ID,
+      organizationId: "org-uuid-001",
+    } as never);
+    // The row lock finds nothing any more.
+    mockPrisma.$queryRaw.mockResolvedValue([]);
+
+    const { status, body } = await remove(deleteAsset, { assetId: ID });
+
+    expect(status).toBe(404);
+    expect(body.error).toBe("Asset not found");
+    expect(mockPrisma.asset.delete).not.toHaveBeenCalled();
   });
 });

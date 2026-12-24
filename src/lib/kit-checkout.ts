@@ -4,6 +4,7 @@ import { checkOutAsset } from "@/lib/asset-assignment";
 import { STATUS } from "@/lib/asset-status";
 import { lockItem } from "@/lib/item-lock";
 import { getKitItemNames } from "@/lib/kit-items";
+import type { LicenceRights } from "@/lib/licence-key";
 import { assignLicenceSeat, countSeatsInUse } from "@/lib/licence-seats";
 import { refuse } from "@/lib/request-items";
 
@@ -21,6 +22,8 @@ interface KitCheckoutInput {
   userId: string;
   organizationId: string | null;
   actorId: string;
+  /** What the person handing out may see; refusals name what is missing. */
+  rights: LicenceRights;
   notes: string;
 }
 
@@ -218,7 +221,12 @@ export async function checkOutKit(
     throw refuse(409, "This kit has no items to check out.");
   }
 
-  const names = await getKitItemNames(tx, items, input.organizationId);
+  const names = await getKitItemNames(
+    tx,
+    items,
+    input.organizationId,
+    input.rights,
+  );
   const results: KitCheckoutResult[] = [];
   const missing: string[] = [];
   for (const [entityType, handOut] of LINE_HANDLERS) {

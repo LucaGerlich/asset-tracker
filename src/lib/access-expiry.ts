@@ -12,8 +12,8 @@ import { renderTemplate, emailTemplates } from "@/lib/email/templates";
 import { logger } from "@/lib/logger";
 import {
   getOrgRecipients,
+  queueEmailOnce,
   reminderMarker,
-  withMarker,
 } from "@/lib/notifications";
 import { escapeHtml } from "@/lib/html-escape";
 import { isTransactionConflict } from "@/lib/db-errors";
@@ -77,6 +77,7 @@ async function endExpiredAccess(
         await tx.audit_logs.create({
           data: {
             userId: null,
+            organizationId,
             action: "UPDATE",
             entity: "user",
             entityId: userid,
@@ -148,6 +149,7 @@ export async function processAccessExpiry(): Promise<ExpiryResult> {
     await prisma.audit_logs.create({
       data: {
         userId: null,
+        organizationId: user.organizationId,
         action: "EXPIRE",
         entity: "user",
         entityId: user.userid,
@@ -198,32 +200,24 @@ export async function processAccessExpiry(): Promise<ExpiryResult> {
 
   for (const user of expiringIn1Day) {
     const marker = reminderMarker(user.userid, user.accessExpiresAt!);
-    if (
-      await hasRecentNotification(
-        user.userid,
-        "access_expiry_1d",
-        marker,
-        ONE_DAY_WARNING_WINDOW_MS,
-      )
-    ) {
-      continue;
-    }
-
     if (user.email) {
       const html = renderTemplate(emailTemplates.accessExpiry1Day.html, {
         userName: `${user.firstname} ${user.lastname}`,
         expiryDate: user.accessExpiresAt?.toLocaleDateString() ?? "",
       });
-      await queueEmail(
-        user.userid,
-        "access_expiry_1d",
-        user.email,
-        emailTemplates.accessExpiry1Day.subject,
-        withMarker(html, marker),
-      );
+      const queued = await queueEmailOnce({
+        userId: user.userid,
+        type: "access_expiry_1d",
+        recipient: user.email,
+        subject: emailTemplates.accessExpiry1Day.subject,
+        body: html,
+        marker,
+        windowDays: ONE_DAY_WARNING_WINDOW_DAYS,
+      });
+      if (!queued) continue;
     }
     await notifyAdminsOfWarning(user, "access_expiry_admin_1d", marker, {
-      windowMs: ONE_DAY_WARNING_WINDOW_MS,
+      windowDays: ONE_DAY_WARNING_WINDOW_DAYS,
       label: "within a day",
     });
     notified1d++;
@@ -247,32 +241,24 @@ export async function processAccessExpiry(): Promise<ExpiryResult> {
 
   for (const user of expiringIn7Days) {
     const marker = reminderMarker(user.userid, user.accessExpiresAt!);
-    if (
-      await hasRecentNotification(
-        user.userid,
-        "access_expiry_7d",
-        marker,
-        SEVEN_DAY_WARNING_WINDOW_MS,
-      )
-    ) {
-      continue;
-    }
-
     if (user.email) {
       const html = renderTemplate(emailTemplates.accessExpiry7Day.html, {
         userName: `${user.firstname} ${user.lastname}`,
         expiryDate: user.accessExpiresAt?.toLocaleDateString() ?? "",
       });
-      await queueEmail(
-        user.userid,
-        "access_expiry_7d",
-        user.email,
-        emailTemplates.accessExpiry7Day.subject,
-        withMarker(html, marker),
-      );
+      const queued = await queueEmailOnce({
+        userId: user.userid,
+        type: "access_expiry_7d",
+        recipient: user.email,
+        subject: emailTemplates.accessExpiry7Day.subject,
+        body: html,
+        marker,
+        windowDays: SEVEN_DAY_WARNING_WINDOW_DAYS,
+      });
+      if (!queued) continue;
     }
     await notifyAdminsOfWarning(user, "access_expiry_admin_7d", marker, {
-      windowMs: SEVEN_DAY_WARNING_WINDOW_MS,
+      windowDays: SEVEN_DAY_WARNING_WINDOW_DAYS,
       label: "within 7 days",
     });
     notified7d++;
@@ -296,26 +282,8 @@ export async function processAccessExpiry(): Promise<ExpiryResult> {
  *   covers the whole band so the warning goes out exactly once, not every
  *   other day as a 30h window did.
  */
-const ONE_DAY_WARNING_WINDOW_MS = 30 * 60 * 60 * 1000;
-const SEVEN_DAY_WARNING_WINDOW_MS = 8 * 24 * 60 * 60 * 1000;
-
-async function hasRecentNotification(
-  userId: string,
-  type: string,
-  marker: string,
-  windowMs: number,
-): Promise<boolean> {
-  const existing = await prisma.notification_queue.findFirst({
-    where: {
-      userId,
-      type,
-      body: { contains: marker },
-      createdAt: { gte: new Date(Date.now() - windowMs) },
-    },
-    select: { id: true },
-  });
-  return existing !== null;
-}
+const ONE_DAY_WARNING_WINDOW_DAYS = 30 / 24;
+const SEVEN_DAY_WARNING_WINDOW_DAYS = 8;
 
 interface ExpiringUser {
   userid: string;
@@ -333,7 +301,7 @@ async function notifyAdminsOfWarning(
   user: ExpiringUser,
   type: "access_expiry_admin_1d" | "access_expiry_admin_7d",
   marker: string,
-  options: { windowMs: number; label: string },
+  options: { windowDays: number; label: string },
 ): Promise<void> {
   const admins = await getOrgRecipients(user.organizationId, "admin");
   const userName = `${user.firstname} ${user.lastname}`;
@@ -343,18 +311,15 @@ async function notifyAdminsOfWarning(
 
   for (const admin of admins) {
     if (admin.userid === user.userid) continue;
-    if (
-      await hasRecentNotification(admin.userid, type, marker, options.windowMs)
-    ) {
-      continue;
-    }
-    await queueEmail(
-      admin.userid,
+    await queueEmailOnce({
+      userId: admin.userid,
       type,
-      admin.email,
+      recipient: admin.email,
       subject,
-      withMarker(body, marker),
-    );
+      body,
+      marker,
+      windowDays: options.windowDays,
+    });
   }
 }
 

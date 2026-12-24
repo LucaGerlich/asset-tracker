@@ -51,21 +51,68 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       );
     }
 
-    const updated = await prisma.auditCampaign.update({
-      where: { id: campaign.id },
-      data: { status: "completed", completedAt: new Date() },
+    // Claimed by its status: a campaign is completed once, and what nobody
+    // scanned by then counts as missing.
+    const updated = await prisma.$transaction(async (tx) => {
+      const claimed = await tx.auditCampaign.updateMany({
+        where: {
+          id: campaign.id,
+          organizationId: orgId ?? null,
+          status: "active",
+        },
+        data: { status: "completed", completedAt: new Date() },
+      });
+      if (claimed.count !== 1) return null;
+      await tx.auditEntry.updateMany({
+        where: { campaignId: campaign.id, status: "unscanned" },
+        data: { status: "missing" },
+      });
+      // From now on the campaign shows the copies, so they are brought up to
+      // date: an asset may have been renamed since it was copied.
+      const entries = await tx.auditEntry.findMany({
+        where: { campaignId: campaign.id, assetId: { not: null } },
+        select: {
+          id: true,
+          assetName: true,
+          assetTag: true,
+          asset: { select: { assetname: true, assettag: true } },
+        },
+      });
+      for (const { id: entryId, asset, assetName, assetTag } of entries) {
+        if (
+          !asset ||
+          (asset.assetname === assetName && asset.assettag === assetTag)
+        ) {
+          continue;
+        }
+        await tx.auditEntry.update({
+          where: { id: entryId },
+          data: { assetName: asset.assetname, assetTag: asset.assettag },
+        });
+      }
+      return tx.auditCampaign.findFirstOrThrow({
+        where: { id: campaign.id },
+        include: { entries: true },
+      });
     });
+
+    if (!updated) {
+      return NextResponse.json(
+        { error: "Only active campaigns can be completed" },
+        { status: 400 },
+      );
+    }
 
     await invalidateCacheByPrefix("audit_campaigns_all").catch(() => {});
 
     // Summary stats
-    const total = campaign.entries.length;
-    const found = campaign.entries.filter((e) => e.status === "found").length;
-    const missing = campaign.entries.filter(
+    const total = updated.entries.length;
+    const found = updated.entries.filter((e) => e.status === "found").length;
+    const missing = updated.entries.filter(
       (e) => e.status === "missing",
     ).length;
-    const moved = campaign.entries.filter((e) => e.status === "moved").length;
-    const unscanned = campaign.entries.filter(
+    const moved = updated.entries.filter((e) => e.status === "moved").length;
+    const unscanned = updated.entries.filter(
       (e) => e.status === "unscanned",
     ).length;
 
@@ -95,7 +142,11 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
     }).catch(logCatchError("Integration notification failed"));
 
     return NextResponse.json(
-      { ...updated, summary: { total, found, missing, moved, unscanned } },
+      {
+        ...updated,
+        entries: undefined,
+        summary: { total, found, missing, moved, unscanned },
+      },
       { status: 200 },
     );
   } catch (e: any) {

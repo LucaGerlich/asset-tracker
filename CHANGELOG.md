@@ -6,6 +6,164 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-24
+
+### Changed
+
+- The audit log can undo updates of assets, accessories, licences, consumables
+  and components, for people who may edit the item. Only the fields that change
+  wrote are set back, under the same rules as an edit, and nothing is written if
+  one of them was changed again since. Licence keys are not restored.
+- The button under Label Templates is called Go to Assets and says how to print
+  labels there.
+- "EULA accepted" is no longer offered as a webhook event. Webhooks that
+  subscribe to it can still be edited.
+- Required custom fields have to be filled in when an asset, accessory,
+  consumable, licence or component is saved in its form, and values are checked
+  by type. Imports and API requests without custom fields work as before.
+- The address a licence is registered to shows only to administrators and people
+  who may view users, assign licences or edit them: in lists, detail pages, the
+  dashboard, histories, kits, exports, searches and the API. Others find no
+  licence by that address. The request button of a licence follows whether it is
+  assigned to a person.
+
+### Fixed
+
+- Lists, ticket overviews, the ticket board, the audit campaigns and the licence
+  and accessory pages show dates in the reader's own format and time zone
+  without a second render, and expiry, purchase and due dates keep their
+  calendar day in every time zone.
+- The reservation calendar is drawn in the browser, with the reader's month
+  names and today.
+- The buttons on a kit's page are reachable on a narrow screen, and long values
+  in a history wrap there instead of covering their labels.
+- The Reports page shows its export buttons to people who may export reports.
+- On the dashboard, Recent Activity shows to people who may view audit logs, and
+  Assets by Status shows the distribution itself, to people who may view assets.
+- Reminders about expiring access, licences, warranties, maintenance, low stock
+  and overdue assets go out once, also when the daily jobs run several times at
+  the same moment.
+- What the application does by itself, such as a status change by an automation
+  rule, directory provisioning or the end of temporary access, shows in the audit
+  log, the histories, the compliance report and the personal data export of its
+  organization, marked as done by the system. A rule's status change names the
+  rule and both statuses and can be undone.
+- Undoing a status change that an automation rule made starts no rules, so the
+  asset keeps the earlier status.
+- Changes of custom fields show in the history with the old and new value, and
+  undoing an update sets them back too.
+- A ticket that an automation rule creates shows in the audit log, and the
+  administrators are told about it like about any new ticket.
+- The audit coverage on the compliance page counts only items of the inventory
+  and is at most 100 percent.
+- The audit log now records tickets, comments, maintenance work and every
+  assignment and return. The history of an item and of a person shows these
+  assignments with names.
+- On a phone the audit scan lists show the full item row: name and tag, with the
+  buttons on a line of their own.
+- A completed audit keeps the names and tags the assets had when it was
+  completed.
+- During a scan an item whose asset was deleted says so, in the list and when
+  its tag is typed in.
+- A comment on a ticket shows as a comment in the history instead of as a new
+  ticket.
+- A component handed out with a kit is recorded on the asset it goes into, not
+  in the history of the person.
+- Deleting an asset keeps its audit entries with name, tag and result, so the
+  figures of completed campaigns stay as they were.
+- Completing an audit asks first, says how many items were not scanned and
+  marks them as missing. During a scan an item can be marked as moved, with the
+  location where it was found, or as missing. A completed campaign no longer
+  changes.
+- Audit campaigns and asset templates offer locations, categories and the
+  other references by name instead of asking for internal ids, and a campaign
+  switched back to all assets can be created.
+- Monthly, quarterly and yearly maintenance keeps the day it started with: a
+  series on the 31st returns to the 31st after a shorter month.
+- Overdue maintenance is announced by email to the assigned person, or to the
+  administrators when nobody is assigned, and then weekly until it is done.
+- Maintenance due today shows as due today instead of overdue.
+- The navigation leads to the tickets of the application (My Tickets, also in
+  the mobile menu), and administrators find Ticket Management there. The
+  Freshdesk page lists its tickets again and is linked from My Tickets.
+- An open ticket window shows new comments and changes as soon as they are
+  saved, and picks up replies from others when you come back to it.
+- Ticket Management has a column for cancelled tickets, and a ticket with an
+  unknown status appears under New.
+- A workflow rule that changes a status checks it against the status the asset
+  has at that moment.
+- The history of accessories, licences and components names statuses, models,
+  categories, locations and people instead of showing their IDs.
+- Saving a component that somebody else changed in the meantime asks to reload,
+  like the other items do.
+- The history of licences, consumables and components shows the old and new
+  values of an edit.
+- Advanced search applies every filter, also two on the same field. Date
+  filters compare whole days (UTC), and custom number and date fields compare as
+  numbers and dates.
+- The cost breakdown report adds up categories that share a name.
+- Report subscriptions go by calendar days (UTC): a daily report goes out on
+  every run of the job, a weekly one on the same weekday and a monthly one once a
+  month, also after the job ran early, late or not at all for a while.
+- DYMO Connect is reachable from the app, so DYMO label printers can be found.
+- A link to a filtered list opens with its own filters; a default saved view
+  applies only when the address has none.
+- Dates in the history of an item and on a person's page no longer make the page
+  render a second time when the browser is in another time zone than the server.
+- A report subscription is sent once per due day, also when two runs of the job
+  overlap.
+- Older history entries that list only the changed field names no longer show
+  them as changed values.
+- Advanced search answers a number or date too large to compare with a message
+  that names the field.
+- History timelines name the people who got or returned an item only to those who
+  may view users, hand out that item or view audit logs, and always for your own
+  items. Maintenance appears with the right to edit assets, and other kinds of
+  records show their details only with the right to view audit logs.
+- Webhooks now receive asset assigned and unassigned, licence expiring, LDAP
+  sync completed and SSO sign-in events.
+- Rules for Asset Status Change run after every change of an asset's status,
+  however it is made. Changes made by a rule start no further rules.
+- Automation rules act once per record and due date, and again for low stock
+  after it has recovered. A failed action is tried again on the next run.
+- Automation rules collect what each action needs and send mails, notify a
+  person, change a status, create a ticket or post to a chosen webhook. Older
+  rules with missing details are marked as incomplete until they are edited.
+  An action whose chosen record is gone is marked and skipped; the others run.
+- An automation rule counts a run only when something was done, and shows its
+  last error in the list.
+- Custom fields are on the create and edit forms and detail pages of all five
+  kinds and in Advanced Search, and their values are deleted with the item.
+- Admin Settings, Depreciation lists every asset category, so each can get a
+  method, useful life and salvage value.
+- Depreciation counts from the purchase date in every place, the forecast uses
+  the category's method and double declining balance ends at the salvage value.
+- Item requests that are approved or confirmed as returned, and a licence's
+  assigned user set in the licence form, show in the history of the person.
+- Custom fields that share a name are each recorded in the history and set back
+  by undo.
+- Date fields in a history, and every date on the detail pages of assets,
+  components, consumables, people and audit campaigns, show in the reader's
+  format and time zone.
+- The maintenance list shows each due date on its calendar day in every time
+  zone.
+- The purchase request list shows the estimated total of each request, its
+  buttons fit a phone, and goods receipts are numbered in the order the goods
+  arrived.
+- Assigning and unassigning on a user's page says why it did not work, and a
+  licence without a key has a readable name there.
+- The message after asking to return an item stays on screen.
+- The user list shows creation and change dates in the reader's own format.
+- Custom fields are no longer offered for kits, which do not show them.
+  Existing ones can still be deleted.
+- A monthly report subscription returns to its own day after a shorter month.
+  Existing ones that had moved go back to the day they started on.
+- A locked-out organization receives no licence expiring events.
+- Many people behind one internet connection no longer lose their name and parts
+  of the menu for a moment. Attempts to sign in stay limited.
+- Mails queued by scheduled automation rules are sent by the same run.
+- Deleting an asset that was just deleted answers that it was not found.
+
 ## [0.21.10] - 2026-12-24
 
 ### Changed
@@ -2008,7 +2166,7 @@ Release-readiness audit: seven review agents, seven fix agents, ~60 fixes.
 
 - **Migration ordering** — renamed `20260414_item_requests` and `20260414_item_request_returned` to `20260414a_`/`20260414b_` to fix alphabetical ordering in `prisma migrate deploy`
 
-## [Unreleased]
+## Before 0.2.0
 
 ### Added
 

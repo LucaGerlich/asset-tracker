@@ -25,14 +25,6 @@ interface PurchaseRequestUser {
   email: string;
 }
 
-interface PurchaseRequestItem {
-  id: string;
-  entityType: string;
-  description: string;
-  quantity: number;
-  estimatedUnitCost: number;
-}
-
 interface PurchaseRequest {
   id: string;
   title: string;
@@ -44,7 +36,7 @@ interface PurchaseRequest {
   createdAt: string;
   updatedAt: string;
   requester: PurchaseRequestUser;
-  items: PurchaseRequestItem[];
+  estimatedTotal: string | number | null;
 }
 
 type StatusFilter =
@@ -145,13 +137,6 @@ function getStatusBadge(status: string) {
   }
 }
 
-function calculateEstimatedTotal(items: PurchaseRequestItem[]): number {
-  return items.reduce(
-    (sum, item) => sum + item.quantity * item.estimatedUnitCost,
-    0,
-  );
-}
-
 export default function ProcurementList({ canCreate }: { canCreate: boolean }) {
   const [requests, setRequests] = useState<PurchaseRequest[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -195,7 +180,7 @@ export default function ProcurementList({ canCreate }: { canCreate: boolean }) {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-title flex items-center gap-2">
             <ShoppingCart className="h-6 w-6" />
@@ -205,7 +190,7 @@ export default function ProcurementList({ canCreate }: { canCreate: boolean }) {
             Manage purchase requests and track orders
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" asChild>
             <Link href="/procurement/orders">
               <FileText className="mr-2 h-4 w-4" />
@@ -285,9 +270,7 @@ export default function ProcurementList({ canCreate }: { canCreate: boolean }) {
                       </TableCell>
                       <TableCell>{getStatusBadge(request.status)}</TableCell>
                       <TableCell className="text-right">
-                        {formatCurrency(
-                          calculateEstimatedTotal(request.items || []),
-                        )}
+                        {formatCurrency(Number(request.estimatedTotal ?? 0))}
                       </TableCell>
                       <TableCell>
                         {request.requester

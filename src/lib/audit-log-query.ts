@@ -1,12 +1,12 @@
 import { z } from "zod";
+import { auditScope } from "@/lib/audit-scope";
 import { capSearch } from "@/lib/pagination";
 import prisma from "@/lib/prisma";
 
 /**
  * The audit log filters of the page's query string, for the list and the
- * export. Always scoped to one organization: through the acting user, or, for
- * entries without one (provisioning, scheduled jobs), through the user they
- * are about.
+ * export. Always scoped to one organization. Older entries without an author
+ * that name no organization count through the account they are about.
  */
 export async function buildAuditLogWhere(
   searchParams: URLSearchParams,
@@ -18,24 +18,24 @@ export async function buildAuditLogWhere(
         select: { userid: true },
       })
     : [];
-  const byActor = { user: { organizationId } };
-  const where: Record<string, unknown> =
-    members.length === 0
-      ? { ...byActor }
-      : {
-          AND: [
-            {
-              OR: [
-                byActor,
-                {
-                  userId: null,
-                  entity: "user",
-                  entityId: { in: members.map((member) => member.userid) },
-                },
-              ],
-            },
-          ],
-        };
+  const scope = auditScope(organizationId);
+  const where: Record<string, unknown> = {
+    AND: [
+      members.length === 0
+        ? scope
+        : {
+            OR: [
+              scope,
+              {
+                userId: null,
+                organizationId: null,
+                entity: "user",
+                entityId: { in: members.map((member) => member.userid) },
+              },
+            ],
+          },
+    ],
+  };
 
   const userId = searchParams.get("userId");
   if (userId) {

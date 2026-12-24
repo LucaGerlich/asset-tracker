@@ -1,5 +1,6 @@
 "use client";
 
+import { LocalDate } from "@/components/LocalDate";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useMemo, useState, useCallback } from "react";
 import { useUrlState } from "@/hooks/useUrlState";
@@ -51,7 +52,7 @@ function formatDate(value) {
   if (!value) return "-";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "-";
-  return date.toLocaleDateString();
+  return <LocalDate value={date} format="day" />;
 }
 
 interface LicencesTableProps {
@@ -65,6 +66,8 @@ interface LicencesTableProps {
   isAdmin?: boolean;
   canCreate?: boolean;
   canEdit?: boolean;
+  /** Whether the holder addresses are shown to this viewer. */
+  showHolder?: boolean;
   canDelete?: boolean;
 }
 
@@ -76,6 +79,7 @@ export default function LicencesTable({
   isAdmin = true,
   canCreate = false,
   canEdit = false,
+  showHolder = false,
   canDelete = false,
 }: LicencesTableProps) {
   const mayRequest = usePermissions().canRequest();
@@ -226,7 +230,7 @@ export default function LicencesTable({
 
   const columns = [
     { key: "licencekey", label: "Key" },
-    { key: "licensedtoemail", label: "Licensed To" },
+    ...(showHolder ? [{ key: "licensedtoemail", label: "Licensed To" }] : []),
     { key: "category", label: "Category" },
     { key: "manufacturer", label: "Manufacturer" },
     { key: "supplier", label: "Supplier" },
@@ -314,10 +318,7 @@ export default function LicencesTable({
       case "actions":
         // Requesting is for everyone but administrators, who hand out directly.
         const requestButton =
-          !isAdmin &&
-          mayRequest &&
-          item.requestable &&
-          !item.licensedtoemail ? (
+          !isAdmin && mayRequest && item.requestable && !item.licenceduserid ? (
             <Button
               size="sm"
               variant="outline"
@@ -407,7 +408,11 @@ export default function LicencesTable({
             <SearchIcon className="text-muted-foreground absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
             <Input
               className="pl-9"
-              placeholder="Search by assignee or metadata"
+              placeholder={
+                showHolder
+                  ? "Search by assignee or metadata"
+                  : "Search by category, manufacturer or supplier"
+              }
               value={searchValue}
               onChange={(e) => setSearchValue(e.target.value)}
             />

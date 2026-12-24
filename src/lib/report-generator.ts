@@ -2,7 +2,7 @@ import prisma from "@/lib/prisma";
 import { scopeToOrganization } from "@/lib/organization-context";
 import { generateCSV, generateXLSX, type ExportColumn } from "@/lib/export";
 import {
-  calculateDepreciation,
+  assetDepreciation,
   getMethodDisplayName,
   type DepreciationMethod,
 } from "@/lib/depreciation";
@@ -106,9 +106,9 @@ async function generateDepreciationData(
     const settings = asset.assetcategorytypeid
       ? settingsMap.get(asset.assetcategorytypeid)
       : null;
-    const purchaseDate = asset.purchasedate ?? asset.creation_date;
+    const result = assetDepreciation(asset, settings);
 
-    if (!settings || !price || !purchaseDate) {
+    if (!settings || !result) {
       return {
         assetName: asset.assetname,
         assetTag: asset.assettag,
@@ -121,14 +121,6 @@ async function generateDepreciationData(
         percentDep: 0,
       };
     }
-
-    const result = calculateDepreciation({
-      purchasePrice: price,
-      purchaseDate: new Date(purchaseDate),
-      method: settings.method as DepreciationMethod,
-      usefulLifeYears: settings.usefulLifeYears,
-      salvagePercent: Number(settings.salvagePercent),
-    });
 
     return {
       assetName: asset.assetname,

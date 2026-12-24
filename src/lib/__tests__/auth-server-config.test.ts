@@ -19,6 +19,12 @@ describe("auth server configuration", () => {
     expect(cookieCache?.maxAge).toBeLessThanOrEqual(60);
   });
 
+  it("does not count reading the own session, only that", () => {
+    expect(auth.options.rateLimit?.customRules).toEqual({
+      "/get-session": false,
+    });
+  });
+
   it("trusts no OAuth provider for account linking without a pinned tenant", () => {
     expect(auth.options.account?.accountLinking?.trustedProviders).toEqual([]);
   });

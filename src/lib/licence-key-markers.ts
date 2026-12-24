@@ -23,3 +23,13 @@ export function isMaskedLicenceKey(value: string): boolean {
 
 export const MASKED_LICENCE_KEY_MESSAGE =
   "This looks like a masked licence key. Enter the full key.";
+
+/**
+ * A licence's holder address names a person: besides administrators, only
+ * somebody with one of these permissions sees it or searches by it.
+ */
+export const LICENCE_HOLDER_PERMISSIONS = [
+  "user:view",
+  "license:assign",
+  "license:edit",
+] as const;

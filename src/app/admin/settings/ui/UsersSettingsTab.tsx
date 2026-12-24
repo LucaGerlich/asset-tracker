@@ -1,5 +1,6 @@
 "use client";
 
+import { LocalDate } from "@/components/LocalDate";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -317,7 +318,7 @@ export default function UsersSettingsTab({
                       </div>
                     </TableCell>
                     <TableCell>
-                      {new Date(user.creation_date).toLocaleDateString()}
+                      <LocalDate value={user.creation_date} />
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-2">

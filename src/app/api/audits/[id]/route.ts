@@ -108,6 +108,13 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
       );
     }
 
+    if (existing.status === "completed") {
+      return NextResponse.json(
+        { error: "A completed campaign can no longer be changed" },
+        { status: 409 },
+      );
+    }
+
     const body = await req.json();
     const validated = validateBody(updateAuditCampaignSchema, body);
     if (validated instanceof NextResponse) return validated;

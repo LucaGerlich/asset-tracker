@@ -8,6 +8,7 @@ vi.mock("@/lib/logger");
 import { GET } from "@/app/api/admin/audit-logs/export/route";
 import { requirePermission } from "@/lib/api-auth";
 import { ForbiddenError } from "@/lib/errors";
+import { auditScope } from "@/lib/audit-scope";
 import { parseCsv } from "@/lib/csv";
 import prisma from "@/lib/prisma";
 import { createMockRequest } from "../../../../tests/setup/test-helpers";
@@ -63,7 +64,7 @@ describe("GET /api/admin/audit-logs/export", () => {
 
     const args = mockPrisma.audit_logs.findMany.mock.calls[0][0]!;
     expect(args.where).toEqual({
-      user: { organizationId: "org-uuid-001" },
+      AND: [auditScope("org-uuid-001")],
       action: "UPDATE",
       entity: "asset",
     });

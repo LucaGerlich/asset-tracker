@@ -61,7 +61,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
 
     const assets = await prisma.asset.findMany({
       where: assetWhere,
-      select: { assetid: true },
+      select: { assetid: true, assetname: true, assettag: true },
     });
 
     await prisma.$transaction([
@@ -73,6 +73,8 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
         data: assets.map((a) => ({
           campaignId: id,
           assetId: a.assetid,
+          assetName: a.assetname,
+          assetTag: a.assettag,
           status: "unscanned",
         })),
         skipDuplicates: true,

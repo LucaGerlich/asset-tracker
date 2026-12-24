@@ -1,6 +1,13 @@
+import Link from "next/link";
 import Breadcrumb from "@/components/Breadcrumb";
+import { Button } from "@/components/ui/button";
+import {
+  isFreshdeskConnected,
+  mayReadFreshdesk,
+} from "@/lib/freshdesk/connected";
 import UserTicketsPage from "./ui/UserTicketsPage";
 import prisma from "@/lib/prisma";
+import { ticketInclude, toTicket } from "@/lib/tickets";
 import { requireAuth } from "@/lib/auth-guards";
 
 export const metadata = {
@@ -13,57 +20,21 @@ async function getUserTickets(userId: string) {
     where: {
       createdBy: userId,
     },
-    include: {
-      user_tickets_createdByTouser: {
-        select: {
-          userid: true,
-          username: true,
-          firstname: true,
-          lastname: true,
-        },
-      },
-      user_tickets_assignedToTouser: {
-        select: {
-          userid: true,
-          username: true,
-          firstname: true,
-          lastname: true,
-        },
-      },
-      ticket_comments: {
-        include: {
-          user: {
-            select: {
-              userid: true,
-              username: true,
-              firstname: true,
-              lastname: true,
-            },
-          },
-        },
-        orderBy: {
-          createdAt: "asc",
-        },
-      },
-    },
+    include: ticketInclude(false),
     orderBy: {
       createdAt: "desc",
     },
   });
 
-  // Map Prisma relation names to expected interface names
-  return rawTickets.map((ticket) => ({
-    ...ticket,
-    creator: ticket.user_tickets_createdByTouser,
-    assignee: ticket.user_tickets_assignedToTouser,
-    comments: ticket.ticket_comments,
-  }));
+  return rawTickets.map(toTicket);
 }
 
 export default async function TicketsPage() {
   const session = await requireAuth();
 
   const tickets = await getUserTickets(session.user.id!);
+  const showFreshdesk =
+    (await mayReadFreshdesk(session.user)) && (await isFreshdeskConnected());
 
   return (
     <div>
@@ -71,7 +42,14 @@ export default async function TicketsPage() {
         options={[{ label: "Home", href: "/" }, { label: "My Tickets" }]}
       />
       <div className="mt-6">
-        <h1 className="text-title mb-6">My Tickets</h1>
+        <div className="mb-6 flex items-center justify-between gap-4">
+          <h1 className="text-title">My Tickets</h1>
+          {showFreshdesk && (
+            <Button asChild variant="outline">
+              <Link href="/tickets">Freshdesk tickets</Link>
+            </Button>
+          )}
+        </div>
         <UserTicketsPage tickets={tickets} />
       </div>
     </div>

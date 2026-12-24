@@ -133,3 +133,18 @@ describe("POST /api/maintenance/[id]/complete", () => {
     expect(mockPrisma.maintenance_logs.create).not.toHaveBeenCalled();
   });
 });
+
+describe("completing a series that started on the 31st", () => {
+  it("advances to the day the series started with", async () => {
+    mockPrisma.maintenance_schedules.findFirst.mockResolvedValue({
+      ...schedule("2027-02-28"),
+      startDate: new Date("2027-01-31"),
+    } as never);
+
+    await post();
+
+    const data =
+      mockPrisma.maintenance_schedules.updateMany.mock.calls[0][0].data;
+    expect(data.nextDueDate).toEqual(new Date("2027-03-31"));
+  });
+});

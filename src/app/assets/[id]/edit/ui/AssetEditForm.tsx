@@ -172,6 +172,7 @@ export default function AssetEditForm({
           warrantyMonths:
             form.warrantyMonths === "" ? null : Number(form.warrantyMonths),
           warrantyExpires: form.warrantyExpires || null,
+          customFields: customFieldValues,
           _expectedVersion: initial.change_date ?? null,
         }),
       });
@@ -189,22 +190,6 @@ export default function AssetEditForm({
         throw new Error(err?.error || "Failed to update asset");
       }
       const updated = await res.json();
-      if (Object.keys(customFieldValues).length > 0) {
-        const cfRes = await fetch("/api/custom-fields/values", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            entityId: updated.assetid,
-            entityType: "asset",
-            values: customFieldValues,
-          }),
-        });
-        if (!cfRes.ok) {
-          toast.warning("Saved, but custom fields could not be saved", {
-            description: "Open the item to re-enter them.",
-          });
-        }
-      }
       toast.success("Asset updated", { description: updated.assettag });
       router.push(`/assets/${updated.assetid}`);
     } catch (e) {

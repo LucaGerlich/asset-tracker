@@ -1,3 +1,4 @@
+import { LocalDate } from "@/components/LocalDate";
 import { requirePageAccess } from "@/lib/page-guards";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -21,6 +22,7 @@ import {
   getUserOptions,
 } from "@/lib/data";
 import HistoryTimeline from "@/components/HistoryTimeline";
+import { CustomFieldsCard } from "@/components/CustomFieldsCard";
 import EntityAttachments from "@/components/EntityAttachments";
 import ConsumableDetailClient from "./ui/ConsumableDetailClient";
 import { assignableUsers } from "@/lib/user-status";
@@ -186,17 +188,24 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
               <div className="flex justify-between">
                 <dt className="text-muted-foreground">Purchase Date</dt>
                 <dd className="font-medium">
-                  {consumable.purchasedate
-                    ? new Date(consumable.purchasedate).toLocaleDateString()
-                    : "-"}
+                  {consumable.purchasedate ? (
+                    <LocalDate value={consumable.purchasedate} format="day" />
+                  ) : (
+                    "-"
+                  )}
                 </dd>
               </div>
               <div className="flex justify-between">
                 <dt className="text-muted-foreground">Created</dt>
                 <dd className="font-medium">
-                  {consumable.creation_date
-                    ? new Date(consumable.creation_date).toLocaleString()
-                    : "-"}
+                  {consumable.creation_date ? (
+                    <LocalDate
+                      value={consumable.creation_date}
+                      format="datetime"
+                    />
+                  ) : (
+                    "-"
+                  )}
                 </dd>
               </div>
             </dl>
@@ -237,9 +246,14 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
                   <div className="flex justify-between">
                     <dt className="text-muted-foreground">Last Alert</dt>
                     <dd className="font-medium">
-                      {stockAlert.lastAlertSentAt
-                        ? new Date(stockAlert.lastAlertSentAt).toLocaleString()
-                        : "Never"}
+                      {stockAlert.lastAlertSentAt ? (
+                        <LocalDate
+                          value={stockAlert.lastAlertSentAt}
+                          format="datetime"
+                        />
+                      ) : (
+                        "Never"
+                      )}
                     </dd>
                   </div>
                 </>
@@ -266,6 +280,13 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
             />
           </section>
         </div>
+
+        <CustomFieldsCard
+          organizationId={ctx.organization?.id}
+          entityType="consumable"
+          entityId={consumable.consumableid}
+          className="mt-6"
+        />
 
         <Separator className="my-6" />
 
@@ -306,7 +327,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
                       </TableCell>
                       <TableCell>{c.quantity}</TableCell>
                       <TableCell>
-                        {new Date(c.checkedOutAt).toLocaleString()}
+                        <LocalDate value={c.checkedOutAt} format="datetime" />
                       </TableCell>
                       <TableCell className="text-muted-foreground">
                         {c.notes || "-"}

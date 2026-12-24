@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import prisma from "../prisma";
 import { createEmailProvider } from "./providers";
 import type { EmailOptions, EmailProvider, EmailSendResult } from "./types";
@@ -190,8 +191,10 @@ export async function queueEmail(
   body: string,
   /** The sender of a mail to an address without an account. */
   organizationId: string | null = null,
+  /** A transaction the mail is queued in. */
+  db: Prisma.TransactionClient = prisma,
 ): Promise<string> {
-  const row = await prisma.notification_queue.create({
+  const row = await db.notification_queue.create({
     select: { id: true },
     data: {
       userId,

@@ -17,8 +17,19 @@ import { isRequestRefusal, refuse } from "@/lib/request-items";
 import { logger, logCatchError } from "@/lib/logger";
 import { checkOutKit } from "@/lib/kit-checkout";
 import { getKitItemNames } from "@/lib/kit-items";
+import { apiLicenceRights } from "@/lib/licence-access";
+import { NO_LICENCE_RIGHTS } from "@/lib/licence-key";
 import { isTransactionConflict } from "@/lib/db-errors";
 import { kitCheckoutSchema, validateBody } from "@/lib/validation";
+import { logHandOver, type HandOverEntity } from "@/lib/hand-over-audit";
+
+/** An asset line results in one entry per asset handed out. */
+const KIT_LINE_ENTITIES: Record<string, HandOverEntity> = {
+  asset_category: "asset",
+  accessory: "accessory",
+  licence: "license",
+  component: "component",
+};
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -64,6 +75,8 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       );
     }
 
+    const rights = await apiLicenceRights(authUser);
+
     // Every item is held by a row lock while it is handed out, so concurrent
     // hand-outs queue up instead of taking the same asset or seat.
     const results = await prisma.$transaction(async (tx) => {
@@ -76,6 +89,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
         userId,
         organizationId: orgId,
         actorId: authUser.id!,
+        rights,
         notes: notes || `Kit checkout: ${kit.name}`,
       });
     });
@@ -93,7 +107,12 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
 
     // The history shows names; assets carry theirs, the other lines are named
     // by the kit item.
-    const names = await getKitItemNames(prisma, kit.items, orgId);
+    const names = await getKitItemNames(
+      prisma,
+      kit.items,
+      orgId,
+      NO_LICENCE_RIGHTS,
+    );
     const handedOut = results.map((result) => {
       if (result.entityType === "asset_category") return result.detail;
       const name = names.get(result.entityId);
@@ -115,6 +134,35 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
         items: handedOut.join(", "),
       },
     });
+
+    // The kit's entry above says what left; each item and the person get
+    // their own history line. A component goes into an asset, not to the
+    // person, and is returned from there.
+    const holder = results.find(
+      (r) => r.entityType === "asset_category" && r.status === "checked_out",
+    );
+    for (const result of results) {
+      if (result.status === "already_assigned") continue;
+      const line = kit.items.find((item) => item.entityId === result.entityId);
+      await logHandOver({
+        action: "ASSIGN",
+        entity: KIT_LINE_ENTITIES[result.entityType],
+        entityId: result.entityId,
+        actorId: authUser.id,
+        organizationId: orgId,
+        userId: result.entityType === "component" ? undefined : userId,
+        details: {
+          kit: kit.name,
+          ...(result.entityType === "component"
+            ? {
+                asset: holder?.detail,
+                assetId: holder?.entityId,
+                quantity: line?.quantity,
+              }
+            : {}),
+        },
+      });
+    }
 
     // Webhooks + integrations
     triggerWebhook(

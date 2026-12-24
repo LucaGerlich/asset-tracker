@@ -6,7 +6,7 @@ import {
   requireWritableOrg,
 } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
-import { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITIES } from "@/lib/audit-log";
+import { logHandOver } from "@/lib/hand-over-audit";
 import { invalidateCacheByPrefix } from "@/lib/cache";
 import { validateBody, componentCheckoutSchema } from "@/lib/validation";
 import { triggerWebhook } from "@/lib/webhooks";
@@ -141,17 +141,17 @@ export async function POST(req: Request) {
       return { checkout: created, component: comp };
     });
 
-    await createAuditLog({
-      userId: authUser.id,
-      action: AUDIT_ACTIONS.CREATE,
-      entity: AUDIT_ENTITIES.COMPONENT,
-      entityId: checkout.id,
+    await logHandOver({
+      action: "ASSIGN",
+      entity: "component",
+      entityId: componentId,
+      actorId: authUser.id,
+      organizationId: authUser.organizationId,
       details: {
-        type: "checkout",
-        componentId,
+        asset: checkout.asset?.assetname,
         assetId,
         quantity,
-        componentName: component.name,
+        checkoutId: checkout.id,
       },
     });
 

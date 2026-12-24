@@ -5,6 +5,7 @@
 
 import prisma from "./prisma";
 import { presentLicenceKey } from "./licence-key";
+import { utcDay } from "./calendar-days";
 import {
   queueEmail,
   emailTemplates,
@@ -105,11 +106,13 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** How long a low-stock alert for an unchanged item stays suppressed. */
 const LOW_STOCK_REMINDER_DAYS = 7;
 
-interface QueuedEmailKey {
-  recipient: string;
+interface Reminder {
+  userId: string;
   type: string;
+  recipient: string;
   subject: string;
-  /** Reminder marker (see reminderMarker) that appears in the queued body. */
+  body: string;
+  /** Reminder marker (see reminderMarker) that is added to the body. */
   marker: string;
   windowDays: number;
 }
@@ -130,24 +133,40 @@ export function withMarker(html: string, marker: string): string {
 }
 
 /**
- * Whether an email for this recipient, type and entity was already queued
- * within the notification window. The cron re-evaluates every item inside its
- * 30-/7-day window daily; without this check each item mailed once per run.
- * The queue has no entity column, so the reminder is identified by subject
- * plus a marker (see reminderMarker) that the queued body contains.
+ * Queues a reminder unless this recipient already got it within its window.
+ * The cron re-evaluates every item inside its window daily; without the check
+ * each item would mail once per run. The queue has no entity column, so the
+ * reminder is identified by subject plus a marker (see reminderMarker) that
+ * the queued body contains. A lock on the reminder makes the check and the
+ * insert one step for runs at the same moment. Returns whether it was queued.
  */
-export async function wasAlreadyQueued(key: QueuedEmailKey): Promise<boolean> {
-  const existing = await prisma.notification_queue.findFirst({
-    where: {
-      recipient: key.recipient,
-      type: key.type,
-      subject: key.subject,
-      body: { contains: escapeHtml(key.marker) },
-      createdAt: { gte: new Date(Date.now() - key.windowDays * DAY_MS) },
-    },
-    select: { id: true },
+export async function queueEmailOnce(mail: Reminder): Promise<boolean> {
+  return prisma.$transaction(async (tx) => {
+    const lockKey = `${mail.type}:${mail.recipient}:${mail.marker}`;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`;
+    const existing = await tx.notification_queue.findFirst({
+      where: {
+        userId: mail.userId,
+        recipient: mail.recipient,
+        type: mail.type,
+        subject: mail.subject,
+        body: { contains: escapeHtml(mail.marker) },
+        createdAt: { gte: new Date(Date.now() - mail.windowDays * DAY_MS) },
+      },
+      select: { id: true },
+    });
+    if (existing) return false;
+    await queueEmail(
+      mail.userId,
+      mail.type,
+      mail.recipient,
+      mail.subject,
+      withMarker(mail.body, mail.marker),
+      null,
+      tx,
+    );
+    return true;
   });
-  return existing !== null;
 }
 
 /** Memoized admin lookup per organisation, for checks that visit many items. */
@@ -474,18 +493,6 @@ export async function checkExpiringLicenses(): Promise<number> {
       const prefs = await getUserNotificationPrefs(recipient.userid);
       if (!prefs.emailLicenseExpiry) continue;
 
-      if (
-        await wasAlreadyQueued({
-          recipient: recipient.email,
-          type: "license_expiry",
-          subject,
-          marker,
-          windowDays: defaultDays,
-        })
-      ) {
-        continue;
-      }
-
       const html = renderTemplate(template.html, {
         userName: `${recipient.firstname} ${recipient.lastname}`,
         licenseName,
@@ -494,14 +501,16 @@ export async function checkExpiringLicenses(): Promise<number> {
         daysRemaining: daysRemaining.toString(),
       });
 
-      await queueEmail(
-        recipient.userid,
-        "license_expiry",
-        recipient.email,
+      const queued = await queueEmailOnce({
+        userId: recipient.userid,
+        type: "license_expiry",
+        recipient: recipient.email,
         subject,
-        withMarker(html, marker),
-      );
-      notified++;
+        body: html,
+        marker,
+        windowDays: defaultDays,
+      });
+      if (queued) notified++;
     }
   }
 
@@ -522,10 +531,8 @@ export async function checkMaintenanceDue(): Promise<number> {
   const dueMaintenance = await prisma.maintenance_schedules.findMany({
     where: {
       isActive: true,
-      nextDueDate: {
-        gte: now,
-        lte: maxDate,
-      },
+      // Past due schedules stay in until somebody completes them.
+      nextDueDate: { lte: maxDate },
     },
     include: {
       asset: true,
@@ -538,12 +545,18 @@ export async function checkMaintenanceDue(): Promise<number> {
 
   for (const maintenance of dueMaintenance) {
     const organizationId = maintenance.asset.organizationId;
-    const recipients = mergeRecipients(
-      assigneeRecipient(maintenance.user, organizationId),
-      await getAdmins(organizationId),
-    );
+    const overdue = maintenance.nextDueDate < utcDay(now);
+    const assignee = assigneeRecipient(maintenance.user, organizationId);
+    // Upcoming work concerns the assignee and the admins; an overdue reminder
+    // repeats, so it goes to the assignee, or to the admins without one.
+    const recipients =
+      overdue && assignee
+        ? [assignee]
+        : mergeRecipients(assignee, await getAdmins(organizationId));
 
-    const template = emailTemplates.maintenanceDue;
+    const template = overdue
+      ? emailTemplates.maintenanceOverdue
+      : emailTemplates.maintenanceDue;
     const subject = renderTextTemplate(template.subject, {
       assetName: maintenance.asset.assetname,
     });
@@ -553,35 +566,32 @@ export async function checkMaintenanceDue(): Promise<number> {
       const prefs = await getUserNotificationPrefs(recipient.userid);
       if (!prefs.emailMaintenanceDue) continue;
 
-      if (
-        await wasAlreadyQueued({
-          recipient: recipient.email,
-          type: "maintenance",
-          subject,
-          marker,
-          windowDays: defaultDays,
-        })
-      ) {
-        continue;
-      }
-
       const html = renderTemplate(template.html, {
         userName: `${recipient.firstname} ${recipient.lastname}`,
         assetName: maintenance.asset.assetname,
         assetTag: maintenance.asset.assettag,
         maintenanceTitle: maintenance.title,
         maintenanceDescription: maintenance.description || "",
-        dueDate: new Date(maintenance.nextDueDate).toLocaleDateString(),
+        dueDate: new Date(maintenance.nextDueDate).toLocaleDateString(
+          undefined,
+          {
+            timeZone: "UTC",
+          },
+        ),
       });
 
-      await queueEmail(
-        recipient.userid,
-        "maintenance",
-        recipient.email,
+      const queued = await queueEmailOnce({
+        userId: recipient.userid,
+        type: "maintenance",
+        recipient: recipient.email,
         subject,
-        withMarker(html, marker),
-      );
-      notified++;
+        body: html,
+        marker,
+        // A little under a week for the weekly reminder, so that a daily
+        // run starting minutes early does not wait for the eighth day.
+        windowDays: overdue ? 6.5 : defaultDays,
+      });
+      if (queued) notified++;
     }
   }
 
@@ -636,26 +646,16 @@ export async function checkLowStock(): Promise<number> {
         item.consumableid,
         item.change_date ?? item.creation_date,
       );
-      if (
-        await wasAlreadyQueued({
-          recipient: admin.email,
-          type: "low_stock",
-          subject,
-          marker,
-          windowDays: LOW_STOCK_REMINDER_DAYS,
-        })
-      ) {
-        continue;
-      }
-
-      await queueEmail(
-        admin.userid,
-        "low_stock",
-        admin.email,
+      const queued = await queueEmailOnce({
+        userId: admin.userid,
+        type: "low_stock",
+        recipient: admin.email,
         subject,
-        withMarker(html, marker),
-      );
-      notified++;
+        body: html,
+        marker,
+        windowDays: LOW_STOCK_REMINDER_DAYS,
+      });
+      if (queued) notified++;
     }
   }
 
@@ -710,26 +710,16 @@ export async function checkExpiringWarranties(): Promise<number> {
       });
 
       const marker = reminderMarker(asset.assetid, asset.warrantyExpires!);
-      if (
-        await wasAlreadyQueued({
-          recipient: admin.email,
-          type: "warranty_expiry",
-          subject,
-          marker,
-          windowDays: defaultDays,
-        })
-      ) {
-        continue;
-      }
-
-      await queueEmail(
-        admin.userid,
-        "warranty_expiry",
-        admin.email,
+      const queued = await queueEmailOnce({
+        userId: admin.userid,
+        type: "warranty_expiry",
+        recipient: admin.email,
         subject,
-        withMarker(html, marker),
-      );
-      notified++;
+        body: html,
+        marker,
+        windowDays: defaultDays,
+      });
+      if (queued) notified++;
     }
   }
 

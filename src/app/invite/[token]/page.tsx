@@ -1,3 +1,4 @@
+import { LocalDate } from "@/components/LocalDate";
 import Link from "next/link";
 import prisma from "@/lib/prisma";
 import InviteAcceptForm from "./InviteAcceptForm";
@@ -92,7 +93,7 @@ export default async function InvitePage({ params }: InvitePageProps) {
           </p>
         )}
         <p className="text-muted-foreground mt-1 text-sm">
-          Expires: {new Date(invitation.expiresAt).toLocaleDateString()}
+          Expires: <LocalDate value={invitation.expiresAt} />
         </p>
         <div className="mt-6">
           <InviteAcceptForm token={token} email={invitation.email} />

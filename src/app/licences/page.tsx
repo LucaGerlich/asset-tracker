@@ -8,7 +8,11 @@ import {
   getSuppliers,
 } from "@/lib/data";
 import { getOrganizationContext } from "@/lib/organization-context";
-import { canViewLicenceKey, presentLicenceRow } from "@/lib/licence-key";
+import {
+  licenceRights,
+  NO_LICENCE_RIGHTS,
+  presentLicenceRow,
+} from "@/lib/licence-key";
 import prisma from "@/lib/prisma";
 import { seatLicenceIds } from "@/lib/licence-seats";
 import { requireAuth } from "@/lib/auth-guards";
@@ -45,9 +49,9 @@ export default async function Page() {
   }
 
   // The cache holds rows as stored (key encrypted); present them per caller.
-  const canViewKey = ctx ? canViewLicenceKey(ctx) : false;
+  const rights = ctx ? licenceRights(ctx) : NO_LICENCE_RIGHTS;
   const licences = filteredLicences.map((row) => {
-    const item = presentLicenceRow(row, canViewKey);
+    const item = presentLicenceRow(row, rights);
     return {
       ...item,
       purchaseprice:
@@ -94,6 +98,7 @@ export default async function Page() {
           isAdmin={isAdmin}
           canCreate={ctx?.permissions.has("license:create") ?? false}
           canEdit={ctx?.permissions.has("license:edit") ?? false}
+          showHolder={rights.holder}
           canDelete={ctx?.permissions.has("license:delete") ?? false}
         />
       </Suspense>

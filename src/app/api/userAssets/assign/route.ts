@@ -17,6 +17,7 @@ import {
 import { isRequestRefusal, refuse } from "@/lib/request-items";
 import { notifyAssetHandOver } from "@/lib/notifications";
 import { notifyEvent } from "@/lib/email";
+import { logHandOver } from "@/lib/hand-over-audit";
 
 export async function POST(req: NextRequest) {
   try {
@@ -100,6 +101,20 @@ export async function POST(req: NextRequest) {
     await invalidateCacheByPrefix("assets_all").catch(() => {});
 
     if (!result.idempotent) {
+      const handOver = {
+        entity: "asset",
+        entityId: assetId,
+        actorId: admin.id,
+        organizationId: orgId,
+      } as const;
+      if (result.previousHolderId && result.previousHolderId !== userId) {
+        await logHandOver({
+          ...handOver,
+          action: "UNASSIGN",
+          userId: result.previousHolderId,
+        });
+      }
+      await logHandOver({ ...handOver, action: "ASSIGN", userId });
       if (result.previousHolderId && result.previousHolderId !== userId) {
         const previousHolderId = result.previousHolderId;
         await notifyEvent("asset unassignment", () =>

@@ -8,7 +8,6 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Separator } from "@/components/ui/separator";
 import {
   Select,
@@ -36,6 +35,14 @@ import {
 } from "@/components/ui/table";
 import { Plus, Edit, Trash2, Loader2, Zap } from "lucide-react";
 import { featureUnavailableMessage } from "@/components/FeatureUnavailable";
+import {
+  AUTOMATION_TRIGGERS,
+  actionsFromDraft,
+  draftFromStored,
+  parseAutomationActions,
+  type ActionDraft,
+} from "@/lib/automation-actions";
+import { ActionFields, type ActionOptions } from "./ActionFields";
 
 interface AutomationRule {
   id: string;
@@ -47,6 +54,11 @@ interface AutomationRule {
   isActive: boolean;
   lastRunAt: string | null;
   runCount: number;
+  lastError: string | null;
+  /** Why the rule does not run, or null. */
+  problem: string | null;
+  /** Why one of its actions is left out while the others run, or null. */
+  skippedAction: string | null;
   createdBy: string;
   creator: {
     userid: string;
@@ -57,21 +69,6 @@ interface AutomationRule {
   updatedAt: string;
 }
 
-interface ActionConfig {
-  type: string;
-  recipients?: string;
-  messageTemplate?: string;
-  webhookUrl?: string;
-}
-
-const TRIGGER_OPTIONS = [
-  { value: "warranty_expiring", label: "Warranty Expiring" },
-  { value: "maintenance_due", label: "Maintenance Due" },
-  { value: "asset_status_change", label: "Asset Status Change" },
-  { value: "license_expiring", label: "License Expiring" },
-  { value: "stock_low", label: "Stock Low" },
-] as const;
-
 const TRIGGER_BADGE_COLORS: Record<string, string> = {
   warranty_expiring: "bg-secondary text-secondary-foreground dot-amber",
   maintenance_due: "bg-secondary text-secondary-foreground dot-blue",
@@ -80,72 +77,22 @@ const TRIGGER_BADGE_COLORS: Record<string, string> = {
   stock_low: "bg-secondary text-secondary-foreground dot-amber",
 };
 
-const ACTION_TYPES = [
-  { value: "send_email", label: "Send Email" },
-  { value: "send_notification", label: "Send Notification" },
-  { value: "create_ticket", label: "Create Ticket" },
-  { value: "update_status", label: "Update Status" },
-  { value: "webhook", label: "Webhook" },
-] as const;
-
 function getTriggerLabel(trigger: string): string {
   return (
-    TRIGGER_OPTIONS.find((t) => t.value === trigger)?.label ??
+    AUTOMATION_TRIGGERS.find((t) => t.value === trigger)?.label ??
     trigger.replace(/_/g, " ")
   );
-}
-
-/** The form's action type for a stored action type. */
-const FORM_ACTION_TYPE: Record<string, string> = {
-  trigger_webhook: "webhook",
-};
-
-function parseActions(raw: string): ActionConfig[] {
-  try {
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    // Stored actions are { type, config }; the form edits them flat.
-    return parsed.flatMap((item): ActionConfig[] => {
-      if (!item || typeof item !== "object" || typeof item.type !== "string") {
-        return [];
-      }
-      const { type, config, ...flat } = item as ActionConfig & {
-        config?: Record<string, unknown>;
-      };
-      return [
-        {
-          ...flat,
-          ...(config as Partial<ActionConfig> | undefined),
-          type: FORM_ACTION_TYPE[type] ?? type,
-        },
-      ];
-    });
-  } catch {
-    return [];
-  }
-}
-
-/** The { type, config } shape the API stores and the engine reads. */
-function toStoredActions(actions: ActionConfig[]) {
-  return actions.map(({ type, ...config }) => ({
-    type: type === "webhook" ? "trigger_webhook" : type,
-    config: {
-      ...config,
-      // The engine reads the recipient of an email from `to`.
-      ...(type === "send_email" && config.recipients
-        ? { to: config.recipients }
-        : {}),
-    },
-  }));
 }
 
 interface WorkflowsPageClientProps {
   /** False when the organization lacks workflow_automation: rules stay listed, deactivatable and deletable. */
   canEdit: boolean;
+  options: ActionOptions;
 }
 
 export default function WorkflowsPageClient({
   canEdit,
+  options,
 }: WorkflowsPageClientProps) {
   const [rules, setRules] = useState<AutomationRule[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -157,7 +104,7 @@ export default function WorkflowsPageClient({
   const [formName, setFormName] = useState("");
   const [formDescription, setFormDescription] = useState("");
   const [formTrigger, setFormTrigger] = useState("");
-  const [formActions, setFormActions] = useState<ActionConfig[]>([]);
+  const [formActions, setFormActions] = useState<ActionDraft>([]);
   const [formIsActive, setFormIsActive] = useState(true);
 
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -206,7 +153,7 @@ export default function WorkflowsPageClient({
     setFormName(rule.name);
     setFormDescription(rule.description || "");
     setFormTrigger(rule.trigger);
-    setFormActions(parseActions(rule.actions));
+    setFormActions(draftFromStored(rule.actions));
     setFormIsActive(rule.isActive);
     setDialogOpen(true);
   }
@@ -214,24 +161,6 @@ export default function WorkflowsPageClient({
   function openDeleteDialog(rule: AutomationRule) {
     setDeletingRule(rule);
     setDeleteDialogOpen(true);
-  }
-
-  function isActionSelected(actionType: string): boolean {
-    return formActions.some((a) => a.type === actionType);
-  }
-
-  function toggleAction(actionType: string) {
-    if (isActionSelected(actionType)) {
-      setFormActions((prev) => prev.filter((a) => a.type !== actionType));
-    } else {
-      setFormActions((prev) => [...prev, { type: actionType }]);
-    }
-  }
-
-  function updateActionConfig(actionType: string, key: string, value: string) {
-    setFormActions((prev) =>
-      prev.map((a) => (a.type === actionType ? { ...a, [key]: value } : a)),
-    );
   }
 
   async function handleToggleActive(rule: AutomationRule) {
@@ -271,6 +200,13 @@ export default function WorkflowsPageClient({
       return;
     }
 
+    const actions = actionsFromDraft(formActions, formTrigger);
+    const checked = parseAutomationActions(formTrigger, actions);
+    if (checked.ok === false) {
+      toast.error(checked.reason);
+      return;
+    }
+
     setIsSaving(true);
     try {
       const isEditing = !!editingRule;
@@ -286,7 +222,7 @@ export default function WorkflowsPageClient({
         // The form offers no conditions: a new rule matches every record, and
         // an edit leaves the stored conditions untouched.
         ...(!isEditing && { conditions: [] }),
-        actions: toStoredActions(formActions),
+        actions,
         ...(isEditing && { isActive: formIsActive }),
         ...(!isEditing && { isActive: formIsActive }),
       };
@@ -299,8 +235,13 @@ export default function WorkflowsPageClient({
 
       if (!res.ok) {
         const err = await res.json();
+        const fieldError: unknown = Object.values(err.fields ?? {}).flat()[0];
         toast.error(
-          typeof err.error === "string" ? err.error : "Failed to save rule",
+          typeof fieldError === "string"
+            ? fieldError
+            : typeof err.error === "string"
+              ? err.error
+              : "Failed to save rule",
         );
         return;
       }
@@ -346,70 +287,6 @@ export default function WorkflowsPageClient({
       toast.error("Failed to delete automation rule");
     } finally {
       setIsDeleting(false);
-    }
-  }
-
-  function renderActionConfig(actionType: string) {
-    const action = formActions.find((a) => a.type === actionType);
-    if (!action) return null;
-
-    switch (actionType) {
-      case "send_email":
-        return (
-          <div className="mt-2 ml-6 space-y-2">
-            <Label htmlFor={`action-${actionType}-recipients`}>
-              Recipients (comma-separated emails)
-            </Label>
-            <Input
-              id={`action-${actionType}-recipients`}
-              value={action.recipients ?? ""}
-              onChange={(e) =>
-                updateActionConfig(actionType, "recipients", e.target.value)
-              }
-              placeholder="admin@example.com, ops@example.com"
-            />
-          </div>
-        );
-
-      case "send_notification":
-        return (
-          <div className="mt-2 ml-6 space-y-2">
-            <Label htmlFor={`action-${actionType}-message`}>
-              Message template
-            </Label>
-            <Textarea
-              id={`action-${actionType}-message`}
-              value={action.messageTemplate ?? ""}
-              onChange={(e) =>
-                updateActionConfig(
-                  actionType,
-                  "messageTemplate",
-                  e.target.value,
-                )
-              }
-              placeholder="Asset {{asset_name}} requires attention..."
-              rows={3}
-            />
-          </div>
-        );
-
-      case "webhook":
-        return (
-          <div className="mt-2 ml-6 space-y-2">
-            <Label htmlFor={`action-${actionType}-url`}>Webhook URL</Label>
-            <Input
-              id={`action-${actionType}-url`}
-              value={action.webhookUrl ?? ""}
-              onChange={(e) =>
-                updateActionConfig(actionType, "webhookUrl", e.target.value)
-              }
-              placeholder="https://example.com/webhook"
-            />
-          </div>
-        );
-
-      default:
-        return null;
     }
   }
 
@@ -477,6 +354,33 @@ export default function WorkflowsPageClient({
                       {rule.description && (
                         <p className="text-muted-foreground mt-0.5 text-xs">
                           {rule.description}
+                        </p>
+                      )}
+                      {rule.problem && (
+                        <p className="mt-1 text-xs whitespace-normal">
+                          <Badge
+                            variant="outline"
+                            className="bg-secondary text-secondary-foreground dot-amber mr-2"
+                          >
+                            Incomplete
+                          </Badge>
+                          {rule.problem}
+                        </p>
+                      )}
+                      {rule.skippedAction && (
+                        <p className="mt-1 text-xs whitespace-normal">
+                          <Badge
+                            variant="outline"
+                            className="bg-secondary text-secondary-foreground dot-amber mr-2"
+                          >
+                            Action skipped
+                          </Badge>
+                          {rule.skippedAction}
+                        </p>
+                      )}
+                      {rule.lastError && !rule.problem && (
+                        <p className="text-destructive mt-1 text-xs whitespace-normal">
+                          Last error: {rule.lastError}
                         </p>
                       )}
                     </div>
@@ -589,7 +493,7 @@ export default function WorkflowsPageClient({
                   <SelectValue placeholder="Select a trigger..." />
                 </SelectTrigger>
                 <SelectContent>
-                  {TRIGGER_OPTIONS.map((opt) => (
+                  {AUTOMATION_TRIGGERS.map((opt) => (
                     <SelectItem key={opt.value} value={opt.value}>
                       {opt.label}
                     </SelectItem>
@@ -600,32 +504,12 @@ export default function WorkflowsPageClient({
 
             <Separator />
 
-            {/* Actions */}
-            <div className="space-y-4">
-              <Label className="text-base">Actions</Label>
-              <p className="text-muted-foreground text-xs">
-                Select one or more actions to execute when this rule triggers.
-              </p>
-
-              {ACTION_TYPES.map((actionType) => (
-                <div key={actionType.value}>
-                  <div className="flex items-center gap-2">
-                    <Checkbox
-                      id={`action-${actionType.value}`}
-                      checked={isActionSelected(actionType.value)}
-                      onCheckedChange={() => toggleAction(actionType.value)}
-                    />
-                    <Label
-                      htmlFor={`action-${actionType.value}`}
-                      className="cursor-pointer text-sm font-normal"
-                    >
-                      {actionType.label}
-                    </Label>
-                  </div>
-                  {renderActionConfig(actionType.value)}
-                </div>
-              ))}
-            </div>
+            <ActionFields
+              trigger={formTrigger}
+              draft={formActions}
+              onChange={setFormActions}
+              options={options}
+            />
 
             <Separator />
 

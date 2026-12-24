@@ -1,6 +1,14 @@
 import { validateServiceUrl } from "@/lib/control-plane/config";
 import type { EnvRecord } from "@/lib/env-record";
 
+/**
+ * DYMO Connect listens on the computer of the person printing: its SDK tries
+ * these ports on both names. A policy cannot name a port range.
+ */
+const DYMO_CONNECT_ORIGINS = ["127.0.0.1", "localhost"].flatMap((host) =>
+  Array.from({ length: 10 }, (_, i) => `https://${host}:${41951 + i}`),
+);
+
 /** The origin Stripe's billing portal answers form posts from (legacy billing). */
 const STRIPE_BILLING_ORIGIN = "https://billing.stripe.com";
 
@@ -40,7 +48,7 @@ export function buildCspHeader(
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https:",
     "font-src 'self' data:",
-    `connect-src 'self' https://*.sentry.io https://*.stripe.com https://*.basemaps.cartocdn.com https://*.cartocdn.com https://nominatim.openstreetmap.org https://challenges.cloudflare.com${env.NODE_ENV !== "production" ? " https://127.0.0.1:41951" : ""}`,
+    `connect-src 'self' https://*.sentry.io https://*.stripe.com https://*.basemaps.cartocdn.com https://*.cartocdn.com https://nominatim.openstreetmap.org https://challenges.cloudflare.com ${DYMO_CONNECT_ORIGINS.join(" ")}`,
     "worker-src 'self' blob:",
     "frame-src 'self' https://*.stripe.com https://challenges.cloudflare.com",
     "object-src 'none'",

@@ -1,3 +1,4 @@
+import { assetDepreciation } from "@/lib/depreciation";
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import {
@@ -179,25 +180,25 @@ export async function GET() {
     for (const row of assetCosts) {
       const name = assetCatMap.get(row.assetcategorytypeid!) || "Unknown";
       ensureCategory(name);
-      costMap.get(name)!.assets = Number(row._sum.purchaseprice || 0);
+      costMap.get(name)!.assets += Number(row._sum.purchaseprice || 0);
     }
 
     for (const row of accessoryCosts) {
       const name = accCatMap.get(row.accessoriecategorytypeid) || "Unknown";
       ensureCategory(name);
-      costMap.get(name)!.accessories = Number(row._sum.purchaseprice || 0);
+      costMap.get(name)!.accessories += Number(row._sum.purchaseprice || 0);
     }
 
     for (const row of consumableCosts) {
       const name = conCatMap.get(row.consumablecategorytypeid) || "Unknown";
       ensureCategory(name);
-      costMap.get(name)!.consumables = Number(row._sum.purchaseprice || 0);
+      costMap.get(name)!.consumables += Number(row._sum.purchaseprice || 0);
     }
 
     for (const row of licenceCosts) {
       const name = licCatMap.get(row.licencecategorytypeid) || "Unknown";
       ensureCategory(name);
-      costMap.get(name)!.licences = Number(row._sum.purchaseprice || 0);
+      costMap.get(name)!.licences += Number(row._sum.purchaseprice || 0);
     }
 
     const costBreakdown = Array.from(costMap.entries()).map(
@@ -275,6 +276,7 @@ export async function GET() {
                 assetid: true,
                 purchaseprice: true,
                 purchasedate: true,
+                creation_date: true,
               },
             },
           },
@@ -290,38 +292,19 @@ export async function GET() {
       yearProjections.set(String(currentYear + y), 0);
     }
 
+    // Each year's value is what the depreciation report will show on this day
+    // of that year, by the method of the category.
     for (const setting of depreciationSettings) {
-      const usefulLifeYears = setting.usefulLifeYears;
-      const salvagePercent = Number(setting.salvagePercent);
-
       for (const asset of setting.assetCategoryType.asset) {
-        const purchasePrice = Number(asset.purchaseprice || 0);
-        if (purchasePrice === 0 || !asset.purchasedate) continue;
-
-        const salvageValue = purchasePrice * (salvagePercent / 100);
-        const depreciableAmount = purchasePrice - salvageValue;
-        const annualDepreciation = depreciableAmount / usefulLifeYears;
-        const purchaseDate = new Date(asset.purchasedate);
-
         for (let y = 0; y <= 3; y++) {
-          const targetYear = currentYear + y;
-          const yearsElapsed =
-            targetYear -
-            purchaseDate.getFullYear() +
-            (now.getMonth() - purchaseDate.getMonth()) / 12;
-          const totalDepreciation = Math.min(
-            annualDepreciation * Math.max(yearsElapsed, 0),
-            depreciableAmount,
-          );
-          const currentValue = Math.max(
-            purchasePrice - totalDepreciation,
-            salvageValue,
-          );
-          const yearKey = String(targetYear);
-
+          const asOf = new Date(now);
+          asOf.setFullYear(currentYear + y);
+          const result = assetDepreciation(asset, setting, asOf);
+          if (!result) continue;
+          const yearKey = String(currentYear + y);
           yearProjections.set(
             yearKey,
-            (yearProjections.get(yearKey) || 0) + currentValue,
+            (yearProjections.get(yearKey) || 0) + result.currentValue,
           );
         }
       }

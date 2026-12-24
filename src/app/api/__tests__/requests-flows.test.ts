@@ -11,7 +11,15 @@ vi.mock("@/lib/api-auth");
 vi.mock("@/lib/logger");
 vi.mock("@/lib/audit-log", () => ({
   createAuditLog: vi.fn().mockResolvedValue(undefined),
-  AUDIT_ACTIONS: { REQUEST: "REQUEST", APPROVE: "APPROVE", REJECT: "REJECT" },
+  createAuditLogWithDiff: vi.fn().mockResolvedValue(undefined),
+  toRecord: (row: object) => row,
+  AUDIT_ACTIONS: {
+    REQUEST: "REQUEST",
+    APPROVE: "APPROVE",
+    REJECT: "REJECT",
+    ASSIGN: "ASSIGN",
+    UNASSIGN: "UNASSIGN",
+  },
   AUDIT_ENTITIES: {},
 }));
 vi.mock("@/lib/webhooks", () => ({
@@ -395,7 +403,10 @@ describe("PUT /api/requests: approval", () => {
     expect(vi.mocked(lockItem).mock.invocationCallOrder[0]).toBeLessThan(
       vi.mocked(checkOutAsset).mock.invocationCallOrder[0],
     );
-    expect(createAuditLog).toHaveBeenCalledTimes(1);
+    // The decision, and the hand-over for the history of the person.
+    expect(
+      vi.mocked(createAuditLog).mock.calls.map(([entry]) => entry.action),
+    ).toEqual(["APPROVE", "ASSIGN"]);
   });
 
   it("answers 409 when the asset is held by someone else", async () => {

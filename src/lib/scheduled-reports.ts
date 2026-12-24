@@ -3,7 +3,8 @@
  *
  * Processes due report schedules: queues an email that links to the
  * reports page in the app (mail clients block data: URIs, and the page is
- * login-gated so no report data leaves the app), and updates the next run time.
+ * login-gated so no report data leaves the app). Each schedule gets its next
+ * run time before it is sent.
  */
 
 import prisma from "@/lib/prisma";
@@ -16,6 +17,7 @@ import {
 import { logger } from "@/lib/logger";
 import { getBaseUrl } from "@/lib/url";
 import { mayUseAccount } from "@/lib/user-status";
+import { utcDay } from "@/lib/calendar-days";
 
 interface ProcessResult {
   processed: number;
@@ -26,10 +28,12 @@ interface ProcessResult {
 export async function processScheduledReports(): Promise<ProcessResult> {
   const now = new Date();
 
+  // Due by calendar day: the job does not fire at the same moment every day.
+  const tomorrow = addPeriod(utcDay(now), "daily", 1);
   const dueSchedules = await prisma.reportSchedule.findMany({
     where: {
       isActive: true,
-      nextRunAt: { lte: now },
+      nextRunAt: { lt: tomorrow },
     },
     include: {
       user: {
@@ -51,13 +55,25 @@ export async function processScheduledReports(): Promise<ProcessResult> {
   let failed = 0;
 
   for (const schedule of dueSchedules) {
+    // Move the schedule on before sending: of two overlapping runs only the
+    // one that still finds it due sends the report. A failed send is not
+    // retried, so the same failure cannot repeat forever.
+    const claimed = await prisma.reportSchedule.updateMany({
+      where: { id: schedule.id, isActive: true, nextRunAt: { lt: tomorrow } },
+      data: {
+        nextRunAt: computeNextRunAt(
+          schedule.frequency,
+          // The day it started on, so that a short month does not move it.
+          schedule.anchorDate ?? schedule.nextRunAt,
+          now,
+        ),
+      },
+    });
+    if (claimed.count === 0) continue;
     processed++;
 
     // Skip if the account may not be used or has no email
-    if (!mayUseAccount(schedule.user) || !schedule.user.email) {
-      await updateNextRun(schedule.id, schedule.frequency, now);
-      continue;
-    }
+    if (!mayUseAccount(schedule.user) || !schedule.user.email) continue;
 
     // The schedule was created for the user's organization at that time. If the
     // user moved on, the report would leak the old tenant's data to them.
@@ -104,10 +120,7 @@ export async function processScheduledReports(): Promise<ProcessResult> {
 
       await prisma.reportSchedule.update({
         where: { id: schedule.id },
-        data: {
-          lastSentAt: now,
-          nextRunAt: computeNextRunAt(schedule.frequency, now),
-        },
+        data: { lastSentAt: now },
       });
 
       succeeded++;
@@ -117,8 +130,6 @@ export async function processScheduledReports(): Promise<ProcessResult> {
         reportType: schedule.reportType,
         error,
       });
-      // Still advance nextRunAt to avoid retrying the same failure forever
-      await updateNextRun(schedule.id, schedule.frequency, now);
       failed++;
     }
   }
@@ -134,31 +145,37 @@ export async function processScheduledReports(): Promise<ProcessResult> {
   return { processed, succeeded, failed };
 }
 
-async function updateNextRun(
-  scheduleId: string,
-  frequency: string,
-  fromDate: Date,
-): Promise<void> {
-  await prisma.reportSchedule.update({
-    where: { id: scheduleId },
-    data: { nextRunAt: computeNextRunAt(frequency, fromDate) },
-  });
-}
-
-export function computeNextRunAt(frequency: string, fromDate: Date): Date {
-  const next = new Date(fromDate);
-  switch (frequency) {
-    case "daily":
-      next.setDate(next.getDate() + 1);
-      break;
-    case "weekly":
-      next.setDate(next.getDate() + 7);
-      break;
-    case "monthly":
-      next.setMonth(next.getMonth() + 1);
-      break;
-    default:
-      next.setDate(next.getDate() + 7); // fallback to weekly
+/** The UTC day `count` periods after a day; a short month takes its last day. */
+function addPeriod(day: Date, frequency: string, count: number): Date {
+  const next = new Date(day);
+  if (frequency === "monthly") {
+    next.setUTCDate(1);
+    next.setUTCMonth(next.getUTCMonth() + count);
+    const last = new Date(
+      Date.UTC(next.getUTCFullYear(), next.getUTCMonth() + 1, 0),
+    ).getUTCDate();
+    next.setUTCDate(Math.min(day.getUTCDate(), last));
+  } else {
+    // Anything that is not daily or monthly runs weekly.
+    next.setUTCDate(
+      next.getUTCDate() + count * (frequency === "daily" ? 1 : 7),
+    );
   }
   return next;
+}
+
+/**
+ * The first day after today on the schedule that started at `scheduled`, at
+ * midnight UTC. Days the job missed are not made up one by one.
+ */
+export function computeNextRunAt(
+  frequency: string,
+  scheduled: Date,
+  now: Date = scheduled,
+): Date {
+  const start = utcDay(scheduled);
+  const today = utcDay(now);
+  let count = 1;
+  while (addPeriod(start, frequency, count) <= today) count += 1;
+  return addPeriod(start, frequency, count);
 }

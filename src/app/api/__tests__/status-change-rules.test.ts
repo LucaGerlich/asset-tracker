@@ -162,7 +162,7 @@ describe("PUT /api/asset/updateStatus with a comment", () => {
       entityId: ASSET_ID,
       before: { status: "Available" },
       after: { status: "Retired" },
-      details: { comment: "sent to recycling" },
+      details: expect.objectContaining({ comment: "sent to recycling" }),
     });
   });
 

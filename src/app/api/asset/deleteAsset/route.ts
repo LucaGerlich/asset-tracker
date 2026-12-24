@@ -15,6 +15,7 @@ import { invalidateCacheByPrefix } from "@/lib/cache";
 import { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITIES } from "@/lib/audit-log";
 import { logger } from "@/lib/logger";
 import { lockItem } from "@/lib/item-lock";
+import { isRequestRefusal, refuse } from "@/lib/request-items";
 import { returnComponentsOfAsset } from "@/lib/component-stock";
 import { validateBody, assetIdSchema } from "@/lib/validation";
 
@@ -44,7 +45,10 @@ export async function DELETE(req: NextRequest) {
     const assetId = asset.assetid;
     await prisma.$transaction(async (tx) => {
       // Holds off a check-out of this asset until it is gone.
-      await lockItem(tx, "asset", assetId, orgId ?? null);
+      // Another delete may have taken it since it was read.
+      if (!(await lockItem(tx, "asset", assetId, asset.organizationId))) {
+        throw refuse(404, "Asset not found");
+      }
       await returnComponentsOfAsset(tx, assetId);
       await tx.userAssets.deleteMany({ where: { assetid: assetId } });
       await tx.assetCheckout.deleteMany({ where: { assetId } });
@@ -56,6 +60,18 @@ export async function DELETE(req: NextRequest) {
         where: { entityId: assetId },
       });
       await tx.asset_attachments.deleteMany({ where: { assetId } });
+      // Audit entries outlive the asset: give them its name and tag. Entries
+      // of completed campaigns keep the ones they have.
+      await tx.auditEntry.updateMany({
+        where: {
+          assetId,
+          OR: [
+            { assetName: null },
+            { campaign: { status: { not: "completed" } } },
+          ],
+        },
+        data: { assetName: asset.assetname, assetTag: asset.assettag },
+      });
       await tx.asset.delete({
         where: scopeToOrganization({ assetid: assetId }, orgId),
       });
@@ -89,6 +105,12 @@ export async function DELETE(req: NextRequest) {
   } catch (error) {
     const denied = apiErrorResponse(error);
     if (denied) return denied;
+    if (isRequestRefusal(error)) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: error.status },
+      );
+    }
     logger.error("Error deleting asset", { error });
     return new Response(JSON.stringify({ error: "Error deleting asset" }), {
       status: 500,

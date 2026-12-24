@@ -10,7 +10,7 @@ import {
   findForeignReference,
   foreignReferenceError,
 } from "@/lib/org-references";
-import { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITIES } from "@/lib/audit-log";
+import { logHandOver } from "@/lib/hand-over-audit";
 import { validateBody, consumableCheckoutSchema } from "@/lib/validation";
 import { invalidateCacheByPrefix } from "@/lib/cache";
 import { triggerWebhook } from "@/lib/webhooks";
@@ -192,18 +192,14 @@ export async function POST(req: Request) {
     const { consumable, checkout } = result;
 
     // Side effects outside the transaction: audit log, webhooks, notifications
-    await createAuditLog({
-      userId: authUser.id,
-      action: AUDIT_ACTIONS.CREATE,
-      entity: AUDIT_ENTITIES.CONSUMABLE,
-      entityId: checkout!.id,
-      details: {
-        type: "checkout",
-        consumableId,
-        userId,
-        quantity,
-        consumableName: consumable!.consumablename,
-      },
+    await logHandOver({
+      action: "ASSIGN",
+      entity: "consumable",
+      entityId: consumableId,
+      actorId: authUser.id,
+      organizationId: orgId,
+      userId,
+      details: { quantity, checkoutId: checkout!.id },
     });
 
     // Check remaining stock after checkout and trigger low/critical stock webhooks

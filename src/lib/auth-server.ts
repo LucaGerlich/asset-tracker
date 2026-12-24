@@ -31,6 +31,7 @@ import {
 } from "@/lib/auth-two-factor-audit";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { resolveSsoUserData } from "@/lib/sso-provisioning";
+import { announceSsoLogin } from "@/lib/sso-login-event";
 import { USER_ADDITIONAL_FIELDS } from "@/lib/auth-user-fields";
 import { getTrustedProviders } from "@/lib/auth-trusted-providers";
 import {
@@ -264,6 +265,11 @@ export const auth = betterAuth({
     },
   },
 
+  // Every page reads the session, and an office shares one address: with the
+  // default limit all of them lost their menus after 100 page loads. Attempts
+  // to sign in stay limited.
+  rateLimit: { customRules: { "/get-session": false } },
+
   session: {
     modelName: "sessions",
     fields: {
@@ -390,6 +396,14 @@ export const auth = betterAuth({
             select: { isActive: true, accessExpiresAt: true },
           });
           if (user && !mayUseAccount(user)) return false;
+        },
+        async after(session, ctx) {
+          // Not awaited: a slow webhook must not hold up the sign-in.
+          void announceSsoLogin(
+            session.userId,
+            ctx?.path,
+            ctx?.params?.providerId,
+          ).catch(() => {});
         },
       },
     },

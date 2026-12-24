@@ -73,11 +73,23 @@ export const dailySections: HelpSection[] = [
       {
         question: "How does depreciation work?",
         answer:
-          "Depreciation belongs to an asset category. Admin Settings > Depreciation lists the categories that have depreciation settings, and an admin can change their method (straight-line, declining balance or sum-of-years), useful life and salvage value there. Settings for further categories cannot be added in the app yet. Assets in those categories keep their purchase price as their current value.",
+          "Depreciation belongs to an asset category. Admin Settings > Depreciation lists your asset categories, and an admin can give each one a method (straight-line, double declining balance or sum-of-years), a useful life of 1 to 50 years and a salvage value in percent of the price. An asset depreciates from its purchase date, or from the day it was entered when it has none, and reaches the salvage value at the end of the useful life. Assets without a price, or in a category without settings, keep their purchase price as their current value.",
         links: [
           {
             label: "Depreciation settings",
             href: "/admin/settings?tab=depreciation",
+            adminOnly: true,
+          },
+        ],
+      },
+      {
+        question: "How do custom fields work?",
+        answer:
+          "Admins define extra fields under Admin Settings > Custom Fields for assets, accessories, consumables, licences and components. They appear on the create and edit forms, on the detail page and in Advanced Search. A required field has to be filled in before the item can be saved in these forms, also when you edit an older item that has no value yet. Imports, procurement receipts, Intune sync and API requests that send no custom fields still create items; fill the fields in at the next edit.",
+        links: [
+          {
+            label: "Custom fields",
+            href: "/admin/settings?tab=custom-fields",
             adminOnly: true,
           },
         ],
@@ -106,14 +118,14 @@ export const dailySections: HelpSection[] = [
         question: "How do I schedule maintenance?",
         permission: "asset:edit",
         answer:
-          "Open Maintenance and click Create Schedule. Choose the Asset, a Title, a Frequency and the Next Due Date. Assigned To is optional. Click Mark Complete when the work is done, and the next due date moves forward. A reminder email goes out when a task is due within 7 days.",
+          "Open Maintenance and click Create Schedule. Choose the Asset, a Title, a Frequency and the Next Due Date. Assigned To is optional. Click Mark Complete when the work is done, and the next due date moves forward. A reminder email goes out when a task is due within 7 days. An overdue task is reported to the assigned person, or to the admins when nobody is assigned, and then once a week until it is completed.",
         links: [{ label: "Maintenance", href: "/maintenance" }],
       },
       {
         question: "How do audit campaigns work?",
         permission: "audit_campaign:view",
         answer:
-          "An audit campaign checks that assets are where you expect them. Admins, or roles with the right to create and edit campaigns, click Create Campaign on the Audits page and then Activate. Scanning needs the scan right. During Start Scan, scan each asset's QR code or type its tag and click Mark Found, then click Finish. The campaign page shows the progress and which assets were found.",
+          "An audit campaign checks that assets are where you expect them. Admins, or roles with the right to create and edit campaigns, click Create Campaign on the Audits page and then Activate. Scanning needs the scan right. During Start Scan, scan each asset's QR code or type its tag and click Mark Found. An item that is somewhere else or gone can be marked as Moved, with the location where you found it, or as Missing. Then click Finish. Complete closes the campaign: items nobody scanned are marked as missing, and a completed campaign no longer changes. The campaign page shows the progress and the result of each item.",
         links: [{ label: "Audits", href: "/audits" }],
       },
     ],
@@ -238,14 +250,14 @@ export const dailySections: HelpSection[] = [
       {
         question: "How do I create a ticket?",
         answer:
-          "Open My Tickets from the user menu and click New Ticket. Enter a Title, a Description and a Priority, then click Create Ticket. Your organization's admins are notified. Open one of your tickets to read updates and use Add Comment.",
+          "Open My Tickets from the navigation or the user menu and click New Ticket. Enter a Title, a Description and a Priority, then click Create Ticket. Your organization's admins are notified. Open one of your tickets to read updates and use Add Comment.",
         links: [{ label: "My Tickets", href: "/user/tickets" }],
       },
       {
         question: "How do admins handle tickets?",
         adminOnly: true,
         answer:
-          "The Ticket Management board shows tickets as New, In Progress and Completed. Open a ticket to set Status and Priority, choose Assign To and add comments. The creator is notified when the status changes, and the assignee when a ticket is assigned.",
+          "The Ticket Management board, under Administration, shows tickets as New, In Progress, Completed and Cancelled. Open a ticket to set Status and Priority, choose Assign To and add comments. The creator is notified when the status changes, and the assignee when a ticket is assigned.",
         links: [{ label: "Ticket Management", href: "/admin/tickets" }],
       },
     ],

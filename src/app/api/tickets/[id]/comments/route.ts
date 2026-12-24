@@ -1,3 +1,4 @@
+import { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITIES } from "@/lib/audit-log";
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import {
@@ -85,6 +86,15 @@ export async function POST(
           },
         },
       },
+    });
+
+    // Without the text: the comment lives on the ticket.
+    await createAuditLog({
+      userId: user.id ?? null,
+      action: AUDIT_ACTIONS.CREATE,
+      entity: AUDIT_ENTITIES.TICKET,
+      entityId: id,
+      details: { title: ticket.title, commentId: ticketComment.id },
     });
 
     // Fire-and-forget: notify ticket creator about the new comment (skip self-notifications)

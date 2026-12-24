@@ -6,10 +6,7 @@ import {
   getOrganizationContext,
   scopeToOrganization,
 } from "@/lib/organization-context";
-import {
-  calculateDepreciation,
-  type DepreciationMethod,
-} from "@/lib/depreciation";
+import { assetDepreciation } from "@/lib/depreciation";
 import {
   calculateHealthScore,
   frequencyToDays,
@@ -118,28 +115,13 @@ export async function GET() {
 
         for (const asset of assets) {
           // Compute depreciation percentage
-          let percentDepreciated: number | null = null;
-          const settings = asset.assetcategorytypeid
-            ? settingsMap.get(asset.assetcategorytypeid)
-            : null;
-
-          if (
-            settings &&
-            asset.purchaseprice &&
-            Number(asset.purchaseprice) > 0
-          ) {
-            const purchaseDate = asset.purchasedate ?? asset.creation_date;
-            if (purchaseDate) {
-              const depResult = calculateDepreciation({
-                purchasePrice: Number(asset.purchaseprice),
-                purchaseDate: new Date(purchaseDate),
-                method: settings.method as DepreciationMethod,
-                usefulLifeYears: settings.usefulLifeYears,
-                salvagePercent: Number(settings.salvagePercent),
-              });
-              percentDepreciated = depResult.percentDepreciated;
-            }
-          }
+          const percentDepreciated =
+            assetDepreciation(
+              asset,
+              asset.assetcategorytypeid
+                ? settingsMap.get(asset.assetcategorytypeid)
+                : null,
+            )?.percentDepreciated ?? null;
 
           const maintenance = maintenanceMap.get(asset.assetid);
 
