@@ -59,10 +59,16 @@ beforeEach(() => {
 
 describe("PUT /api/components remainingQuantity", () => {
   it("does not touch stock when only the name changes", async () => {
-    const res = await put({ id: COMPONENT_ID, name: "RAM DDR5" });
+    const res = await put({
+      id: COMPONENT_ID,
+      name: "RAM DDR5",
+    });
     expect(res.status).toBe(200);
     expect(mockPrisma.component.update).toHaveBeenCalledWith({
-      where: { id: COMPONENT_ID },
+      where: {
+        id: COMPONENT_ID,
+        organizationId: "org-uuid-001",
+      },
       data: { name: "RAM DDR5" },
     });
   });
@@ -70,14 +76,20 @@ describe("PUT /api/components remainingQuantity", () => {
   it.each([-1, 1.5, "5"])(
     "rejects a non-integer/negative value %s",
     async (v) => {
-      const res = await put({ id: COMPONENT_ID, remainingQuantity: v });
+      const res = await put({
+        id: COMPONENT_ID,
+        remainingQuantity: v,
+      });
       expect(res.status).toBe(400);
       expect(mockPrisma.component.update).not.toHaveBeenCalled();
     },
   );
 
   it("rejects remainingQuantity above the existing total", async () => {
-    const res = await put({ id: COMPONENT_ID, remainingQuantity: 11 });
+    const res = await put({
+      id: COMPONENT_ID,
+      remainingQuantity: 11,
+    });
     const { body } = await parseResponse<{ error: string }>(res);
     expect(res.status).toBe(400);
     expect(body.error).toMatch(/remainingQuantity/);
@@ -99,15 +111,24 @@ describe("PUT /api/components remainingQuantity", () => {
     });
     expect(ok.status).toBe(200);
     expect(mockPrisma.component.update).toHaveBeenCalledWith({
-      where: { id: COMPONENT_ID },
+      where: {
+        id: COMPONENT_ID,
+        organizationId: "org-uuid-001",
+      },
       data: { totalQuantity: 20, remainingQuantity: 15 },
     });
   });
 
   it("still reconciles remaining when only the total changes", async () => {
-    await put({ id: COMPONENT_ID, totalQuantity: 20 });
+    await put({
+      id: COMPONENT_ID,
+      totalQuantity: 20,
+    });
     expect(mockPrisma.component.update).toHaveBeenCalledWith({
-      where: { id: COMPONENT_ID },
+      where: {
+        id: COMPONENT_ID,
+        organizationId: "org-uuid-001",
+      },
       data: { totalQuantity: 20, remainingQuantity: 17 },
     });
   });

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireApiAuth } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import prisma from "@/lib/prisma";
+import { userPreferencesSchema, validateBody } from "@/lib/validation";
 
 const DEFAULTS = {
   theme: "system",
@@ -43,32 +44,9 @@ export async function PUT(request: NextRequest) {
   try {
     const user = await requireApiAuth();
 
-    const body = await request.json();
-    const {
-      theme,
-      locale,
-      timezone,
-      currency,
-      dateFormat,
-      numberFormat,
-      pageSize,
-      onboardingCompleted,
-      dashboardLayout,
-      helpDismissed,
-    } = body;
-
-    const values: Record<string, unknown> = {};
-    if (theme !== undefined) values.theme = theme;
-    if (locale !== undefined) values.locale = locale;
-    if (timezone !== undefined) values.timezone = timezone;
-    if (currency !== undefined) values.currency = currency;
-    if (dateFormat !== undefined) values.dateFormat = dateFormat;
-    if (numberFormat !== undefined) values.numberFormat = numberFormat;
-    if (pageSize !== undefined) values.pageSize = pageSize;
-    if (onboardingCompleted !== undefined)
-      values.onboardingCompleted = onboardingCompleted;
-    if (dashboardLayout !== undefined) values.dashboardLayout = dashboardLayout;
-    if (helpDismissed !== undefined) values.helpDismissed = helpDismissed;
+    // Unknown keys are dropped; an absent key leaves the column as it is.
+    const values = validateBody(userPreferencesSchema, await request.json());
+    if (values instanceof NextResponse) return values;
 
     const preferences = await prisma.user_preferences.upsert({
       where: { userId: user.id },

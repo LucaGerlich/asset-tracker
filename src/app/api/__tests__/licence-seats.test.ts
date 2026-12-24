@@ -49,8 +49,11 @@ describe("POST /api/licence/seats", () => {
     mockPrisma.licence.findFirst.mockResolvedValue({
       licenceid: LICENCE_ID,
       seatCount: 5,
+      licenceduserid: null,
     } as never);
-    mockPrisma.licenceSeatAssignment.count.mockResolvedValue(1);
+    mockPrisma.licenceSeatAssignment.findMany.mockResolvedValue([
+      { userId: "other-user" },
+    ] as never);
     // The assignee belongs to the caller's organization (findForeignReference).
     mockPrisma.user.findMany.mockResolvedValue([{ userid: USER_ID }] as never);
     mockPrisma.user.findFirst.mockResolvedValue({ isActive: true } as never);
@@ -71,10 +74,39 @@ describe("POST /api/licence/seats", () => {
     await post();
 
     expect(mockPrisma.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
-      mockPrisma.licenceSeatAssignment.count.mock.invocationCallOrder[0],
+      mockPrisma.licenceSeatAssignment.findMany.mock.invocationCallOrder[0],
     );
     // Writers queue on the row, so no stricter isolation is asked for.
     expect(mockPrisma.$transaction.mock.calls[0][1]).toBeUndefined();
+  });
+
+  it("counts the person the licence names as one of its seats", async () => {
+    const licence = { licenceid: LICENCE_ID, seatCount: 2 };
+    mockPrisma.licence.findFirst.mockResolvedValue({
+      ...licence,
+      licenceduserid: "named-user",
+    } as never);
+
+    const refused = await post();
+
+    expect(refused.status).toBe(409);
+    expect(mockPrisma.licenceSeatAssignment.create).not.toHaveBeenCalled();
+
+    // A seat for the named person themselves is no extra one.
+    mockPrisma.licence.findFirst.mockResolvedValue({
+      ...licence,
+      licenceduserid: USER_ID,
+    } as never);
+    mockPrisma.licenceSeatAssignment.findUnique.mockResolvedValue(null);
+    mockPrisma.licenceSeatAssignment.aggregate.mockResolvedValue({
+      _max: { seatNumber: 1 },
+    } as never);
+    mockPrisma.licenceSeatAssignment.create.mockResolvedValue({
+      id: "seat-2",
+      seatNumber: 2,
+    } as never);
+
+    expect((await post()).status).toBe(201);
   });
 
   it("reactivates the soft-deleted row instead of inserting a duplicate", async () => {

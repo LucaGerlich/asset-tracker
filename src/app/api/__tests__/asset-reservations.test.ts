@@ -26,6 +26,7 @@ vi.mock("@/lib/webhooks", () => ({
 vi.mock("@/lib/notifications", () => ({
   notifyReservationRequest: vi.fn().mockResolvedValue([]),
   notifyReservationDecision: vi.fn().mockResolvedValue([]),
+  notifyReservationCancelled: vi.fn().mockResolvedValue([]),
 }));
 
 import { GET, POST, PUT } from "@/app/api/asset/reservations/route";
@@ -39,6 +40,7 @@ import { ForbiddenError } from "@/lib/errors";
 import { createAuditLog } from "@/lib/audit-log";
 import { triggerWebhook } from "@/lib/webhooks";
 import { lockItem } from "@/lib/item-lock";
+import { notifyReservationCancelled } from "@/lib/notifications";
 
 const mockPrisma = vi.mocked(prisma, true);
 
@@ -50,8 +52,18 @@ const admin = {
   organizationId: ORG,
   orgStatus: "active" as const,
 };
-const owner = { ...admin, id: "owner-1", isAdmin: false };
-const other = { ...admin, id: "other-1", isAdmin: false };
+const owner = {
+  ...admin,
+  id: "owner-1",
+  isAdmin: false,
+  canRequest: true,
+};
+const other = {
+  ...admin,
+  id: "other-1",
+  isAdmin: false,
+  canRequest: true,
+};
 
 const created = {
   id: "res-new",
@@ -94,6 +106,7 @@ beforeEach(() => {
     async (user) => user.isAdmin === true || user.id === "manager-1",
   );
   mockPrisma.asset.findFirst.mockResolvedValue({ assetid: ASSET } as never);
+  mockPrisma.user.findFirst.mockResolvedValue({ isActive: true } as never);
   mockPrisma.assetReservation.findFirst.mockResolvedValue(null);
   mockPrisma.assetReservation.create.mockResolvedValue(created as never);
   mockPrisma.assetReservation.update.mockResolvedValue({
@@ -115,8 +128,8 @@ describe("reservations: input validation", () => {
         method: "POST",
         body: {
           assetId: ASSET,
-          startDate: "2026-12-01T00:00:00Z",
-          endDate: "2026-12-03T00:00:00Z",
+          startDate: "2031-12-01T00:00:00Z",
+          endDate: "2031-12-03T00:00:00Z",
           ...body,
         },
       }) as NextRequest,
@@ -159,8 +172,8 @@ describe("reservations: input validation", () => {
 });
 
 describe("POST /api/asset/reservations: dates", () => {
-  it("locks the asset, then checks overlap against pending and approved with half-open periods", async () => {
-    const res = await reserve("2026-12-01T00:00:00Z", "2026-12-03T00:00:00Z");
+  it("locks the asset, then checks overlap against pending and approved by whole calendar days", async () => {
+    const res = await reserve("2031-12-01T00:00:00Z", "2031-12-03T00:00:00Z");
 
     expect(res.status).toBe(201);
     expect(lockItem).toHaveBeenCalledWith(
@@ -173,8 +186,8 @@ describe("POST /api/asset/reservations: dates", () => {
       where: {
         assetId: ASSET,
         status: { in: ["pending", "approved"] },
-        startDate: { lt: new Date("2026-12-03T00:00:00Z") },
-        endDate: { gt: new Date("2026-12-01T00:00:00Z") },
+        startDate: { lt: new Date("2031-12-04T00:00:00Z") },
+        endDate: { gte: new Date("2031-12-01T00:00:00Z") },
       },
       select: { id: true },
     });
@@ -188,7 +201,7 @@ describe("POST /api/asset/reservations: dates", () => {
       id: "res-x",
     } as never);
 
-    const res = await reserve("2026-12-02T00:00:00Z", "2026-12-04T00:00:00Z");
+    const res = await reserve("2031-12-02T00:00:00Z", "2031-12-04T00:00:00Z");
 
     expect(res.status).toBe(409);
     expect(mockPrisma.assetReservation.create).not.toHaveBeenCalled();
@@ -196,11 +209,11 @@ describe("POST /api/asset/reservations: dates", () => {
 
   it("answers 404 when the lock finds no asset", async () => {
     vi.mocked(lockItem).mockResolvedValue(false);
-    const res = await reserve("2026-12-01T00:00:00Z", "2026-12-03T00:00:00Z");
+    const res = await reserve("2031-12-01T00:00:00Z", "2031-12-03T00:00:00Z");
     expect(res.status).toBe(404);
   });
 
-  it("allows back-to-back reservations and one concurrent create wins", async () => {
+  it("lets one of two concurrent creates win and accepts the day after", async () => {
     // Simulate the row lock with a mutex and an in-memory table.
     const rows: { start: number; end: number; status: string }[] = [];
     let tail: Promise<unknown> = Promise.resolve();
@@ -212,12 +225,12 @@ describe("POST /api/asset/reservations: dates", () => {
       return run;
     }) as never);
     mockPrisma.assetReservation.findFirst.mockImplementation((async (args: {
-      where: { startDate: { lt: Date }; endDate: { gt: Date } };
+      where: { startDate: { lt: Date }; endDate: { gte: Date } };
     }) => {
       const hit = rows.find(
         (row) =>
           row.start < args.where.startDate.lt.getTime() &&
-          row.end > args.where.endDate.gt.getTime(),
+          row.end >= args.where.endDate.gte.getTime(),
       );
       return hit ? { id: "hit" } : null;
     }) as never);
@@ -234,16 +247,50 @@ describe("POST /api/asset/reservations: dates", () => {
     }) as never);
 
     const [first, second] = await Promise.all([
-      reserve("2026-12-01T00:00:00Z", "2026-12-03T00:00:00Z"),
-      reserve("2026-12-02T00:00:00Z", "2026-12-04T00:00:00Z"),
+      reserve("2031-12-01T00:00:00Z", "2031-12-03T00:00:00Z"),
+      reserve("2031-12-02T00:00:00Z", "2031-12-04T00:00:00Z"),
     ]);
     expect([first.status, second.status].sort()).toEqual([201, 409]);
 
-    const backToBack = await reserve(
-      "2026-12-03T00:00:00Z",
-      "2026-12-05T00:00:00Z",
+    // The last day is part of the booking, so the next one starts a day later.
+    expect((await reserve("2031-12-03", "2031-12-05")).status).toBe(409);
+    expect((await reserve("2031-12-04", "2031-12-05")).status).toBe(201);
+  });
+
+  it("accepts a booking of a single day", async () => {
+    const res = await reserve("2031-12-01", "2031-12-01");
+    expect(res.status).toBe(201);
+    expect(mockPrisma.assetReservation.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          startDate: new Date("2031-12-01T00:00:00Z"),
+          endDate: new Date("2031-12-01T00:00:00Z"),
+        }),
+      }),
     );
-    expect(backToBack.status).toBe(201);
+  });
+
+  it("refuses an end before the start", async () => {
+    const res = await reserve("2031-12-02", "2031-12-01");
+    const { body } = await parseResponse<{ error: string }>(res);
+    expect(res.status).toBe(400);
+    expect(body.error).toBe("End date must not be before start date");
+  });
+
+  it.each([
+    ["2020-01-01", "2020-01-05"],
+    ["2020-01-01", "2031-12-05"],
+  ])("refuses the past period %s to %s", async (start, end) => {
+    const res = await reserve(start, end);
+    const { body } = await parseResponse<{ error: string }>(res);
+    expect(res.status).toBe(400);
+    expect(body.error).toBe("Reservation dates must not be in the past");
+    expect(mockPrisma.assetReservation.create).not.toHaveBeenCalled();
+  });
+
+  it("accepts a booking for today", async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    expect((await reserve(today, today)).status).toBe(201);
   });
 });
 
@@ -398,6 +445,43 @@ describe("PUT /api/asset/reservations: decisions", () => {
   });
 });
 
+describe("PUT /api/asset/reservations: cancelling", () => {
+  it("hands the cancellation to the notifications", async () => {
+    vi.mocked(requireApiAuth).mockResolvedValue({
+      ...admin,
+      name: "Ann Admin",
+    } as never);
+    mockPrisma.assetReservation.findUnique.mockResolvedValue(
+      stored("approved") as never,
+    );
+    mockPrisma.assetReservation.update.mockResolvedValue({
+      ...created,
+      user: {
+        userid: "owner-1",
+        firstname: "Ada",
+        lastname: "Lovelace",
+        email: "ada@example.com",
+      },
+    } as never);
+
+    const res = await put({ status: "cancelled" });
+
+    expect(res.status).toBe(200);
+    expect(notifyReservationCancelled).toHaveBeenCalledWith(
+      expect.objectContaining({
+        owner: {
+          userid: "owner-1",
+          email: "ada@example.com",
+          name: "Ada Lovelace",
+        },
+        cancelledBy: { userid: "admin-1", name: "Ann Admin" },
+        wasApproved: true,
+        organizationId: ORG,
+      }),
+    );
+  });
+});
+
 describe("GET /api/asset/reservations: visibility", () => {
   const list = () =>
     GET(createMockRequest("/api/asset/reservations") as NextRequest);
@@ -426,6 +510,15 @@ describe("GET /api/asset/reservations: visibility", () => {
     const where = mockPrisma.assetReservation.findMany.mock.calls[0][0]?.where;
     expect(where).not.toHaveProperty("userId");
     expect(where).toHaveProperty("asset", { organizationId: ORG });
+  });
+
+  it("shows an approver only their own when asked for them", async () => {
+    vi.mocked(requirePermission).mockResolvedValue(admin as never);
+    await GET(
+      createMockRequest("/api/asset/reservations?mine=true") as NextRequest,
+    );
+    const where = mockPrisma.assetReservation.findMany.mock.calls[0][0]?.where;
+    expect(where).toHaveProperty("userId", "admin-1");
   });
 });
 
@@ -456,7 +549,7 @@ describe("POST /api/asset/reservations: gates and records", () => {
       requestable: true,
       organizationId: ORG,
     } as never);
-    const res = await reserve("2026-12-01T00:00:00Z", "2026-12-03T00:00:00Z");
+    const res = await reserve("2031-12-01T00:00:00Z", "2031-12-03T00:00:00Z");
     expect(res.status).toBe(201);
     expect(createAuditLog).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -515,4 +608,79 @@ describe("PUT /api/asset/reservations: audit and webhook", () => {
     );
     expect((await put({ status: "cancelled" })).status).toBe(200);
   });
+});
+
+describe("reservations: who and what can be booked", () => {
+  const retired = {
+    assetid: ASSET,
+    requestable: true,
+    statusType: { statustypename: "Retired" },
+  };
+
+  it("refuses a new booking for a retired asset", async () => {
+    mockPrisma.asset.findFirst.mockResolvedValue(retired as never);
+    const res = await reserve("2031-12-01", "2031-12-02");
+    const { body } = await parseResponse<{ error: string }>(res);
+    expect(res.status).toBe(409);
+    expect(body.error).toBe(
+      "This asset cannot be reserved in its current status",
+    );
+    expect(mockPrisma.assetReservation.create).not.toHaveBeenCalled();
+  });
+
+  it("refuses to approve a booking of an asset retired meanwhile", async () => {
+    vi.mocked(requireApiAuth).mockResolvedValue(admin as never);
+    mockPrisma.asset.findFirst.mockResolvedValue(retired as never);
+    mockPrisma.assetReservation.findUnique.mockResolvedValue(
+      stored("pending") as never,
+    );
+    expect((await put({ status: "approved" })).status).toBe(409);
+    expect(mockPrisma.assetReservation.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses to approve a booking of a deactivated user", async () => {
+    vi.mocked(requireApiAuth).mockResolvedValue(admin as never);
+    mockPrisma.user.findFirst.mockResolvedValue({ isActive: false } as never);
+    mockPrisma.assetReservation.findUnique.mockResolvedValue(
+      stored("pending") as never,
+    );
+    const res = await put({ status: "approved" });
+    const { body } = await parseResponse<{ error: string }>(res);
+    expect(res.status).toBe(409);
+    expect(body.error).toBe("Target user is deactivated");
+    expect(mockPrisma.assetReservation.update).not.toHaveBeenCalled();
+  });
+});
+
+describe("reservations: the right to request items", () => {
+  it("refuses a booking without it", async () => {
+    vi.mocked(requirePermission).mockResolvedValue({
+      ...owner,
+      canRequest: false,
+    } as never);
+    const res = await reserve("2031-12-01", "2031-12-02");
+    expect(res.status).toBe(403);
+    expect(mockPrisma.assetReservation.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("reservations: deciding your own", () => {
+  it.each(["approved", "rejected"])(
+    "refuses an approver to set %s",
+    async (to) => {
+      vi.mocked(requireApiAuth).mockResolvedValue({
+        ...owner,
+        id: "manager-1",
+      } as never);
+      mockPrisma.assetReservation.findUnique.mockResolvedValue({
+        ...stored("pending"),
+        userId: "manager-1",
+      } as never);
+
+      const res = await put({ status: to });
+
+      expect(res.status).toBe(403);
+      expect(mockPrisma.assetReservation.update).not.toHaveBeenCalled();
+    },
+  );
 });

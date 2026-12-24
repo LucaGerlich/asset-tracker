@@ -1,4 +1,4 @@
-import type { NextRequest } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import prisma from "../../../../lib/prisma";
 import { logger, logCatchError } from "@/lib/logger";
@@ -22,8 +22,7 @@ import { notifyIntegrations } from "@/lib/integrations/slack-teams";
 import { invalidateCacheByPrefix } from "@/lib/cache";
 import { checkVersion, CONFLICT_MESSAGE } from "@/lib/concurrency";
 import { lockItem } from "@/lib/item-lock";
-
-const MAX_COMMENT_LENGTH = 1000;
+import { validateBody, updateAssetStatusSchema } from "@/lib/validation";
 
 // PUT /api/asset/updateStatus
 // Body: { assetId: string, statusTypeId?: string, statusName?: string,
@@ -38,13 +37,14 @@ export async function PUT(req: NextRequest) {
     await requireWritableOrg(user);
     const orgId = user.organizationId;
 
+    const data = validateBody(updateAssetStatusSchema, await req.json());
+    if (data instanceof NextResponse) return data;
     const { assetId, statusTypeId, statusName, comment, _expectedVersion } =
-      await req.json();
+      data;
 
-    if (!assetId || (!statusTypeId && !statusName)) {
+    if (!statusTypeId && !statusName) {
       logger.warn("PUT /api/asset/updateStatus - Invalid request", {
         type: "validation_error",
-        hasAssetId: !!assetId,
         hasStatusTypeId: !!statusTypeId,
         hasStatusName: !!statusName,
       });
@@ -62,30 +62,6 @@ export async function PUT(req: NextRequest) {
         status: 404,
         headers: { "Content-Type": "application/json" },
       });
-    }
-
-    if (
-      (statusTypeId != null && typeof statusTypeId !== "string") ||
-      (statusName != null && typeof statusName !== "string")
-    ) {
-      return new Response(
-        JSON.stringify({
-          error: "statusTypeId and statusName must be strings",
-        }),
-        { status: 400, headers: { "Content-Type": "application/json" } },
-      );
-    }
-
-    if (
-      comment != null &&
-      (typeof comment !== "string" || comment.length > MAX_COMMENT_LENGTH)
-    ) {
-      return new Response(
-        JSON.stringify({
-          error: `The comment must be text of at most ${MAX_COMMENT_LENGTH} characters`,
-        }),
-        { status: 400, headers: { "Content-Type": "application/json" } },
-      );
     }
 
     // The target status is resolved inside the caller's organization: neither
@@ -108,7 +84,7 @@ export async function PUT(req: NextRequest) {
     } else {
       const found = await prisma.statusType.findFirst({
         where: {
-          statustypename: { equals: statusName, mode: "insensitive" },
+          statustypename: { equals: statusName!, mode: "insensitive" },
           organizationId: orgId,
         },
         select: { statustypeid: true },
@@ -138,6 +114,7 @@ export async function PUT(req: NextRequest) {
     }
 
     // Atomic: re-read current status + validate transition + update inside transaction
+    const { assetid } = existingAsset;
     let updated;
     let previousStatusId: string | null = null;
     try {
@@ -145,13 +122,13 @@ export async function PUT(req: NextRequest) {
         // Hold the asset, so two changes cannot both start from the same status
         await lockItem(tx, "asset", assetId, orgId);
         const current = await tx.asset.findUnique({
-          where: { assetid: assetId },
+          where: { assetid },
           select: { statustypeid: true, change_date: true },
         });
 
         if (!current) throw new Error("ASSET_NOT_FOUND");
 
-        if (!checkVersion(_expectedVersion, current.change_date)) {
+        if (!checkVersion(_expectedVersion ?? undefined, current.change_date)) {
           throw new Error("VERSION_CONFLICT");
         }
 
@@ -169,11 +146,11 @@ export async function PUT(req: NextRequest) {
 
         // Idempotent: if already at target status, return current
         if (current.statustypeid === statusId) {
-          return tx.asset.findUnique({ where: { assetid: assetId } });
+          return tx.asset.findUnique({ where: { assetid } });
         }
 
         return tx.asset.update({
-          where: { assetid: assetId },
+          where: { assetid, organizationId: orgId },
           data: { statustypeid: statusId, change_date: new Date() },
         });
       });

@@ -886,3 +886,28 @@ describe("runScheduledWorkflows entitlement", () => {
     });
   });
 });
+
+describe("create_ticket priority", () => {
+  it.each([
+    ["high", "high"],
+    [{}, "medium"],
+    ["someday", "medium"],
+    [undefined, "medium"],
+  ])("stores %j as %s", async (priority, stored) => {
+    mockPrisma.user.findFirst.mockResolvedValue({ userid: USER_ID } as never);
+    givenRules(
+      rule([
+        {
+          type: "create_ticket",
+          config: { title: "T", createdBy: USER_ID, priority },
+        },
+      ]),
+    );
+
+    await processWorkflowTrigger("warranty_expiring", {}, ORG_A);
+
+    expect(mockPrisma.tickets.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ priority: stored }),
+    });
+  });
+});

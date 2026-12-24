@@ -15,6 +15,7 @@ import {
 import HistoryTimeline from "@/components/HistoryTimeline";
 import prisma from "@/lib/prisma";
 import { requirePageAccess } from "@/lib/page-guards";
+import { seatLicenceIds } from "@/lib/licence-seats";
 import { getOrganizationContext } from "@/lib/organization-context";
 import { canViewLicenceKey, presentLicenceRow } from "@/lib/licence-key";
 import {
@@ -111,8 +112,11 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
     .filter((l) => l.userid === user.userid)
     .map((l) => allAccessories.find((a) => a.accessorieid === l.accessorieid))
     .filter(Boolean);
+  // Assigned directly, or held through a seat (an approved request).
+  const seatIds = await seatLicenceIds(prisma, user.userid);
   const myLicences = licences.filter(
-    (lic) => lic.licenceduserid === user.userid,
+    (lic) =>
+      lic.licenceduserid === user.userid || seatIds.includes(lic.licenceid),
   );
 
   const historyEntries = await prisma.audit_logs.findMany({
@@ -446,6 +450,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
           user={user}
           accessories={myAccessories}
           licences={myLicences}
+          seatLicenceIds={seatIds}
           allAccessories={canAssignAccessories ? allAccessories : []}
           allLicences={canAssignLicences ? licences : []}
           canAssignAccessories={canAssignAccessories}

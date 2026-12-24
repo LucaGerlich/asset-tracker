@@ -1,9 +1,11 @@
 "use client";
 
+import { usePermissions } from "@/hooks/usePermissions";
 import { ListSkeleton } from "@/components/skeletons/ListSkeleton";
 import { useState, useEffect, useCallback } from "react";
 import { useSearchParams } from "next/navigation";
 import { useSession } from "@/lib/auth-client";
+import { todayInputValue } from "@/lib/calendar-days";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -57,6 +59,8 @@ interface AssetReservationsProps {
   assetName: string;
   /** The viewer holds reservation:approve. */
   canApprove: boolean;
+  /** The viewer holds reservation:create. */
+  canReserve: boolean;
 }
 
 function statusBadgeClass(status: string): string {
@@ -79,6 +83,8 @@ function formatDate(dateString: string): string {
     year: "numeric",
     month: "short",
     day: "numeric",
+    // A stored day must not shift with the reader's time zone.
+    timeZone: "UTC",
   });
 }
 
@@ -86,7 +92,10 @@ export default function AssetReservations({
   assetId,
   assetName,
   canApprove,
+  canReserve,
 }: AssetReservationsProps) {
+  const { canRequest, mayDecide } = usePermissions();
+  const mayRequest = canReserve && canRequest();
   const { data: session } = useSession();
   const [reservations, setReservations] = useState<Reservation[]>([]);
   const [loading, setLoading] = useState(true);
@@ -96,10 +105,10 @@ export default function AssetReservations({
 
   // Auto-open reservation dialog when ?action=request
   useEffect(() => {
-    if (searchParams.get("action") === "request") {
+    if (mayRequest && searchParams.get("action") === "request") {
       setDialogOpen(true);
     }
-  }, [searchParams]);
+  }, [mayRequest, searchParams]);
 
   // Form state
   const [startDate, setStartDate] = useState("");
@@ -135,8 +144,8 @@ export default function AssetReservations({
       return;
     }
 
-    if (new Date(startDate) >= new Date(endDate)) {
-      toast.error("End date must be after start date");
+    if (new Date(startDate) > new Date(endDate)) {
+      toast.error("End date must not be before start date");
       return;
     }
 
@@ -223,10 +232,12 @@ export default function AssetReservations({
           <Calendar className="h-5 w-5" />
           Reservations
         </h3>
-        <Button size="sm" onClick={() => setDialogOpen(true)}>
-          <Plus className="mr-1 h-4 w-4" />
-          Request Reservation
-        </Button>
+        {mayRequest && (
+          <Button size="sm" onClick={() => setDialogOpen(true)}>
+            <Plus className="mr-1 h-4 w-4" />
+            Request Reservation
+          </Button>
+        )}
       </div>
 
       {/* Reservations Table */}
@@ -275,32 +286,34 @@ export default function AssetReservations({
                     <TableCell>
                       <div className="flex items-center gap-1">
                         {/* Approver: approve/reject pending reservations */}
-                        {canApprove && reservation.status === "pending" && (
-                          <>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="h-7 px-2"
-                              onClick={() =>
-                                handleUpdateStatus(reservation.id, "approved")
-                              }
-                              title="Approve"
-                            >
-                              <Check className="h-4 w-4" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="h-7 px-2"
-                              onClick={() =>
-                                handleUpdateStatus(reservation.id, "rejected")
-                              }
-                              title="Reject"
-                            >
-                              <X className="h-4 w-4" />
-                            </Button>
-                          </>
-                        )}
+                        {canApprove &&
+                          mayDecide(reservation.userId) &&
+                          reservation.status === "pending" && (
+                            <>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-7 px-2"
+                                onClick={() =>
+                                  handleUpdateStatus(reservation.id, "approved")
+                                }
+                                title="Approve"
+                              >
+                                <Check className="h-4 w-4" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-7 px-2"
+                                onClick={() =>
+                                  handleUpdateStatus(reservation.id, "rejected")
+                                }
+                                title="Reject"
+                              >
+                                <X className="h-4 w-4" />
+                              </Button>
+                            </>
+                          )}
                         {/* Owner or approver: cancel pending/approved reservations */}
                         {(isOwner || canApprove) &&
                           (reservation.status === "pending" ||
@@ -344,6 +357,7 @@ export default function AssetReservations({
               <Input
                 id="startDate"
                 type="date"
+                min={todayInputValue()}
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
               />
@@ -354,6 +368,7 @@ export default function AssetReservations({
               <Input
                 id="endDate"
                 type="date"
+                min={startDate || todayInputValue()}
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
               />

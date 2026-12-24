@@ -28,6 +28,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Buttons for assets, accessories, licences and consumables follow your rights
   instead of the administrator flag.
 - People pickers for new assignments list active people only.
+- Reservation days are calendar days in UTC and both ends are included, so a
+  reservation can last a single day.
+- New reservations and item requests cannot lie in the past.
+- Only an administrator can decide their own item request, return, reservation
+  or approval.
+- The "may request items" setting now applies to new item requests and
+  reservations. Users created through the API without it are allowed.
+- Approving a licence request takes a free seat and leaves the current holder.
+- "Overdue" is no longer a request status. An overdue request stays approved and
+  the reminder is sent once.
+- Deciding an approval that was already decided answers 409.
+- A licence page shows who holds the licence to people who may assign it.
 
 ### Fixed
 
@@ -61,14 +73,61 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A department can no longer be placed under one of its own sub-departments, and
   its parent can be removed again.
 - API keys with the Users read scope can list users.
-- The help answer about depreciation says which categories can be set up today.
-- The project page on GitHub Pages builds again.
 - Deleting a component category no longer deletes its components.
 - Component stock stays correct after deleting an asset or editing the total,
   and components can be returned from their page.
 - Assigning an accessory twice at the same moment creates one assignment.
 - An accessory price can be cleared, the asset API stores warranty details, and
   invalid dates or empty quantities are refused with a message.
+- My Item Requests lists only your own requests and reservations, also for
+  approvers. A reservation can be cancelled there and offers no Return, and
+  statuses read "Overdue" and "Return Pending".
+- Booked days show the same in every time zone, and calendar entries name the
+  asset. Approving a reservation no longer says that the asset was assigned.
+- Request Reservation appears only for people who may create reservations.
+- Return requests and cancelled returns are announced as such, and a cancelled
+  reservation is announced to whoever did not cancel it.
+- The daily jobs for overdue items, expiring access and report emails send their
+  mails right away.
+- Clearing notifications no longer drops mails that are still waiting to be sent
+  or repeats reminders.
+- Accessory and licence pages offer Return to the person who holds the item.
+- Replacing the holder of a licence or an asset assignment ends the former
+  holder's request.
+- Licence expiry reminders reach the people who hold a seat.
+- Overdue items can be returned and requested again.
+- Consumables, and items an administrator took back, can be requested again.
+  Deleting an accessory, consumable or licence removes its requests.
+- Items assigned to you directly can be returned.
+- Items are handed out and reservations approved only for active people.
+  Erasing a person cancels their pending requests and upcoming reservations.
+- Retired, lost and broken assets cannot be reserved.
+
+### Removed
+
+- `POST /api/requests/self-return`. Returns are requested with
+  `POST /api/requests` and confirmed by an approver.
+
+## [0.21.8] - 2026-12-24
+
+### Security
+
+- Every API route validates the values of a request before they reach the
+  database. Updating is recommended, above all for installations with more than
+  one organization.
+
+### Changed
+
+- The help answer about depreciation says which categories can be set up today.
+
+### Fixed
+
+- The project page on GitHub Pages builds again.
+- A request with a value of the wrong type, such as an ID that is not a UUID or
+  a date that cannot be read, is answered with 400 and changes nothing. This
+  includes an empty (`null`) body, notification preferences, SCIM patches and
+  the text of workflow actions.
+- SCIM reads "True" and "False" sent as text for a user's active flag.
 
 ### Removed
 

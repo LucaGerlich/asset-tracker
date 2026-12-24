@@ -18,6 +18,8 @@ import {
   validateBody,
   createComponentSchema,
   updateComponentSchema,
+  uuidSchema,
+  idSchema,
 } from "@/lib/validation";
 import { triggerWebhook } from "@/lib/webhooks";
 import { notifyIntegrations } from "@/lib/integrations/slack-teams";
@@ -228,15 +230,12 @@ export async function PUT(req: Request) {
     const authUser = await requirePermission("component:edit");
     await requireWritableOrg(authUser);
 
-    const body = await req.json();
-    const { id, ...rest } = body;
-
-    if (!id) {
-      return NextResponse.json(
-        { error: "Component ID is required" },
-        { status: 400 },
-      );
-    }
+    const validated = validateBody(
+      updateComponentSchema.extend({ id: uuidSchema }),
+      await req.json(),
+    );
+    if (validated instanceof NextResponse) return validated;
+    const { id, ...data } = validated;
 
     const orgCtx = await getOrganizationContext();
     const orgId = orgCtx?.organization?.id;
@@ -251,11 +250,6 @@ export async function PUT(req: Request) {
         { status: 404 },
       );
     }
-
-    const validated = validateBody(updateComponentSchema, rest);
-    if (validated instanceof NextResponse) return validated;
-
-    const data = validated;
 
     const foreign = await findForeignReference(orgId, {
       componentCategory: data.categoryId,
@@ -291,12 +285,12 @@ export async function PUT(req: Request) {
     if (data.locationId !== undefined) updateData.locationId = data.locationId;
 
     const updated = await prisma.$transaction(async (tx) => {
-      const stock = await componentStock(tx, id, orgId ?? null, {
+      const stock = await componentStock(tx, existing.id, orgId ?? null, {
         totalQuantity: data.totalQuantity,
         remainingQuantity: data.remainingQuantity,
       });
       return tx.component.update({
-        where: { id },
+        where: scopeToOrganization({ id: existing.id }, orgId),
         data: { ...updateData, ...stock },
       });
     });
@@ -355,15 +349,9 @@ export async function DELETE(req: Request) {
     const authUser = await requirePermission("component:delete");
     await requireWritableOrg(authUser);
 
-    const body = await req.json();
-    const { id } = body;
-
-    if (!id) {
-      return NextResponse.json(
-        { error: "Component ID is required" },
-        { status: 400 },
-      );
-    }
+    const data = validateBody(idSchema, await req.json());
+    if (data instanceof NextResponse) return data;
+    const { id } = data;
 
     const orgCtx = await getOrganizationContext();
     const orgId = orgCtx?.organization?.id;
@@ -371,7 +359,7 @@ export async function DELETE(req: Request) {
     // Get component details before deletion, scoped to caller's org
     const component = await prisma.component.findFirst({
       where: scopeToOrganization({ id }, orgId),
-      select: { name: true },
+      select: { id: true, name: true },
     });
 
     if (!component) {
@@ -382,7 +370,7 @@ export async function DELETE(req: Request) {
     }
 
     await prisma.component.delete({
-      where: { id },
+      where: scopeToOrganization({ id: component.id }, orgId),
     });
 
     await createAuditLog({

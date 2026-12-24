@@ -9,6 +9,7 @@
  */
 
 import { isStatusChangeAllowed } from "@/lib/status-transitions";
+import { TICKET_PRIORITIES } from "@/lib/validation";
 import { z } from "zod";
 import prisma from "./prisma";
 import { presentLicenceKey } from "./licence-key";
@@ -269,7 +270,11 @@ async function executeAction(
           data: {
             title,
             description,
-            priority: (action.config.priority as string) || "medium",
+            // Rule configs are free-form JSON.
+            priority: z
+              .enum(TICKET_PRIORITIES)
+              .catch("medium")
+              .parse(action.config.priority),
             status: "new",
             createdBy: creator.userid,
             updatedAt: new Date(),

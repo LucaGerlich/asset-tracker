@@ -3,6 +3,7 @@ import prisma from "@/lib/prisma";
 import { requireApiAuth, requireWritableOrg } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import { logger } from "@/lib/logger";
+import { validateBody, updateSavedFilterSchema } from "@/lib/validation";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -14,8 +15,9 @@ export async function PUT(req: Request, { params }: RouteParams) {
     const user = await requireApiAuth();
     await requireWritableOrg(user);
     const { id } = await params;
-    const body = await req.json();
-    const { name, filters, isDefault, isGlobal } = body;
+    const data = validateBody(updateSavedFilterSchema, await req.json());
+    if (data instanceof NextResponse) return data;
+    const { name, filters, isDefault, isGlobal } = data;
 
     // Verify ownership
     const existing = await prisma.saved_filters.findUnique({ where: { id } });
@@ -30,14 +32,14 @@ export async function PUT(req: Request, { params }: RouteParams) {
           userId: user.id!,
           entity: existing.entity,
           isDefault: true,
-          NOT: { id },
+          NOT: { id: existing.id },
         },
         data: { isDefault: false, updatedAt: new Date() },
       });
     }
 
     const updated = await prisma.saved_filters.update({
-      where: { id },
+      where: { id: existing.id },
       data: {
         ...(name !== undefined && { name }),
         ...(filters !== undefined && {

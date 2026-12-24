@@ -157,6 +157,7 @@ vi.mock("@/lib/prisma", () => {
   return {
     default: {
       itemRequest: { findMany: vi.fn(none) },
+      licenceSeatAssignment: { findMany: vi.fn(none) },
       depreciation_settings: { findUnique: vi.fn(nothing) },
       maintenance_schedules: { findMany: vi.fn(none) },
       custom_field_definitions: { findMany: vi.fn(none) },

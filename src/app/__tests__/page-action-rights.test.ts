@@ -83,7 +83,18 @@ vi.mock("@/app/audits/[id]/ui/AuditCampaignActions", () =>
   stubs.stub("AuditCampaignActions"),
 );
 
+vi.mock("@/app/assets/[id]/ui/AssetReservations", () => ({
+  default: function AssetReservations() {
+    return null;
+  },
+}));
+
 vi.mock("@/lib/data", () => ({
+  getAssetById: vi.fn(async (id: string) => ({
+    assetid: id,
+    assetname: "Laptop",
+  })),
+  getLocationById: vi.fn(async () => null),
   getComponents: vi.fn(async () => []),
   getUserOptions: vi.fn(async () => [
     { userid: "user-2", firstname: "Ada", lastname: "Byron" },
@@ -136,9 +147,14 @@ vi.mock("@/lib/data", () => ({
 vi.mock("@/lib/prisma", () => ({
   default: {
     userRole: { findMany: vi.fn(async () => []) },
+    maintenance_schedules: { findMany: vi.fn(async () => []) },
+    custom_field_definitions: { findMany: vi.fn(async () => []) },
+    custom_field_values: { findMany: vi.fn(async () => []) },
+    asset_attachments: { findFirst: vi.fn(async () => null) },
     component_attachments: { findFirst: vi.fn(async () => null) },
     itemRequest: { findMany: vi.fn(async () => []) },
     assetCheckout: { findMany: vi.fn(async () => []) },
+    licenceSeatAssignment: { findMany: vi.fn(async () => []) },
     audit_logs: { findMany: vi.fn(async () => []) },
   },
 }));
@@ -147,6 +163,7 @@ import ApprovalsPage from "@/app/approvals/page";
 import ReservationsPage from "@/app/reservations/page";
 import { getReservations } from "@/app/reservations/data";
 import AssetsPage from "@/app/assets/page";
+import AssetPage from "@/app/assets/[id]/page";
 import { getAccessories, getLicences } from "@/lib/data";
 import MaintenancePage from "@/app/maintenance/page";
 import UserPage from "@/app/user/[id]/page";
@@ -237,6 +254,19 @@ describe("reservations page", () => {
       canApprove,
       organizationId: "org-1",
     });
+  });
+});
+
+describe("asset page", () => {
+  it.each([
+    [["asset:view"], false],
+    [["asset:view", "reservation:create"], true],
+  ])("offers a reservation for %s", async (rights, canReserve) => {
+    viewer(rights);
+
+    const tree = await AssetPage(params("a-1"));
+
+    expect(propsOf(tree, "AssetReservations").canReserve).toBe(canReserve);
   });
 });
 

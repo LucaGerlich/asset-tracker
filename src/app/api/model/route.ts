@@ -147,7 +147,7 @@ export async function PUT(req: NextRequest) {
     const admin = await requireApiAdmin();
     await requireWritableOrg(admin);
 
-    const body = await req.json();
+    const body = (await req.json()) ?? {};
 
     const idValidation = uuidSchema.safeParse(body.modelid);
     if (!idValidation.success) {
@@ -221,7 +221,7 @@ export async function DELETE(req: NextRequest) {
     const admin = await requireApiAdmin();
     await requireWritableOrg(admin);
 
-    const body = await req.json();
+    const body = (await req.json()) ?? {};
     const { modelid } = body;
 
     const idValidation = uuidSchema.safeParse(modelid);

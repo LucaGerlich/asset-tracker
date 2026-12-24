@@ -43,7 +43,7 @@ const put = async (
   handler: typeof putAsset | typeof updateStatus,
   body: Record<string, unknown>,
 ) =>
-  parseResponse<{ error?: string }>(
+  parseResponse<{ error?: string; fields?: Record<string, string[]> }>(
     await handler(
       createMockRequest("/api/asset", { method: "PUT", body }) as never,
     ),
@@ -152,7 +152,7 @@ describe("PUT /api/asset/updateStatus with a comment", () => {
     });
     expect(status).toBe(200);
     expect(mockPrisma.asset.update).toHaveBeenCalledWith({
-      where: { assetid: ASSET_ID },
+      where: { assetid: ASSET_ID, organizationId: "org-uuid-001" },
       data: { statustypeid: RETIRED, change_date: expect.any(Date) },
     });
     expect(createAuditLogWithDiff).toHaveBeenCalledWith({
@@ -174,7 +174,7 @@ describe("PUT /api/asset/updateStatus with a comment", () => {
         comment,
       });
       expect(status).toBe(400);
-      expect(body.error).toMatch(/comment/i);
+      expect(body.fields).toHaveProperty("comment");
     }
     expect(mockPrisma.asset.update).not.toHaveBeenCalled();
   });

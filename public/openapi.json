@@ -2,7 +2,7 @@
   "openapi": "3.0.0",
   "info": {
     "title": "Asset Tracker API",
-    "version": "0.21.7",
+    "version": "0.21.8",
     "description": "API of Asset Tracker. All data is limited to your organization.\n\nAuthentication. Operations accept a browser session cookie, and most also accept an API key. Scripts send the key as Authorization: Bearer at_live_... and need no cookie. Each operation lists what it accepts.\n\nAPI keys. An administrator creates them under Admin Settings > API Keys. The key is shown once. On the hosted service the plan must include API keys.\n\nScopes. A scope is a permission name such as asset:view. A request needs the scope on the key and the same permission on the key's owner. A key never counts as an administrator.\n\nRate limit. Per client IP and path: 100 reads and 30 writes per minute. Responses carry X-RateLimit-Limit, X-RateLimit-Remaining and X-RateLimit-Reset, and 429 adds Retry-After. Operators can turn the limit off.\n\nErrors. The body is JSON with an error message and often a code. Validation errors add fields or details, or put a list of issues in error. A suspended organization can be read-only or locked (403). Demo mode refuses changes (403).\n\nPagination. Where page is accepted, sending it returns data, total, page, pageSize and totalPages. Without it you usually get a plain array and the other paging parameters are ignored.",
     "contact": {
       "name": "API Support"
@@ -3495,6 +3495,15 @@
                 "completed"
               ]
             }
+          },
+          {
+            "name": "mine",
+            "in": "query",
+            "description": "true returns only your own, also with reservation:approve.",
+            "schema": {
+              "type": "string",
+              "enum": ["true", "false"]
+            }
           }
         ],
         "responses": {
@@ -3558,7 +3567,7 @@
       "post": {
         "tags": ["Reservations"],
         "summary": "Create a reservation",
-        "description": "Requires permission reservation:create. The asset must be requestable.",
+        "description": "Requires permission reservation:create and, unless you are an administrator, the right to request items. The asset must be requestable and not in a blocking status. Days are calendar days in UTC and both are included, so startDate may equal endDate. Neither may be before today.",
         "security": [
           {
             "cookieAuth": []
@@ -3661,7 +3670,7 @@
       "put": {
         "tags": ["Reservations"],
         "summary": "Approve, reject, cancel or complete a reservation",
-        "description": "Session only: API keys get 403. Approve, reject and complete need reservation:approve. The owner or an approver can cancel. Pending can become approved, rejected or cancelled; approved can become cancelled or completed.",
+        "description": "Session only: API keys get 403. Approve, reject and complete need reservation:approve. The owner or an approver can cancel. Only an administrator can approve or reject their own reservation. Approval answers 409 when the person is deactivated or the asset is in a blocking status. Pending can become approved, rejected or cancelled; approved can become cancelled or completed.",
         "security": [
           {
             "cookieAuth": []
@@ -6481,7 +6490,7 @@
       "delete": {
         "tags": ["Licences"],
         "summary": "Remove the licence holder",
-        "description": "Requires permission license:assign.",
+        "description": "Requires permission license:assign. Without userId the assigned user is cleared. With userId that person's assignment and seat end.",
         "security": [
           {
             "cookieAuth": []
@@ -6498,6 +6507,10 @@
                 "type": "object",
                 "properties": {
                   "licenceId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "userId": {
                     "type": "string",
                     "format": "uuid"
                   }
@@ -6914,7 +6927,7 @@
                   },
                   "canrequest": {
                     "type": "boolean",
-                    "default": false
+                    "default": true
                   },
                   "lan": {
                     "type": "string",

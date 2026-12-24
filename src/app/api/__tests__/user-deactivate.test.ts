@@ -41,8 +41,8 @@ import { getEffectiveEntitlements } from "@/lib/entitlements";
 const mockPrisma = vi.mocked(prisma, true);
 
 const ORG = "org-uuid-001";
-const ADMIN_ID = "admin-uuid-001";
-const TARGET_ID = "user-uuid-002";
+const ADMIN_ID = "aaaaaaaa-0000-4000-8000-000000000001";
+const TARGET_ID = "aaaaaaaa-0000-4000-8000-000000000002";
 
 const admin = {
   id: ADMIN_ID,
@@ -51,7 +51,7 @@ const admin = {
   orgStatus: "active" as const,
 };
 const member = {
-  id: "member-uuid-003",
+  id: "aaaaaaaa-0000-4000-8000-000000000003",
   isAdmin: false,
   organizationId: ORG,
   orgStatus: "active" as const,
@@ -114,7 +114,7 @@ describe("PUT /api/user with isActive", () => {
     expect(res.status).toBe(200);
     expect(mockPrisma.user.update).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { userid: TARGET_ID },
+        where: { userid: TARGET_ID, organizationId: "org-uuid-001" },
         data: expect.objectContaining({ isActive: false }),
       }),
     );

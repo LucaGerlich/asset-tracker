@@ -92,3 +92,39 @@ export async function countSeatsInUse(
     holderId !== null && !seats.some((seat) => seat.userId === holderId);
   return seats.length + (holderCounts ? 1 : 0);
 }
+
+export const NO_FREE_SEAT_MESSAGE = "No free seat is left on this licence";
+
+/**
+ * Whether naming this person takes a seat the licence does not have. Swapping
+ * the named person stays possible on a licence that is over its count already.
+ */
+export async function holderExceedsSeats(
+  tx: Prisma.TransactionClient,
+  licence: {
+    licenceid: string;
+    seatCount: number;
+    licenceduserid: string | null;
+  },
+  holderId: string | null,
+): Promise<boolean> {
+  if (!holderId || holderId === licence.licenceduserid) return false;
+  const after = await countSeatsInUse(tx, licence.licenceid, holderId);
+  return (
+    after > licence.seatCount &&
+    after >
+      (await countSeatsInUse(tx, licence.licenceid, licence.licenceduserid))
+  );
+}
+
+/** Ids of the licences on which the person holds a seat. */
+export async function seatLicenceIds(
+  db: Pick<Prisma.TransactionClient, "licenceSeatAssignment">,
+  userId: string,
+): Promise<string[]> {
+  const seats = await db.licenceSeatAssignment.findMany({
+    where: { userId, unassignedAt: null },
+    select: { licenceId: true },
+  });
+  return seats.map((seat) => seat.licenceId);
+}

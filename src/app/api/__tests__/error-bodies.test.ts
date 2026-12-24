@@ -228,16 +228,19 @@ describe("PUT /api/asset/updateStatus", () => {
     updateStatus(
       createMockRequest("/api/asset/updateStatus", {
         method: "PUT",
-        body: { assetId: "asset-1", statusTypeId: "status-1" },
+        body: {
+          assetId: "11111111-1111-4111-8111-111111111111",
+          statusTypeId: "22222222-2222-4222-8222-222222222222",
+        },
       }) as never,
     );
 
   beforeEach(() => {
     mockPrisma.statusType.findFirst.mockResolvedValue({
-      statustypeid: "status-1",
+      statustypeid: "22222222-2222-4222-8222-222222222222",
     } as never);
     mockPrisma.asset.findFirst.mockResolvedValue({
-      assetid: "asset-1",
+      assetid: "11111111-1111-4111-8111-111111111111",
     } as never);
   });
 
@@ -319,7 +322,10 @@ describe("POST /api/userAssets/assign", () => {
       await assignAsset(
         createMockRequest("/api/userAssets/assign", {
           method: "POST",
-          body: { assetId: "asset-1", userId: "user-1" },
+          body: {
+            assetId: "aaaaaaaa-0000-4000-8000-000000000001",
+            userId: "aaaaaaaa-0000-4000-8000-000000000002",
+          },
         }),
       ),
     );

@@ -19,6 +19,7 @@ import prisma from "@/lib/prisma";
 import HistoryTimeline from "@/components/HistoryTimeline";
 import EntityAttachments from "@/components/EntityAttachments";
 import { LazyImage } from "@/components/LazyImage";
+import { ReturnHeldItem } from "@/components/ReturnHeldItem";
 import { StatTile, DetailCard, KV } from "@/components/DetailPrimitives";
 
 function asCurrency(value: number | null) {
@@ -143,6 +144,13 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
           )}
         </div>
         <Separator className="my-4" />
+
+        <ReturnHeldItem
+          entityType="accessory"
+          entityId={accessory.accessorieid}
+          entityName={accessory.accessoriename}
+          userId={ctx.userId}
+        />
 
         {/* Hero: photo + meta + key metrics */}
         <div className="shadow-border flex flex-col gap-5 rounded-xl p-5 lg:flex-row">

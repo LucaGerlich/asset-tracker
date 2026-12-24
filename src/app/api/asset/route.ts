@@ -275,16 +275,15 @@ export async function PUT(req: NextRequest) {
     if (demoBlock) return demoBlock;
     const user = await requirePermission("asset:edit");
     await requireWritableOrg(user);
-    const body = await req.json();
-    const { _expectedVersion, ...bodyWithoutVersion } = body;
+    const body = (await req.json()) ?? {};
     const dateError = invalidDateMessage(body);
     if (dateError) {
       return NextResponse.json({ error: dateError }, { status: 400 });
     }
-    const validated = validateBody(updateAssetSchema, bodyWithoutVersion);
+    const validated = validateBody(updateAssetSchema, body);
     if (validated instanceof NextResponse) return validated;
 
-    const { assetid, ...data } = validated;
+    const { assetid, _expectedVersion, ...data } = validated;
 
     const orgCtx = await getOrganizationContext();
     const orgId = orgCtx?.organization?.id;

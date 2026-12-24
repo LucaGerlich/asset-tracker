@@ -272,6 +272,7 @@ export default function AssetLifecycle({
               <Label htmlFor="lifecycle-comment">Comment (optional)</Label>
               <Input
                 id="lifecycle-comment"
+                maxLength={1000}
                 value={comment}
                 onChange={(e) => setComment(e.target.value)}
                 placeholder="Reason for status change"

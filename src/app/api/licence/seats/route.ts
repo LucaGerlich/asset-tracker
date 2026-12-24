@@ -19,7 +19,7 @@ import { checkRecipient } from "@/lib/item-recipient";
 import { REFUSAL_MESSAGES, refusalStatus } from "@/lib/asset-assignment";
 import { isRequestRefusal, refuse } from "@/lib/request-items";
 import { logger, logCatchError } from "@/lib/logger";
-import { assignLicenceSeat } from "@/lib/licence-seats";
+import { assignLicenceSeat, countSeatsInUse } from "@/lib/licence-seats";
 import { lockItem } from "@/lib/item-lock";
 import { isTransactionConflict } from "@/lib/db-errors";
 
@@ -43,7 +43,7 @@ export async function GET(req: Request) {
         licenceid: licenceId,
         organizationId: user.organizationId ?? null,
       },
-      select: { licenceid: true, seatCount: true },
+      select: { licenceid: true, seatCount: true, licenceduserid: true },
     });
 
     if (!licence) {
@@ -76,7 +76,11 @@ export async function GET(req: Request) {
       orderBy: { seatNumber: "asc" },
     });
 
-    const assignedSeats = seats.length;
+    const assignedSeats = await countSeatsInUse(
+      prisma,
+      licenceId,
+      licence.licenceduserid,
+    );
 
     return NextResponse.json(
       {
@@ -137,7 +141,7 @@ export async function POST(req: Request) {
               licenceid: licenceId,
               organizationId: admin.organizationId ?? null,
             },
-            select: { licenceid: true, seatCount: true },
+            select: { licenceid: true, seatCount: true, licenceduserid: true },
           })
         : null;
 
@@ -154,15 +158,14 @@ export async function POST(req: Request) {
         throw refuse(refusalStatus(refusal), REFUSAL_MESSAGES[refusal]);
       }
 
-      // Count active seat assignments
-      const activeCount = await tx.licenceSeatAssignment.count({
-        where: {
-          licenceId,
-          unassignedAt: null,
-        },
-      });
+      // The person the licence names takes a seat too, unless this seat is theirs.
+      const inUse = await countSeatsInUse(
+        tx,
+        licenceId,
+        licence.licenceduserid === userId ? null : licence.licenceduserid,
+      );
 
-      if (activeCount >= licence.seatCount) {
+      if (inUse >= licence.seatCount) {
         throw new Error("No available seats for this licence");
       }
 

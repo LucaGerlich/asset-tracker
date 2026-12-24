@@ -1,4 +1,4 @@
-import type { NextRequest } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
 import prisma from "../../../../lib/prisma";
 import {
   requirePermission,
@@ -16,8 +16,15 @@ import {
 } from "@/lib/organization-context";
 import { checkRecipient } from "@/lib/item-recipient";
 import { REFUSAL_MESSAGES, refusalStatus } from "@/lib/asset-assignment";
-import { isRequestRefusal, refuse } from "@/lib/request-items";
+import {
+  closeLostRequests,
+  isRequestRefusal,
+  refuse,
+} from "@/lib/request-items";
+import { lockItem } from "@/lib/item-lock";
+import { NO_FREE_SEAT_MESSAGE, holderExceedsSeats } from "@/lib/licence-seats";
 import { logger } from "@/lib/logger";
+import { validateBody, licenceAssignSchema } from "@/lib/validation";
 
 // POST /api/licence/assign
 // Body: { licenceId, userId }
@@ -29,13 +36,9 @@ export async function POST(req: NextRequest) {
     await requireWritableOrg(user);
     const orgCtx = await getOrganizationContext();
     const orgId = orgCtx?.organization?.id;
-    const { licenceId, userId } = await req.json();
-    if (!licenceId || !userId) {
-      return new Response(
-        JSON.stringify({ error: "licenceId and userId are required" }),
-        { status: 400 },
-      );
-    }
+    const data = validateBody(licenceAssignSchema, await req.json());
+    if (data instanceof NextResponse) return data;
+    const { licenceId, userId } = data;
 
     // Verify licence belongs to user's organization
     const licence = await prisma.licence.findFirst({
@@ -48,16 +51,37 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    // Every seat writer locks the licence row first, see /api/licence/seats.
     const updated = await prisma.$transaction(async (tx) => {
+      const where = scopeToOrganization(
+        { licenceid: licence.licenceid },
+        orgId,
+      );
+      const current = (await lockItem(
+        tx,
+        "licence",
+        licence.licenceid,
+        orgId ?? null,
+      ))
+        ? await tx.licence.findFirst({ where })
+        : null;
+      if (!current) throw refuse(404, "Licence not found");
+
       const refusal = await checkRecipient(tx, userId, orgId ?? null);
       if (refusal === "foreign_user") throw refuse(404, "User not found");
       if (refusal) {
         throw refuse(refusalStatus(refusal), REFUSAL_MESSAGES[refusal]);
       }
-      return tx.licence.update({
-        where: { licenceid: licenceId },
+      if (await holderExceedsSeats(tx, current, userId)) {
+        throw refuse(409, NO_FREE_SEAT_MESSAGE);
+      }
+      const saved = await tx.licence.update({
+        where,
         data: { licenceduserid: userId, change_date: new Date() },
       });
+      // The person this one replaces no longer has the licence on request.
+      await closeLostRequests(tx, "licence", licence.licenceid);
+      return saved;
     });
 
     triggerWebhook(

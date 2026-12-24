@@ -1,4 +1,4 @@
-import type { NextRequest } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
 import prisma from "../../../../lib/prisma";
 import {
   requireApiAdmin,
@@ -7,6 +7,7 @@ import {
 } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import { logger } from "@/lib/logger";
+import { assetAssignmentSchema, validateBody } from "@/lib/validation";
 import { invalidateCacheByPrefix } from "@/lib/cache";
 import {
   checkInAsset,
@@ -24,16 +25,9 @@ export async function POST(req: NextRequest) {
 
     const admin = await requireApiAdmin();
     await requireWritableOrg(admin);
-    const { assetId, userId } = await req.json();
-
-    if (!assetId || !userId) {
-      return new Response(
-        JSON.stringify({ error: "Asset ID and User ID are required" }),
-        {
-          status: 400,
-        },
-      );
-    }
+    const data = validateBody(assetAssignmentSchema, await req.json());
+    if (data instanceof NextResponse) return data;
+    const { assetId, userId } = data;
 
     const orgId = admin.organizationId ?? null;
 
@@ -55,10 +49,10 @@ export async function POST(req: NextRequest) {
       }
 
       const checkOutInput = {
-        assetId,
+        assetId: asset.assetid,
         organizationId: orgId,
         actorId: admin.id as string,
-        target: { type: "user", userId } as const,
+        target: { type: "user", userId: targetUser.userid } as const,
       };
       let outcome = await checkOutAsset(tx, checkOutInput);
       let previousHolderId: string | null = null;
@@ -67,7 +61,7 @@ export async function POST(req: NextRequest) {
       // current holder first, then hand it out again in the same transaction.
       if (outcome.ok === false && outcome.reason === "already_assigned") {
         const holder = await tx.userAssets.findFirst({
-          where: { assetid: assetId },
+          where: { assetid: asset.assetid },
           select: { userid: true },
         });
         previousHolderId = holder?.userid ?? null;
@@ -75,7 +69,12 @@ export async function POST(req: NextRequest) {
       if (
         outcome.ok === false &&
         outcome.reason === "already_assigned" &&
-        (await checkInAsset(tx, { assetId, organizationId: orgId })).ok
+        (
+          await checkInAsset(tx, {
+            assetId: asset.assetid,
+            organizationId: orgId,
+          })
+        ).ok
       ) {
         outcome = await checkOutAsset(tx, checkOutInput);
         // The release above is already written: refuse by throwing so the

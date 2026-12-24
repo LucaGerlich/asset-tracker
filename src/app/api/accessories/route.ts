@@ -10,7 +10,11 @@ import {
 } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import { invalidateCacheByPrefix } from "@/lib/cache";
-import { createAccessorySchema } from "@/lib/validation";
+import {
+  createAccessorySchema,
+  validateBody,
+  accessoryTargetSchema,
+} from "@/lib/validation";
 import {
   getOrganizationContext,
   scopeToOrganization,
@@ -258,14 +262,17 @@ export async function PUT(req: NextRequest) {
     const user = await requirePermission("accessory:edit");
     await requireWritableOrg(user);
     const body = await req.json();
-    const { accessorieid, _expectedVersion, ...data } = body || {};
-
-    if (!accessorieid) {
-      return NextResponse.json(
-        { error: "accessorieid is required" },
-        { status: 400 },
-      );
-    }
+    const {
+      accessorieid: rawId,
+      _expectedVersion: rawVersion,
+      ...data
+    } = body || {};
+    const target = validateBody(accessoryTargetSchema, {
+      accessorieid: rawId,
+      _expectedVersion: rawVersion,
+    });
+    if (target instanceof NextResponse) return target;
+    const { accessorieid, _expectedVersion } = target;
 
     const orgCtx = await getOrganizationContext();
     const orgId = orgCtx?.organization?.id;
@@ -280,7 +287,10 @@ export async function PUT(req: NextRequest) {
     }
 
     // Optimistic concurrency check
-    const conflict = conflictResponse(_expectedVersion, existing.change_date);
+    const conflict = conflictResponse(
+      _expectedVersion ?? undefined,
+      existing.change_date,
+    );
     if (conflict) return conflict;
 
     const normalized = {
@@ -328,7 +338,10 @@ export async function PUT(req: NextRequest) {
     }
 
     const updated = await prisma.accessories.update({
-      where: { accessorieid: existing.accessorieid },
+      where: scopeToOrganization(
+        { accessorieid: existing.accessorieid },
+        orgId,
+      ),
       data: {
         ...updateData,
         change_date: new Date(),

@@ -7,6 +7,7 @@ import {
 } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import { logger } from "@/lib/logger";
+import { ticketCommentSchema, validateBody } from "@/lib/validation";
 import {
   notifyTicketComment,
   notifyTicketCommentToStaff,
@@ -26,16 +27,9 @@ export async function POST(
     const user = await requireApiAuth();
     await requireWritableOrg(user);
     const { id } = await params;
-    const body = await req.json();
-
-    const { comment } = body || {};
-
-    if (!comment) {
-      return NextResponse.json(
-        { error: "comment is required" },
-        { status: 400 },
-      );
-    }
+    const data = validateBody(ticketCommentSchema, await req.json());
+    if (data instanceof NextResponse) return data;
+    const { comment } = data;
 
     // A ticket belongs to the organization of its creator. A caller without an
     // organization owns none: never widen the lookup to every organization

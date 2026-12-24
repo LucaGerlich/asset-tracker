@@ -1,5 +1,6 @@
 "use client";
 
+import { usePermissions } from "@/hooks/usePermissions";
 import { useMemo, useState, useCallback } from "react";
 import { useUrlState } from "@/hooks/useUrlState";
 import Link from "next/link";
@@ -78,6 +79,7 @@ export default function ConsumablesTable({
   canEdit = false,
   canDelete = false,
 }: ConsumablesTableProps) {
+  const mayRequest = usePermissions().canRequest();
   // -- URL-synced state for shareable filter / pagination URLs --
   const [urlState, setUrlState] = useUrlState({
     search: "",
@@ -325,7 +327,7 @@ export default function ConsumablesTable({
         const qty = item.quantity ?? 0;
         // Requesting is for everyone but administrators, who hand out directly.
         const requestButton =
-          !isAdmin && qty > 0 ? (
+          !isAdmin && mayRequest && qty > 0 ? (
             <Button
               size="sm"
               variant="outline"

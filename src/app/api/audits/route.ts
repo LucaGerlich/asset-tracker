@@ -12,7 +12,11 @@ import {
   foreignReferenceError,
 } from "@/lib/org-references";
 import { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITIES } from "@/lib/audit-log";
-import { validateBody, createAuditCampaignSchema } from "@/lib/validation";
+import {
+  validateBody,
+  createAuditCampaignSchema,
+  idSchema,
+} from "@/lib/validation";
 import { triggerWebhook } from "@/lib/webhooks";
 import { notifyIntegrations } from "@/lib/integrations/slack-teams";
 import { logger, logCatchError } from "@/lib/logger";
@@ -186,20 +190,14 @@ export async function DELETE(req: Request) {
     const orgCtx = await getOrganizationContext();
     const orgId = orgCtx?.organization?.id;
 
-    const body = await req.json();
-    const { id } = body;
-
-    if (!id) {
-      return NextResponse.json(
-        { error: "Campaign ID is required" },
-        { status: 400 },
-      );
-    }
+    const data = validateBody(idSchema, await req.json());
+    if (data instanceof NextResponse) return data;
+    const { id } = data;
 
     // Scope the lookup so foreign-org campaigns read as "not found".
     const campaign = await prisma.auditCampaign.findFirst({
       where: scopeToOrganization({ id }, orgId),
-      select: { name: true },
+      select: { id: true, name: true },
     });
 
     if (!campaign) {
@@ -209,7 +207,9 @@ export async function DELETE(req: Request) {
       );
     }
 
-    await prisma.auditCampaign.delete({ where: { id } });
+    await prisma.auditCampaign.delete({
+      where: scopeToOrganization({ id: campaign.id }, orgId),
+    });
 
     await createAuditLog({
       userId: authUser.id,

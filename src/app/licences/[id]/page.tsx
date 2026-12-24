@@ -12,6 +12,8 @@ import {
   getEntityHistory,
 } from "@/lib/data";
 import HistoryTimeline from "@/components/HistoryTimeline";
+import { ReturnHeldItem } from "@/components/ReturnHeldItem";
+import { LicenceHolders } from "./ui/LicenceHolders";
 import { getOrganizationContext } from "@/lib/organization-context";
 import { canViewLicenceKey, presentLicenceRow } from "@/lib/licence-key";
 
@@ -150,6 +152,13 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
         </div>
         <Separator className="my-4" />
 
+        <ReturnHeldItem
+          entityType="licence"
+          entityId={licence.licenceid}
+          entityName={categoryName}
+          userId={ctx.userId}
+        />
+
         <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
           {/* Summary */}
           <section className="bg-card shadow-raised col-span-1 rounded-xl p-4">
@@ -259,6 +268,10 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
             </dl>
           </section>
         </div>
+
+        {(ctx.isAdmin || ctx.permissions.has("license:assign")) && (
+          <LicenceHolders licenceId={licence.licenceid} />
+        )}
 
         {/* Notes */}
         {licence.notes && (

@@ -25,8 +25,9 @@ import {
 import { invalidateCacheByPrefix } from "@/lib/cache";
 import {
   createLicenseSchema,
-  updateLicenseSchema,
+  licenceUpdateRequestSchema,
   uuidSchema,
+  validateBody,
 } from "@/lib/validation";
 import { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITIES } from "@/lib/audit-log";
 import {
@@ -41,12 +42,17 @@ import {
 import { checkRecipient } from "@/lib/item-recipient";
 import { REFUSAL_MESSAGES, refusalStatus } from "@/lib/asset-assignment";
 import { isRequestRefusal, refuse } from "@/lib/request-items";
-import { countSeatsInUse } from "@/lib/licence-seats";
+import {
+  NO_FREE_SEAT_MESSAGE,
+  countSeatsInUse,
+  holderExceedsSeats,
+} from "@/lib/licence-seats";
 import { lockItem } from "@/lib/item-lock";
 import { isTransactionConflict } from "@/lib/db-errors";
 import { logger } from "@/lib/logger";
 import { triggerWebhook } from "@/lib/webhooks";
 import { conflictResponse } from "@/lib/concurrency";
+import { closeLostRequests } from "@/lib/request-items";
 
 const LICENCE_SORT_FIELDS = ["creation_date"];
 
@@ -332,29 +338,20 @@ export async function PUT(req: NextRequest) {
     const admin = await requirePermission("license:edit");
     await requireWritableOrg(admin);
 
-    const body = await req.json();
-
-    const idValidation = uuidSchema.safeParse(body.licenceid);
-    if (!idValidation.success) {
-      return NextResponse.json(
-        { error: "Invalid licence ID" },
-        { status: 400 },
-      );
-    }
-
-    const dataValidation = updateLicenseSchema.safeParse(body);
-    if (!dataValidation.success) {
+    const body = (await req.json()) ?? {};
+    const parsed = licenceUpdateRequestSchema.safeParse(body);
+    if (!parsed.success) {
       return NextResponse.json(
         {
-          error: validationMessage(dataValidation.error.issues),
-          details: dataValidation.error.issues,
+          error: validationMessage(parsed.error.issues),
+          details: parsed.error.issues,
         },
         { status: 400 },
       );
     }
 
-    const { licenceid, _expectedVersion } = body;
     const {
+      licenceid,
       licencekey,
       licenceduserid,
       licensedtoemail,
@@ -367,7 +364,8 @@ export async function PUT(req: NextRequest) {
       manufacturerid,
       supplierid,
       seatCount,
-    } = dataValidation.data;
+      _expectedVersion,
+    } = parsed.data;
 
     // Fetch existing licence with org scoping for concurrency check
     const putOrgCtx = await getOrganizationContext();
@@ -381,7 +379,7 @@ export async function PUT(req: NextRequest) {
 
     // Optimistic concurrency check
     const conflict = conflictResponse(
-      _expectedVersion,
+      _expectedVersion ?? undefined,
       existingLicence.change_date,
     );
     if (conflict) return conflict;
@@ -398,10 +396,7 @@ export async function PUT(req: NextRequest) {
       });
     }
 
-    const trimmedKey =
-      typeof licencekey === "string" && licencekey.trim()
-        ? licencekey.trim()
-        : null;
+    const trimmedKey = licencekey?.trim() || null;
     if (trimmedKey && isMaskedLicenceKey(trimmedKey)) {
       return NextResponse.json(
         { error: MASKED_LICENCE_KEY_MESSAGE },
@@ -410,7 +405,7 @@ export async function PUT(req: NextRequest) {
     }
     if (
       trimmedKey &&
-      (await licenceKeyExists(putOrgId, trimmedKey, licenceid))
+      (await licenceKeyExists(putOrgId, trimmedKey, existingLicence.licenceid))
     ) {
       return NextResponse.json(
         { error: DUPLICATE_LICENCE_KEY_MESSAGE },
@@ -422,13 +417,17 @@ export async function PUT(req: NextRequest) {
     // Seat writers queue on the licence row, so a seat taken meanwhile cannot
     // slip under a lower count.
     const updated = await prisma.$transaction(async (tx) => {
+      const where = scopeToOrganization(
+        { licenceid: existingLicence.licenceid },
+        putOrgId,
+      );
       const current = (await lockItem(
         tx,
         "licence",
-        licenceid,
+        existingLicence.licenceid,
         existingLicence.organizationId,
       ))
-        ? await tx.licence.findFirst({ where: { licenceid } })
+        ? await tx.licence.findFirst({ where })
         : null;
       if (!current) throw refuse(404, "Licence not found");
 
@@ -445,16 +444,28 @@ export async function PUT(req: NextRequest) {
         }
       }
       if (seatCount !== undefined && seatCount < current.seatCount) {
-        const inUse = await countSeatsInUse(tx, licenceid, holder);
+        const inUse = await countSeatsInUse(
+          tx,
+          existingLicence.licenceid,
+          holder,
+        );
         if (seatCount < inUse) {
           throw refuse(
             409,
             `${inUse} seats are in use. The seat count cannot be lower than that.`,
           );
         }
+      } else if (
+        await holderExceedsSeats(
+          tx,
+          { ...current, seatCount: seatCount ?? current.seatCount },
+          holder,
+        )
+      ) {
+        throw refuse(409, NO_FREE_SEAT_MESSAGE);
       }
-      return tx.licence.update({
-        where: { licenceid },
+      const saved = await tx.licence.update({
+        where,
         data: {
           ...(licencekey !== undefined && {
             licencekey: sealed?.licencekey ?? null,
@@ -488,6 +499,11 @@ export async function PUT(req: NextRequest) {
           change_date: new Date(),
         },
       });
+      // A replaced or removed holder no longer has the licence on request.
+      if (licenceduserid !== undefined) {
+        await closeLostRequests(tx, "licence", existingLicence.licenceid);
+      }
+      return saved;
     });
 
     await createAuditLog({
@@ -554,7 +570,7 @@ export async function DELETE(req: NextRequest) {
     const admin = await requirePermission("license:delete");
     await requireWritableOrg(admin);
 
-    const body = await req.json();
+    const body = (await req.json()) ?? {};
     const { licenceid } = body;
 
     const idValidation = uuidSchema.safeParse(licenceid);
@@ -577,9 +593,13 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ error: "Licence not found" }, { status: 404 });
     }
 
-    await prisma.licence.delete({
-      where: { licenceid: licence.licenceid },
-    });
+    // The item first: a request filed at the same moment waits for its lock.
+    await prisma.$transaction([
+      prisma.licence.delete({ where: { licenceid: licence.licenceid } }),
+      prisma.itemRequest.deleteMany({
+        where: { entityType: "licence", entityId: licence.licenceid },
+      }),
+    ]);
 
     await createAuditLog({
       userId: admin.id,
