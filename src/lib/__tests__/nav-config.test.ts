@@ -6,6 +6,7 @@ import {
   filterNavItemsForUser,
   filterQuickCreateForUser,
   filterSectionsForUser,
+  isActivePath,
   type NavAccess,
 } from "@/lib/nav-config";
 import { GATED_FEATURES, type GatedFeature } from "@/lib/entitlements-shared";
@@ -207,5 +208,30 @@ describe("navigation follows entitlements", () => {
     for (const label of ["Procurement", "TCO Analysis", "Workflows"]) {
       expect(visible).toContain(label);
     }
+  });
+});
+
+describe("ticket pages in the navigation", () => {
+  const hrefs = (isAdmin: boolean) =>
+    filterSectionsForUser(navSections, {
+      isAdmin,
+      permissions: new Set<string>(),
+      features: new Set<GatedFeature>(),
+    }).flatMap((section) => section.items.map((item) => item.href));
+
+  it("leads everyone to their own tickets", () => {
+    expect(hrefs(false)).toContain("/user/tickets");
+    expect(hrefs(false)).not.toContain("/tickets");
+  });
+
+  it("offers Ticket Management to admins only", () => {
+    expect(hrefs(true)).toContain("/admin/tickets");
+    expect(hrefs(false)).not.toContain("/admin/tickets");
+  });
+
+  it("does not mark Users as current on My Tickets", () => {
+    expect(isActivePath("/user/tickets", "/user")).toBe(false);
+    expect(isActivePath("/user/abc", "/user")).toBe(true);
+    expect(isActivePath("/user/tickets", "/user/tickets")).toBe(true);
   });
 });

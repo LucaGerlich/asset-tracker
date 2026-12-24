@@ -153,7 +153,7 @@ export const navSections: NavSection[] = [
     title: "Tools",
     items: [
       { label: "Advanced Search", href: "/search", icon: Filter },
-      { label: "IT Tickets", href: "/tickets", icon: Ticket },
+      { label: "My Tickets", href: "/user/tickets", icon: Ticket },
       {
         label: "Maintenance",
         href: "/maintenance",
@@ -212,6 +212,12 @@ export const navSections: NavSection[] = [
         permission: "report:view",
       },
       {
+        label: "Ticket Management",
+        href: "/admin/tickets",
+        icon: Ticket,
+        adminOnly: true,
+      },
+      {
         label: "TCO Analysis",
         href: "/tco",
         icon: BarChart3,
@@ -265,6 +271,8 @@ export function isActivePath(pathname: string, href: string, exact = false) {
   if (exact) {
     return pathname === href;
   }
+  // A person's own tickets live under /user but are not part of the user list.
+  if (href === "/user" && isActivePath(pathname, "/user/tickets")) return false;
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 

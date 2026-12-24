@@ -14,6 +14,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The navigation leads to the tickets of the application (My Tickets, also in
+  the mobile menu), and administrators find Ticket Management there. The
+  Freshdesk page lists its tickets again and is linked from My Tickets.
 - An open ticket window shows new comments and changes as soon as they are
   saved, and picks up replies from others when you come back to it.
 - Ticket Management has a column for cancelled tickets, and a ticket with an
