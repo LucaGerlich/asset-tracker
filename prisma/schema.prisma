@@ -75,6 +75,7 @@ model Organization {
   labelTemplates         label_templates[]
   queuedMails            notification_queue[]
   ldapSyncLogs           LdapSyncLog[]
+  auditLogs              audit_logs[]
 
   @@map("organizations")
   @@schema("public")
@@ -587,6 +588,9 @@ model audit_logs {
   userAgent String?
   createdAt DateTime @default(now()) @db.Timestamp(6)
   user      user?    @relation(fields: [userId], references: [userid])
+  // Set on entries without an author; otherwise the author's organization counts.
+  organizationId String?       @db.Uuid
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@index([entity, entityId])
   @@index([createdAt])

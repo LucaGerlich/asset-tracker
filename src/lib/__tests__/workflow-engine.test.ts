@@ -27,6 +27,7 @@ vi.mock("@/lib/webhooks", async (importOriginal) => ({
 }));
 vi.mock("@/lib/audit-log", () => ({
   createAuditLog: vi.fn(),
+  createAuditLogWithDiff: vi.fn(),
   AUDIT_ACTIONS: { UPDATE: "UPDATE" },
   AUDIT_ENTITIES: { ASSET: "asset" },
 }));

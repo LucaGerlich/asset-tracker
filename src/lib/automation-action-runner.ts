@@ -10,7 +10,11 @@ import {
 } from "@/lib/automation-actions";
 import { lockItem } from "@/lib/item-lock";
 import { isStatusChangeAllowed } from "@/lib/status-transitions";
-import { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITIES } from "@/lib/audit-log";
+import {
+  createAuditLogWithDiff,
+  AUDIT_ACTIONS,
+  AUDIT_ENTITIES,
+} from "@/lib/audit-log";
 import { invalidateCacheByPrefix } from "@/lib/cache";
 import prisma from "@/lib/prisma";
 import { queueEmail } from "@/lib/email";
@@ -124,13 +128,27 @@ async function changeStatus(
 
   invalidateCacheByPrefix("assets_all").catch(() => {});
   invalidateCacheByPrefix("asset_status_distribution").catch(() => {});
-  await createAuditLog({
+  const names = await prisma.statusType.findMany({
+    where: {
+      statustypeid: { in: [changed.from ?? statusId, statusId] },
+      organizationId,
+    },
+    select: { statustypeid: true, statustypename: true },
+  });
+  const nameOf = (id: string | null) =>
+    names.find((s) => s.statustypeid === id)?.statustypename ?? null;
+  // Written like the status dialog's entry, so it reads and undoes alike.
+  await createAuditLogWithDiff({
     userId: null,
+    system: { organizationId },
     action: AUDIT_ACTIONS.UPDATE,
     entity: AUDIT_ENTITIES.ASSET,
     entityId: assetId,
+    before: { status: nameOf(changed.from) },
+    after: { status: nameOf(statusId) },
     details: {
       automationRule: context.rule.name,
+      // Kept beside the names, so the change can be undone.
       statusIds: { from: changed.from, to: statusId },
     },
   });

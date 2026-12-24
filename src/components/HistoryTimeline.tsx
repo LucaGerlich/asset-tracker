@@ -124,6 +124,8 @@ const HIDDEN_FIELDS = new Set([
   "comment",
   "statusIds",
   "keyChanged",
+  // Named where the author stands.
+  "automationRule",
   // Ids: the entry names what they stand for.
   "userId",
   "fromUserId",
@@ -328,17 +330,23 @@ export default function HistoryTimeline({
                       <p className="font-medium">
                         {formatAction(entry.action, entry.entity, details)}
                       </p>
-                      {entry.user && (
-                        <p className="text-muted-foreground mt-1 text-sm">
-                          by{" "}
-                          <Link
-                            href={`/user/${entry.user.userid}`}
-                            className="text-primary hover:underline"
-                          >
-                            {entry.user.firstname} {entry.user.lastname}
-                          </Link>
-                        </p>
-                      )}
+                      <p className="text-muted-foreground mt-1 text-sm">
+                        {entry.user ? (
+                          <>
+                            by{" "}
+                            <Link
+                              href={`/user/${entry.user.userid}`}
+                              className="text-primary hover:underline"
+                            >
+                              {entry.user.firstname} {entry.user.lastname}
+                            </Link>
+                          </>
+                        ) : typeof details?.automationRule === "string" ? (
+                          `by the automation rule ${details.automationRule}`
+                        ) : (
+                          "by the system"
+                        )}
+                      </p>
                     </div>
                     <time className="text-muted-foreground text-sm whitespace-nowrap">
                       <LocalDate value={entry.createdAt} format="datetime" />

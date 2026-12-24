@@ -7,6 +7,7 @@ import { getOrganizationContext } from "./organization-context";
 import { publicUserSelect } from "./user-select";
 import { isDirectoryLinked } from "./user-status";
 import { applyDepartmentScopeToUsers } from "./department-access";
+import { auditScope } from "@/lib/audit-scope";
 import { getKitItemNames, kitItemHref } from "@/lib/kit-items";
 import { mayViewMaintenance, visibleDetails } from "@/lib/history-visibility";
 
@@ -787,10 +788,9 @@ export async function getHistory(where: Prisma.audit_logsWhereInput) {
 export async function getEntityHistory(entity: string, entityId: string) {
   const { organizationId } = await strictOrgWhere();
   const ctx = await getOrganizationContext();
-  // audit_logs has no organizationId column; scope via the acting user's org.
-  return getHistory({
-    // An asset's history includes the maintenance done on it.
-    ...(entity === "asset" && ctx && mayViewMaintenance(ctx)
+  // An asset's history includes the maintenance done on it.
+  const about =
+    entity === "asset" && ctx && mayViewMaintenance(ctx)
       ? {
           OR: [
             { entity, entityId },
@@ -800,7 +800,6 @@ export async function getEntityHistory(entity: string, entityId: string) {
             },
           ],
         }
-      : { entity, entityId }),
-    user: { organizationId },
-  });
+      : { entity, entityId };
+  return getHistory({ AND: [auditScope(organizationId), about] });
 }

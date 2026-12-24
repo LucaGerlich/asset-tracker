@@ -10,6 +10,7 @@
  * deletes them instead (see gdpr-retention.ts). Audit entries about the person
  * are still found through the entity "user" and the person's id.
  */
+import { auditScope } from "@/lib/audit-scope";
 import { isSensitiveKey, REDACTED } from "@/lib/audit-log";
 
 type Where = Record<string, unknown>;
@@ -324,7 +325,7 @@ export const PERSONAL_TABLES: PersonalTable[] = [
     text: ["details"],
     personal: ["ipAddress", "userAgent"],
     scope: ({ organizationId, userId }) => ({
-      OR: [{ user: { organizationId } }, { entity: "user", entityId: userId }],
+      OR: [auditScope(organizationId), { entity: "user", entityId: userId }],
     }),
     exportAs: { details: withoutLinksAndKeys },
   },

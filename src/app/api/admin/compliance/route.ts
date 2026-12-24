@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { requireApiAdmin } from "@/lib/api-auth";
+import { auditScope } from "@/lib/audit-scope";
 import { apiErrorResponse } from "@/lib/errors";
 import { getGDPRSettings } from "@/lib/gdpr-settings";
 import { logger } from "@/lib/logger";
@@ -46,16 +47,16 @@ export async function GET() {
       prisma.consumable.count({ where: { organizationId } }),
       prisma.audit_logs.findMany({
         where: {
-          user: { organizationId },
+          ...auditScope(organizationId),
           createdAt: { gte: ninetyDaysAgo },
           entityId: { not: null },
         },
         select: { entityId: true },
         distinct: ["entityId"],
       }),
-      prisma.audit_logs.count({ where: { user: { organizationId } } }),
+      prisma.audit_logs.count({ where: auditScope(organizationId) }),
       prisma.audit_logs.findFirst({
-        where: { user: { organizationId } },
+        where: auditScope(organizationId),
         orderBy: { createdAt: "desc" },
         select: { createdAt: true },
       }),

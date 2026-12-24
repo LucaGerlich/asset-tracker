@@ -2428,6 +2428,12 @@
             "type": "string",
             "nullable": true
           },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Set on entries without an author"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"

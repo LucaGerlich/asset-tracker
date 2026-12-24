@@ -209,6 +209,7 @@ export async function POST(req: Request) {
 
     await createAuditLog({
       userId: null,
+      organizationId,
       action: AUDIT_ACTIONS.CREATE,
       entity: AUDIT_ENTITIES.USER,
       entityId: user.userid,

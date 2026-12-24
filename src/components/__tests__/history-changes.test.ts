@@ -31,3 +31,37 @@ describe("history entry with a list of changed field names", () => {
     expect(html).not.toContain("categoryId");
   });
 });
+
+describe("history entry without an author", () => {
+  const render = (details: object) =>
+    renderToStaticMarkup(
+      createElement(HistoryTimeline, {
+        entityType: "asset",
+        entries: [
+          {
+            id: "1",
+            action: "UPDATE",
+            entity: "asset",
+            entityId: "a",
+            details: JSON.stringify(details),
+            createdAt: new Date("2026-05-31T10:00:00.000Z"),
+            user: null,
+          },
+        ],
+      }),
+    );
+
+  it("says that the system made it", () => {
+    expect(render({})).toContain("by the system");
+  });
+
+  it("names the automation rule that made it", () => {
+    const html = render({
+      automationRule: "Send to repair",
+      changes: { status: { from: "Available", to: "In repair" } },
+    });
+
+    expect(html).toContain("by the automation rule Send to repair");
+    expect(html).toContain("In repair");
+  });
+});

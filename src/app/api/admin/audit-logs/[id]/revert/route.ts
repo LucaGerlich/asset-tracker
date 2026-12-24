@@ -14,6 +14,7 @@ import {
   isUndoEntity,
   recordedChanges,
 } from "@/lib/audit-change";
+import { auditScope } from "@/lib/audit-scope";
 import { undoUpdate } from "@/lib/audit-undo";
 import { apiErrorResponse } from "@/lib/errors";
 import { logger } from "@/lib/logger";
@@ -52,9 +53,8 @@ export async function POST(
     const orgId = user.organizationId;
     if (!orgId) return refused("Audit log entry not found", 404);
 
-    // audit_logs has no organizationId; scope through the author.
     const entry = await prisma.audit_logs.findFirst({
-      where: { id, user: { organizationId: orgId } },
+      where: { id, ...auditScope(orgId) },
     });
     if (!entry) return refused("Audit log entry not found", 404);
     if (entry.action !== "UPDATE" || !entry.entityId) {

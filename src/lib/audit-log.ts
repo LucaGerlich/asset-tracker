@@ -9,6 +9,10 @@ interface AuditLogParams {
   entity: string;
   entityId: string | null;
   details?: Record<string, unknown>;
+  /** The organization of an entry without an author; an author brings theirs. */
+  organizationId?: string | null;
+  /** What the application does by itself: no author, no request. */
+  system?: { organizationId: string };
 }
 
 interface GetAuditLogsOptions {
@@ -58,6 +62,18 @@ export function redactSensitive<T>(value: T): T {
   return value;
 }
 
+const SYSTEM_CLIENT = { ipAddress: "system", userAgent: "system" };
+
+/** Address and browser of the request the entry is written in. */
+async function requestClient() {
+  const headersList = await headers();
+  return {
+    ipAddress: getClientIp(headersList),
+    // Truncated if too long
+    userAgent: (headersList.get("user-agent") || "unknown").slice(0, 255),
+  };
+}
+
 /**
  * Create an audit log entry
  */
@@ -67,21 +83,24 @@ export async function createAuditLog({
   entity,
   entityId,
   details,
+  organizationId,
+  system,
 }: AuditLogParams): Promise<void> {
   try {
-    const headersList = await headers();
-    const ipAddress = getClientIp(headersList);
-    const userAgent = headersList.get("user-agent") || "unknown";
+    const author = system ? null : userId || null;
+    const client = system ? SYSTEM_CLIENT : await requestClient();
 
     await prisma.audit_logs.create({
       data: {
-        userId: userId || null,
+        userId: author,
+        organizationId: author
+          ? null
+          : (system?.organizationId ?? organizationId ?? null),
         action,
         entity,
         entityId: entityId || null,
         details: details ? JSON.stringify(redactSensitive(details)) : null,
-        ipAddress,
-        userAgent: userAgent.slice(0, 255), // Truncate if too long
+        ...client,
       },
     });
   } catch (error) {

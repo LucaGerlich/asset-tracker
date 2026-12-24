@@ -27,6 +27,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- What the application does by itself, such as a status change by an automation
+  rule, directory provisioning or the end of temporary access, shows in the audit
+  log, the histories, the compliance report and the personal data export of its
+  organization, marked as done by the system. A rule's status change names the
+  rule and both statuses and can be undone.
+
 - CSV import reads quoted fields with quotes and line breaks correctly, and files saved as Windows-1252 or UTF-16 keep their umlauts.
 - CSV import reads German and ISO numbers, dates and yes/no values. A value that could mean two things is refused instead of guessed, and every failed row names its row number and field.
 - CSV import keeps the minimum quantity of consumables.

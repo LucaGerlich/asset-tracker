@@ -77,6 +77,7 @@ async function endExpiredAccess(
         await tx.audit_logs.create({
           data: {
             userId: null,
+            organizationId,
             action: "UPDATE",
             entity: "user",
             entityId: userid,
@@ -148,6 +149,7 @@ export async function processAccessExpiry(): Promise<ExpiryResult> {
     await prisma.audit_logs.create({
       data: {
         userId: null,
+        organizationId: user.organizationId,
         action: "EXPIRE",
         entity: "user",
         entityId: user.userid,
