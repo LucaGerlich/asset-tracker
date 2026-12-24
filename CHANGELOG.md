@@ -26,6 +26,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - "Overdue" is no longer a request status. An overdue request stays approved and
   the reminder is sent once.
 - Deciding an approval that was already decided answers 409.
+- A licence page shows who holds the licence to people who may assign it.
+
+### Removed
+
+- `POST /api/requests/self-return`. Returns are requested with
+  `POST /api/requests` and confirmed by an approver.
 
 ### Fixed
 
@@ -41,6 +47,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   mails right away.
 - Clearing notifications no longer drops mails that are still waiting to be sent
   or repeats reminders.
+- Accessory and licence pages offer Return to the person who holds the item.
+- Replacing the holder of a licence or an asset assignment ends the former
+  holder's request.
+- Licence expiry reminders reach the people who hold a seat.
 - A purchase request can be saved without description, notes or supplier, and
   errors on the procurement pages show as text.
 - Each purchase order lists and receives only its own lines. Orders and requests

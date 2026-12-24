@@ -174,7 +174,7 @@ export const dailySections: HelpSection[] = [
       {
         question: "How do I return an item?",
         answer:
-          "For an item you received through an approved request, choose Return Asset, Return Accessory or Return Licence in My Item Requests on the Reservations page. Assets can also be returned from the asset page. The request shows as return pending until an approver clicks Confirm Collection, and the item stays with you until then. An asset an admin assigned to you directly can be returned from the asset page in the same way. Once the end date of an approved request has passed, it shows as Overdue and you get one reminder; you can still return the item. Consumables are used up and are not returned, and a reservation has nothing to return.",
+          "For an item you received through an approved request, choose Return Asset, Return Accessory or Return Licence in My Item Requests on the Reservations page. Assets can also be returned from the asset page. The request shows as return pending until an approver clicks Confirm Collection, and the item stays with you until then. An asset, accessory or licence assigned to you without a request can be returned from its own page in the same way. Once the end date of an approved request has passed, it shows as Overdue and you get one reminder; you can still return the item. Consumables are used up and are not returned, and a reservation has nothing to return.",
         links: [
           {
             label: "Reservations",

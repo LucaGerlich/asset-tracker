@@ -12,6 +12,8 @@ import {
   getEntityHistory,
 } from "@/lib/data";
 import HistoryTimeline from "@/components/HistoryTimeline";
+import { ReturnHeldItem } from "@/components/ReturnHeldItem";
+import { LicenceHolders } from "./ui/LicenceHolders";
 import { getOrganizationContext } from "@/lib/organization-context";
 import { canViewLicenceKey, presentLicenceRow } from "@/lib/licence-key";
 
@@ -45,7 +47,7 @@ function getExpiryStatus(expirationdate: string | null): {
 
 export default async function Page(props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
-  await requirePageAccess({ permission: "license:view" });
+  const ctx = await requirePageAccess({ permission: "license:view" });
 
   let licenceRaw;
   try {
@@ -147,6 +149,13 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
           </div>
         </div>
         <Separator className="my-4" />
+
+        <ReturnHeldItem
+          entityType="licence"
+          entityId={licence.licenceid}
+          entityName={categoryName}
+          userId={ctx.userId}
+        />
 
         <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
           {/* Summary */}
@@ -257,6 +266,10 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
             </dl>
           </section>
         </div>
+
+        {(ctx.isAdmin || ctx.permissions.has("license:assign")) && (
+          <LicenceHolders licenceId={licence.licenceid} />
+        )}
 
         {/* Notes */}
         {licence.notes && (
