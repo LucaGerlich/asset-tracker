@@ -4089,7 +4089,7 @@
                   },
                   "defaults": {
                     "type": "string",
-                    "description": "JSON object of ids for references the file has no column for: manufacturerid, supplierid, statustypeid, locationid, modelid, accessoriecategorytypeid, consumablecategorytypeid, licencecategorytypeid. Accessories need all but the last two, consumables and licences need manufacturer, supplier and their category."
+                    "description": "JSON object of ids for references the file has no column or an empty cell for: manufacturerid, supplierid, statustypeid, locationid, modelid, accessoriecategorytypeid, consumablecategorytypeid, licencecategorytypeid. Accessories need all but the last two, consumables and licences need manufacturer, supplier and their category."
                   }
                 },
                 "required": ["file", "entityType"]

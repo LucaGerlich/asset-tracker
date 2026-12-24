@@ -17,16 +17,15 @@ import { FileDropZone } from "@/components/FileDropZone";
 import { toast } from "sonner";
 import { ArrowLeft, Download, Upload } from "lucide-react";
 import HelpTooltip from "@/components/HelpTooltip";
-import { CsvError, decodeCsv, parseCsv } from "@/lib/csv";
+import { CsvError, decodeCsv, parseCsv, type CsvRow } from "@/lib/csv";
 import { csvLine } from "@/lib/export-values";
 import {
   ENTITY_FIELDS,
   FIELD_LABELS,
   IMPORT_ENTITIES,
-  REFERENCE_FIELDS,
   REQUIRED_FIELDS,
-  extraColumns,
   matchColumns,
+  referencesToChoose,
   type ColumnMapping,
   type ImportEntity,
   type ReferenceField,
@@ -120,7 +119,7 @@ export default function ImportPageClient({
 
   // Column mapping state
   const [csvHeaders, setCsvHeaders] = useState<string[]>([]);
-  const [csvPreview, setCsvPreview] = useState<string[][]>([]);
+  const [csvRows, setCsvRows] = useState<CsvRow[]>([]);
   const [columnMapping, setColumnMapping] = useState<ColumnMapping>({});
   const [showMapping, setShowMapping] = useState(false);
 
@@ -173,8 +172,7 @@ export default function ImportPageClient({
         }
         setSelectedFile(file);
         setCsvHeaders(headers);
-        // First 3 data rows as preview
-        setCsvPreview(rows.slice(0, 3).map((row) => row.cells));
+        setCsvRows(rows);
         setColumnMapping(matchColumns(entityType, headers));
         setDefaults({});
         setShowMapping(true);
@@ -196,20 +194,18 @@ export default function ImportPageClient({
     (f) => columnMapping[f] !== undefined && columnMapping[f] !== -1,
   );
 
-  // References the file has no column for; the user has to choose them.
-  const fileColumns = entityType ? extraColumns(entityType, csvHeaders) : {};
-  const neededReferences = (
-    entityType ? (REFERENCE_FIELDS[entityType] ?? []) : []
-  ).filter(({ field }) => fileColumns[field] === undefined);
-  const allDefaultsChosen = neededReferences.every(
-    ({ field }) => defaults[field],
+  const references = entityType
+    ? referencesToChoose(entityType, csvHeaders, csvRows)
+    : [];
+  const allDefaultsChosen = references.every(
+    ({ field, required }) => !required || defaults[field],
   );
 
   const handleBackToUpload = () => {
     setShowMapping(false);
     setSelectedFile(null);
     setCsvHeaders([]);
-    setCsvPreview([]);
+    setCsvRows([]);
     setColumnMapping({});
     setImportError(null);
   };
@@ -256,7 +252,7 @@ export default function ImportPageClient({
       setSelectedFile(null);
       setShowMapping(false);
       setCsvHeaders([]);
-      setCsvPreview([]);
+      setCsvRows([]);
       setColumnMapping({});
       fetchHistory();
     } catch (err) {
@@ -381,9 +377,7 @@ export default function ImportPageClient({
                     const isRequired = requiredFields.includes(field);
                     const mappedIdx = columnMapping[field] ?? -1;
                     const previewValue =
-                      mappedIdx >= 0 && csvPreview[0]
-                        ? csvPreview[0][mappedIdx]
-                        : null;
+                      mappedIdx >= 0 ? csvRows[0]?.cells[mappedIdx] : null;
 
                     return (
                       <div
@@ -425,7 +419,7 @@ export default function ImportPageClient({
                 </div>
 
                 <ReferenceDefaults
-                  references={neededReferences}
+                  references={references}
                   options={referenceOptions}
                   values={defaults}
                   onChange={(field, id) =>

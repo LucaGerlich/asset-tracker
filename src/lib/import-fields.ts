@@ -270,3 +270,22 @@ export const REFERENCE_FIELDS: Partial<Record<ImportEntity, Reference[]>> = {
     },
   ],
 };
+
+/**
+ * The references the import form offers a default for: required when the file
+ * has no column for it, optional when the column has empty cells.
+ */
+export function referencesToChoose(
+  entity: ImportEntity,
+  headers: string[],
+  rows: { cells: string[] }[],
+): (Reference & { required: boolean })[] {
+  const columns = extraColumns(entity, headers);
+  return (REFERENCE_FIELDS[entity] ?? []).flatMap((reference) => {
+    const index = columns[reference.field];
+    const required = index === undefined;
+    return required || rows.some((row) => !row.cells[index])
+      ? [{ ...reference, required }]
+      : [];
+  });
+}

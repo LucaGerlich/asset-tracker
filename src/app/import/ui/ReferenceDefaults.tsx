@@ -12,14 +12,14 @@ export type ReferenceOptions = Record<
   { id: string; name: string }[]
 >;
 
-/** Pickers for the references the file has no column for. */
+/** Pickers for references the file has no column or an empty cell for. */
 export function ReferenceDefaults({
   references,
   options,
   values,
   onChange,
 }: {
-  references: Reference[];
+  references: (Reference & { required: boolean })[];
   options: ReferenceOptions;
   values: Partial<Record<ReferenceField, string>>;
   onChange: (field: ReferenceField, id: string) => void;
@@ -30,17 +30,24 @@ export function ReferenceDefaults({
     <div className="space-y-2">
       <p className="text-sm font-medium">Defaults for all rows</p>
       <p className="text-muted-foreground text-sm">
-        Every item needs these and your file has no column for them. Choose what
-        the imported items get.
+        Every item needs these. Choose what the imported items get where your
+        file has no column or an empty cell for them.
       </p>
-      {references.map(({ field, label }) => (
+      {references.map(({ field, label, required }) => (
         <div
           key={field}
           className="grid grid-cols-[1fr_2fr] items-center gap-3 sm:grid-cols-[200px_1fr_1fr]"
         >
           <label htmlFor={`default-${field}`} className="text-sm font-medium">
             Default {label}
-            <span className="text-destructive ml-0.5">*</span>
+            {required ? (
+              <span className="text-destructive ml-0.5">*</span>
+            ) : (
+              <span className="text-muted-foreground font-normal">
+                {" "}
+                (empty cells)
+              </span>
+            )}
           </label>
           <Select
             value={values[field] ?? ""}
