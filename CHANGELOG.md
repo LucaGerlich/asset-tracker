@@ -163,6 +163,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   them as changed values.
 - Advanced search answers a number or date too large to compare with a message
   that names the field.
+- History timelines name the people who got or returned an item only to those who
+  may view users, hand out that item or view audit logs, and always for your own
+  items. Maintenance appears with the right to edit assets, and other kinds of
+  records show their details only with the right to view audit logs.
 
 ## [0.21.9] - 2026-12-24
 
