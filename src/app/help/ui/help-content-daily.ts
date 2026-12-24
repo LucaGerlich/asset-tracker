@@ -195,7 +195,7 @@ export const dailySections: HelpSection[] = [
         question: "How do purchase requests work?",
         permission: "procurement:view",
         answer:
-          "Open Procurement and click New Request. Fill in Title, Description, Notes and at least one line item, then click Submit for Approval. An admin, or a role with the approve permission, clicks Approve or Reject. After approval, someone who manages orders clicks Generate Purchase Order, and Record Receipt on the order logs the delivery and creates assets for asset lines. On the hosted service this needs procurement in your plan.",
+          "Open Procurement and click New Request. Fill in a title and at least one line item (description and notes are optional), then click Submit for Approval. An admin, or a role with the approve permission, clicks Approve or Reject. You cannot approve your own request unless you are an admin. After approval, someone who manages orders clicks Generate Purchase Order, which creates one order per supplier with its lines. Record Receipt on an order logs the delivery and creates assets with the Available status for asset lines. The request shows Received once all its orders are complete. On the hosted service this needs procurement in your plan.",
         links: [
           { label: "Procurement", href: "/procurement" },
           {

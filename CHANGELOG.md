@@ -6,6 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- You can no longer approve your own purchase request unless you are an
+  administrator.
+- Deciding a purchase request that was already decided answers 409.
+
+### Fixed
+
+- A purchase request can be saved without description, notes or supplier, and
+  errors on the procurement pages show as text.
+- Each purchase order lists and receives only its own lines. Orders and requests
+  whose goods have all arrived now show as received.
+- Assets created from a goods receipt get the Available status.
+- A purchase request shows who approved it and its purchase orders.
+- The procurement pages only show the actions you may take.
+
 ## [0.21.7] - 2026-12-24
 
 ### Changed
