@@ -1,3 +1,4 @@
+import { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITIES } from "@/lib/audit-log";
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import {
@@ -114,7 +115,15 @@ export async function PATCH(req: Request, { params }: RouteParams) {
         id,
         user_tickets_createdByTouser: { organizationId: user.organizationId },
       },
-      select: { status: true, assignedTo: true, title: true },
+      select: {
+        status: true,
+        priority: true,
+        assignedTo: true,
+        title: true,
+        user_tickets_assignedToTouser: {
+          select: { firstname: true, lastname: true },
+        },
+      },
     });
 
     if (!existingTicket) {
@@ -156,6 +165,35 @@ export async function PATCH(req: Request, { params }: RouteParams) {
     });
 
     const ticket = toTicket(rawTicket);
+
+    const fullName = (
+      person: { firstname: string; lastname: string } | null | undefined,
+    ) => (person ? `${person.firstname} ${person.lastname}` : null);
+    const changes = {
+      ...(status && status !== existingTicket.status
+        ? { status: { from: existingTicket.status, to: status } }
+        : {}),
+      ...(priority && priority !== existingTicket.priority
+        ? { priority: { from: existingTicket.priority, to: priority } }
+        : {}),
+      ...(assignedTo !== undefined && assignedTo !== existingTicket.assignedTo
+        ? {
+            assignee: {
+              from: fullName(existingTicket.user_tickets_assignedToTouser),
+              to: fullName(ticket.assignee),
+            },
+          }
+        : {}),
+    };
+    if (Object.keys(changes).length > 0) {
+      await createAuditLog({
+        userId: user.id ?? null,
+        action: AUDIT_ACTIONS.UPDATE,
+        entity: AUDIT_ENTITIES.TICKET,
+        entityId: id,
+        details: { title: existingTicket.title, changes },
+      });
+    }
 
     if (
       assignedTo &&

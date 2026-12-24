@@ -12,7 +12,7 @@ import {
   presentLicenceRow,
 } from "@/lib/licence-key";
 import { apiErrorResponse } from "@/lib/errors";
-import { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITIES } from "@/lib/audit-log";
+import { logHandOver } from "@/lib/hand-over-audit";
 import { triggerWebhook } from "@/lib/webhooks";
 import { notifyIntegrations } from "@/lib/integrations/slack-teams";
 import { logger, logCatchError } from "@/lib/logger";
@@ -174,16 +174,14 @@ export async function DELETE(
       return released;
     });
 
-    await createAuditLog({
-      userId: admin.id ?? null,
-      action: AUDIT_ACTIONS.UNASSIGN,
-      entity: AUDIT_ENTITIES.LICENCE_SEAT,
-      entityId: id,
-      details: {
-        licenceId: existing.licenceId,
-        userId: existing.userId,
-        seatNumber: existing.seatNumber,
-      },
+    await logHandOver({
+      action: "UNASSIGN",
+      entity: "license",
+      entityId: existing.licenceId,
+      actorId: admin.id,
+      organizationId: orgId,
+      userId: existing.userId,
+      details: { seatNumber: existing.seatNumber },
     });
 
     const userName =

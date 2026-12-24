@@ -1,3 +1,5 @@
+import { scheduleChanges } from "@/lib/maintenance-schedule";
+import { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITIES } from "@/lib/audit-log";
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import {
@@ -85,6 +87,10 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
 
     const existing = await prisma.maintenance_schedules.findFirst({
       where: { id, asset: { organizationId: orgId } },
+      include: {
+        asset: { select: { assetname: true } },
+        user: { select: { firstname: true, lastname: true } },
+      },
     });
 
     if (!existing) return notFound();
@@ -150,6 +156,22 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
       },
     });
 
+    const changes = scheduleChanges(existing, schedule);
+    if (Object.keys(changes).length > 0) {
+      await createAuditLog({
+        userId: user.id ?? null,
+        action: AUDIT_ACTIONS.UPDATE,
+        entity: AUDIT_ENTITIES.MAINTENANCE,
+        entityId: existing.id,
+        details: {
+          title: schedule.title,
+          asset: schedule.asset?.assetname,
+          assetId: schedule.asset?.assetid,
+          changes,
+        },
+      });
+    }
+
     return NextResponse.json(schedule);
   } catch (error) {
     const denied = apiErrorResponse(error);
@@ -177,12 +199,25 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
 
     const existing = await prisma.maintenance_schedules.findFirst({
       where: { id, asset: { organizationId: orgId } },
+      include: { asset: { select: { assetid: true, assetname: true } } },
     });
 
     if (!existing) return notFound();
 
     await prisma.maintenance_schedules.delete({
       where: { id },
+    });
+
+    await createAuditLog({
+      userId: user.id ?? null,
+      action: AUDIT_ACTIONS.DELETE,
+      entity: AUDIT_ENTITIES.MAINTENANCE,
+      entityId: existing.id,
+      details: {
+        title: existing.title,
+        asset: existing.asset?.assetname,
+        assetId: existing.asset?.assetid,
+      },
     });
 
     return NextResponse.json({ success: true });

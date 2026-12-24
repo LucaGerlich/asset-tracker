@@ -56,3 +56,36 @@ export function advanceDueDate(
       return addDays(base, 30);
   }
 }
+
+interface LoggedSchedule {
+  title: string;
+  frequency: string;
+  nextDueDate: Date | null;
+  estimatedCost: unknown;
+  isActive: boolean;
+  description: string | null;
+  user?: { firstname: string; lastname: string } | null;
+}
+
+/** What an edit changed, with the assignee by name. For the audit log. */
+export function scheduleChanges(
+  before: LoggedSchedule,
+  after: LoggedSchedule,
+): Record<string, { from: string | null; to: string | null }> {
+  const read = (s: LoggedSchedule) => ({
+    title: s.title,
+    frequency: s.frequency,
+    nextDueDate: s.nextDueDate?.toISOString().slice(0, 10) ?? null,
+    estimatedCost: s.estimatedCost == null ? null : String(s.estimatedCost),
+    isActive: String(s.isActive),
+    description: s.description ?? null,
+    assignee: s.user ? `${s.user.firstname} ${s.user.lastname}` : null,
+  });
+  const from: Record<string, string | null> = read(before);
+  const to: Record<string, string | null> = read(after);
+  return Object.fromEntries(
+    Object.keys(from)
+      .filter((key) => from[key] !== to[key])
+      .map((key) => [key, { from: from[key], to: to[key] }]),
+  );
+}

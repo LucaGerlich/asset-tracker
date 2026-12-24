@@ -14,6 +14,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The audit log now records tickets, comments, maintenance work and every
+  assignment and return. The history of an item and of a person shows these
+  assignments with names.
 - Deleting an asset keeps its audit entries with name, tag and result, so the
   figures of completed campaigns stay as they were.
 - Completing an audit asks first, says how many items were not scanned and

@@ -25,6 +25,7 @@ import { lockItem } from "@/lib/item-lock";
 import { NO_FREE_SEAT_MESSAGE, holderExceedsSeats } from "@/lib/licence-seats";
 import { logger } from "@/lib/logger";
 import { validateBody, licenceAssignSchema } from "@/lib/validation";
+import { logHandOver } from "@/lib/hand-over-audit";
 
 // POST /api/licence/assign
 // Body: { licenceId, userId }
@@ -52,6 +53,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Every seat writer locks the licence row first, see /api/licence/seats.
+    let previousHolderId: string | null = null;
     const updated = await prisma.$transaction(async (tx) => {
       const where = scopeToOrganization(
         { licenceid: licence.licenceid },
@@ -75,6 +77,7 @@ export async function POST(req: NextRequest) {
       if (await holderExceedsSeats(tx, current, userId)) {
         throw refuse(409, NO_FREE_SEAT_MESSAGE);
       }
+      previousHolderId = current.licenceduserid;
       const saved = await tx.licence.update({
         where,
         data: { licenceduserid: userId, change_date: new Date() },
@@ -95,6 +98,23 @@ export async function POST(req: NextRequest) {
     ).catch(() => {});
 
     await invalidateCacheByPrefix("licences_all").catch(() => {});
+
+    if (previousHolderId !== userId) {
+      const handOver = {
+        entity: "license",
+        entityId: licence.licenceid,
+        actorId: user.id,
+        organizationId: orgId,
+      } as const;
+      if (previousHolderId) {
+        await logHandOver({
+          ...handOver,
+          action: "UNASSIGN",
+          userId: previousHolderId,
+        });
+      }
+      await logHandOver({ ...handOver, action: "ASSIGN", userId });
+    }
 
     return new Response(
       JSON.stringify(

@@ -812,8 +812,18 @@ export async function getEntityHistory(entity: string, entityId: string) {
   const { organizationId } = await strictOrgWhere();
   // audit_logs has no organizationId column; scope via the acting user's org.
   const entries = await getHistory({
-    entity,
-    entityId,
+    // An asset's history includes the maintenance done on it.
+    ...(entity === "asset"
+      ? {
+          OR: [
+            { entity, entityId },
+            {
+              entity: "maintenance",
+              details: { contains: `"assetId":"${entityId}"` },
+            },
+          ],
+        }
+      : { entity, entityId }),
     user: { organizationId },
   });
   return entity === "asset"

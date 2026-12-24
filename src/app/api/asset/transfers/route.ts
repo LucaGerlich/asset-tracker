@@ -184,6 +184,10 @@ export async function POST(req: Request) {
       details: {
         transferType: transfer.transferType,
         transferredTo: targetName,
+        ...(target.type === "user"
+          ? { userId: target.userId, user: targetName }
+          : {}),
+        ...(transfer.fromUserId ? { fromUserId: transfer.fromUserId } : {}),
       },
     });
 

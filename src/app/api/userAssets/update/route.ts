@@ -15,6 +15,7 @@ import {
 } from "@/lib/request-items";
 import { logger } from "@/lib/logger";
 import { invalidateCacheByPrefix } from "@/lib/cache";
+import { logHandOver } from "@/lib/hand-over-audit";
 
 export async function PUT(req: NextRequest) {
   try {
@@ -54,7 +55,7 @@ export async function PUT(req: NextRequest) {
     const [assignment, newHolder] = await Promise.all([
       prisma.userAssets.findFirst({
         where: { userassetsid: userAssetsId, asset: { organizationId: orgId } },
-        select: { userassetsid: true, assetid: true },
+        select: { userassetsid: true, assetid: true, userid: true },
       }),
       prisma.user.findFirst({
         where: { userid: userId, organizationId: orgId },
@@ -81,6 +82,25 @@ export async function PUT(req: NextRequest) {
     });
 
     await invalidateCacheByPrefix("user_assets_all").catch(() => {});
+
+    if (assignment.userid !== newHolder.userid) {
+      const handOver = {
+        entity: "asset",
+        entityId: assignment.assetid,
+        actorId: admin.id,
+        organizationId: orgId,
+      } as const;
+      await logHandOver({
+        ...handOver,
+        action: "UNASSIGN",
+        userId: assignment.userid,
+      });
+      await logHandOver({
+        ...handOver,
+        action: "ASSIGN",
+        userId: newHolder.userid,
+      });
+    }
 
     return new Response(
       JSON.stringify({

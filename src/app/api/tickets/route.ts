@@ -1,3 +1,4 @@
+import { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITIES } from "@/lib/audit-log";
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import {
@@ -208,6 +209,14 @@ export async function POST(req: Request) {
         updatedAt: new Date(),
       },
       include: ticketInclude(await hasEffectivePermission(user, "user:view")),
+    });
+
+    await createAuditLog({
+      userId: user.id ?? null,
+      action: AUDIT_ACTIONS.CREATE,
+      entity: AUDIT_ENTITIES.TICKET,
+      entityId: rawTicket.id,
+      details: { title },
     });
 
     const ticket = toTicket(rawTicket);
