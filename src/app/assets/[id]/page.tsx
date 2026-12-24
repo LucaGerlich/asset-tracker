@@ -553,7 +553,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
               currentStatus={statusName}
               isAssigned={!!assignedUser}
               statuses={status}
-              isAdmin={isAdmin}
+              canEdit={ctx.permissions.has("asset:edit")}
             />
           </section>
         </div>
