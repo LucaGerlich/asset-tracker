@@ -392,6 +392,9 @@ describe("PUT /api/userAssets/update", () => {
     mockPrisma.userAssets.update.mockResolvedValue({
       userassetsid: "ua-own",
     } as never);
+    mockPrisma.$transaction.mockImplementation((async (
+      work: (tx: unknown) => unknown,
+    ) => work(mockPrisma)) as never);
   });
 
   it("re-points an assignment of the caller's organization to a user of that organization", async () => {
