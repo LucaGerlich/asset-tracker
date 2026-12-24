@@ -17,6 +17,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   one of them was changed again since. Licence keys are not restored.
 - The button under Label Templates is called Go to Assets and says how to print
   labels there.
+- "EULA accepted" is no longer offered as a webhook event. Webhooks that
+  subscribe to it can still be edited.
 
 ### Fixed
 
@@ -191,6 +193,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   may view users, hand out that item or view audit logs, and always for your own
   items. Maintenance appears with the right to edit assets, and other kinds of
   records show their details only with the right to view audit logs.
+- Webhooks now receive asset assigned and unassigned, licence expiring, LDAP
+  sync completed and SSO sign-in events.
+- Rules for Asset Status Change run after every change of an asset's status,
+  however it is made. Changes made by a rule start no further rules.
+- Automation rules act once per record and due date, and again for low stock
+  after it has recovered. A failed action is tried again on the next run.
+- Automation rules collect what each action needs and send mails, notify a
+  person, change a status, create a ticket or post to a chosen webhook. Older
+  rules with missing details are marked as incomplete until they are edited.
+  An action whose chosen record is gone is marked and skipped; the others run.
+- An automation rule counts a run only when something was done, and shows its
+  last error in the list.
 
 ## [0.21.9] - 2026-12-24
 

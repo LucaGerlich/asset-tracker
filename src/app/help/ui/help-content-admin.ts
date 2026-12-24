@@ -30,7 +30,7 @@ export const adminSections: HelpSection[] = [
       {
         question: "How do automation rules work?",
         answer:
-          "Open Workflows and click Create Rule, then choose a Trigger (Warranty Expiring, Maintenance Due, License Expiring or Stock Low) and the Webhook action. Once a day, matching records send an asset.updated event to your webhooks, so first set up a webhook with the asset updated event under Admin Settings > Webhooks. The form has no conditions, so a rule matches every record of its trigger and fires again each day while it applies. On the hosted service this needs workflow automation in your plan.",
+          "Open Workflows and click Create Rule, choose a Trigger and one or more actions: Send Email, Send Notification, Create Ticket, Update Status (for triggers about an asset) or Webhook (one of your own webhooks, added under Admin Settings > Webhooks). Fill in every field; subjects, titles and texts can use the placeholders listed in the form. Asset Status Change rules run right after a status changes, however it is changed (changes made by a rule start no rules). The other rules are checked once a day and act once per record and due date (low stock: again after the stock has recovered). Switching a rule off and on repeats nothing; a changed action runs again for records that are still due. A rule with missing details is marked as incomplete and does not run; edit it to complete it. When a chosen person, status or webhook is gone, the list says so and only that action is skipped. A failed action is shown under the rule as its last error. The form has no conditions, so a rule matches every record of its trigger. On the hosted service this needs workflow automation in your plan.",
         links: [
           { label: "Workflows", href: "/admin/workflows" },
           { label: "Webhooks", href: "/admin/settings?tab=webhooks" },
@@ -85,7 +85,7 @@ export const adminSections: HelpSection[] = [
       {
         question: "How do webhooks work?",
         answer:
-          "Add webhooks under Admin Settings > Webhooks and choose events such as asset created, user updated or Intune sync completed. Payloads are signed with HMAC-SHA256, and failed deliveries are retried with growing delays. Enter the final endpoint URL: redirects are not followed, so a URL that redirects fails every delivery.",
+          "Add webhooks under Admin Settings > Webhooks and choose events such as asset created, asset assigned, licence expiring (once per licence and expiry date, 30 days ahead) or Intune sync completed. Payloads are signed with HMAC-SHA256, and failed deliveries are retried with growing delays. Enter the final endpoint URL: redirects are not followed, so a URL that redirects fails every delivery.",
         links: [
           { label: "Webhook settings", href: "/admin/settings?tab=webhooks" },
         ],

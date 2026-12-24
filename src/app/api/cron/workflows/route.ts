@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { isValidCronAuth } from "@/lib/cron-auth";
 import { runScheduledWorkflows } from "@/lib/workflow-engine";
+import { dispatchAssetEvents } from "@/lib/asset-events";
+import { announceExpiringLicences } from "@/lib/licence-expiry-events";
 import { logger } from "@/lib/logger";
 
 /**
@@ -19,7 +21,12 @@ export async function GET(req: Request) {
   }
 
   try {
-    const results = await runScheduledWorkflows();
+    const results = [
+      // Changes that were not processed right after their request.
+      ...(await dispatchAssetEvents()),
+      ...(await runScheduledWorkflows()),
+    ];
+    await announceExpiringLicences();
     return NextResponse.json({ success: true, results }, { status: 200 });
   } catch (error) {
     logger.error("Cron workflows error", { error });

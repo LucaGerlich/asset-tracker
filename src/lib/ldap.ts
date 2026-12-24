@@ -8,6 +8,7 @@
  */
 
 import ldap from "ldapjs";
+import { triggerWebhook } from "@/lib/webhooks";
 import prisma from "@/lib/prisma";
 import { guardedAdminDemotion } from "@/lib/admin-demotion";
 import { withCapacity, withReactivationSeat } from "@/lib/tenant-limits";
@@ -191,6 +192,18 @@ export async function testConnection(settings?: LdapSettings): Promise<{
     logger.error("LDAP test connection failed", { error: msg });
     return { success: false, message: `Connection failed: ${msg}` };
   }
+}
+
+/**
+ * The scheduled sync names no organization. An installation with exactly one
+ * means that one; otherwise the event is the platform's.
+ */
+async function onlyOrganizationId(): Promise<string | null> {
+  const organizations = await prisma.organization.findMany({
+    select: { id: true },
+    take: 2,
+  });
+  return organizations.length === 1 ? organizations[0].id : null;
 }
 
 /**
@@ -453,6 +466,12 @@ export async function syncUsers(
         durationMs,
       },
     });
+
+    await triggerWebhook(
+      "ldap.sync_completed",
+      { created, updated, deactivated, errorCount: errors.length },
+      organizationId ?? (await onlyOrganizationId()),
+    );
 
     return { success: true, created, updated, deactivated, errors };
   } catch (err: any) {

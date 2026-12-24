@@ -7,7 +7,7 @@ import {
 } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import { updateWebhookSchema } from "@/lib/validation-organization";
-import { getWebhookEvents } from "@/lib/webhooks";
+import { getWebhookEvents, RETIRED_WEBHOOK_EVENTS } from "@/lib/webhooks";
 import { toPublicWebhook } from "@/lib/webhook-response";
 import { createAuditLog, AUDIT_ACTIONS } from "@/lib/audit-log";
 import { z } from "zod";
@@ -73,7 +73,9 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
     if (validated.events) {
       const validEvents = getWebhookEvents().map((e) => e.event);
       const invalidEvents = validated.events.filter(
-        (e) => !validEvents.includes(e as (typeof validEvents)[number]),
+        (e) =>
+          !validEvents.includes(e as (typeof validEvents)[number]) &&
+          !RETIRED_WEBHOOK_EVENTS.includes(e),
       );
       if (invalidEvents.length > 0) {
         return NextResponse.json(

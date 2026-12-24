@@ -6,7 +6,7 @@ vi.mock("@/lib/api-auth");
 vi.mock("@/lib/logger");
 vi.mock("@/lib/audit-log", () => ({
   createAuditLog: vi.fn(),
-  AUDIT_ACTIONS: { UPDATE: "UPDATE", DELETE: "DELETE" },
+  AUDIT_ACTIONS: { CREATE: "CREATE", UPDATE: "UPDATE", DELETE: "DELETE" },
   AUDIT_ENTITIES: { ASSET: "asset" },
 }));
 
@@ -181,7 +181,12 @@ describe("POST /api/admin/workflows", () => {
     description: null,
     trigger: "warranty_expiring",
     conditions: [{ field: "daysRemaining", operator: "less_than", value: 30 }],
-    actions: [{ type: "send_email", config: { to: "ops@example.com" } }],
+    actions: [
+      {
+        type: "send_email",
+        config: { to: "ops@example.com", subject: "S", body: "B" },
+      },
+    ],
     isActive: true,
   };
 
@@ -340,7 +345,7 @@ describe("PUT /api/admin/workflows/[id]", () => {
     );
     expect(mockPrisma.automationRule.update).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: "rule-own" },
+        where: { id: "rule-own", organizationId: OWN_ORG },
         data: { isActive: false },
       }),
     );
@@ -392,7 +397,7 @@ describe("DELETE /api/admin/workflows/[id]", () => {
 
     expect(res.status).toBe(200);
     expect(mockPrisma.automationRule.delete).toHaveBeenCalledWith({
-      where: { id: "rule-own" },
+      where: { id: "rule-own", organizationId: OWN_ORG },
     });
   });
 
@@ -428,7 +433,12 @@ describe("workflow_automation entitlement", () => {
           name: "Warranty alert",
           trigger: "warranty_expiring",
           conditions: [],
-          actions: [],
+          actions: [
+            {
+              type: "send_email",
+              config: { to: "ops@example.com", subject: "S", body: "B" },
+            },
+          ],
           isActive: true,
         },
       }),
@@ -499,7 +509,7 @@ describe("workflow_automation entitlement", () => {
     expect(requireFeature).not.toHaveBeenCalled();
     expect(mockPrisma.automationRule.update).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: "rule-own" },
+        where: { id: "rule-own", organizationId: OWN_ORG },
         data: expect.objectContaining({ isActive: false }),
       }),
     );

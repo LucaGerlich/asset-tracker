@@ -408,7 +408,8 @@ migrates (item 7).
 25. `notifyAssetAssignment` / `notifyAssetUnassignment` never called.
 26. Audit-log gaps: user UPDATE, licence assign/unassign, status change.
 27. Export coverage: components/kits; the Help page describes a non-existent button.
-28. Webhook registry advertises six events never fired.
+28. **FIXED in v0.22.0.** Webhook registry advertised six events that were never sent. Five are
+    sent now; `eula.accepted` is no longer offered, since no acceptance flow is enforced.
 29. **(critical)** "Procurement" nav shown regardless of plan; `custom_fields`, `workflow_automation`,
     `advanced_reports`, `tco_dashboard`, `scim` sold as paid but enforced nowhere. Verified 2026-09-07: `requirePlanFeature` is called only for `ldap`, `sso`, `api_keys` and `procurement`; the other five have no server-side check at all, so the paid tiers are a UI label. _Update 2026-10-11:_ Phase 0 removed the `ldap` and `sso` checks (those settings are operator-level, item 59), so only `api_keys` and `procurement` are enforced now.
 30. Dead code: `Footer.tsx`, three unused `DashboardTable` variants.
@@ -654,7 +655,7 @@ heuristic (item 74). File:line references are from the tree at the end of Phase 
     foreign org (the API answers 410). _Recommended:_ claim the invite with
     `updateMany({ where: { id, status: "pending" } })` inside the transaction and check
     the count; compare lower-cased emails; apply the role check on the page too.
-67. **The workflow engine cannot run rules created in the UI** (`lib/workflow-engine.ts:338-341`).
+67. **FIXED in v0.22.0. The workflow engine cannot run rules created in the UI** (`lib/workflow-engine.ts:338-341`).
     The engine parses `rule.conditions` as an array and actions as `{ type, config }`
     with `trigger_webhook`; the UI stores conditions as an object and actions such as
     `{ type: "webhook", recipients, messageTemplate, webhookUrl }`, so UI-created rules
@@ -664,6 +665,9 @@ heuristic (item 74). File:line references are from the tree at the end of Phase 
     scoped the engine but did not repair its input format. _Recommended:_ one zod rule
     schema (`createAutomationRuleSchema`) shared by the UI, the API and the engine; add
     the emitter; backfill `organizationId` on legacy assets. See also item 29.
+    _Done:_ one schema per action type (`lib/automation-actions.ts`), and database
+    triggers record status changes. Legacy assets without an organization still
+    trigger no rules.
 68. **Custom field leftovers** (`lib/organization-context.ts:174-180`,
     `lib/validation.ts` custom field schema, `api/custom-fields/values/route.ts:152`).
     `verifyEntityOrgOwnership` maps `component` to the delegate `"Component"` and has no

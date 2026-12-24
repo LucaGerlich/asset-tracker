@@ -358,10 +358,16 @@ export const PERSONAL_TABLES: PersonalTable[] = [
     scope: through("campaign"),
   },
   {
+    model: "AssetEvent",
+    key: "pendingAssetEvents",
+    refs: ["userId"],
+    scope: byOrganization,
+  },
+  {
     model: "AutomationRule",
     key: "automationRules",
     refs: ["createdBy"],
-    text: ["name", "description", "conditions", "actions"],
+    text: ["name", "description", "conditions", "actions", "lastError"],
     scope: byOrganization,
   },
   {
@@ -549,6 +555,7 @@ export const TABLES_WITHOUT_PERSONAL_DATA: Record<string, string> = {
   OrganizationStorageConfig: "storage connection",
   Role: "role names and rights",
   StockAlert: "stock thresholds",
+  AutomationActionMark: "which rule has acted on which record",
   accessorieCategoryType: "category names",
   assetCategoryType: "category names",
   consumableCategoryType: "category names",

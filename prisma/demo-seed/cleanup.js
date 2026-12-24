@@ -105,6 +105,8 @@ const CLEANUP_STEPS = [
   ["teamInvitation", ownOrg],
   ["scimToken", ownOrg],
   ["automationRule", ownOrg],
+  // Left by the deletions above, when a rule or webhook listened.
+  ["assetEvent", ownOrg],
   ["label_templates", ownOrg],
   ["intuneSyncLog", ownOrg],
   ["ldapSyncLog", ownOrg],

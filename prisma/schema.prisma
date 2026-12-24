@@ -293,14 +293,16 @@ model AutomationRule {
   isActive    Boolean   @default(true)
   lastRunAt   DateTime? @db.Timestamp(6)
   runCount    Int       @default(0)
+  lastError   String?
   createdBy   String    @db.Uuid
   creator     user      @relation("automation_creator", fields: [createdBy], references: [userid], onDelete: Cascade)
   createdAt   DateTime  @default(now()) @db.Timestamp(6)
   updatedAt   DateTime  @updatedAt @db.Timestamp(6)
 
   // Multi-tenancy: rules only run for, and are only editable by, their own organization
-  organizationId String?       @db.Uuid
-  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId  String?                @db.Uuid
+  organization    Organization?          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  automationMarks AutomationActionMark[]
 
   @@index([trigger])
   @@index([isActive])
@@ -459,6 +461,7 @@ model asset {
   componentCheckouts       ComponentCheckout[]
   userAssets               userAssets[]
   auditEntries             AuditEntry[]
+  automationMarks AutomationActionMark[]
 
   @@unique([organizationId, assettag])
   @@unique([organizationId, serialnumber])
@@ -613,6 +616,7 @@ model consumable {
   stockAlert               StockAlert?
   consumable_checkouts     consumable_checkouts[]
   attachments              consumable_attachments[]
+  automationMarks AutomationActionMark[]
 
   @@index([consumablename])
   @@index([organizationId])
@@ -752,6 +756,8 @@ model licence {
   manufacturerid        String                  @db.Uuid
   supplierid            String                  @db.Uuid
   seatCount             Int                     @default(1)
+  /// Expiry date for which license.expiring was sent.
+  expiringNotifiedFor   DateTime?               @db.Date
   organizationId        String?                 @db.Uuid
   creation_date         DateTime                @db.Timestamp(6)
   change_date           DateTime?               @db.Timestamp(6)
@@ -761,6 +767,7 @@ model licence {
   supplier              supplier                @relation(fields: [supplierid], references: [supplierid], onDelete: NoAction, onUpdate: NoAction, map: "fk_licence_supplier_c_supplierid")
   user                  user?                   @relation(fields: [licenceduserid], references: [userid], onDelete: NoAction, onUpdate: NoAction, map: "fk_licence_user_c_licenceduser_userid")
   seatAssignments       LicenceSeatAssignment[]
+  automationMarks AutomationActionMark[]
 
   @@index([organizationId])
   @@index([licenceduserid])
@@ -845,6 +852,7 @@ model maintenance_schedules {
   maintenance_logs maintenance_logs[]
   asset            asset              @relation(fields: [assetId], references: [assetid], onDelete: Cascade)
   user             user?              @relation(fields: [assignedTo], references: [userid])
+  automationMarks AutomationActionMark[]
 
   @@index([nextDueDate])
   @@index([assetId])
@@ -1798,5 +1806,51 @@ model GoodsReceipt {
 
   @@index([purchaseOrderId])
   @@map("goods_receipts")
+  @@schema("public")
+}
+
+/// Which action of which rule already acted on which record for which date.
+/// The record columns only exist so that the mark goes with the record.
+model AutomationActionMark {
+  id            String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ruleId        String                 @db.Uuid
+  actionKey     String                 @db.VarChar(64)
+  recordId      String                 @db.Uuid
+  dueKey        String                 @db.VarChar(40)
+  assetId       String?                @db.Uuid
+  maintenanceId String?                @db.Uuid
+  licenceId     String?                @db.Uuid
+  consumableId  String?                @db.Uuid
+  createdAt     DateTime               @default(now()) @db.Timestamp(6)
+  rule          AutomationRule         @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+  asset         asset?                 @relation(fields: [assetId], references: [assetid], onDelete: Cascade)
+  maintenance   maintenance_schedules? @relation(fields: [maintenanceId], references: [id], onDelete: Cascade)
+  licence       licence?               @relation(fields: [licenceId], references: [licenceid], onDelete: Cascade)
+  consumable    consumable?            @relation(fields: [consumableId], references: [consumableid], onDelete: Cascade)
+
+  @@unique([ruleId, actionKey, recordId, dueKey])
+  @@index([assetId])
+  @@index([maintenanceId])
+  @@index([licenceId])
+  @@index([consumableId])
+  @@map("automation_action_marks")
+  @@schema("public")
+}
+
+/// Written by database triggers when an asset changes, taken and deleted by the
+/// application right after. Normally empty.
+model AssetEvent {
+  id             Int      @id @default(autoincrement())
+  assetId        String   @db.Uuid
+  organizationId String?  @db.Uuid
+  kind           String   @db.VarChar(20)
+  userId         String?  @db.Uuid
+  assetName      String?
+  assetTag       String?
+  fromStatusId   String?  @db.Uuid
+  toStatusId     String?  @db.Uuid
+  createdAt      DateTime @default(now()) @db.Timestamp(6)
+
+  @@map("asset_events")
   @@schema("public")
 }
