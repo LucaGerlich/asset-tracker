@@ -1,4 +1,5 @@
 import Breadcrumb from "@/components/Breadcrumb";
+import { getOrganizationContext } from "@/lib/organization-context";
 import LicenceCategoriesTable from "../../ui/licenceCategories/LicenceCategoriesTable";
 import { getLicenceCategories } from "@/lib/data";
 
@@ -8,6 +9,7 @@ export const metadata = {
 };
 
 export default async function Page() {
+  const ctx = await getOrganizationContext();
   const categoriesRaw = await getLicenceCategories();
   const categories = categoriesRaw.map((item) => ({
     ...item,
@@ -20,7 +22,10 @@ export default async function Page() {
           { label: "Licence Categories", href: "/licenceCategories" },
         ]}
       />
-      <LicenceCategoriesTable items={categories} />
+      <LicenceCategoriesTable
+        items={categories}
+        canManage={ctx?.isAdmin ?? false}
+      />
     </div>
   );
 }

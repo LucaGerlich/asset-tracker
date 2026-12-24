@@ -1,4 +1,5 @@
 import Breadcrumb from "@/components/Breadcrumb";
+import { getOrganizationContext } from "@/lib/organization-context";
 import ConsumableCategoriesTable from "../../ui/consumableCategories/ConsumableCategoriesTable";
 import { getConsumableCategories } from "@/lib/data";
 
@@ -8,6 +9,7 @@ export const metadata = {
 };
 
 export default async function Page() {
+  const ctx = await getOrganizationContext();
   const categoriesRaw = await getConsumableCategories();
   const categories = categoriesRaw.map((item) => ({
     ...item,
@@ -20,7 +22,10 @@ export default async function Page() {
           { label: "Consumable Categories", href: "/consumableCategories" },
         ]}
       />
-      <ConsumableCategoriesTable items={categories} />
+      <ConsumableCategoriesTable
+        items={categories}
+        canManage={ctx?.isAdmin ?? false}
+      />
     </div>
   );
 }

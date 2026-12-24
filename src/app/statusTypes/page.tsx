@@ -1,4 +1,5 @@
 import Breadcrumb from "@/components/Breadcrumb";
+import { getOrganizationContext } from "@/lib/organization-context";
 import StatusTypesTable from "../../ui/statusTypes/StatusTypesTable";
 import { getStatus } from "@/lib/data";
 
@@ -8,6 +9,7 @@ export const metadata = {
 };
 
 export default async function Page() {
+  const ctx = await getOrganizationContext();
   const statusTypesRaw = await getStatus();
   const statusTypes = statusTypesRaw.map((item) => ({
     ...item,
@@ -20,7 +22,7 @@ export default async function Page() {
           { label: "Status Types", href: "/statusTypes" },
         ]}
       />
-      <StatusTypesTable items={statusTypes} />
+      <StatusTypesTable items={statusTypes} canManage={ctx?.isAdmin ?? false} />
     </div>
   );
 }

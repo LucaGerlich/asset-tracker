@@ -119,6 +119,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   with sub-locations, can no longer be deleted.
 - Accessory, consumable and component pages offer photo upload and removal only
   to people who may edit the item.
+- The catalogue lists, such as locations, suppliers and categories, show
+  create, edit and delete only to people who may use them.
 
 ### Removed
 
