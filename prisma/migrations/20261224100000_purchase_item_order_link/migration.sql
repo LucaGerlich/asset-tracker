@@ -25,18 +25,34 @@ WHERE item."purchaseOrderId" IS NULL
       AND other."id" <> po."id"
   );
 
--- Orders whose lines have all arrived are received.
+-- Orders are received when their own lines, or all lines of their request,
+-- have arrived. The second case covers orders that no line could be linked to.
 UPDATE "public"."purchase_orders" AS po
 SET "status" = 'received', "updatedAt" = CURRENT_TIMESTAMP
 WHERE po."status" IN ('draft', 'sent', 'acknowledged', 'partially_received')
-  AND EXISTS (
-    SELECT 1 FROM "public"."purchase_request_items" AS item
-    WHERE item."purchaseOrderId" = po."id"
-  )
-  AND NOT EXISTS (
-    SELECT 1 FROM "public"."purchase_request_items" AS item
-    WHERE item."purchaseOrderId" = po."id"
-      AND item."receivedQuantity" < item."quantity"
+  AND (
+    (
+      EXISTS (
+        SELECT 1 FROM "public"."purchase_request_items" AS item
+        WHERE item."purchaseOrderId" = po."id"
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM "public"."purchase_request_items" AS item
+        WHERE item."purchaseOrderId" = po."id"
+          AND item."receivedQuantity" < item."quantity"
+      )
+    )
+    OR (
+      EXISTS (
+        SELECT 1 FROM "public"."purchase_request_items" AS item
+        WHERE item."purchaseRequestId" = po."purchaseRequestId"
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM "public"."purchase_request_items" AS item
+        WHERE item."purchaseRequestId" = po."purchaseRequestId"
+          AND item."receivedQuantity" < item."quantity"
+      )
+    )
   );
 
 -- Requests whose goods have all arrived are received.
