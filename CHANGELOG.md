@@ -30,6 +30,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Deleting an organization also removes the asset changes that still wait for
+  it.
+- Reminders about expiring access, licences, warranties, maintenance, low stock
+  and overdue assets go out once, also when the daily jobs run several times at
+  the same moment.
 - Changes to assets that wait for their automation rules and webhooks are
   processed one asset at a time, so a restart in between keeps the rest for the
   next run.
