@@ -317,6 +317,25 @@ describe("update_status action", () => {
     expect(mockPrisma.asset.update).not.toHaveBeenCalled();
   });
 
+  it("does not make a change the status workflow forbids", async () => {
+    mockPrisma.asset.findFirst.mockResolvedValue({
+      assetid: ASSET_ID,
+      statustypeid: "other-status",
+    } as never);
+    mockPrisma.statusType.findFirst.mockResolvedValue({
+      statustypeid: STATUS_ID,
+    } as never);
+    mockPrisma.status_transitions.count.mockResolvedValue(1);
+    mockPrisma.status_transitions.findFirst.mockResolvedValue(null);
+    givenRules(rule([action]));
+
+    const result = await processWorkflowTrigger("warranty_expiring", {}, ORG_A);
+
+    expect(result.errors).toHaveLength(1);
+    expect(mockPrisma.asset.updateMany).not.toHaveBeenCalled();
+    mockPrisma.status_transitions.count.mockResolvedValue(0);
+  });
+
   it("falls back to the assetId of the trigger data", async () => {
     mockPrisma.asset.findFirst.mockResolvedValue({
       assetid: ASSET_ID,

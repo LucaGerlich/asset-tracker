@@ -34,6 +34,10 @@ import {
   updateAssetSchema,
 } from "@/lib/validation";
 import { triggerWebhook } from "@/lib/webhooks";
+import {
+  isStatusChangeAllowed,
+  TRANSITION_NOT_ALLOWED_MESSAGE,
+} from "@/lib/status-transitions";
 import { notifyIntegrations } from "@/lib/integrations/slack-teams";
 import { withCapacity } from "@/lib/tenant-limits";
 import { logger, logCatchError } from "@/lib/logger";
@@ -290,6 +294,21 @@ export async function PUT(req: NextRequest) {
       return NextResponse.json(foreignReferenceError(foreign), {
         status: 400,
       });
+    }
+
+    if (
+      data.statustypeid !== undefined &&
+      !(await isStatusChangeAllowed(
+        prisma,
+        orgId,
+        existing.statustypeid,
+        data.statustypeid,
+      ))
+    ) {
+      return NextResponse.json(
+        { error: TRANSITION_NOT_ALLOWED_MESSAGE },
+        { status: 400 },
+      );
     }
 
     // Normalize date types

@@ -8,6 +8,7 @@
  * data.
  */
 
+import { isStatusChangeAllowed } from "@/lib/status-transitions";
 import { z } from "zod";
 import prisma from "./prisma";
 import { presentLicenceKey } from "./licence-key";
@@ -221,6 +222,17 @@ async function executeAction(
         throw actionNotAllowed(
           "asset or status is not part of the organization",
         );
+      }
+
+      if (
+        !(await isStatusChangeAllowed(
+          prisma,
+          organizationId,
+          asset.statustypeid,
+          statusId,
+        ))
+      ) {
+        throw actionNotAllowed("the status workflow forbids this change");
       }
 
       await prisma.asset.updateMany({
