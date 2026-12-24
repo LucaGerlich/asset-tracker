@@ -298,8 +298,8 @@ model AutomationRule {
   updatedAt   DateTime  @updatedAt @db.Timestamp(6)
 
   // Multi-tenancy: rules only run for, and are only editable by, their own organization
-  organizationId String?       @db.Uuid
-  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId  String?                @db.Uuid
+  organization    Organization?          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   automationMarks AutomationActionMark[]
 
   @@index([trigger])
