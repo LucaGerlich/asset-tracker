@@ -7,6 +7,7 @@ import { NewTicketForm } from "./NewTicketForm";
 import { TicketList } from "./TicketList";
 import { TicketDetailsModal } from "./TicketDetailsModal";
 import { Ticket } from "@/types/ticket";
+import { useTicketList } from "@/hooks/useTicketList";
 
 interface UserTicketsPageProps {
   tickets: Ticket[];
@@ -15,9 +16,9 @@ interface UserTicketsPageProps {
 export default function UserTicketsPage({
   tickets: initialTickets,
 }: UserTicketsPageProps) {
-  const [tickets, setTickets] = useState<Ticket[]>(initialTickets);
+  const { tickets, setTickets, reload, selectedTicket, selectTicket } =
+    useTicketList(initialTickets);
   const [showNewTicketForm, setShowNewTicketForm] = useState(false);
-  const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null);
 
   const handleTicketCreated = (newTicket: Ticket) => {
     setTickets([newTicket, ...tickets]);
@@ -48,6 +49,8 @@ export default function UserTicketsPage({
         ),
       );
 
+      void reload();
+
       return newComment;
     } catch (error) {
       console.error("Error adding comment:", error);
@@ -77,16 +80,13 @@ export default function UserTicketsPage({
       )}
 
       {/* Tickets List */}
-      <TicketList
-        tickets={tickets}
-        onTicketClick={(ticket) => setSelectedTicket(ticket)}
-      />
+      <TicketList tickets={tickets} onTicketClick={selectTicket} />
 
       {/* Ticket Details Modal */}
       {selectedTicket && (
         <TicketDetailsModal
           ticket={selectedTicket}
-          onClose={() => setSelectedTicket(null)}
+          onClose={() => selectTicket(null)}
           onAddComment={handleAddComment}
         />
       )}

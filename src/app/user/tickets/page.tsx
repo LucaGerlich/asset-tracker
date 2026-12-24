@@ -1,6 +1,7 @@
 import Breadcrumb from "@/components/Breadcrumb";
 import UserTicketsPage from "./ui/UserTicketsPage";
 import prisma from "@/lib/prisma";
+import { ticketInclude, toTicket } from "@/lib/tickets";
 import { requireAuth } from "@/lib/auth-guards";
 
 export const metadata = {
@@ -13,51 +14,13 @@ async function getUserTickets(userId: string) {
     where: {
       createdBy: userId,
     },
-    include: {
-      user_tickets_createdByTouser: {
-        select: {
-          userid: true,
-          username: true,
-          firstname: true,
-          lastname: true,
-        },
-      },
-      user_tickets_assignedToTouser: {
-        select: {
-          userid: true,
-          username: true,
-          firstname: true,
-          lastname: true,
-        },
-      },
-      ticket_comments: {
-        include: {
-          user: {
-            select: {
-              userid: true,
-              username: true,
-              firstname: true,
-              lastname: true,
-            },
-          },
-        },
-        orderBy: {
-          createdAt: "asc",
-        },
-      },
-    },
+    include: ticketInclude(false),
     orderBy: {
       createdAt: "desc",
     },
   });
 
-  // Map Prisma relation names to expected interface names
-  return rawTickets.map((ticket) => ({
-    ...ticket,
-    creator: ticket.user_tickets_createdByTouser,
-    assignee: ticket.user_tickets_assignedToTouser,
-    comments: ticket.ticket_comments,
-  }));
+  return rawTickets.map(toTicket);
 }
 
 export default async function TicketsPage() {

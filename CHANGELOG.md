@@ -14,6 +14,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- An open ticket window shows new comments and changes as soon as they are
+  saved, and picks up replies from others when you come back to it.
+- Ticket Management has a column for cancelled tickets, and a ticket with an
+  unknown status appears under New.
 - CSV import reads quoted fields with quotes and line breaks correctly, and files saved as Windows-1252 or UTF-16 keep their umlauts.
 - CSV import reads German and ISO numbers, dates and yes/no values. A value that could mean two things is refused instead of guessed, and every failed row names its row number and field.
 - CSV import keeps the minimum quantity of consumables.

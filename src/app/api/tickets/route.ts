@@ -17,6 +17,7 @@ import {
 } from "@/lib/pagination";
 import { logger } from "@/lib/logger";
 import { createTicketSchema, validateBody } from "@/lib/validation";
+import { ticketInclude, toTicket } from "@/lib/tickets";
 import { notifyTicketCreated } from "@/lib/notifications";
 import { notifyEvent } from "@/lib/email";
 
@@ -67,41 +68,7 @@ async function getLocalTickets(url: URL) {
         }
       : { createdBy: user.id };
 
-    const include = {
-      user_tickets_createdByTouser: {
-        select: {
-          userid: true,
-          username: true,
-          firstname: true,
-          lastname: true,
-          email: showEmail,
-        },
-      },
-      user_tickets_assignedToTouser: {
-        select: {
-          userid: true,
-          username: true,
-          firstname: true,
-          lastname: true,
-          email: showEmail,
-        },
-      },
-      ticket_comments: {
-        include: {
-          user: {
-            select: {
-              userid: true,
-              username: true,
-              firstname: true,
-              lastname: true,
-            },
-          },
-        },
-        orderBy: {
-          createdAt: "asc" as const,
-        },
-      },
-    };
+    const include = ticketInclude(showEmail);
 
     // If no `page` param, return all results for backward compatibility
     if (!searchParams.has("page")) {
@@ -111,14 +78,7 @@ async function getLocalTickets(url: URL) {
         orderBy: { createdAt: "desc" },
       });
 
-      const tickets = rawTickets.map((ticket) => ({
-        ...ticket,
-        creator: ticket.user_tickets_createdByTouser,
-        assignee: ticket.user_tickets_assignedToTouser,
-        comments: ticket.ticket_comments,
-      }));
-
-      return NextResponse.json(tickets, { status: 200 });
+      return NextResponse.json(rawTickets.map(toTicket), { status: 200 });
     }
 
     // Paginated path
@@ -140,13 +100,7 @@ async function getLocalTickets(url: URL) {
       prisma.tickets.count({ where }),
     ]);
 
-    // Map Prisma relation names to expected interface names
-    const tickets = rawTickets.map((ticket) => ({
-      ...ticket,
-      creator: ticket.user_tickets_createdByTouser,
-      assignee: ticket.user_tickets_assignedToTouser,
-      comments: ticket.ticket_comments,
-    }));
+    const tickets = rawTickets.map(toTicket);
 
     return NextResponse.json(buildPaginatedResponse(tickets, total, params), {
       status: 200,
@@ -253,26 +207,10 @@ export async function POST(req: Request) {
         status: "new",
         updatedAt: new Date(),
       },
-      include: {
-        user_tickets_createdByTouser: {
-          select: {
-            userid: true,
-            username: true,
-            firstname: true,
-            lastname: true,
-            email: true,
-          },
-        },
-      },
+      include: ticketInclude(await hasEffectivePermission(user, "user:view")),
     });
 
-    // Map Prisma relation names to expected interface names
-    const ticket = {
-      ...rawTicket,
-      creator: rawTicket.user_tickets_createdByTouser,
-      assignee: null,
-      comments: [],
-    };
+    const ticket = toTicket(rawTicket);
 
     await notifyEvent("new ticket", () =>
       notifyTicketCreated({

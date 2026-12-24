@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import {
+  hasEffectivePermission,
   requireApiAdmin,
   requireNotDemoMode,
   requireSuperAdmin,
@@ -12,6 +13,7 @@ import { logger } from "@/lib/logger";
 import { notifyAfterResponse } from "@/lib/email";
 import { decrypt } from "@/lib/encryption";
 import { updateTicketSchema, validateBody } from "@/lib/validation";
+import { ticketInclude, toTicket, withoutEmails } from "@/lib/tickets";
 import {
   notifyTicketAssigned,
   notifyTicketStatusChanged,
@@ -148,35 +150,12 @@ export async function PATCH(req: Request, { params }: RouteParams) {
     const rawTicket = await prisma.tickets.update({
       where: { id },
       data: updateData,
-      include: {
-        user_tickets_createdByTouser: {
-          select: {
-            userid: true,
-            username: true,
-            firstname: true,
-            lastname: true,
-            email: true,
-          },
-        },
-        user_tickets_assignedToTouser: {
-          select: {
-            userid: true,
-            username: true,
-            firstname: true,
-            lastname: true,
-            email: true,
-          },
-        },
-      },
+      // Addresses are needed for the notifications below; the answer to an
+      // admin without the user list is stripped of them.
+      include: ticketInclude(true),
     });
 
-    // Map Prisma relation names to expected interface names
-    const ticket = {
-      ...rawTicket,
-      creator: rawTicket.user_tickets_createdByTouser,
-      assignee: rawTicket.user_tickets_assignedToTouser,
-      comments: [],
-    };
+    const ticket = toTicket(rawTicket);
 
     if (
       assignedTo &&
@@ -222,7 +201,10 @@ export async function PATCH(req: Request, { params }: RouteParams) {
       }
     }
 
-    return NextResponse.json(ticket, { status: 200 });
+    const showEmail = await hasEffectivePermission(user, "user:view");
+    return NextResponse.json(showEmail ? ticket : withoutEmails(ticket), {
+      status: 200,
+    });
   } catch (error) {
     const denied = apiErrorResponse(error);
     if (denied) return denied;

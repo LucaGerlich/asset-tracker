@@ -10,7 +10,7 @@
 
 import { escapeHtml } from "@/lib/html-escape";
 import { isStatusChangeAllowed } from "@/lib/status-transitions";
-import { TICKET_PRIORITIES } from "@/lib/validation";
+import { TICKET_PRIORITIES } from "@/lib/ticket-options";
 import { z } from "zod";
 import prisma from "./prisma";
 import { presentLicenceKey } from "./licence-key";
@@ -283,7 +283,7 @@ async function executeAction(
             description,
             // Rule configs are free-form JSON.
             priority: z
-              .enum(TICKET_PRIORITIES)
+              .enum(TICKET_PRIORITIES.map((priority) => priority.value))
               .catch("medium")
               .parse(action.config.priority),
             status: "new",
