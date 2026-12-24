@@ -3,15 +3,16 @@
 importScripts('/sw-queue-rules.js');
 
 // Raise the version to drop what an older worker cached (see activate).
-const CACHE_NAME = 'asset-tracker-v4';
+const CACHE_NAME = 'asset-tracker-v5';
 // Holds worker state that must survive the browser stopping an idle worker.
 const META_CACHE_NAME = 'asset-tracker-meta';
 const META_USER_KEY = '/__sw-meta/user';
-const OFFLINE_URL = '/offline';
+// A static page that needs no other file, so it renders without a connection.
+const OFFLINE_URL = '/offline.html';
 
 // Static assets to pre-cache
 const PRECACHE_URLS = [
-  '/offline',
+  OFFLINE_URL,
   '/manifest.json',
   '/icons/icon.svg',
 ];

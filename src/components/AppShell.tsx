@@ -21,7 +21,6 @@ const PUBLIC_ROUTES = [
   "/reset-password",
   "/set-password",
   "/mfa-verify",
-  "/offline",
   "/suspended",
 ];
 

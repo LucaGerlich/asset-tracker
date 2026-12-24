@@ -93,6 +93,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   counts as the same name.
 - When two administrator changes meet, SCIM answers with a conflict and the
   daily job takes that person on its next run and goes on with the others.
+- The offline page shows without a connection, also on a first visit.
 - Removing personal data handles organizations with large logs much faster.
 - Asset and licence pages receive only the names they show or offer, and a
   member's asset pages only the people who hold what is on them.
