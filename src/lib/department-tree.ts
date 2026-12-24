@@ -5,8 +5,8 @@ interface DepartmentNode {
 
 /**
  * A department's id followed by the ids of everything below it. Each department
- * is listed once, so a loop in stored data cannot make the walk run forever.
- * Shared by the server and the department form.
+ * is listed once, whatever the stored data looks like. Shared by the server and
+ * the department form.
  */
 export function getDescendantIds(
   departments: readonly DepartmentNode[],
