@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/dialog";
 import { ResponsiveTable } from "@/components/ui/responsive-table";
 import { toast } from "sonner";
+import { daysUntil, formatDay } from "@/lib/calendar-days";
 import { Plus, CheckCircle, Trash2, Wrench } from "lucide-react";
 
 interface Asset {
@@ -75,15 +76,18 @@ function getStatusInfo(nextDueDate: string): {
   label: string;
   className: string;
 } {
-  const now = new Date();
-  const due = new Date(nextDueDate);
-  const diffMs = due.getTime() - now.getTime();
-  const diffDays = diffMs / (1000 * 60 * 60 * 24);
+  const diffDays = daysUntil(nextDueDate);
 
   if (diffDays < 0) {
     return {
       label: "Overdue",
       className: "bg-secondary text-secondary-foreground dot-red",
+    };
+  }
+  if (diffDays === 0) {
+    return {
+      label: "Due Today",
+      className: "bg-secondary text-secondary-foreground dot-amber",
     };
   }
   if (diffDays <= 7) {

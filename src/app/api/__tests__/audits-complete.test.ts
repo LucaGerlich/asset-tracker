@@ -79,10 +79,18 @@ function asOrgContext(organizationId: string | null) {
 beforeEach(() => {
   vi.clearAllMocks();
   asOrgContext(CALLER_ORG);
-  mockPrisma.auditCampaign.update.mockResolvedValue({
+  mockPrisma.auditCampaign.updateMany.mockResolvedValue({ count: 1 });
+  // What the campaign looks like once the unscanned entries are missing.
+  mockPrisma.auditCampaign.findFirstOrThrow.mockResolvedValue({
     id: CAMPAIGN_ID,
     status: "completed",
-  } as Awaited<ReturnType<typeof prisma.auditCampaign.update>>);
+    entries: [
+      { status: "found" },
+      { status: "found" },
+      { status: "missing" },
+      { status: "missing" },
+    ],
+  } as never);
 });
 
 describe("POST /api/audits/[id]/complete organization scope", () => {
@@ -110,7 +118,7 @@ describe("POST /api/audits/[id]/complete organization scope", () => {
 
     expect(status).toBe(404);
     expect(body.error).toBe("Audit campaign not found");
-    expect(mockPrisma.auditCampaign.update).not.toHaveBeenCalled();
+    expect(mockPrisma.auditCampaign.updateMany).not.toHaveBeenCalled();
     expect(createAuditLog).not.toHaveBeenCalled();
     expect(triggerWebhook).not.toHaveBeenCalled();
     expect(notifyIntegrations).not.toHaveBeenCalled();
@@ -127,7 +135,7 @@ describe("POST /api/audits/[id]/complete organization scope", () => {
       where: { id: CAMPAIGN_ID, organizationId: null },
       include: { entries: true },
     });
-    expect(mockPrisma.auditCampaign.update).not.toHaveBeenCalled();
+    expect(mockPrisma.auditCampaign.updateMany).not.toHaveBeenCalled();
     expect(triggerWebhook).not.toHaveBeenCalled();
   });
 
@@ -142,10 +150,19 @@ describe("POST /api/audits/[id]/complete organization scope", () => {
     }>(await complete());
 
     expect(status).toBe(200);
-    expect(body.summary).toMatchObject({ total: 4, found: 2, missing: 1 });
-    expect(mockPrisma.auditCampaign.update).toHaveBeenCalledWith({
-      where: { id: CAMPAIGN_ID },
+    expect(body.summary).toMatchObject({
+      total: 4,
+      found: 2,
+      missing: 2,
+      unscanned: 0,
+    });
+    expect(mockPrisma.auditCampaign.updateMany).toHaveBeenCalledWith({
+      where: { id: CAMPAIGN_ID, organizationId: CALLER_ORG, status: "active" },
       data: { status: "completed", completedAt: expect.any(Date) },
+    });
+    expect(mockPrisma.auditEntry.updateMany).toHaveBeenCalledWith({
+      where: { campaignId: CAMPAIGN_ID, status: "unscanned" },
+      data: { status: "missing" },
     });
     expect(triggerWebhook).toHaveBeenCalledWith(
       "audit.campaign_completed",
@@ -154,10 +171,33 @@ describe("POST /api/audits/[id]/complete organization scope", () => {
         campaignName: "Q1 2026 Audit",
         total: 4,
         found: 2,
-        missing: 1,
+        missing: 2,
       },
       activeCampaign.organizationId,
     );
+  });
+
+  it("keeps the names the assets have when the campaign is completed", async () => {
+    mockPrisma.auditCampaign.findFirst.mockResolvedValue(
+      activeCampaign as never,
+    );
+    const asset = { assetname: "New name", assettag: "T-1" };
+    mockPrisma.auditEntry.findMany.mockResolvedValue([
+      { id: "renamed", assetName: "Old name", assetTag: "T-1", asset },
+      { id: "same", assetName: "New name", assetTag: "T-1", asset },
+      { id: "deleted", assetName: "Gone", assetTag: "T-2", asset: null },
+    ] as never);
+
+    await complete();
+
+    expect(mockPrisma.auditEntry.update.mock.calls).toEqual([
+      [
+        {
+          where: { id: "renamed" },
+          data: { assetName: "New name", assetTag: "T-1" },
+        },
+      ],
+    ]);
   });
 
   it("rejects a campaign that is not active without writing", async () => {
@@ -169,7 +209,7 @@ describe("POST /api/audits/[id]/complete organization scope", () => {
     const { status } = await parseResponse(await complete());
 
     expect(status).toBe(400);
-    expect(mockPrisma.auditCampaign.update).not.toHaveBeenCalled();
+    expect(mockPrisma.auditCampaign.updateMany).not.toHaveBeenCalled();
     expect(triggerWebhook).not.toHaveBeenCalled();
   });
 });

@@ -256,7 +256,11 @@ describe("audit campaign lifecycle busts audit_campaigns_all", () => {
       organizationId: "org-uuid-001",
       entries: [{ status: "found" }],
     } as never);
-    mockPrisma.auditCampaign.update.mockResolvedValue({ id: ID } as never);
+    mockPrisma.auditCampaign.updateMany.mockResolvedValue({ count: 1 });
+    mockPrisma.auditCampaign.findFirstOrThrow.mockResolvedValue({
+      id: ID,
+      entries: [],
+    } as never);
     const res = await completeAudit(
       createMockRequest("/x", { method: "POST" }) as NextRequest,
       params,

@@ -1,4 +1,5 @@
 import { requirePageAccess } from "@/lib/page-guards";
+import { daysUntil, formatDay } from "@/lib/calendar-days";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Wrench, ImageOff } from "lucide-react";
@@ -520,7 +521,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
             <DetailCard title="Maintenance">
               <div className="space-y-2">
                 {maintenanceSchedules.map((schedule) => {
-                  const isDue = new Date(schedule.nextDueDate) <= new Date();
+                  const days = daysUntil(schedule.nextDueDate);
                   return (
                     <div
                       key={schedule.id}
@@ -536,11 +537,13 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
                         </p>
                       </div>
                       <span
-                        className={`ml-2 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${isDue ? "bg-secondary text-secondary-foreground dot-red" : "bg-secondary text-secondary-foreground dot-blue"}`}
+                        className={`bg-secondary text-secondary-foreground ml-2 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${days < 0 ? "dot-red" : days === 0 ? "dot-amber" : "dot-blue"}`}
                       >
-                        {isDue
-                          ? "Due"
-                          : new Date(schedule.nextDueDate).toLocaleDateString()}
+                        {days < 0
+                          ? "Overdue"
+                          : days === 0
+                            ? "Due today"
+                            : formatDay(schedule.nextDueDate)}
                       </span>
                     </div>
                   );

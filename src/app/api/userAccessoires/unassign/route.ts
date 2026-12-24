@@ -10,6 +10,7 @@ import { logger } from "@/lib/logger";
 import { accessoryAssignmentSchema, validateBody } from "@/lib/validation";
 import { invalidateCacheByPrefix } from "@/lib/cache";
 import { closeHeldRequests } from "@/lib/request-items";
+import { logHandOver } from "@/lib/hand-over-audit";
 
 // Body: { userId, accessorieId }
 export async function DELETE(req: NextRequest) {
@@ -52,6 +53,17 @@ export async function DELETE(req: NextRequest) {
       return removed;
     });
     await invalidateCacheByPrefix("user_accessoires_all").catch(() => {});
+
+    if (result.count > 0) {
+      await logHandOver({
+        action: "UNASSIGN",
+        entity: "accessory",
+        entityId: accessory.accessorieid,
+        actorId: admin.id,
+        organizationId: orgId,
+        userId,
+      });
+    }
 
     return new Response(
       JSON.stringify({ message: "Accessory unassigned", result }),

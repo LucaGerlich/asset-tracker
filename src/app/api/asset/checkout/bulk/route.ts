@@ -201,19 +201,23 @@ export async function POST(req: Request) {
     // so it writes no audit entry and sends no webhook or notification.
     const fresh = checkouts.filter((c) => !idempotentAssetIds.has(c.assetId));
     if (fresh.length > 0) {
-      createAuditLog({
-        userId: user.id as string,
-        action: AUDIT_ACTIONS.CREATE,
-        entity: AUDIT_ENTITIES.ASSET,
-        entityId: null,
-        details: {
-          bulkCheckout: true,
-          assetCount: fresh.length,
-          checkedOutToType,
-          targetLabel,
-          assetIds: fresh.map((c) => c.assetId),
-        },
-      }).catch(logCatchError("Audit log failed"));
+      // One entry per asset, so that each one's history has it.
+      for (const { assetId } of fresh) {
+        createAuditLog({
+          userId: user.id as string,
+          action: AUDIT_ACTIONS.CREATE,
+          entity: AUDIT_ENTITIES.ASSET,
+          entityId: assetId,
+          details: {
+            bulkCheckout: true,
+            checkedOutToType,
+            targetLabel,
+            ...(checkedOutToType === "user"
+              ? { userId: checkedOutTo, user: targetLabel }
+              : {}),
+          },
+        }).catch(logCatchError("Audit log failed"));
+      }
 
       triggerWebhook(
         "asset.bulk_checked_out",

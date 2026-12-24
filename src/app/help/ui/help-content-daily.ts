@@ -106,14 +106,14 @@ export const dailySections: HelpSection[] = [
         question: "How do I schedule maintenance?",
         permission: "asset:edit",
         answer:
-          "Open Maintenance and click Create Schedule. Choose the Asset, a Title, a Frequency and the Next Due Date. Assigned To is optional. Click Mark Complete when the work is done, and the next due date moves forward. A reminder email goes out when a task is due within 7 days.",
+          "Open Maintenance and click Create Schedule. Choose the Asset, a Title, a Frequency and the Next Due Date. Assigned To is optional. Click Mark Complete when the work is done, and the next due date moves forward. A reminder email goes out when a task is due within 7 days. An overdue task is reported to the assigned person, or to the admins when nobody is assigned, and then once a week until it is completed.",
         links: [{ label: "Maintenance", href: "/maintenance" }],
       },
       {
         question: "How do audit campaigns work?",
         permission: "audit_campaign:view",
         answer:
-          "An audit campaign checks that assets are where you expect them. Admins, or roles with the right to create and edit campaigns, click Create Campaign on the Audits page and then Activate. Scanning needs the scan right. During Start Scan, scan each asset's QR code or type its tag and click Mark Found, then click Finish. The campaign page shows the progress and which assets were found.",
+          "An audit campaign checks that assets are where you expect them. Admins, or roles with the right to create and edit campaigns, click Create Campaign on the Audits page and then Activate. Scanning needs the scan right. During Start Scan, scan each asset's QR code or type its tag and click Mark Found. An item that is somewhere else or gone can be marked as Moved, with the location where you found it, or as Missing. Then click Finish. Complete closes the campaign: items nobody scanned are marked as missing, and a completed campaign no longer changes. The campaign page shows the progress and the result of each item.",
         links: [{ label: "Audits", href: "/audits" }],
       },
     ],
@@ -238,14 +238,14 @@ export const dailySections: HelpSection[] = [
       {
         question: "How do I create a ticket?",
         answer:
-          "Open My Tickets from the user menu and click New Ticket. Enter a Title, a Description and a Priority, then click Create Ticket. Your organization's admins are notified. Open one of your tickets to read updates and use Add Comment.",
+          "Open My Tickets from the navigation or the user menu and click New Ticket. Enter a Title, a Description and a Priority, then click Create Ticket. Your organization's admins are notified. Open one of your tickets to read updates and use Add Comment.",
         links: [{ label: "My Tickets", href: "/user/tickets" }],
       },
       {
         question: "How do admins handle tickets?",
         adminOnly: true,
         answer:
-          "The Ticket Management board shows tickets as New, In Progress and Completed. Open a ticket to set Status and Priority, choose Assign To and add comments. The creator is notified when the status changes, and the assignee when a ticket is assigned.",
+          "The Ticket Management board, under Administration, shows tickets as New, In Progress, Completed and Cancelled. Open a ticket to set Status and Priority, choose Assign To and add comments. The creator is notified when the status changes, and the assignee when a ticket is assigned.",
         links: [{ label: "Ticket Management", href: "/admin/tickets" }],
       },
     ],

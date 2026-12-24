@@ -20,6 +20,40 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The audit log now records tickets, comments, maintenance work and every
+  assignment and return. The history of an item and of a person shows these
+  assignments with names.
+- On a phone the audit scan lists show the full item row: name and tag, with the
+  buttons on a line of their own.
+- A completed audit keeps the names and tags the assets had when it was
+  completed.
+- During a scan an item whose asset was deleted says so, in the list and when
+  its tag is typed in.
+- A comment on a ticket shows as a comment in the history instead of as a new
+  ticket.
+- A component handed out with a kit is recorded on the asset it goes into, not
+  in the history of the person.
+- Deleting an asset keeps its audit entries with name, tag and result, so the
+  figures of completed campaigns stay as they were.
+- Completing an audit asks first, says how many items were not scanned and
+  marks them as missing. During a scan an item can be marked as moved, with the
+  location where it was found, or as missing. A completed campaign no longer
+  changes.
+- Audit campaigns and asset templates offer locations, categories and the
+  other references by name instead of asking for internal ids, and a campaign
+  switched back to all assets can be created.
+- Monthly, quarterly and yearly maintenance keeps the day it started with: a
+  series on the 31st returns to the 31st after a shorter month.
+- Overdue maintenance is announced by email to the assigned person, or to the
+  administrators when nobody is assigned, and then weekly until it is done.
+- Maintenance due today shows as due today instead of overdue.
+- The navigation leads to the tickets of the application (My Tickets, also in
+  the mobile menu), and administrators find Ticket Management there. The
+  Freshdesk page lists its tickets again and is linked from My Tickets.
+- An open ticket window shows new comments and changes as soon as they are
+  saved, and picks up replies from others when you come back to it.
+- Ticket Management has a column for cancelled tickets, and a ticket with an
+  unknown status appears under New.
 - CSV import reads quoted fields with quotes and line breaks correctly, and files saved as Windows-1252 or UTF-16 keep their umlauts.
 - CSV import reads German and ISO numbers, dates and yes/no values. A value that could mean two things is refused instead of guessed, and every failed row names its row number and field.
 - CSV import keeps the minimum quantity of consumables.

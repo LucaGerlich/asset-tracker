@@ -224,6 +224,8 @@ export const AUDIT_ENTITIES = {
   LICENCE_SEAT: "licence_seat",
   EULA_TEMPLATE: "eula_template",
   KIT: "kit",
+  TICKET: "ticket",
+  MAINTENANCE: "maintenance",
   AUDIT_CAMPAIGN: "audit_campaign",
   REPORT_SCHEDULE: "report_schedule",
   INTUNE_SYNC: "intune_sync",

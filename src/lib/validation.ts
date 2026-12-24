@@ -10,6 +10,7 @@ import {
   workflowActionsField,
   workflowConditionsField,
 } from "@/lib/workflow-rule-schema";
+import { TICKET_PRIORITIES, TICKET_STATUSES } from "@/lib/ticket-options";
 
 /**
  * Validate request body against a Zod schema.
@@ -1117,10 +1118,11 @@ export const userPreferencesSchema = z
   })
   .partial();
 
-export const TICKET_PRIORITIES = ["low", "medium", "high", "urgent"] as const;
-
 const ticketPriority = z
-  .union([z.enum(TICKET_PRIORITIES), z.literal("")])
+  .union([
+    z.enum(TICKET_PRIORITIES.map((priority) => priority.value)),
+    z.literal(""),
+  ])
   .nullish();
 
 export const createTicketSchema = z.object({
@@ -1132,7 +1134,7 @@ export const createTicketSchema = z.object({
 export const updateTicketSchema = z.object({
   status: z
     .union([
-      z.enum(["new", "in_progress", "completed", "cancelled"]),
+      z.enum(TICKET_STATUSES.map((status) => status.value)),
       z.literal(""),
     ])
     .nullish(),

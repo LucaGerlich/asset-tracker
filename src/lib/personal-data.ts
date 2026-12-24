@@ -325,7 +325,7 @@ export const PERSONAL_TABLES: PersonalTable[] = [
     model: "AuditEntry",
     key: "auditEntries",
     refs: ["auditedBy"],
-    text: ["notes"],
+    text: ["assetName", "assetTag", "notes"],
     scope: through("campaign"),
   },
   {

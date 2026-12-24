@@ -155,6 +155,9 @@ export async function PUT(
         checkoutId: id,
         checkedOutToType: existing.checkedOutToType,
         action: "check_in",
+        ...(existing.checkedOutToType === "user"
+          ? { userId: existing.checkedOutTo }
+          : {}),
       },
     }).catch(logCatchError("Audit log failed"));
 

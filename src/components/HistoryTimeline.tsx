@@ -77,7 +77,18 @@ function getActionColor(action: string) {
   }
 }
 
-function formatAction(action: string, entity: string) {
+function formatAction(
+  action: string,
+  entity: string,
+  details: ParsedDetails | null,
+) {
+  // Check-outs, check-ins and transfers are stored as changes to the asset.
+  if (details?.action === "check_in") return `${entity} checked in`;
+  if (details?.transferType) return `${entity} transferred`;
+  if (details?.checkedOutToType) return `${entity} checked out`;
+  // Stored as a new entry on the ticket.
+  if (details?.commentId) return `Commented on ${entity}`;
+  const toPerson = typeof details?.userId === "string";
   switch (action.toUpperCase()) {
     case "CREATE":
       return `${entity} created`;
@@ -86,9 +97,9 @@ function formatAction(action: string, entity: string) {
     case "DELETE":
       return `${entity} deleted`;
     case "ASSIGN":
-      return `Assigned to user`;
+      return toPerson ? "Assigned to user" : "Assigned";
     case "UNASSIGN":
-      return `Unassigned from user`;
+      return toPerson ? "Unassigned from user" : "Unassigned";
     case "REVERT":
       return `Change reverted`;
     case "LOGIN":
@@ -113,6 +124,13 @@ const HIDDEN_FIELDS = new Set([
   "comment",
   "statusIds",
   "keyChanged",
+  // Ids: the entry names what they stand for.
+  "userId",
+  "fromUserId",
+  "assetId",
+  "assetIds",
+  "checkoutId",
+  "commentId",
 ]);
 
 function formatFieldName(key: string): string {
@@ -308,7 +326,7 @@ export default function HistoryTimeline({
                   <div className="flex items-start justify-between gap-4">
                     <div>
                       <p className="font-medium">
-                        {formatAction(entry.action, entry.entity)}
+                        {formatAction(entry.action, entry.entity, details)}
                       </p>
                       {entry.user && (
                         <p className="text-muted-foreground mt-1 text-sm">

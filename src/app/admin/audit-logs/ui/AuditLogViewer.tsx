@@ -116,6 +116,8 @@ const ENTITY_OPTIONS = [
   "audit_campaign",
   "report_schedule",
   "intune_sync",
+  "ticket",
+  "maintenance",
 ] as const;
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];

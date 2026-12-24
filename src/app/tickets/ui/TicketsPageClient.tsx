@@ -60,7 +60,7 @@ export default function TicketsPageClient({ isAdmin }: TicketsPageClientProps) {
     setIsLoading(true);
     setError(null);
     try {
-      const response = await fetch("/api/tickets");
+      const response = await fetch("/api/tickets?source=freshdesk");
       const data = await response.json();
 
       if (!response.ok) {
@@ -128,7 +128,7 @@ export default function TicketsPageClient({ isAdmin }: TicketsPageClientProps) {
           <div>
             <h1 className="text-title flex items-center gap-2">
               <Ticket className="h-6 w-6" />
-              IT Tickets
+              Freshdesk Tickets
             </h1>
             <p className="text-muted-foreground mt-1 text-sm">
               Hardware Requests and Problems from Freshdesk
@@ -162,7 +162,7 @@ export default function TicketsPageClient({ isAdmin }: TicketsPageClientProps) {
         <div>
           <h1 className="text-title flex items-center gap-2">
             <Ticket className="h-6 w-6" />
-            IT Tickets
+            Freshdesk Tickets
           </h1>
           <p className="text-muted-foreground mt-1 text-sm">
             Hardware Requests and Problems from Freshdesk

@@ -12,7 +12,7 @@ import {
   findForeignReference,
   foreignReferenceError,
 } from "@/lib/org-references";
-import { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITIES } from "@/lib/audit-log";
+import { logHandOver } from "@/lib/hand-over-audit";
 import { validateBody, assignLicenceSeatSchema } from "@/lib/validation";
 import { triggerWebhook } from "@/lib/webhooks";
 import { notifyIntegrations } from "@/lib/integrations/slack-teams";
@@ -208,16 +208,14 @@ export async function POST(req: Request) {
       });
     });
 
-    await createAuditLog({
-      userId: admin.id ?? null,
-      action: AUDIT_ACTIONS.ASSIGN,
-      entity: AUDIT_ENTITIES.LICENCE_SEAT,
-      entityId: assignment.id,
-      details: {
-        licenceId,
-        userId,
-        seatNumber: assignment.seatNumber,
-      },
+    await logHandOver({
+      action: "ASSIGN",
+      entity: "license",
+      entityId: licenceId,
+      actorId: admin.id,
+      organizationId: admin.organizationId,
+      userId,
+      details: { seatNumber: assignment.seatNumber },
     });
 
     triggerWebhook(

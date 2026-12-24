@@ -1,3 +1,4 @@
+import { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITIES } from "@/lib/audit-log";
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import {
@@ -166,6 +167,7 @@ export async function POST(req: NextRequest) {
         assetId: asset.assetid,
         frequency,
         nextDueDate: new Date(nextDueDate),
+        startDate: new Date(nextDueDate),
         description: description || null,
         assignedTo: assigneeId,
         estimatedCost: estimatedCost ?? null,
@@ -179,6 +181,18 @@ export async function POST(req: NextRequest) {
         user: {
           select: { userid: true, firstname: true, lastname: true },
         },
+      },
+    });
+
+    await createAuditLog({
+      userId: user.id ?? null,
+      action: AUDIT_ACTIONS.CREATE,
+      entity: AUDIT_ENTITIES.MAINTENANCE,
+      entityId: schedule.id,
+      details: {
+        title: schedule.title,
+        asset: asset.assetname,
+        assetId: asset.assetid,
       },
     });
 

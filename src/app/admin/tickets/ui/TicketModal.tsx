@@ -20,6 +20,11 @@ import {
 } from "@/components/ui/select";
 import { Ticket } from "@/types/ticket";
 import {
+  TICKET_PRIORITIES,
+  TICKET_STATUSES,
+  ticketStatus,
+} from "@/lib/ticket-options";
+import {
   UNASSIGNED_VALUE,
   toAssignedTo,
   toAssigneeSelectValue,
@@ -39,20 +44,6 @@ interface TicketModalProps {
   onUpdate: (ticketId: string, updates: Partial<Ticket>) => Promise<any>;
   onAddComment: (ticketId: string, comment: string) => Promise<any>;
 }
-
-const STATUSES = [
-  { value: "new", label: "New" },
-  { value: "in_progress", label: "In Progress" },
-  { value: "completed", label: "Completed" },
-  { value: "cancelled", label: "Cancelled" },
-];
-
-const PRIORITIES = [
-  { value: "low", label: "Low" },
-  { value: "medium", label: "Medium" },
-  { value: "high", label: "High" },
-  { value: "urgent", label: "Urgent" },
-];
 
 export function TicketModal({
   ticket,
@@ -129,12 +120,15 @@ export function TicketModal({
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             <div>
               <Label htmlFor="status">Status</Label>
-              <Select value={ticket.status} onValueChange={handleStatusChange}>
+              <Select
+                value={ticketStatus(ticket.status)}
+                onValueChange={handleStatusChange}
+              >
                 <SelectTrigger id="status">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {STATUSES.map((status) => (
+                  {TICKET_STATUSES.map((status) => (
                     <SelectItem key={status.value} value={status.value}>
                       {status.label}
                     </SelectItem>
@@ -153,7 +147,7 @@ export function TicketModal({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {PRIORITIES.map((priority) => (
+                  {TICKET_PRIORITIES.map((priority) => (
                     <SelectItem key={priority.value} value={priority.value}>
                       {priority.label}
                     </SelectItem>

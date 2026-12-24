@@ -1,3 +1,4 @@
+import { personHistoryWhere } from "@/lib/person-history";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import UserResources from "./ui/UserResources";
@@ -120,9 +121,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
       lic.licenceduserid === user.userid || seatIds.includes(lic.licenceid),
   );
 
-  const historyEntries = await getHistory({
-    OR: [{ entity: "user", entityId: params.id }, { userId: params.id }],
-  });
+  const historyEntries = await getHistory(personHistoryWhere(params.id));
 
   const statusById = new Map<string, string>(
     statuses.map((s) => [s.statustypeid, s.statustypename]),

@@ -14,6 +14,7 @@ import { lockItem } from "@/lib/item-lock";
 import { logger } from "@/lib/logger";
 import { accessoryAssignmentSchema, validateBody } from "@/lib/validation";
 import { invalidateCacheByPrefix } from "@/lib/cache";
+import { logHandOver } from "@/lib/hand-over-audit";
 
 // POST /api/userAccessoires/assign
 // Body: { userId, accessorieId }
@@ -65,6 +66,17 @@ export async function POST(req: NextRequest) {
     });
 
     await invalidateCacheByPrefix("user_accessoires_all").catch(() => {});
+
+    if (!idempotent) {
+      await logHandOver({
+        action: "ASSIGN",
+        entity: "accessory",
+        entityId: accessorieId,
+        actorId: admin.id,
+        organizationId: orgId,
+        userId,
+      });
+    }
 
     return new Response(
       JSON.stringify({

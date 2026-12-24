@@ -20,6 +20,7 @@ import {
   takeBackItem,
 } from "@/lib/request-items";
 import { validateBody, licenceUnassignSchema } from "@/lib/validation";
+import { logHandOver } from "@/lib/hand-over-audit";
 
 // Body: { licenceId, userId? }. With a userId that person's holding and seat
 // end; without one the licence's assigned user is cleared.
@@ -46,6 +47,8 @@ export async function DELETE(req: NextRequest) {
       });
     }
 
+    // Whom the licence is taken from, if anybody had it.
+    let takenFrom: string | null = null;
     const updated = await prisma.$transaction(async (tx) => {
       const item = { entityType: "licence", entityId: licence.licenceid };
       const where = scopeToOrganization(
@@ -53,6 +56,9 @@ export async function DELETE(req: NextRequest) {
         orgId,
       );
       if (userId) {
+        if (await holdsItem(tx, "licence", licence.licenceid, userId)) {
+          takenFrom = userId;
+        }
         await takeBackItem(tx, {
           ...item,
           userId,
@@ -65,6 +71,7 @@ export async function DELETE(req: NextRequest) {
         data: { licenceduserid: null, change_date: new Date() },
       });
       const holder = licence.licenceduserid;
+      takenFrom = holder;
       // A seat of the same person keeps their request open.
       if (
         holder &&
@@ -76,6 +83,17 @@ export async function DELETE(req: NextRequest) {
     });
 
     await invalidateCacheByPrefix("licences_all").catch(() => {});
+
+    if (takenFrom) {
+      await logHandOver({
+        action: "UNASSIGN",
+        entity: "license",
+        entityId: licence.licenceid,
+        actorId: user.id,
+        organizationId: orgId,
+        userId: takenFrom,
+      });
+    }
 
     return new Response(
       JSON.stringify(

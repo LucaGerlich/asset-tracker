@@ -12,13 +12,19 @@ interface TicketColumnProps {
   onTicketClick: (ticket: Ticket) => void;
 }
 
-export function TicketColumn({ id, label, color, tickets, onTicketClick }: TicketColumnProps) {
+export function TicketColumn({
+  id,
+  label,
+  color,
+  tickets,
+  onTicketClick,
+}: TicketColumnProps) {
   const { setNodeRef, isOver } = useDroppable({ id });
 
   return (
     <div
       ref={setNodeRef}
-      className={`flex flex-col rounded-lg border bg-card p-4 transition-colors ${
+      className={`bg-card flex flex-col rounded-lg border p-4 transition-colors ${
         isOver ? "border-primary bg-accent" : "border-border"
       }`}
     >
@@ -27,7 +33,7 @@ export function TicketColumn({ id, label, color, tickets, onTicketClick }: Ticke
           <div className={`h-3 w-3 rounded-full ${color}`} />
           <h3 className="font-semibold">{label}</h3>
         </div>
-        <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium">
+        <span className="bg-muted rounded-full px-2.5 py-0.5 text-xs font-medium">
           {tickets.length}
         </span>
       </div>
@@ -41,8 +47,8 @@ export function TicketColumn({ id, label, color, tickets, onTicketClick }: Ticke
           />
         ))}
         {tickets.length === 0 && (
-          <div className="flex items-center justify-center rounded-md border-2 border-dashed border-muted-foreground/25 p-8 text-center">
-            <p className="text-sm text-muted-foreground">No tickets</p>
+          <div className="border-muted-foreground/25 flex items-center justify-center rounded-md border-2 border-dashed p-8 text-center">
+            <p className="text-muted-foreground text-sm">No tickets</p>
           </div>
         )}
       </div>

@@ -220,6 +220,8 @@ describe("POST /api/asset/transfers", () => {
     expect(vi.mocked(createAuditLog).mock.calls[0][0].details).toEqual({
       transferType: "user",
       transferredTo: "Jane Doe",
+      userId: USER_ID,
+      user: "Jane Doe",
     });
   });
 });
