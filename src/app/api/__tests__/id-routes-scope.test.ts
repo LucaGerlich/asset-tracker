@@ -380,12 +380,14 @@ describe("PUT /api/userAssets/update", () => {
       }: {
         where: { userid: string; organizationId?: string };
       }) =>
-        users.find(
-          (u) =>
-            u.userid === where.userid &&
-            (where.organizationId === undefined ||
-              u.organizationId === where.organizationId),
-        ) ?? null) as never,
+        users
+          .filter(
+            (u) =>
+              u.userid === where.userid &&
+              (where.organizationId === undefined ||
+                u.organizationId === where.organizationId),
+          )
+          .map((u) => ({ ...u, isActive: true }))[0] ?? null) as never,
     );
     mockPrisma.userAssets.update.mockResolvedValue({
       userassetsid: "ua-own",
