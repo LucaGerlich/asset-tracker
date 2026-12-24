@@ -14,6 +14,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Audit campaigns and asset templates offer locations, categories and the
+  other references by name instead of asking for internal ids, and a campaign
+  switched back to all assets can be created.
 - Monthly, quarterly and yearly maintenance keeps the day it started with: a
   series on the 31st returns to the 31st after a shorter month.
 - Overdue maintenance is announced by email to the assigned person, or to the

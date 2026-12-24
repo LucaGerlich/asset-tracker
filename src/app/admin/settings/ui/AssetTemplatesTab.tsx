@@ -25,6 +25,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { toast } from "sonner";
 import { Plus, Edit, Trash2, Loader2, LayoutTemplate } from "lucide-react";
 
@@ -47,6 +54,68 @@ interface AssetTemplateItem {
   updatedAt: string;
 }
 
+/** The references a template can pre-fill, and where their names come from. */
+const REFERENCES = [
+  {
+    field: "assetcategorytypeid",
+    label: "Category",
+    url: "/api/assetCategory",
+    name: "assetcategorytypename",
+  },
+  {
+    field: "manufacturerid",
+    label: "Manufacturer",
+    url: "/api/manufacturer",
+    name: "manufacturername",
+  },
+  { field: "modelid", label: "Model", url: "/api/model", name: "modelname" },
+  {
+    field: "statustypeid",
+    label: "Status",
+    url: "/api/statusType",
+    name: "statustypename",
+  },
+  {
+    field: "locationid",
+    label: "Location",
+    url: "/api/location",
+    name: "locationname",
+  },
+  {
+    field: "supplierid",
+    label: "Supplier",
+    url: "/api/supplier",
+    name: "suppliername",
+  },
+] as const;
+
+type ReferenceField = (typeof REFERENCES)[number]["field"];
+type ReferenceOptions = Partial<
+  Record<ReferenceField, { id: string; name: string }[]>
+>;
+
+/** Select items cannot carry an empty value. */
+const NO_DEFAULT = "__none__";
+
+async function fetchReferenceOptions(): Promise<ReferenceOptions> {
+  const lists = await Promise.all(
+    REFERENCES.map(async (reference) => {
+      const res = await fetch(reference.url);
+      if (!res.ok) throw new Error(`Failed to fetch ${reference.url}`);
+      const rows: Record<string, string | null>[] = await res.json();
+      return [
+        reference.field,
+        rows.map((row) => ({
+          // Every list names its id column like the field of the template.
+          id: row[reference.field] ?? "",
+          name: row[reference.name] ?? "Unnamed",
+        })),
+      ];
+    }),
+  );
+  return Object.fromEntries(lists);
+}
+
 export default function AssetTemplatesTab() {
   const [templates, setTemplates] = useState<AssetTemplateItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -58,12 +127,10 @@ export default function AssetTemplatesTab() {
 
   const [formName, setFormName] = useState("");
   const [formDescription, setFormDescription] = useState("");
-  const [formCategoryId, setFormCategoryId] = useState("");
-  const [formManufacturerId, setFormManufacturerId] = useState("");
-  const [formModelId, setFormModelId] = useState("");
-  const [formStatusId, setFormStatusId] = useState("");
-  const [formLocationId, setFormLocationId] = useState("");
-  const [formSupplierId, setFormSupplierId] = useState("");
+  const [formReferences, setFormReferences] = useState<
+    Partial<Record<ReferenceField, string>>
+  >({});
+  const [options, setOptions] = useState<ReferenceOptions>({});
   const [formDefaultSpecs, setFormDefaultSpecs] = useState("");
   const [formDefaultNotes, setFormDefaultNotes] = useState("");
   const [formIsActive, setFormIsActive] = useState(true);
@@ -94,15 +161,19 @@ export default function AssetTemplatesTab() {
     init();
   }, [fetchTemplates]);
 
+  useEffect(() => {
+    fetchReferenceOptions()
+      .then(setOptions)
+      .catch((err) => {
+        console.error("Failed to load the template defaults", err);
+        toast.error("Failed to load the lists for the default values");
+      });
+  }, []);
+
   function resetForm() {
     setFormName("");
     setFormDescription("");
-    setFormCategoryId("");
-    setFormManufacturerId("");
-    setFormModelId("");
-    setFormStatusId("");
-    setFormLocationId("");
-    setFormSupplierId("");
+    setFormReferences({});
     setFormDefaultSpecs("");
     setFormDefaultNotes("");
     setFormIsActive(true);
@@ -118,12 +189,11 @@ export default function AssetTemplatesTab() {
     setEditingTemplate(template);
     setFormName(template.name);
     setFormDescription(template.description ?? "");
-    setFormCategoryId(template.assetcategorytypeid ?? "");
-    setFormManufacturerId(template.manufacturerid ?? "");
-    setFormModelId(template.modelid ?? "");
-    setFormStatusId(template.statustypeid ?? "");
-    setFormLocationId(template.locationid ?? "");
-    setFormSupplierId(template.supplierid ?? "");
+    setFormReferences(
+      Object.fromEntries(
+        REFERENCES.map(({ field }) => [field, template[field] ?? ""]),
+      ),
+    );
     setFormDefaultSpecs(template.defaultSpecs ?? "");
     setFormDefaultNotes(template.defaultNotes ?? "");
     setFormIsActive(template.isActive);
@@ -148,12 +218,9 @@ export default function AssetTemplatesTab() {
       const payload: Record<string, unknown> = {
         name: formName.trim(),
         description: formDescription.trim() || null,
-        assetcategorytypeid: formCategoryId || null,
-        manufacturerid: formManufacturerId || null,
-        modelid: formModelId || null,
-        statustypeid: formStatusId || null,
-        locationid: formLocationId || null,
-        supplierid: formSupplierId || null,
+        ...Object.fromEntries(
+          REFERENCES.map(({ field }) => [field, formReferences[field] || null]),
+        ),
         defaultSpecs: formDefaultSpecs.trim() || null,
         defaultNotes: formDefaultNotes.trim() || null,
         isActive: formIsActive,
@@ -392,72 +459,43 @@ export default function AssetTemplatesTab() {
               Default Values (Optional)
             </p>
             <p className="text-muted-foreground -mt-4 text-xs">
-              Enter UUIDs for related entities. These will pre-fill the asset
-              creation form.
+              These pre-fill the asset creation form.
             </p>
 
-            {/* IDs grid */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="template-category">Category ID</Label>
-                <Input
-                  id="template-category"
-                  value={formCategoryId}
-                  onChange={(e) => setFormCategoryId(e.target.value)}
-                  placeholder="UUID"
-                  className="font-mono text-xs"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="template-manufacturer">Manufacturer ID</Label>
-                <Input
-                  id="template-manufacturer"
-                  value={formManufacturerId}
-                  onChange={(e) => setFormManufacturerId(e.target.value)}
-                  placeholder="UUID"
-                  className="font-mono text-xs"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="template-model">Model ID</Label>
-                <Input
-                  id="template-model"
-                  value={formModelId}
-                  onChange={(e) => setFormModelId(e.target.value)}
-                  placeholder="UUID"
-                  className="font-mono text-xs"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="template-status">Status ID</Label>
-                <Input
-                  id="template-status"
-                  value={formStatusId}
-                  onChange={(e) => setFormStatusId(e.target.value)}
-                  placeholder="UUID"
-                  className="font-mono text-xs"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="template-location">Location ID</Label>
-                <Input
-                  id="template-location"
-                  value={formLocationId}
-                  onChange={(e) => setFormLocationId(e.target.value)}
-                  placeholder="UUID"
-                  className="font-mono text-xs"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="template-supplier">Supplier ID</Label>
-                <Input
-                  id="template-supplier"
-                  value={formSupplierId}
-                  onChange={(e) => setFormSupplierId(e.target.value)}
-                  placeholder="UUID"
-                  className="font-mono text-xs"
-                />
-              </div>
+              {REFERENCES.map(({ field, label }) => {
+                const choices = options[field] ?? [];
+                const value = formReferences[field] ?? "";
+                return (
+                  <div key={field} className="space-y-2">
+                    <Label htmlFor={`template-${field}`}>{label}</Label>
+                    <Select
+                      value={value || NO_DEFAULT}
+                      onValueChange={(next) =>
+                        setFormReferences((current) => ({
+                          ...current,
+                          [field]: next === NO_DEFAULT ? "" : next,
+                        }))
+                      }
+                    >
+                      <SelectTrigger id={`template-${field}`}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={NO_DEFAULT}>No default</SelectItem>
+                        {choices.map((choice) => (
+                          <SelectItem key={choice.id} value={choice.id}>
+                            {choice.name}
+                          </SelectItem>
+                        ))}
+                        {value && !choices.some((c) => c.id === value) && (
+                          <SelectItem value={value}>Unknown record</SelectItem>
+                        )}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                );
+              })}
             </div>
 
             <Separator />
