@@ -1128,6 +1128,10 @@ describe("placeholders", () => {
       const body = mockQueueEmail.mock.calls[0][4];
       expect(body).not.toMatch(/=;/);
       expect(body).not.toContain("KEY-1234-5678");
+      // Marked, so the next day's scan does not act again.
+      expect(mockPrisma.automationActionMark.createMany).toHaveBeenCalledTimes(
+        1,
+      );
     },
   );
 });

@@ -281,7 +281,13 @@ export async function runScheduledWorkflows(): Promise<
       skippedWithoutOrganization++;
       return;
     }
-    const r = await processWorkflowTrigger(trigger, data, organizationId, run);
+    const r = await processWorkflowTrigger(
+      trigger,
+      data,
+      organizationId,
+      run,
+      occurrence,
+    );
     results.push({ trigger, ...r });
   };
 
