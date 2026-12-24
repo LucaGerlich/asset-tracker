@@ -40,6 +40,7 @@ function overdueRequest(
 beforeEach(() => {
   vi.clearAllMocks();
   mockPrisma.userAssets.findFirst.mockResolvedValue({ id: "ua" } as never);
+  mockPrisma.itemRequest.updateMany.mockResolvedValue({ count: 1 } as never);
   mockPrisma.asset.findUnique.mockResolvedValue({
     assetname: "Laptop",
   } as never);
@@ -50,7 +51,7 @@ beforeEach(() => {
 });
 
 describe("GET /api/cron/overdue-returns", () => {
-  it("queues the user and admin mails and marks the request overdue", async () => {
+  it("queues the user and admin mails and records when", async () => {
     mockPrisma.itemRequest.findMany.mockResolvedValue([
       overdueRequest("1"),
     ] as never);
@@ -62,10 +63,51 @@ describe("GET /api/cron/overdue-returns", () => {
       (call) => call[0].data.type,
     );
     expect(types).toEqual(["overdue_return", "overdue_return_admin"]);
-    expect(mockPrisma.itemRequest.update).toHaveBeenCalledWith({
-      where: { id: "1" },
-      data: { status: "overdue", updatedAt: expect.any(Date) },
+    // The request stays "approved": it can still be returned.
+    expect(mockPrisma.itemRequest.updateMany).toHaveBeenCalledWith({
+      where: { id: "1", status: "approved", overdueNotifiedAt: null },
+      data: { overdueNotifiedAt: expect.any(Date) },
     });
+  });
+
+  it("looks for unannounced loans that ended before today, consumables aside", async () => {
+    mockPrisma.itemRequest.findMany.mockResolvedValue([]);
+    await GET(cronRequest());
+    const where = mockPrisma.itemRequest.findMany.mock.calls[0][0]?.where;
+    expect(where).toEqual({
+      status: "approved",
+      entityType: { not: "consumable" },
+      endDate: { lt: expect.any(Date) },
+      returnedAt: null,
+      overdueNotifiedAt: null,
+    });
+    const before = (where?.endDate as { lt: Date }).lt;
+    expect(before.toISOString().slice(11)).toBe("00:00:00.000Z");
+  });
+
+  it("queues nothing when another run recorded it first", async () => {
+    mockPrisma.itemRequest.findMany.mockResolvedValue([
+      overdueRequest("1"),
+    ] as never);
+    mockPrisma.itemRequest.updateMany.mockResolvedValue({ count: 0 } as never);
+    const res = await GET(cronRequest());
+    expect(await res.json()).toMatchObject({ notified: 0 });
+    expect(mockPrisma.notification_queue.create).not.toHaveBeenCalled();
+  });
+
+  it("closes a request whose item the person no longer holds", async () => {
+    mockPrisma.itemRequest.findMany.mockResolvedValue([
+      overdueRequest("1"),
+    ] as never);
+    mockPrisma.userAssets.findFirst.mockResolvedValue(null);
+    const res = await GET(cronRequest());
+    expect(await res.json()).toMatchObject({ notified: 0 });
+    expect(mockPrisma.notification_queue.create).not.toHaveBeenCalled();
+    expect(mockPrisma.itemRequest.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ status: "returned" }),
+      }),
+    );
   });
 
   it("notifies only active admins of the requester's own organization", async () => {
@@ -96,7 +138,7 @@ describe("GET /api/cron/overdue-returns", () => {
     );
     // The borrower is still reminded; nobody else on the platform is told.
     expect(types).toEqual(["overdue_return"]);
-    expect(mockPrisma.itemRequest.update).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.itemRequest.updateMany).toHaveBeenCalledTimes(1);
   });
 
   it("writes the notifications and the status change in one transaction", async () => {

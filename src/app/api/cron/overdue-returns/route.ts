@@ -4,6 +4,8 @@ import prisma from "@/lib/prisma";
 import { logger } from "@/lib/logger";
 import { presentLicenceKey } from "@/lib/licence-key";
 import { notifyOverdueCheckouts } from "@/lib/overdue-checkouts";
+import { formatDay, utcDay } from "@/lib/calendar-days";
+import { closeHeldRequests, holdsItem } from "@/lib/request-items";
 
 export const dynamic = "force-dynamic";
 
@@ -68,19 +70,20 @@ type OverdueRequest = Awaited<ReturnType<typeof findOverdueRequests>>[number];
 async function processOverdueRequest(
   request: OverdueRequest,
 ): Promise<boolean> {
-  // BUG 19 fix: Verify the item is still actually assigned to the user
-  // before sending notifications. Skip if no longer assigned.
-  const stillAssigned = await isItemStillAssigned(
-    request.entityType,
-    request.entityId,
-    request.user.userid,
+  const item = {
+    entityType: request.entityType,
+    entityId: request.entityId,
+    userId: request.user.userid,
+  };
+  // An item that is no longer with the person ends the request instead.
+  const stillHeld = await holdsItem(
+    prisma,
+    item.entityType,
+    item.entityId,
+    item.userId,
   );
-  if (!stillAssigned) {
-    // Item was already returned or unassigned; mark as overdue silently
-    await prisma.itemRequest.update({
-      where: { id: request.id },
-      data: { status: "overdue", updatedAt: new Date() },
-    });
+  if (!stillHeld) {
+    await closeHeldRequests(prisma, item);
     return false;
   }
 
@@ -100,9 +103,18 @@ async function processOverdueRequest(
       })
     : [];
 
-  // All mails and the status change land together: a crash in between must
-  // neither re-notify on the next run nor mark the request without mails.
-  await prisma.$transaction(async (tx) => {
+  const due = request.endDate ? formatDay(request.endDate) : "an earlier date";
+
+  // All mails and the marker land together: a crash in between must neither
+  // notify again on the next run nor mark the request without mails.
+  return prisma.$transaction(async (tx) => {
+    // Set once; the request stays "approved" so that it can still be returned.
+    const marked = await tx.itemRequest.updateMany({
+      where: { id: request.id, status: "approved", overdueNotifiedAt: null },
+      data: { overdueNotifiedAt: new Date() },
+    });
+    if (marked.count !== 1) return false;
+
     // Notify the user to return the item
     await tx.notification_queue.create({
       data: {
@@ -110,7 +122,7 @@ async function processOverdueRequest(
         type: "overdue_return",
         recipient: request.user.email || "",
         subject: `Overdue: Please return ${entityName}`,
-        body: `Your loan of ${entityName} was due on ${request.endDate?.toLocaleDateString()}. Please return it as soon as possible.`,
+        body: `Your loan of ${entityName} was due on ${due}. Please return it as soon as possible.`,
         status: "pending",
       },
     });
@@ -122,28 +134,26 @@ async function processOverdueRequest(
           type: "overdue_return_admin",
           recipient: admin.email || "",
           subject: `Overdue item: ${entityName}`,
-          body: `${request.user.firstname} ${request.user.lastname} has not returned ${entityName} (due ${request.endDate?.toLocaleDateString()}). Please follow up.`,
+          body: `${request.user.firstname} ${request.user.lastname} has not returned ${entityName} (due ${due}). Please follow up.`,
           status: "pending",
         },
       });
     }
 
-    // Mark request as overdue to avoid re-notifying
-    await tx.itemRequest.update({
-      where: { id: request.id },
-      data: { status: "overdue", updatedAt: new Date() },
-    });
+    return true;
   });
-
-  return true;
 }
 
+/** Loans that ended before today and were not announced yet. */
 function findOverdueRequests(now: Date) {
   return prisma.itemRequest.findMany({
     where: {
       status: "approved",
-      endDate: { lt: now },
+      // Consumables are used up: nothing is due back.
+      entityType: { not: "consumable" },
+      endDate: { lt: utcDay(now) },
       returnedAt: null,
+      overdueNotifiedAt: null,
     },
     include: {
       user: {
@@ -157,38 +167,6 @@ function findOverdueRequests(now: Date) {
       },
     },
   });
-}
-
-async function isItemStillAssigned(
-  entityType: string,
-  entityId: string,
-  userId: string,
-): Promise<boolean> {
-  try {
-    switch (entityType) {
-      case "asset": {
-        const ua = await prisma.userAssets.findFirst({
-          where: { assetid: entityId, userid: userId },
-        });
-        return !!ua;
-      }
-      case "accessory": {
-        const ua = await prisma.userAccessoires.findFirst({
-          where: { accessorieid: entityId, userid: userId },
-        });
-        return !!ua;
-      }
-      case "licence": {
-        const l = await prisma.licence.findFirst({
-          where: { licenceid: entityId, licenceduserid: userId },
-        });
-        return !!l;
-      }
-    }
-  } catch {
-    /* DB lookup failure treated as not assigned */
-  }
-  return false;
 }
 
 async function getEntityName(
