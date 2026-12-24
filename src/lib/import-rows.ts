@@ -64,7 +64,7 @@ export function readRows(
       const more =
         unclear.length > 1 ? ` (${unclear.length} rows in this column)` : "";
       ambiguous.push(
-        `Column "${headers[index]}" (${label}), ${unclear[0]}${more}`,
+        `Column "${headers[index]}"${headers[index] === label ? "" : ` (${label})`}, ${unclear[0]}${more}`,
       );
     }
   }
