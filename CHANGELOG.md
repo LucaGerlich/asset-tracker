@@ -6,6 +6,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- The permissions that nothing checked (edit users, delete users, manage
+  organizations, view and edit settings) are no longer offered for roles and API
+  keys. Stored roles and keys that list them keep working.
+- API keys can be given the procurement scopes.
+
+### Fixed
+
+- Users without any role can open the pages the Standard User role opens.
+- Roles with the approval right, such as Asset Manager, see the approve, reject
+  and confirm buttons and everyone's reservations.
+- Buttons on the user, component, kit and audit pages show only to people who
+  may use them.
+- Print Label is offered with the right to edit assets and loads the label
+  templates for those users.
+- The maintenance page fills the "Assigned To" list without the right to view
+  users.
+- A department can no longer be placed under one of its own sub-departments, and
+  its parent can be removed again.
+- API keys with the Users read scope can list users.
+
 ## [0.21.7] - 2026-12-24
 
 ### Changed
