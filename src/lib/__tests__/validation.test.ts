@@ -164,12 +164,12 @@ describe("createUserSchema", () => {
     }
   });
 
-  it("allows null email", () => {
+  it("requires an email address", () => {
     const result = createUserSchema.safeParse({
       ...validUser,
       email: null,
     });
-    expect(result.success).toBe(true);
+    expect(result.success).toBe(false);
   });
 });
 

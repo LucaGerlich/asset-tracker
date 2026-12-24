@@ -24,7 +24,6 @@ import { invalidateCacheByPrefix } from "@/lib/cache";
 import { sendSetPasswordLink } from "@/lib/magic-link";
 import crypto from "crypto";
 import { logger, logCatchError } from "@/lib/logger";
-import { getBaseUrl } from "@/lib/url";
 
 // POST /api/user/addUser
 export async function POST(request) {
@@ -42,8 +41,7 @@ export async function POST(request) {
     if (!validationResult.success) {
       return NextResponse.json(
         {
-          error: "Validation failed",
-          details: validationResult.error.issues.map((i) => i.message),
+          error: validationResult.error.issues.map((i) => i.message).join(". "),
         },
         { status: 400 },
       );
@@ -51,14 +49,14 @@ export async function POST(request) {
 
     const {
       username,
-      isadmin = false,
-      canrequest = true,
+      isadmin,
+      canrequest,
       lastname,
       firstname,
       email: requestedEmail,
       lan,
       password,
-      passwordMode = "manual",
+      passwordMode,
       accessExpiresAt,
     } = validationResult.data;
 
@@ -72,26 +70,17 @@ export async function POST(request) {
     }
 
     // Reject reserved and already-used addresses; from here on `email` is the
-    // normalised form that gets stored and used for invitations.
-    const email = requestedEmail
-      ? await assertEmailAssignable(requestedEmail, {
-          callerIsSuperAdmin:
-            admin.apiKeyId === undefined && (await isSuperAdmin(admin)),
-        })
-      : requestedEmail;
+    // normalised form that gets stored and mailed.
+    const email = await assertEmailAssignable(requestedEmail, {
+      callerIsSuperAdmin:
+        admin.apiKeyId === undefined && (await isSuperAdmin(admin)),
+    });
 
-    // Modes that need email
-    if (passwordMode !== "manual" && !email) {
-      return NextResponse.json(
-        { error: "Email is required for this password mode" },
-        { status: 400 },
-      );
-    }
-
-    // Generate password if needed
-    let finalPassword = password;
+    // "generate" keeps the password the form already showed to the admin; an
+    // invited user chooses their own through the link.
+    let finalPassword = passwordMode === "invite" ? undefined : password;
     let generatedPassword: string | null = null;
-    if (passwordMode === "generate") {
+    if (passwordMode === "generate" && !finalPassword) {
       const chars =
         "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789!@#$%&*";
       generatedPassword = Array.from(crypto.getRandomValues(new Uint8Array(16)))
@@ -107,14 +96,8 @@ export async function POST(request) {
 
     const orgContext = await getOrganizationContext();
 
-    // Create the user, its credential account, and (for invites) the team
-    // invitation atomically. Otherwise a failure after user.create leaves a
-    // user with no way to authenticate.
-    const inviteToken =
-      passwordMode === "invite" && email && orgContext?.organization?.id
-        ? crypto.randomUUID()
-        : null;
-
+    // Create the user and its credential account atomically. Otherwise a
+    // failure after user.create leaves a user with no way to authenticate.
     const created = await prisma.$transaction(async (tx) => {
       // Counted and written under one organization lock.
       await assertCapacity(tx, orgContext?.organization?.id ?? null, "users");
@@ -125,8 +108,8 @@ export async function POST(request) {
           canrequest: Boolean(canrequest),
           lastname,
           firstname,
-          email: email ?? null,
-          lan: lan ?? null,
+          email,
+          lan: lan || null,
           password: hashedPassword,
           creation_date: new Date(),
           organizationId: orgContext?.organization?.id || null,
@@ -152,72 +135,16 @@ export async function POST(request) {
         });
       }
 
-      if (inviteToken && orgContext?.organization?.id && email) {
-        const expiresAt = new Date();
-        expiresAt.setDate(expiresAt.getDate() + 7);
-
-        await tx.teamInvitation.create({
-          data: {
-            email: email.toLowerCase(),
-            organizationId: orgContext.organization.id,
-            invitedBy: admin.id!,
-            token: inviteToken,
-            status: "pending",
-            expiresAt,
-          },
-        });
-      }
-
       return user;
     });
 
-    // Send magic link for generate/manual modes (if email exists)
-    let magicLinkSent = false;
-    if (passwordMode !== "invite" && email) {
-      magicLinkSent = await sendSetPasswordLink({
-        userId: created.userid,
-        email,
-        userName: `${firstname} ${lastname}`.trim(),
-        organizationName: orgContext?.organization?.name,
-      });
-    }
-
-    // For invite mode, send the invitation email (the row was created above).
-    if (
-      inviteToken &&
-      passwordMode === "invite" &&
-      email &&
-      orgContext?.organization
-    ) {
-      // Send invitation email
-      try {
-        const { renderTemplate, renderTextTemplate, emailTemplates } =
-          await import("@/lib/email/templates");
-        const { sendEmail } = await import("@/lib/email/service");
-        const baseUrl = getBaseUrl();
-        const inviteUrl = `${baseUrl}/invite/${inviteToken}`;
-
-        const subject = renderTextTemplate(
-          emailTemplates.teamInvitation.subject,
-          {
-            organizationName: orgContext.organization.name,
-          },
-        );
-        const html = renderTemplate(emailTemplates.teamInvitation.html, {
-          inviterName:
-            `${admin.firstname || ""} ${admin.lastname || ""}`.trim() ||
-            "Admin",
-          organizationName: orgContext.organization.name,
-          inviteUrl,
-        });
-        await sendEmail({ to: email.toLowerCase(), subject, html });
-        magicLinkSent = true;
-      } catch (emailError) {
-        logger.warn("Failed to send invitation email during user creation", {
-          error: emailError,
-        });
-      }
-    }
+    // Every mode mails a link to set a password of one's own.
+    const magicLinkSent = await sendSetPasswordLink({
+      userId: created.userid,
+      email,
+      userName: `${firstname} ${lastname}`.trim(),
+      organizationName: orgContext?.organization?.name,
+    });
 
     await createAuditLog({
       userId: admin.id,

@@ -40,6 +40,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the reminder is sent once.
 - Deciding an approval that was already decided answers 409.
 - A licence page shows who holds the licence to people who may assign it.
+- Every new account needs an email address, in the user form and in the API.
+- "Invite only" now sends the user a link to set a password, the same link the
+  other modes send.
 
 ### Fixed
 
@@ -107,6 +110,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Items are handed out and reservations approved only for active people.
   Erasing a person cancels their pending requests and upcoming reservations.
 - Retired, lost and broken assets cannot be reserved.
+- The user form marks its required fields, names the field that is wrong and
+  asks for passwords of at least 12 characters.
+- With "Generate password", the password shown in the form is now the one that
+  is set.
+- Users created through the API can request items unless `canrequest` is false.
 
 ### Removed
 
