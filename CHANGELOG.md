@@ -29,6 +29,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- My Item Requests lists only your own requests and reservations, also for
+  approvers. A reservation can be cancelled there and offers no Return, and
+  statuses read "Overdue" and "Return Pending".
+- Booked days show the same in every time zone, and calendar entries name the
+  asset. Approving a reservation no longer says that the asset was assigned.
+- Request Reservation appears only for people who may create reservations.
+- Return requests and cancelled returns are announced as such, and a cancelled
+  reservation is announced to whoever did not cancel it.
+- The daily jobs for overdue items, expiring access and report emails send their
+  mails right away.
+- Clearing notifications no longer drops mails that are still waiting to be sent
+  or repeats reminders.
 - A purchase request can be saved without description, notes or supplier, and
   errors on the procurement pages show as text.
 - Each purchase order lists and receives only its own lines. Orders and requests

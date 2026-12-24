@@ -174,7 +174,7 @@ export const dailySections: HelpSection[] = [
       {
         question: "How do I return an item?",
         answer:
-          "For an item you received through an approved request, choose Return Asset, Return Accessory or Return Licence in My Item Requests on the Reservations page. Assets can also be returned from the asset page. The request shows as return pending until an approver clicks Confirm Collection, and the item stays with you until then. An asset an admin assigned to you directly can be returned from the asset page in the same way. Consumables are used up and are not returned.",
+          "For an item you received through an approved request, choose Return Asset, Return Accessory or Return Licence in My Item Requests on the Reservations page. Assets can also be returned from the asset page. The request shows as return pending until an approver clicks Confirm Collection, and the item stays with you until then. An asset an admin assigned to you directly can be returned from the asset page in the same way. Once the end date of an approved request has passed, it shows as Overdue and you get one reminder; you can still return the item. Consumables are used up and are not returned, and a reservation has nothing to return.",
         links: [
           {
             label: "Reservations",
@@ -187,14 +187,14 @@ export const dailySections: HelpSection[] = [
         question: "How do I reserve an asset?",
         permission: "reservation:create",
         answer:
-          "Open the asset and click Request Reservation in the Reservations section. Enter Start Date, End Date and optional Notes, then click Submit Request. Both days are part of the booking, so start and end can be the same day, and neither can lie in the past. An approval blocks the dates, but the asset is handed over with a normal check-out. Assets marked as not requestable, and retired, lost or broken assets, cannot be reserved. The button shows only if you may request items. You can cancel your reservation on the asset page.",
+          "Open the asset and click Request Reservation in the Reservations section. Enter Start Date, End Date and optional Notes, then click Submit Request. Both days are part of the booking, so start and end can be the same day, and neither can lie in the past. An approval blocks the dates, but the asset is handed over with a normal check-out. Assets marked as not requestable, and retired, lost or broken assets, cannot be reserved. The button shows only if you may request items. You can cancel your reservation on the asset page or in My Item Requests. If someone else cancels it, you are notified, and approvers hear when you cancel an approved one.",
         links: [{ label: "Assets", href: "/assets" }],
       },
       {
         question: "What is the booking calendar?",
         permission: "reservation:view",
         answer:
-          "The Reservations page shows asset reservations in a month view. A green dot means approved and an amber dot means pending. Admins and roles with the approval right see all reservations in the organization, and everyone else sees their own. The calendar is for viewing only: create reservations on the asset page.",
+          "The Reservations page shows asset reservations in a month view. Each entry shows the asset tag and who booked it. A green dot means approved and an amber dot means pending. Admins and roles with the approval right see all reservations in the organization, and everyone else sees their own. The calendar is for viewing only: create reservations on the asset page.",
         links: [{ label: "Reservations", href: "/reservations" }],
       },
       {
