@@ -63,6 +63,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   support, and its changes are logged as made by SCIM.
 - The directory (LDAP) sync only changes users of its own organization, skips and
   logs a username that is already in use, and keeps the last administrator.
+- The installed app keeps no signed-in pages. Without a connection it shows the
+  offline page, and changes made offline are still queued.
 
 ## [0.21.9] - 2026-12-24
 

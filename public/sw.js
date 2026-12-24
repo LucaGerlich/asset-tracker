@@ -2,7 +2,8 @@
 // load them.
 importScripts('/sw-queue-rules.js');
 
-const CACHE_NAME = 'asset-tracker-v3';
+// Raise the version to drop what an older worker cached (see activate).
+const CACHE_NAME = 'asset-tracker-v4';
 // Holds worker state that must survive the browser stopping an idle worker.
 const META_CACHE_NAME = 'asset-tracker-meta';
 const META_USER_KEY = '/__sw-meta/user';
@@ -19,7 +20,11 @@ const PRECACHE_URLS = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(PRECACHE_URLS);
+      // Without credentials: the offline page must not carry anything of the
+      // person who was signed in when the worker was installed.
+      return cache.addAll(
+        PRECACHE_URLS.map((url) => new Request(url, { credentials: 'omit' })),
+      );
     })
   );
   self.skipWaiting();
@@ -168,7 +173,8 @@ async function queueFailedMutation(request) {
   }
 }
 
-// Fetch event - network first for pages, cache first for static assets
+// Fetch event - pages from the network only, cache first for static assets.
+// Signed-in pages and API answers are never cached.
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
@@ -193,29 +199,14 @@ self.addEventListener('fetch', (event) => {
   // Skip API requests and auth
   if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/api/auth')) return;
 
-  // For navigation requests (HTML pages) - network first
+  // Pages come from the network; offline they get the offline page.
   if (request.mode === 'navigate') {
-    event.respondWith(
-      fetch(request)
-        .then((response) => {
-          if (response.ok) {
-            const clone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
-          }
-          return response;
-        })
-        .catch(() => {
-          return caches.match(request).then((cached) => {
-            if (cached) return cached;
-            return caches.match(OFFLINE_URL);
-          });
-        })
-    );
+    event.respondWith(fetch(request).catch(() => caches.match(OFFLINE_URL)));
     return;
   }
 
   // For static assets - stale while revalidate
-  if (url.pathname.match(/\.(js|css|png|jpg|jpeg|svg|gif|woff2?)$/)) {
+  if (sameOrigin && url.pathname.match(/\.(js|css|png|jpg|jpeg|svg|gif|woff2?)$/)) {
     event.respondWith(
       caches.match(request).then((cached) => {
         const fetchPromise = fetch(request).then((response) => {

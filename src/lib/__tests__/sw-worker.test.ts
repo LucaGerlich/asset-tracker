@@ -26,6 +26,8 @@ interface WorkerOptions {
   cacheStore?: Map<string, string>;
   /** Holds the cold read of the stored user until released. */
   gateColdRead?: boolean;
+  /** Answers every request; without it the network is down. */
+  online?: boolean;
 }
 
 function publicFile(name: string): string {
@@ -75,8 +77,12 @@ function startWorker(options: WorkerOptions = {}) {
     },
   };
 
+  /** URLs the worker asked Cache Storage to keep. */
+  const cached: string[] = [];
   const caches = {
     keys: async () => [],
+    match: async (key: string) =>
+      key === "/offline" ? new Response("offline page") : undefined,
     open: async () => ({
       match: async (key: string) => {
         const snapshot = cacheStore.get(key);
@@ -84,8 +90,9 @@ function startWorker(options: WorkerOptions = {}) {
         if (options.gateColdRead) await readGate;
         return snapshot === undefined ? undefined : new Response(snapshot);
       },
-      put: async (key: string, response: Response) => {
-        cacheStore.set(key, await response.text());
+      put: async (key: string | { url: string }, response: Response) => {
+        if (typeof key !== "string") cached.push(key.url);
+        else cacheStore.set(key, await response.text());
       },
       delete: async (key: string) => cacheStore.delete(key),
     }),
@@ -101,6 +108,7 @@ function startWorker(options: WorkerOptions = {}) {
     Promise,
     setTimeout,
     fetch: async () => {
+      if (options.online) return new Response("fresh");
       throw new TypeError("Failed to fetch");
     },
     importScripts: (path: string) =>
@@ -114,12 +122,13 @@ function startWorker(options: WorkerOptions = {}) {
     path: string,
     headers: Record<string, string> = {},
     body = "",
+    mode = "cors",
   ): Promise<Response | null> {
     const req = {
       method,
-      url: `${ORIGIN}${path}`,
+      url: path.startsWith("http") ? path : `${ORIGIN}${path}`,
       headers: new Headers(headers),
-      mode: "cors",
+      mode,
       clone() {
         return this;
       },
@@ -146,6 +155,7 @@ function startWorker(options: WorkerOptions = {}) {
 
   return {
     queue,
+    cached,
     cacheStore,
     request,
     message,
@@ -299,5 +309,41 @@ describe("service worker queueing", () => {
     );
 
     expect(answer).toBeNull();
+  });
+});
+
+describe("service worker caching", () => {
+  const open = (worker: ReturnType<typeof startWorker>, path: string) =>
+    worker.request("GET", path, {}, "", "navigate");
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  it("keeps no page it navigated to", async () => {
+    const worker = startWorker({ online: true });
+
+    const answer = await open(worker, "/user");
+    await answer?.text();
+    await settle();
+
+    expect(worker.cached).toEqual([]);
+  });
+
+  it("answers an offline navigation with the offline page", async () => {
+    const worker = startWorker();
+
+    const answer = await open(worker, "/user");
+
+    expect(await answer?.text()).toBe("offline page");
+  });
+
+  it("keeps only static files of its own origin", async () => {
+    const worker = startWorker({ online: true });
+
+    await worker.request("GET", "/_next/static/chunks/app.js");
+    await worker.request("GET", "https://files.example.com/photo.png");
+    await worker.request("GET", "/api/attachments/1/photo.png");
+    await worker.request("GET", "/user?_rsc=abc");
+    await settle();
+
+    expect(worker.cached).toEqual([`${ORIGIN}/_next/static/chunks/app.js`]);
   });
 });
