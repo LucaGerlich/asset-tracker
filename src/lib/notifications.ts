@@ -363,6 +363,56 @@ export async function notifyReservationDecision(decision: {
 }
 
 /**
+ * A cancelled reservation: the owner hears when someone else cancelled it, the
+ * approvers when the owner gave up one that was already approved.
+ */
+export async function notifyReservationCancelled(cancellation: {
+  assetName: string;
+  assetTag: string;
+  startDate: string;
+  endDate: string;
+  owner: { userid: string; email: string; name: string };
+  cancelledBy: { userid: string; name: string };
+  wasApproved: boolean;
+  organizationId: string | null;
+}): Promise<string[]> {
+  const { owner, cancelledBy, wasApproved, organizationId } = cancellation;
+  let recipients: { userid: string; email: string }[] = [];
+  if (cancelledBy.userid !== owner.userid) {
+    recipients = owner.email ? [owner] : [];
+  } else if (wasApproved) {
+    const approvers = await getOrgRecipients(
+      organizationId,
+      "reservation:approve",
+    );
+    recipients = approvers.filter((a) => a.userid !== owner.userid);
+  }
+
+  const template = emailTemplates.reservationCancelled;
+  const data = {
+    assetName: cancellation.assetName,
+    assetTag: cancellation.assetTag,
+    startDate: cancellation.startDate,
+    endDate: cancellation.endDate,
+    userName: owner.name,
+    cancelledBy: cancelledBy.name,
+  };
+  const ids: string[] = [];
+  for (const recipient of recipients) {
+    ids.push(
+      await queueEmail(
+        recipient.userid,
+        "reservation_cancelled",
+        recipient.email,
+        renderTextTemplate(template.subject, data),
+        renderTemplate(template.html, data),
+      ),
+    );
+  }
+  return ids;
+}
+
+/**
  * Check and notify about expiring licenses: the holder of an assigned licence,
  * and the admins of the licence's organisation for one nobody holds.
  */

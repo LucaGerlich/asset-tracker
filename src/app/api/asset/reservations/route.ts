@@ -37,6 +37,7 @@ import { notifyAfterResponse } from "@/lib/email";
 import {
   notifyReservationRequest,
   notifyReservationDecision,
+  notifyReservationCancelled,
 } from "@/lib/notifications";
 
 /**
@@ -513,6 +514,34 @@ export async function PUT(req: NextRequest) {
         );
       } catch (e) {
         logger.error("Failed to send reservation decision notification", {
+          error: e,
+        });
+      }
+    }
+
+    if (status === "cancelled") {
+      try {
+        notifyAfterResponse(
+          await notifyReservationCancelled({
+            assetName: reservation.asset.assetname,
+            assetTag: reservation.asset.assettag,
+            startDate: formatDay(existing.startDate),
+            endDate: formatDay(existing.endDate),
+            owner: {
+              userid: reservation.user.userid,
+              email: reservation.user.email || "",
+              name: `${reservation.user.firstname} ${reservation.user.lastname}`,
+            },
+            cancelledBy: {
+              userid: user.id!,
+              name: user.name || user.email || "Admin",
+            },
+            wasApproved: existing.status === "approved",
+            organizationId: user.organizationId ?? null,
+          }),
+        );
+      } catch (e) {
+        logger.error("Failed to send reservation cancellation notification", {
           error: e,
         });
       }

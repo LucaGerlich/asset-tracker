@@ -422,6 +422,17 @@ export const emailTemplates = {
     `,
   },
 
+  reservationCancelled: {
+    subject: "Reservation cancelled: {{assetName}}",
+    html: `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+        <h2>Reservation Cancelled</h2>
+        <p>The reservation of {{assetName}} ({{assetTag}}) for {{userName}} from {{startDate}} to {{endDate}} has been cancelled by {{cancelledBy}}.</p>
+        <p>Best regards,<br>Asset Tracker System</p>
+      </div>
+    `,
+  },
+
   ticketAssigned: {
     subject: "Ticket Assigned: {{ticketTitle}}",
     html: `

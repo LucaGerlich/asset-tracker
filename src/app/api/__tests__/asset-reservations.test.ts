@@ -26,6 +26,7 @@ vi.mock("@/lib/webhooks", () => ({
 vi.mock("@/lib/notifications", () => ({
   notifyReservationRequest: vi.fn().mockResolvedValue([]),
   notifyReservationDecision: vi.fn().mockResolvedValue([]),
+  notifyReservationCancelled: vi.fn().mockResolvedValue([]),
 }));
 
 import { GET, POST, PUT } from "@/app/api/asset/reservations/route";
@@ -39,6 +40,7 @@ import { ForbiddenError } from "@/lib/errors";
 import { createAuditLog } from "@/lib/audit-log";
 import { triggerWebhook } from "@/lib/webhooks";
 import { lockItem } from "@/lib/item-lock";
+import { notifyReservationCancelled } from "@/lib/notifications";
 
 const mockPrisma = vi.mocked(prisma, true);
 
@@ -440,6 +442,43 @@ describe("PUT /api/asset/reservations: decisions", () => {
     const res = await put({ status: "approved" });
 
     expect(res.status).toBe(409);
+  });
+});
+
+describe("PUT /api/asset/reservations: cancelling", () => {
+  it("hands the cancellation to the notifications", async () => {
+    vi.mocked(requireApiAuth).mockResolvedValue({
+      ...admin,
+      name: "Ann Admin",
+    } as never);
+    mockPrisma.assetReservation.findUnique.mockResolvedValue(
+      stored("approved") as never,
+    );
+    mockPrisma.assetReservation.update.mockResolvedValue({
+      ...created,
+      user: {
+        userid: "owner-1",
+        firstname: "Ada",
+        lastname: "Lovelace",
+        email: "ada@example.com",
+      },
+    } as never);
+
+    const res = await put({ status: "cancelled" });
+
+    expect(res.status).toBe(200);
+    expect(notifyReservationCancelled).toHaveBeenCalledWith(
+      expect.objectContaining({
+        owner: {
+          userid: "owner-1",
+          email: "ada@example.com",
+          name: "Ada Lovelace",
+        },
+        cancelledBy: { userid: "admin-1", name: "Ann Admin" },
+        wasApproved: true,
+        organizationId: ORG,
+      }),
+    );
   });
 });
 
