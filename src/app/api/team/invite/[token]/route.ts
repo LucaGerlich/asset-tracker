@@ -2,8 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { requireNotDemoMode } from "@/lib/api-auth";
 import { setUserPassword } from "@/lib/auth-utils";
+import {
+  MIN_PASSWORD_LENGTH,
+  MIN_PASSWORD_MESSAGE,
+} from "@/lib/password-policy";
 import { logger } from "@/lib/logger";
-import { acceptInvitationSchema, validateBody } from "@/lib/validation";
+import { acceptInvitationSchema } from "@/lib/validation";
+import { invalidateCacheByPrefix } from "@/lib/cache";
 import { apiErrorResponse } from "@/lib/errors";
 import {
   assertEmailAssignable,
@@ -28,6 +33,9 @@ const UNAVAILABLE_MESSAGES: Record<string, string> = {
   cancelled: "Invitation was cancelled",
 };
 
+const MISSING_FIELDS_MESSAGE =
+  "First name, last name, and password are required";
+
 const ALREADY_USED_RESPONSE = {
   error: UNAVAILABLE_MESSAGES.accepted,
 };
@@ -45,6 +53,29 @@ async function claimInvitation(
     data: { status: "accepted", acceptedAt: new Date() },
   });
   return count > 0;
+}
+
+/**
+ * Whether the invited account of this organization has never had a way to sign
+ * in: a local account without a password or linked login. It cannot be asked to
+ * sign in first, so the mailed link is its proof.
+ */
+async function isAwaitingPassword(
+  userid: string,
+  organizationId: string,
+): Promise<boolean> {
+  const user = await prisma.user.findFirst({
+    where: {
+      userid,
+      organizationId,
+      authProvider: "local",
+      isActive: true,
+      password: null,
+      accounts: { none: {} },
+    },
+    select: { userid: true },
+  });
+  return user !== null;
 }
 
 async function findAndValidateInvitation(token: string) {
@@ -161,9 +192,15 @@ export async function POST(
       return NextResponse.json({ error }, { status });
     }
 
-    const data = validateBody(acceptInvitationSchema, await request.json());
-    if (data instanceof NextResponse) return data;
-    const { firstname, lastname, password } = data;
+    const parsed = acceptInvitationSchema.safeParse(await request.json());
+    if (!parsed.success) {
+      // The form shows the error as it is, so it has to name the field.
+      return NextResponse.json(
+        { error: parsed.error.issues.map((i) => i.message).join(". ") },
+        { status: 400 },
+      );
+    }
+    const { firstname, lastname, password } = parsed.data;
 
     const existingUser = await findUserByEmailInsensitive(invitation.email);
     let acceptedUserId: string;
@@ -174,10 +211,15 @@ export async function POST(
       const session = await auth.api.getSession({
         headers: await headers(),
       });
-      if (
-        !session?.user?.email ||
-        session.user.email.toLowerCase() !== invitation.email.toLowerCase()
-      ) {
+      const signedInAsInvitee =
+        session?.user?.email?.toLowerCase() === invitation.email.toLowerCase();
+      const setsFirstPassword =
+        !signedInAsInvitee &&
+        (await isAwaitingPassword(
+          existingUser.userid,
+          invitation.organization.id,
+        ));
+      if (!signedInAsInvitee && !setsFirstPassword) {
         return NextResponse.json(
           {
             error:
@@ -185,6 +227,20 @@ export async function POST(
           },
           { status: 401 },
         );
+      }
+      if (setsFirstPassword) {
+        if (!firstname || !lastname || !password) {
+          return NextResponse.json(
+            { error: MISSING_FIELDS_MESSAGE },
+            { status: 400 },
+          );
+        }
+        if (password.length < MIN_PASSWORD_LENGTH) {
+          return NextResponse.json(
+            { error: MIN_PASSWORD_MESSAGE },
+            { status: 400 },
+          );
+        }
       }
 
       // An invitation never moves a user out of their organisation.
@@ -203,6 +259,17 @@ export async function POST(
 
       const claimed = await prisma.$transaction(async (tx) => {
         if (!(await claimInvitation(tx, invitation.id))) return false;
+
+        if (setsFirstPassword) {
+          await tx.user.update({
+            where: {
+              userid: existingUser.userid,
+              organizationId: invitation.organization.id,
+            },
+            data: { firstname: firstname!, lastname: lastname! },
+          });
+          await setUserPassword(existingUser.userid, password!, tx);
+        }
 
         if (joinsOrganization) {
           await assertCapacity(tx, invitation.organization.id, "users");
@@ -247,17 +314,14 @@ export async function POST(
     } else {
       if (!firstname || !lastname || !password) {
         return NextResponse.json(
-          {
-            error:
-              "First name, last name, and password are required for new users",
-          },
+          { error: MISSING_FIELDS_MESSAGE },
           { status: 400 },
         );
       }
 
-      if (password.length < 12) {
+      if (password.length < MIN_PASSWORD_LENGTH) {
         return NextResponse.json(
-          { error: "Password must be at least 12 characters" },
+          { error: MIN_PASSWORD_MESSAGE },
           { status: 400 },
         );
       }
@@ -317,6 +381,10 @@ export async function POST(
         throw creationError;
       }
     }
+
+    // Acceptance adds a user or changes one: drop the cached user lists.
+    await invalidateCacheByPrefix("users").catch(() => {});
+    await invalidateCacheByPrefix("user_count").catch(() => {});
 
     await createAuditLog({
       userId: acceptedUserId,

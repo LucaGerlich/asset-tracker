@@ -304,15 +304,16 @@ describe("user page", () => {
   });
 
   it.each([
-    ["their own profile", "viewer-1", false],
-    ["an administrator", "user-2", true],
-  ])("offers editing on %s", async (_name, id, isAdmin) => {
+    ["their own profile", "viewer-1", false, true],
+    // Settings are personal: there is nothing on another user's page.
+    ["an administrator", "user-2", true, false],
+  ])("offers editing on %s", async (_name, id, isAdmin, offersSettings) => {
     viewer(["user:view"], isAdmin);
 
     const tree = await UserPage(params(id));
 
     expect(linksOf(tree)).toContain(`/user/${id}/edit`);
-    expect(linksOf(tree)).toContain(`/user/${id}/settings`);
+    expect(linksOf(tree).includes(`/user/${id}/settings`)).toBe(offersSettings);
   });
 });
 

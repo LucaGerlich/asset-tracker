@@ -26,7 +26,7 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
   }
 
   const ctx = await getOrganizationContext();
-  const { user, preferences } = await loadUserSettings(
+  const { user, preferences, hasPassword } = await loadUserSettings(
     { id: session.user.id, organizationId: ctx?.organization?.id ?? null },
     params.id,
   );
@@ -41,10 +41,22 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
     { label: "Settings", href: `/user/${user.userid}/settings` },
   ];
 
-  // Change-password and the session list are self-service only — an admin viewing another user's settings
-  // can't legitimately know that user's current password and should use the user
-  // edit form for admin-resets.
-  const isViewingSelf = session.user.id === params.id;
+  // Everything on this page acts on the signed-in account, so another user's
+  // page shows none of it.
+  if (session.user.id !== params.id) {
+    return (
+      <>
+        <Breadcrumb options={breadcrumbOptions} />
+        <div className="max-w-2xl">
+          <h1 className="text-title">Settings</h1>
+          <p className="text-muted-foreground mt-1 text-sm">
+            Settings are personal. Only {user.firstname} {user.lastname} can
+            view and change them.
+          </p>
+        </div>
+      </>
+    );
+  }
 
   return (
     <>
@@ -56,22 +68,18 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
       <div className="mt-6 max-w-2xl">
         <ReportSubscriptions />
       </div>
-      {isViewingSelf && (
-        <div className="mt-6 max-w-2xl">
-          <ChangePasswordSection />
-        </div>
-      )}
+      <div className="mt-6 max-w-2xl">
+        <ChangePasswordSection />
+      </div>
       <div className="mt-6 max-w-2xl">
         <MfaSettings
           enabled={user.twoFactorEnabled ?? false}
-          requiresPassword={user.authProvider === "local"}
+          requiresPassword={hasPassword}
         />
       </div>
-      {isViewingSelf && (
-        <div className="mt-6 max-w-2xl">
-          <SessionManagement />
-        </div>
-      )}
+      <div className="mt-6 max-w-2xl">
+        <SessionManagement />
+      </div>
     </>
   );
 }
