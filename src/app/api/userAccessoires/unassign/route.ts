@@ -1,4 +1,4 @@
-import type { NextRequest } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
 import prisma from "../../../../lib/prisma";
 import {
   requireApiAdmin,
@@ -7,6 +7,7 @@ import {
 } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import { logger } from "@/lib/logger";
+import { accessoryAssignmentSchema, validateBody } from "@/lib/validation";
 import { invalidateCacheByPrefix } from "@/lib/cache";
 
 // Body: { userId, accessorieId }
@@ -17,18 +18,15 @@ export async function DELETE(req: NextRequest) {
 
     const admin = await requireApiAdmin();
     await requireWritableOrg(admin);
-    const { userId, accessorieId } = await req.json();
-    if (!userId || !accessorieId) {
-      return new Response(
-        JSON.stringify({ error: "userId and accessorieId are required" }),
-        { status: 400 },
-      );
-    }
+    const data = validateBody(accessoryAssignmentSchema, await req.json());
+    if (data instanceof NextResponse) return data;
+    const { userId, accessorieId } = data;
+    const orgId = admin.organizationId ?? null;
     // The accessory must belong to the admin's organization.
     const accessory = await prisma.accessories.findFirst({
       where: {
         accessorieid: accessorieId,
-        organizationId: admin.organizationId ?? null,
+        organizationId: orgId,
       },
       select: { accessorieid: true },
     });
@@ -38,7 +36,11 @@ export async function DELETE(req: NextRequest) {
       });
     }
     const result = await prisma.userAccessoires.deleteMany({
-      where: { userid: userId, accessorieid: accessorieId },
+      where: {
+        userid: userId,
+        accessorieid: accessory.accessorieid,
+        accessories: { organizationId: orgId },
+      },
     });
     await invalidateCacheByPrefix("user_accessoires_all").catch(() => {});
 

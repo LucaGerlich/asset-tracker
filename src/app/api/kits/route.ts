@@ -16,6 +16,8 @@ import {
   validateBody,
   createKitSchema,
   updateKitSchema,
+  uuidSchema,
+  idSchema,
 } from "@/lib/validation";
 import { logger } from "@/lib/logger";
 import { invalidateCacheByPrefix } from "@/lib/cache";
@@ -180,20 +182,14 @@ export async function PUT(req: Request) {
     const authUser = await requirePermission("kit:edit");
     await requireWritableOrg(authUser);
 
-    const body = await req.json();
-    const { id, ...rest } = body;
-
-    if (!id) {
-      return NextResponse.json(
-        { error: "Kit ID is required" },
-        { status: 400 },
-      );
-    }
-
-    const validated = validateBody(updateKitSchema, rest);
+    const validated = validateBody(
+      updateKitSchema.extend({ id: uuidSchema }),
+      await req.json(),
+    );
     if (validated instanceof NextResponse) return validated;
+    const { id, ...changes } = validated;
 
-    const { name, description, isActive, items } = validated;
+    const { name, description, isActive, items } = changes;
 
     const orgCtx = await getOrganizationContext();
     const orgId = orgCtx?.organization?.id;
@@ -221,13 +217,13 @@ export async function PUT(req: Request) {
       if (isActive !== undefined) updateData.isActive = isActive;
 
       const updated = await tx.kit.update({
-        where: { id },
+        where: scopeToOrganization({ id: existing.id }, orgId),
         data: updateData,
       });
 
       // Replace items if provided
       if (items !== undefined) {
-        await tx.kitItem.deleteMany({ where: { kitId: id } });
+        await tx.kitItem.deleteMany({ where: { kitId: existing.id } });
 
         if (items?.length) {
           await tx.kitItem.createMany({
@@ -262,7 +258,7 @@ export async function PUT(req: Request) {
       action: AUDIT_ACTIONS.UPDATE,
       entity: AUDIT_ENTITIES.KIT,
       entityId: kit?.id ?? null,
-      details: { name: kit?.name, changes: Object.keys(validated) },
+      details: { name: kit?.name, changes: Object.keys(changes) },
     });
 
     await invalidateCacheByPrefix("kits_all").catch(() => {});
@@ -293,20 +289,14 @@ export async function DELETE(req: Request) {
     const orgCtx = await getOrganizationContext();
     const orgId = orgCtx?.organization?.id;
 
-    const body = await req.json();
-    const { id } = body;
-
-    if (!id) {
-      return NextResponse.json(
-        { error: "Kit ID is required" },
-        { status: 400 },
-      );
-    }
+    const data = validateBody(idSchema, await req.json());
+    if (data instanceof NextResponse) return data;
+    const { id } = data;
 
     // Scope the lookup to the caller's org so foreign kits read as "not found".
     const kit = await prisma.kit.findFirst({
       where: scopeToOrganization({ id }, orgId),
-      select: { name: true },
+      select: { id: true, name: true },
     });
 
     if (!kit) {
@@ -314,7 +304,7 @@ export async function DELETE(req: Request) {
     }
 
     await prisma.kit.delete({
-      where: { id },
+      where: scopeToOrganization({ id: kit.id }, orgId),
     });
 
     await createAuditLog({

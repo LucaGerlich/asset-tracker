@@ -9,6 +9,7 @@ import {
 import { apiErrorResponse } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import { auditSettingsChange } from "@/lib/audit-events";
+import { validateBody, emailSettingsSchema } from "@/lib/validation";
 
 export async function POST(req: Request) {
   try {
@@ -18,7 +19,8 @@ export async function POST(req: Request) {
     const user = await requireSuperAdmin();
     await requireWritableOrg(user);
 
-    const body = await req.json();
+    const data = validateBody(emailSettingsSchema, await req.json());
+    if (data instanceof NextResponse) return data;
     const {
       provider,
       apiKey,
@@ -28,7 +30,7 @@ export async function POST(req: Request) {
       region,
       accessKeyId,
       secretAccessKey,
-    } = body;
+    } = data;
 
     // Upsert email settings
     const settingsToUpsert = [
@@ -97,27 +99,32 @@ export async function POST(req: Request) {
       });
     }
 
-    for (const setting of settingsToUpsert) {
-      const isSensitive =
-        setting.key.includes("api_key") || setting.key.includes("secret");
-      const storedValue = isSensitive ? encrypt(setting.value) : setting.value;
+    await prisma.$transaction(
+      settingsToUpsert.map((setting) => {
+        const isSensitive =
+          setting.key.includes("api_key") || setting.key.includes("secret");
+        // A sensitive setting is only listed when it has a value.
+        const storedValue = isSensitive
+          ? encrypt(setting.value as string)
+          : setting.value;
 
-      await prisma.system_settings.upsert({
-        where: { settingKey: setting.key },
-        update: {
-          settingValue: storedValue,
-          updatedAt: new Date(),
-        },
-        create: {
-          settingKey: setting.key,
-          settingValue: storedValue,
-          settingType: setting.type,
-          category: setting.category,
-          isEncrypted: isSensitive,
-          updatedAt: new Date(),
-        },
-      });
-    }
+        return prisma.system_settings.upsert({
+          where: { settingKey: setting.key },
+          update: {
+            settingValue: storedValue,
+            updatedAt: new Date(),
+          },
+          create: {
+            settingKey: setting.key,
+            settingValue: storedValue,
+            settingType: setting.type,
+            category: setting.category,
+            isEncrypted: isSensitive,
+            updatedAt: new Date(),
+          },
+        });
+      }),
+    );
 
     await auditSettingsChange(
       user.id ?? null,

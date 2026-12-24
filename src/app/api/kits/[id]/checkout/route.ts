@@ -14,6 +14,7 @@ import { notifyIntegrations } from "@/lib/integrations/slack-teams";
 import { logger, logCatchError } from "@/lib/logger";
 import { assignLicenceSeat } from "@/lib/licence-seats";
 import { ACTIVE_CHECKOUT_STATUSES } from "@/lib/asset-checkout";
+import { validateBody, kitCheckoutSchema } from "@/lib/validation";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -29,15 +30,12 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
     const orgId = authUser.organizationId ?? null;
     const { id } = await params;
 
-    const body = await req.json();
-    const { userId, notes } = body;
-
-    if (!userId) {
-      return NextResponse.json(
-        { error: "userId is required" },
-        { status: 400 },
-      );
-    }
+    const data = validateBody(
+      kitCheckoutSchema.omit({ kitId: true }),
+      await req.json(),
+    );
+    if (data instanceof NextResponse) return data;
+    const { userId, notes } = data;
 
     // Verify kit exists, belongs to the caller's org, and is active
     const kit = await prisma.kit.findFirst({

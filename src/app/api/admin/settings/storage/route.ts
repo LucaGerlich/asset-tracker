@@ -12,6 +12,7 @@ import { maskSecret } from "@/lib/secrets";
 import { logger } from "@/lib/logger";
 import { auditSettingsChange } from "@/lib/audit-events";
 import { validateStorageEndpoint } from "@/lib/url-validation";
+import { validateBody, storageSettingsSchema } from "@/lib/validation";
 
 /**
  * Categorize a storage-config failure into an actionable response. Full details
@@ -124,16 +125,11 @@ export async function PUT(req: Request) {
       );
     }
 
-    const body = await req.json();
-    const { endpoint, bucket, region, accessKey, secretKey } = body as {
-      endpoint: string;
-      bucket: string;
-      region?: string;
-      accessKey: string;
-      secretKey: string;
-    };
+    const data = validateBody(storageSettingsSchema, await req.json());
+    if (data instanceof NextResponse) return data;
+    const { endpoint, bucket, region, accessKey, secretKey } = data;
 
-    if (typeof endpoint !== "string" || !endpoint || !bucket) {
+    if (!endpoint || !bucket) {
       return NextResponse.json(
         { error: "endpoint and bucket are required" },
         { status: 400 },

@@ -3,6 +3,7 @@ import prisma from "@/lib/prisma";
 import { requireApiAuth, requireWritableOrg } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import { logger } from "@/lib/logger";
+import { validateBody, createSavedFilterSchema } from "@/lib/validation";
 
 // GET /api/saved-filters?entity=asset
 export async function GET(req: Request) {
@@ -56,15 +57,9 @@ export async function POST(req: Request) {
   try {
     const user = await requireApiAuth();
     await requireWritableOrg(user);
-    const body = await req.json();
-    const { name, entity, filters, isDefault, isGlobal } = body;
-
-    if (!name || !entity || !filters) {
-      return NextResponse.json(
-        { error: "name, entity, and filters are required" },
-        { status: 400 },
-      );
-    }
+    const data = validateBody(createSavedFilterSchema, await req.json());
+    if (data instanceof NextResponse) return data;
+    const { name, entity, filters, isDefault, isGlobal } = data;
 
     // If setting as default, unset other defaults for this entity/user
     if (isDefault) {

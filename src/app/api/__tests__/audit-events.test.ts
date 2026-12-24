@@ -92,7 +92,7 @@ const mockPrisma = vi.mocked(prisma, true);
 const mockAudit = vi.mocked(createAuditLog);
 
 const ADMIN_ID = "admin-uuid-001";
-const TARGET_ID = "user-own";
+const TARGET_ID = "aaaaaaaa-0000-4000-8000-000000000001";
 const KEY_ID = "key-1";
 const SET_PASSWORD_TOKEN = "3f6b0f0e-8f4e-4c55-9d4b-0b5a8f2e7c11";
 

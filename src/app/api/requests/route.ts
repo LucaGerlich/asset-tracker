@@ -228,29 +228,12 @@ export async function POST(req: NextRequest) {
     const user = await requireApiAuth();
     await requireWritableOrg(user);
 
-    const body = await req.json();
-    const { entityType, entityId } = body;
-    const initialStatus =
-      body.status === "return_pending" ? "return_pending" : "pending";
-
-    if (!entityType || !entityId) {
-      return NextResponse.json(
-        { error: "entityType and entityId required" },
-        { status: 400 },
-      );
-    }
-
-    const validTypes = ["asset", "accessory", "consumable", "licence"];
-    if (!validTypes.includes(entityType)) {
-      return NextResponse.json(
-        { error: "Invalid entity type" },
-        { status: 400 },
-      );
-    }
-
-    const details = validateBody(createItemRequestSchema, body);
+    const details = validateBody(createItemRequestSchema, await req.json());
     if (details instanceof NextResponse) return details;
-    const { startDate, endDate, notes, quantity } = details;
+    const { entityType, entityId, startDate, endDate, notes, quantity } =
+      details;
+    const initialStatus =
+      details.status === "return_pending" ? "return_pending" : "pending";
 
     // Verify the target entity belongs to the requester's organization
     const orgContext = await getOrganizationContext();

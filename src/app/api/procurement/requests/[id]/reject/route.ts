@@ -52,7 +52,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       );
     }
 
-    const body = await req.json();
+    const body = (await req.json()) ?? {};
     const reason = typeof body.reason === "string" ? body.reason : null;
 
     if (!reason) {

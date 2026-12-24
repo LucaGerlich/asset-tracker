@@ -52,6 +52,9 @@ import * as notifications from "@/lib/notifications";
 const mockPrisma = vi.mocked(prisma, true);
 
 const ORG = "org-uuid-001";
+const ASSET = "aaaaaaaa-0000-4000-8000-000000000001";
+const USER = "aaaaaaaa-0000-4000-8000-000000000002";
+const OLD = "aaaaaaaa-0000-4000-8000-000000000003";
 const ENTITY = "33333333-3333-4333-8333-333333333333";
 const person = {
   userid: "u1",
@@ -231,8 +234,8 @@ describe("a failing notification never fails the request", () => {
   });
 
   it("asset assigned", async () => {
-    mockPrisma.asset.findFirst.mockResolvedValue({ assetid: "a" } as never);
-    mockPrisma.user.findFirst.mockResolvedValue({ userid: "u" } as never);
+    mockPrisma.asset.findFirst.mockResolvedValue({ assetid: ASSET } as never);
+    mockPrisma.user.findFirst.mockResolvedValue({ userid: USER } as never);
     vi.mocked(checkOutAsset).mockResolvedValue({
       ok: true,
       idempotent: false,
@@ -240,65 +243,65 @@ describe("a failing notification never fails the request", () => {
     } as never);
     failing(notifications.notifyAssetHandOver);
 
-    const res = await assign(req({ assetId: "a", userId: "u" }));
+    const res = await assign(req({ assetId: ASSET, userId: USER }));
 
     expect(res.status).toBe(200);
     expect(notifications.notifyAssetHandOver).toHaveBeenCalledWith({
       kind: "assigned",
-      assetId: "a",
-      userId: "u",
+      assetId: ASSET,
+      userId: USER,
       actorId: "admin-uuid-001",
       organizationId: ORG,
     });
   });
 
   it("an idempotent assignment sends nothing", async () => {
-    mockPrisma.asset.findFirst.mockResolvedValue({ assetid: "a" } as never);
-    mockPrisma.user.findFirst.mockResolvedValue({ userid: "u" } as never);
+    mockPrisma.asset.findFirst.mockResolvedValue({ assetid: ASSET } as never);
+    mockPrisma.user.findFirst.mockResolvedValue({ userid: USER } as never);
     vi.mocked(checkOutAsset).mockResolvedValue({
       ok: true,
       idempotent: true,
       assignment: null,
     } as never);
 
-    await assign(req({ assetId: "a", userId: "u" }));
+    await assign(req({ assetId: ASSET, userId: USER }));
 
     expect(notifications.notifyAssetHandOver).not.toHaveBeenCalled();
   });
 
   it("asset unassigned", async () => {
-    mockPrisma.asset.findFirst.mockResolvedValue({ assetid: "a" } as never);
+    mockPrisma.asset.findFirst.mockResolvedValue({ assetid: ASSET } as never);
     vi.mocked(checkInAsset).mockResolvedValue({
       ok: true,
       removedAssignments: 1,
     } as never);
     failing(notifications.notifyAssetHandOver);
 
-    const res = await unassign(req({ assetId: "a", userId: "u" }, "DELETE"));
+    const res = await unassign(req({ assetId: ASSET, userId: USER }, "DELETE"));
 
     expect(res.status).toBe(200);
     expect(notifications.notifyAssetHandOver).toHaveBeenCalledWith(
-      expect.objectContaining({ kind: "unassigned", userId: "u" }),
+      expect.objectContaining({ kind: "unassigned", userId: USER }),
     );
   });
 
   it("an unassign that removed nothing sends nothing", async () => {
-    mockPrisma.asset.findFirst.mockResolvedValue({ assetid: "a" } as never);
+    mockPrisma.asset.findFirst.mockResolvedValue({ assetid: ASSET } as never);
     vi.mocked(checkInAsset).mockResolvedValue({
       ok: true,
       removedAssignments: 0,
     } as never);
 
-    await unassign(req({ assetId: "a", userId: "u" }, "DELETE"));
+    await unassign(req({ assetId: ASSET, userId: USER }, "DELETE"));
 
     expect(notifications.notifyAssetHandOver).not.toHaveBeenCalled();
   });
 
   it("a reassignment also tells the previous holder", async () => {
-    mockPrisma.asset.findFirst.mockResolvedValue({ assetid: "a" } as never);
-    mockPrisma.user.findFirst.mockResolvedValue({ userid: "u" } as never);
+    mockPrisma.asset.findFirst.mockResolvedValue({ assetid: ASSET } as never);
+    mockPrisma.user.findFirst.mockResolvedValue({ userid: USER } as never);
     mockPrisma.userAssets.findFirst.mockResolvedValue({
-      userid: "old",
+      userid: OLD,
     } as never);
     vi.mocked(checkOutAsset)
       .mockResolvedValueOnce({
@@ -313,14 +316,14 @@ describe("a failing notification never fails the request", () => {
       } as never);
     vi.mocked(checkInAsset).mockResolvedValue({ ok: true } as never);
 
-    const res = await assign(req({ assetId: "a", userId: "u" }));
+    const res = await assign(req({ assetId: ASSET, userId: USER }));
 
     expect(res.status).toBe(200);
     expect(notifications.notifyAssetHandOver).toHaveBeenCalledWith(
-      expect.objectContaining({ kind: "unassigned", userId: "old" }),
+      expect.objectContaining({ kind: "unassigned", userId: OLD }),
     );
     expect(notifications.notifyAssetHandOver).toHaveBeenCalledWith(
-      expect.objectContaining({ kind: "assigned", userId: "u" }),
+      expect.objectContaining({ kind: "assigned", userId: USER }),
     );
   });
 

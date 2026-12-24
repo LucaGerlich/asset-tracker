@@ -3,6 +3,7 @@ import { requireApiAuth } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import prisma from "@/lib/prisma";
 import { logger } from "@/lib/logger";
+import { notificationPreferencesSchema, validateBody } from "@/lib/validation";
 
 const DEFAULTS = {
   emailAssignments: true,
@@ -43,35 +44,11 @@ export async function PUT(request: NextRequest) {
   try {
     const user = await requireApiAuth();
 
-    const body = await request.json();
-    const {
-      emailAssignments,
-      emailUnassignments,
-      emailLicenseExpiry,
-      emailMaintenanceDue,
-      emailLowStock,
-      licenseExpiryDays,
-      maintenanceReminderDays,
-      lowStockThreshold,
-    } = body;
-
-    const values: Record<string, unknown> = {};
-    if (emailAssignments !== undefined)
-      values.emailAssignments = Boolean(emailAssignments);
-    if (emailUnassignments !== undefined)
-      values.emailUnassignments = Boolean(emailUnassignments);
-    if (emailLicenseExpiry !== undefined)
-      values.emailLicenseExpiry = Boolean(emailLicenseExpiry);
-    if (emailMaintenanceDue !== undefined)
-      values.emailMaintenanceDue = Boolean(emailMaintenanceDue);
-    if (emailLowStock !== undefined)
-      values.emailLowStock = Boolean(emailLowStock);
-    if (licenseExpiryDays !== undefined)
-      values.licenseExpiryDays = Number(licenseExpiryDays);
-    if (maintenanceReminderDays !== undefined)
-      values.maintenanceReminderDays = Number(maintenanceReminderDays);
-    if (lowStockThreshold !== undefined)
-      values.lowStockThreshold = Number(lowStockThreshold);
+    const values = validateBody(
+      notificationPreferencesSchema,
+      await request.json(),
+    );
+    if (values instanceof NextResponse) return values;
 
     const prefs = await prisma.notification_preferences.upsert({
       where: { userId: user.id },

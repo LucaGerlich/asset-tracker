@@ -75,8 +75,11 @@ export async function findForeignReference(
     ReferenceKind,
     string | string[] | null | undefined,
   ][]) {
-    const ids = [...new Set([value ?? []].flat().filter(Boolean))];
+    const ids = [...new Set<unknown>([value ?? []].flat())].filter(
+      (id) => id !== null && id !== undefined && id !== "",
+    );
     if (ids.length === 0) continue;
+    if (ids.some((id) => typeof id !== "string")) return kind;
 
     const { delegate, idField } = REFERENCE_MODELS[kind];
     const model = prisma[delegate] as unknown as ReferenceDelegate;
@@ -93,8 +96,8 @@ export async function findForeignReference(
 export function assetReferences(
   data: Record<string, unknown>,
 ): Partial<Record<ReferenceKind, string | null>> {
-  const pick = (field: string) =>
-    typeof data[field] === "string" ? (data[field] as string) : null;
+  // A value that is not a string is passed on, so findForeignReference refuses it.
+  const pick = (field: string) => (data[field] ?? null) as string | null;
   return {
     model: pick("modelid"),
     assetCategory: pick("assetcategorytypeid"),

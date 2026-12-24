@@ -12,6 +12,7 @@ import {
   DEFAULT_USER_WIDGETS,
 } from "@/components/dashboard/WidgetRegistry";
 import { logger } from "@/lib/logger";
+import { validateBody, dashboardWidgetsSchema } from "@/lib/validation";
 
 interface DefaultWidget {
   widgetType: string;
@@ -88,17 +89,9 @@ export async function PUT(req: NextRequest) {
 
     const user = await requireApiAuth();
     await requireWritableOrg(user);
-    const body = await req.json();
-    const { widgets } = body as {
-      widgets: Array<{ id: string; position: number; visible: boolean }>;
-    };
-
-    if (!Array.isArray(widgets)) {
-      return NextResponse.json(
-        { error: "Invalid body: widgets array required" },
-        { status: 400 },
-      );
-    }
+    const data = validateBody(dashboardWidgetsSchema, await req.json());
+    if (data instanceof NextResponse) return data;
+    const { widgets } = data;
 
     // If widgets have default- IDs, we need to persist them first
     const hasDefaults = widgets.some((w) => w.id.startsWith("default-"));
@@ -174,7 +167,7 @@ export async function POST(req: NextRequest) {
 
     const user = await requireApiAuth();
     await requireWritableOrg(user);
-    const body = await req.json();
+    const body = (await req.json()) ?? {};
     const { widgetType } = body as { widgetType: string };
 
     if (!widgetType) {

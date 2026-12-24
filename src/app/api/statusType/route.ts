@@ -109,8 +109,8 @@ export async function POST(req: NextRequest) {
     }
 
     const { statustypename } = validationResult.data;
-    const color = body.color || null;
-    const isDefault = body.isDefault ?? false;
+    const color = validationResult.data.color || null;
+    const isDefault = validationResult.data.isDefault ?? false;
 
     const orgCtx = await getOrganizationContext();
     const orgId = orgCtx?.organization?.id;
@@ -166,7 +166,7 @@ export async function PUT(req: NextRequest) {
     const admin = await requireApiAdmin();
     await requireWritableOrg(admin);
 
-    const body = await req.json();
+    const body = (await req.json()) ?? {};
 
     const idValidation = uuidSchema.safeParse(body.statustypeid);
     if (!idValidation.success) {
@@ -187,9 +187,10 @@ export async function PUT(req: NextRequest) {
       );
     }
 
-    const { statustypeid, statustypename } = body;
-    const color = body.color ?? undefined;
-    const isDefault = body.isDefault ?? undefined;
+    const statustypeid = idValidation.data;
+    const { statustypename } = dataValidation.data;
+    const color = dataValidation.data.color ?? undefined;
+    const isDefault = dataValidation.data.isDefault ?? undefined;
 
     const orgCtx = await getOrganizationContext();
     const orgId = orgCtx?.organization?.id;
@@ -218,7 +219,7 @@ export async function PUT(req: NextRequest) {
     }
 
     const updated = await prisma.statusType.update({
-      where: { statustypeid },
+      where: { statustypeid, organizationId: orgId ?? null },
       data: {
         statustypename,
         ...(color !== undefined ? { color } : {}),
@@ -266,7 +267,7 @@ export async function DELETE(req: NextRequest) {
     const admin = await requireApiAdmin();
     await requireWritableOrg(admin);
 
-    const body = await req.json();
+    const body = (await req.json()) ?? {};
     const { statustypeid } = body;
 
     const idValidation = uuidSchema.safeParse(statustypeid);
@@ -324,7 +325,7 @@ export async function DELETE(req: NextRequest) {
     }
 
     await prisma.statusType.delete({
-      where: { statustypeid },
+      where: { statustypeid, organizationId: orgId ?? null },
     });
 
     // Invalidate cached status types so subsequent reads reflect the deletion
