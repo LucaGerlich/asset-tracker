@@ -6,11 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.21.7] - 2026-12-24
+
 ### Changed
 
-- Developer documentation: `CONTRIBUTING.md` replaces the outdated developer guide,
-  the security guide now covers tenant isolation only, and the pull request
-  template lists the current checks.
+- The Help page has new short guides and corrected answers, and shows only the
+  links you can open. The onboarding and dashboard tips match the app.
+- The API description at `public/openapi.json` covers API keys, permissions and
+  many more endpoints. The API docs page shows which sign-in each endpoint
+  accepts.
+- Developer documentation: `CONTRIBUTING.md` replaces the outdated developer
+  guide, the security guide now covers tenant isolation only, and the pull
+  request template lists the current checks.
 
 ### Removed
 
