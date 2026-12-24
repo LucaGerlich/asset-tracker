@@ -212,7 +212,7 @@ describe("POST /api/asset/reservations: dates", () => {
       return run;
     }) as never);
     mockPrisma.assetReservation.findFirst.mockImplementation((async (args: {
-      where: { startDate: { lt: Date }; endDate: { gt: Date } };
+      where: { startDate: { lt: Date }; endDate: { gte: Date } };
     }) => {
       const hit = rows.find(
         (row) =>
