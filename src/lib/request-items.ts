@@ -3,9 +3,13 @@ import {
   checkInAsset,
   checkOutAsset,
   refusalStatus,
+  REFUSAL_MESSAGES,
+  type CheckOutRefusal,
 } from "@/lib/asset-assignment";
 import { findStatusId, isBlockingStatus, STATUS } from "@/lib/asset-status";
 import { invalidateCacheByPrefix } from "@/lib/cache";
+import { utcDay } from "@/lib/calendar-days";
+import { checkRecipient } from "@/lib/item-recipient";
 import { lockItem, type LockableEntity } from "@/lib/item-lock";
 import type { Permission } from "@/lib/rbac";
 
@@ -212,12 +216,29 @@ export interface HandOutInput {
   actorId: string;
 }
 
+/** Refuses a recipient who is not an active member of the organization. */
+export async function assertRecipient(
+  tx: Tx,
+  userId: string,
+  organizationId: string | null,
+): Promise<void> {
+  const refusal: CheckOutRefusal | null = await checkRecipient(
+    tx,
+    userId,
+    organizationId,
+  );
+  if (refusal) {
+    throw refuse(refusalStatus(refusal), REFUSAL_MESSAGES[refusal]);
+  }
+}
+
 /**
  * Hands an approved item to the requester. Run after `lockRequestedItem`.
  * Refusals (held asset, no free quantity or seat) throw a `RequestRefusal`.
  */
 export async function handOutItem(tx: Tx, input: HandOutInput): Promise<void> {
   const { entityType, entityId, userId, quantity, organizationId } = input;
+  await assertRecipient(tx, userId, organizationId);
   switch (entityType) {
     case "asset": {
       const result = await checkOutAsset(tx, {
@@ -342,4 +363,40 @@ export async function takeBackItem(
       // Consumables are consumed, there is nothing to take back.
       return;
   }
+}
+
+/**
+ * Ends everything a person is still waiting for, when their data is erased:
+ * pending requests, and reservations that are pending or still ahead. Approved
+ * requests stay, they record what the person holds.
+ */
+export async function cancelOpenBookings(
+  tx: Tx,
+  userId: string,
+  organizationId: string | null,
+): Promise<void> {
+  const waiting = await tx.itemRequest.findMany({
+    where: { userId, status: "pending" },
+    select: { entityType: true, entityId: true },
+  });
+  const now = new Date();
+  await tx.itemRequest.updateMany({
+    where: { userId, status: "pending" },
+    data: { status: "cancelled", updatedAt: now },
+  });
+  for (const { entityType, entityId } of waiting) {
+    if (entityType === "asset") {
+      await releaseAssetPending(tx, entityId, organizationId);
+    }
+  }
+  await tx.assetReservation.updateMany({
+    where: {
+      userId,
+      OR: [
+        { status: "pending" },
+        { status: "approved", endDate: { gte: utcDay(now) } },
+      ],
+    },
+    data: { status: "cancelled" },
+  });
 }

@@ -58,6 +58,9 @@ const put = (body: Record<string, unknown>) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(prisma.user.findFirst).mockResolvedValue({
+    isActive: true,
+  } as never);
   vi.mocked(requireApiAuth).mockResolvedValue(admin as never);
   vi.mocked(hasEffectivePermission).mockImplementation(
     async (user) => user.isAdmin === true,

@@ -108,6 +108,7 @@ beforeEach(() => {
   vi.mocked(lockItem).mockResolvedValue(true);
   vi.mocked(checkOutAsset).mockResolvedValue({ ok: true } as never);
   vi.mocked(checkInAsset).mockResolvedValue({ ok: true } as never);
+  mockPrisma.user.findFirst.mockResolvedValue({ isActive: true } as never);
   mockPrisma.itemRequest.findFirst.mockResolvedValue(null);
   mockPrisma.itemRequest.updateMany.mockResolvedValue({ count: 1 } as never);
   mockPrisma.itemRequest.create.mockResolvedValue({ id: "req-1" } as never);
@@ -677,4 +678,26 @@ describe("PUT /api/requests: decision notification", () => {
     );
     expect(types).toEqual(["request_decision"]);
   });
+});
+
+describe("PUT /api/requests: recipient", () => {
+  it.each(["accessory", "consumable", "licence"])(
+    "does not hand a %s to a deactivated user",
+    async (entityType) => {
+      vi.mocked(requireApiAuth).mockResolvedValue(admin as never);
+      mockPrisma.itemRequest.findUnique.mockResolvedValue(
+        stored("pending", { entityType }) as never,
+      );
+      mockPrisma.user.findFirst.mockResolvedValue({ isActive: false } as never);
+
+      const res = await put({ status: "approved" });
+      const { body } = await parseResponse<{ error: string }>(res);
+
+      expect(res.status).toBe(409);
+      expect(body.error).toBe("Target user is deactivated");
+      expect(mockPrisma.userAccessoires.create).not.toHaveBeenCalled();
+      expect(mockPrisma.consumable.updateMany).not.toHaveBeenCalled();
+      expect(mockPrisma.licence.update).not.toHaveBeenCalled();
+    },
+  );
 });

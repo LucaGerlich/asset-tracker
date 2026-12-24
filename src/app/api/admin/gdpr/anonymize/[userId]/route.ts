@@ -12,6 +12,7 @@ import { logger } from "@/lib/logger";
 import { recordSuccessfulLogin } from "@/lib/account-lockout";
 import { getOrganizationContext } from "@/lib/organization-context";
 import { ANONYMIZED_EMAIL_DOMAIN } from "@/lib/user-status";
+import { cancelOpenBookings, invalidateItemCaches } from "@/lib/request-items";
 
 interface RouteParams {
   params: Promise<{ userId: string }>;
@@ -129,6 +130,8 @@ export async function POST(req: Request, { params }: RouteParams) {
         data: { isActive: false },
       });
 
+      await cancelOpenBookings(tx, userId, orgId);
+
       // 2. Delete user preferences
       await tx.user_preferences.deleteMany({
         where: { userId },
@@ -184,6 +187,9 @@ export async function POST(req: Request, { params }: RouteParams) {
         });
       }
     });
+
+    // A cancelled request can change an asset's status.
+    await invalidateItemCaches("asset");
 
     // Lockout rows live in a raw-SQL table outside the Prisma models, so they
     // are cleared right after the transaction. They are keyed by the sign-in

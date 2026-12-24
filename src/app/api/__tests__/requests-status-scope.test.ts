@@ -61,6 +61,9 @@ const statusLookups = () =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(prisma.user.findFirst).mockResolvedValue({
+    isActive: true,
+  } as never);
   vi.mocked(requireApiAuth).mockResolvedValue(admin as never);
   mockPrisma.statusType.findFirst.mockResolvedValue({
     statustypeid: "status-own",

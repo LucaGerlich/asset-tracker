@@ -19,6 +19,8 @@ import { logger, logCatchError } from "@/lib/logger";
 import { createAuditLog, AUDIT_ACTIONS } from "@/lib/audit-log";
 import { triggerWebhook } from "@/lib/webhooks";
 import { lockItem } from "@/lib/item-lock";
+import { isBlockingStatus } from "@/lib/asset-status";
+import { assertRecipient, isRequestRefusal } from "@/lib/request-items";
 import {
   formatDay,
   isPastDay,
@@ -43,6 +45,16 @@ const RESERVATION_TRANSITIONS: Record<string, readonly string[]> = {
 /** Thrown inside a transaction for an expected refusal, mapped to its status. */
 const OVERLAP = "RESERVATION_OVERLAP";
 const ASSET_NOT_FOUND = "RESERVATION_ASSET_NOT_FOUND";
+
+const BLOCKED = "RESERVATION_ASSET_BLOCKED";
+const BLOCKED_MESSAGE = "This asset cannot be reserved in its current status";
+
+const BOOKABLE_SELECT = {
+  assetid: true,
+  requestable: true,
+  organizationId: true,
+  statusType: { select: { statustypename: true } },
+} as const;
 
 /**
  * True when another pending or approved reservation of the asset covers part of
@@ -169,7 +181,7 @@ export async function POST(req: NextRequest) {
     // Verify the asset exists and belongs to the caller's organization.
     const asset = await prisma.asset.findFirst({
       where: { assetid: assetId, organizationId: user.organizationId ?? null },
-      select: { assetid: true, requestable: true, organizationId: true },
+      select: BOOKABLE_SELECT,
     });
 
     if (!asset) {
@@ -181,6 +193,10 @@ export async function POST(req: NextRequest) {
         { error: "Asset is not available for reservation" },
         { status: 400 },
       );
+    }
+
+    if (isBlockingStatus(asset.statusType?.statustypename)) {
+      return NextResponse.json({ error: BLOCKED_MESSAGE }, { status: 409 });
     }
 
     // The row lock on the asset makes concurrent creates queue up, so the
@@ -383,17 +399,26 @@ export async function PUT(req: NextRequest) {
         throw new Error(`ALREADY_PROCESSED:${current.status}`);
       }
 
-      if (
-        status === "approved" &&
-        (await hasOverlap(
-          tx,
-          existing.assetId,
-          current.startDate,
-          current.endDate,
-          id,
-        ))
-      ) {
-        throw new Error(OVERLAP);
+      if (status === "approved") {
+        await assertRecipient(tx, existing.userId, user.organizationId ?? null);
+        const asset = await tx.asset.findFirst({
+          where: { assetid: existing.assetId },
+          select: BOOKABLE_SELECT,
+        });
+        if (isBlockingStatus(asset?.statusType?.statustypename)) {
+          throw new Error(BLOCKED);
+        }
+        if (
+          await hasOverlap(
+            tx,
+            existing.assetId,
+            current.startDate,
+            current.endDate,
+            id,
+          )
+        ) {
+          throw new Error(OVERLAP);
+        }
       }
 
       return tx.assetReservation.update({
@@ -468,7 +493,16 @@ export async function PUT(req: NextRequest) {
 
     return NextResponse.json(reservation);
   } catch (error) {
+    if (isRequestRefusal(error)) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: error.status },
+      );
+    }
     if (error instanceof Error) {
+      if (error.message === BLOCKED) {
+        return NextResponse.json({ error: BLOCKED_MESSAGE }, { status: 409 });
+      }
       if (error.message === "RESERVATION_NOT_FOUND") {
         return NextResponse.json(
           { error: "Reservation not found" },

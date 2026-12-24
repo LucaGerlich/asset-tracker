@@ -94,6 +94,7 @@ beforeEach(() => {
     async (user) => user.isAdmin === true || user.id === "manager-1",
   );
   mockPrisma.asset.findFirst.mockResolvedValue({ assetid: ASSET } as never);
+  mockPrisma.user.findFirst.mockResolvedValue({ isActive: true } as never);
   mockPrisma.assetReservation.findFirst.mockResolvedValue(null);
   mockPrisma.assetReservation.create.mockResolvedValue(created as never);
   mockPrisma.assetReservation.update.mockResolvedValue({
@@ -548,5 +549,47 @@ describe("PUT /api/asset/reservations: audit and webhook", () => {
       stored("pending") as never,
     );
     expect((await put({ status: "cancelled" })).status).toBe(200);
+  });
+});
+
+describe("reservations: who and what can be booked", () => {
+  const retired = {
+    assetid: ASSET,
+    requestable: true,
+    statusType: { statustypename: "Retired" },
+  };
+
+  it("refuses a new booking for a retired asset", async () => {
+    mockPrisma.asset.findFirst.mockResolvedValue(retired as never);
+    const res = await reserve("2031-12-01", "2031-12-02");
+    const { body } = await parseResponse<{ error: string }>(res);
+    expect(res.status).toBe(409);
+    expect(body.error).toBe(
+      "This asset cannot be reserved in its current status",
+    );
+    expect(mockPrisma.assetReservation.create).not.toHaveBeenCalled();
+  });
+
+  it("refuses to approve a booking of an asset retired meanwhile", async () => {
+    vi.mocked(requireApiAuth).mockResolvedValue(admin as never);
+    mockPrisma.asset.findFirst.mockResolvedValue(retired as never);
+    mockPrisma.assetReservation.findUnique.mockResolvedValue(
+      stored("pending") as never,
+    );
+    expect((await put({ status: "approved" })).status).toBe(409);
+    expect(mockPrisma.assetReservation.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses to approve a booking of a deactivated user", async () => {
+    vi.mocked(requireApiAuth).mockResolvedValue(admin as never);
+    mockPrisma.user.findFirst.mockResolvedValue({ isActive: false } as never);
+    mockPrisma.assetReservation.findUnique.mockResolvedValue(
+      stored("pending") as never,
+    );
+    const res = await put({ status: "approved" });
+    const { body } = await parseResponse<{ error: string }>(res);
+    expect(res.status).toBe(409);
+    expect(body.error).toBe("Target user is deactivated");
+    expect(mockPrisma.assetReservation.update).not.toHaveBeenCalled();
   });
 });
