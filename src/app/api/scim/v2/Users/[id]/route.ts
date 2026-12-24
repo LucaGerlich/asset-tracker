@@ -137,7 +137,9 @@ export async function PUT(req: Request, { params }: RouteParams) {
 
   try {
     const { id } = await params;
-    const parsed = scimReplaceUserSchema.safeParse(await req.json());
+    const parsed = scimReplaceUserSchema.safeParse(
+      await req.json().catch(() => null),
+    );
     if (!parsed.success) return invalidValue(parsed.error.issues[0].path);
     const body = parsed.data;
     const url = new URL(req.url);
@@ -161,15 +163,13 @@ export async function PUT(req: Request, { params }: RouteParams) {
     }
 
     // IdPs can never assign a reserved (super-admin) or already-used address.
-    const emails = body.emails as { value?: unknown }[] | undefined;
-    const requestedEmail: unknown = emails?.[0]?.value;
-    const email =
-      typeof requestedEmail === "string" && requestedEmail.trim()
-        ? await assertEmailAssignable(requestedEmail, {
-            excludeUserId: id,
-            callerIsSuperAdmin: false,
-          })
-        : undefined;
+    const requestedEmail = body.emails?.[0]?.value;
+    const email = requestedEmail?.trim()
+      ? await assertEmailAssignable(requestedEmail, {
+          excludeUserId: id,
+          callerIsSuperAdmin: false,
+        })
+      : undefined;
 
     const reactivating = body.active === true && !existing.isActive;
     if (reactivating && isAnonymizedEmail(existing.email)) {
@@ -231,7 +231,9 @@ export async function PATCH(req: Request, { params }: RouteParams) {
 
   try {
     const { id } = await params;
-    const parsed = scimPatchSchema.safeParse(await req.json());
+    const parsed = scimPatchSchema.safeParse(
+      await req.json().catch(() => null),
+    );
     if (!parsed.success) return invalidValue(parsed.error.issues[0].path);
     const body = parsed.data;
     const url = new URL(req.url);

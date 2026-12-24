@@ -947,21 +947,27 @@ const scimBoolean = z.union([
     .transform((value) => value.toLowerCase() === "true"),
 ]);
 
-const scimText = z.string().nullable().optional();
+const scimText = dbText.nullable().optional();
+// The column is VarChar(255).
+const scimExternalId = dbText.max(255).nullable().optional();
+const scimEmails = z
+  .array(z.object({ value: scimText }))
+  .nullable()
+  .optional();
 
 const scimUserFields = z.object({
   userName: scimText,
-  externalId: scimText,
+  externalId: scimExternalId,
   name: z
     .object({ givenName: scimText, familyName: scimText })
     .nullable()
     .optional(),
-  // The routes pick the address out of this list and check it there.
-  emails: z.unknown().optional(),
+  // The routes pick the first address and check there who may have it.
+  emails: scimEmails,
 });
 
 export const scimCreateUserSchema = scimUserFields.extend({
-  userName: z.string().min(1),
+  userName: dbText.min(1),
   active: scimBoolean.nullable().optional(),
 });
 
@@ -991,10 +997,11 @@ export const scimPatchSchema = z.object({
 
 /** The user columns a SCIM PATCH collects from its operations. */
 export const scimPatchFieldsSchema = z.object({
-  firstname: z.string().optional(),
-  lastname: z.string().optional(),
-  username: z.string().optional(),
-  externalId: scimText,
+  firstname: dbText.optional(),
+  lastname: dbText.optional(),
+  username: dbText.optional(),
+  email: scimText,
+  externalId: scimExternalId,
   isActive: scimBoolean.optional(),
 });
 
