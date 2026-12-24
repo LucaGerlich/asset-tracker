@@ -115,6 +115,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   after a change, without reloading the page.
 - The asset history shows status, model, location, supplier, manufacturer and
   category by name, also for older entries.
+- A supplier named on a purchase order or purchase request line, and a location
+  with sub-locations, can no longer be deleted.
 
 ### Removed
 
