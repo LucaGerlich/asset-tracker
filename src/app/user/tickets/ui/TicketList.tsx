@@ -1,5 +1,6 @@
 "use client";
 
+import { LocalDate } from "@/components/LocalDate";
 import { Clock, MessageSquare, User } from "lucide-react";
 import { Ticket } from "@/types/ticket";
 import { TICKET_STATUSES, ticketStatus } from "@/lib/ticket-options";
@@ -70,7 +71,9 @@ export function TicketList({ tickets, onTicketClick }: TicketListProps) {
               <div className="flex items-center gap-4">
                 <div className="flex items-center gap-1">
                   <Clock className="h-3 w-3" />
-                  <span>{new Date(ticket.createdAt).toLocaleDateString()}</span>
+                  <span>
+                    <LocalDate value={ticket.createdAt} />
+                  </span>
                 </div>
                 {ticket.comments.length > 0 && (
                   <div className="flex items-center gap-1">

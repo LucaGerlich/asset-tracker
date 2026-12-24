@@ -30,6 +30,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Lists, ticket overviews and the licence and accessory pages show dates in the
+  reader's own format and time zone without a second render, and expiry and
+  purchase dates keep their calendar day in every time zone.
 - The buttons on a kit's page are reachable on a narrow screen.
 - The Reports page shows its export buttons to people who may export reports.
 - On the dashboard, Recent Activity shows to people who may view audit logs, and
