@@ -107,6 +107,7 @@ const CLEANUP_STEPS = [
   ["automationRule", ownOrg],
   ["label_templates", ownOrg],
   ["intuneSyncLog", ownOrg],
+  ["ldapSyncLog", ownOrg],
   ["organizationStorageConfig", ownOrg],
   // RBAC, people, organization
   ["userRole", (ids) => through("user", ids)],

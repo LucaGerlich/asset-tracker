@@ -6,7 +6,7 @@ import {
   getLicenceCategories,
   getManufacturers,
   getSuppliers,
-  getUsers,
+  getUserOptions,
 } from "@/lib/data";
 import Breadcrumb from "@/components/Breadcrumb";
 import { LICENCE_KEY_UNAVAILABLE, presentLicenceRow } from "@/lib/licence-key";
@@ -31,7 +31,7 @@ export default async function Page({
         getLicenceCategories(),
         getManufacturers(),
         getSuppliers(),
-        getUsers(),
+        getUserOptions(),
       ]);
   } catch {
     notFound();

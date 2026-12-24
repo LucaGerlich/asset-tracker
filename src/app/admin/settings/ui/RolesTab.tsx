@@ -203,7 +203,8 @@ export default function RolesTab() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: formName.trim(),
-          description: formDescription.trim() || undefined,
+          // null removes a description; leaving the key out would keep it.
+          description: formDescription.trim() || null,
           permissions: formPermissions,
         }),
       });

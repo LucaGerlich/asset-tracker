@@ -37,6 +37,7 @@ import {
   findUserByLoginIdentifier,
   lockoutKeyFor,
 } from "@/lib/login-identifier";
+import { mayUseAccount } from "@/lib/user-status";
 import { isValidUsername, USERNAME_AT_SIGN_MESSAGE } from "@/lib/username";
 import { parseDeviceName, parseBrowser } from "@/lib/session-tracking";
 import {
@@ -379,6 +380,19 @@ export const auth = betterAuth({
   },
 
   databaseHooks: {
+    // Covers every way of signing in that creates a session, not only the
+    // password form below.
+    session: {
+      create: {
+        async before(session) {
+          const user = await prisma.user.findUnique({
+            where: { userid: session.userId },
+            select: { isActive: true, accessExpiresAt: true },
+          });
+          if (user && !mayUseAccount(user)) return false;
+        },
+      },
+    },
     user: {
       create: {
         // OAuth sign-ups bypass /api/auth/register, so assign their org here.
@@ -478,6 +492,7 @@ export const auth = betterAuth({
         authProvider: true,
         username: true,
         isActive: true,
+        accessExpiresAt: true,
       });
 
       // One key per account, whatever spelling was typed
@@ -493,7 +508,7 @@ export const auth = betterAuth({
         });
       }
 
-      if (user && !user.isActive) {
+      if (user && !mayUseAccount(user)) {
         throw new APIError("UNAUTHORIZED", { message: "Invalid credentials" });
       }
 

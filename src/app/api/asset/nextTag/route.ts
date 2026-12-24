@@ -1,6 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server";
 import prisma from "../../../../lib/prisma";
-import { requireApiAuth } from "@/lib/api-auth";
+import { requireApiAuth, requireEffectivePermission } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import {
   getOrganizationContext,
@@ -10,7 +10,13 @@ import { logger } from "@/lib/logger";
 
 export async function GET(req: NextRequest) {
   try {
-    await requireApiAuth();
+    const user = await requireApiAuth();
+    await requireEffectivePermission(
+      user,
+      "asset:view",
+      "asset:create",
+      "asset:edit",
+    );
     const orgCtx = await getOrganizationContext();
     const orgId = orgCtx?.organization?.id;
 

@@ -9,7 +9,7 @@ export const adminSections: HelpSection[] = [
       {
         question: "How do I add a new user?",
         answer:
-          "Go to Users and click Create. Choose Generate password, Set manually or Invite only. Invite only sends an invitation email, and a generated password is shown to you while the user gets a link to set their own. Generate and invite need an email address. You can also import users from a CSV file.",
+          "Go to Users and click Create. Choose Generate password, Set manually or Invite only. Every new account needs a username and an email address. In all three modes the user receives an email with a link to set their own password. Invite only sets no password until then, and a generated password is also shown to you. You can also import users from a CSV file.",
         links: [
           { label: "Create user", href: "/user/create" },
           { label: "Import", href: "/import" },
@@ -18,13 +18,13 @@ export const adminSections: HelpSection[] = [
       {
         question: "How do roles and permissions work?",
         answer:
-          "Create roles under Admin Settings > Roles with permissions such as asset:view, asset:create or license:assign. Assign roles on a user's edit page, and the user gets all permissions of those roles. Users without any role get the Standard User permissions.",
+          "Create roles under Admin Settings > Roles with permissions such as asset:view, asset:create or license:assign. Assign roles on a user's edit page, and the user gets all permissions of those roles. Users without any role get the Standard User permissions. Search, detail data and reports show only what those permissions let a user view.",
         links: [{ label: "Roles", href: "/admin/settings?tab=roles" }],
       },
       {
         question: "What are temporary access grants?",
         answer:
-          "Set Access Expires on a user account. The user is deactivated after that date, and warning emails go out 7 days and 1 day before to the user and the organization's admins. This suits contractors and temporary staff.",
+          "Set Access Expires on a user account. From that time on the user cannot sign in or use the API, a daily job then deactivates the account, and warning emails go out 7 days and 1 day before to the user and the organization's admins. This suits contractors and temporary staff. You cannot set it on your own account, and at least one administrator always stays without an expiry date. Should the access of the only remaining administrator run out, the daily job removes the date instead and tells them by email.",
         links: [{ label: "Users", href: "/user" }],
       },
       {

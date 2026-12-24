@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
-import { DIRECTORY_SYNC_HINT } from "@/lib/user-status";
+import { DIRECTORY_SYNC_HINT, toDateTimeLocal } from "@/lib/user-status";
 import RemovePersonalDataButton from "./RemovePersonalDataButton";
 import {
   Select,
@@ -20,8 +20,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { X, Eye, EyeOff, Check } from "lucide-react";
 import { useConfirm } from "@/components/ConfirmDialog";
-
-const MIN_PASSWORD_LENGTH = 12;
+import { MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
 
 export default function UserEditForm({
   initial,
@@ -59,9 +58,7 @@ export default function UserEditForm({
     canrequest: Boolean(initial.canrequest),
     isActive: initial.isActive !== false,
     departmentId: initial.departmentId ?? "",
-    accessExpiresAt: initial.accessExpiresAt
-      ? new Date(initial.accessExpiresAt).toISOString().slice(0, 16)
-      : "",
+    accessExpiresAt: toDateTimeLocal(initial.accessExpiresAt),
     password: "",
   });
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -149,9 +146,7 @@ export default function UserEditForm({
         canrequest: Boolean(initial.canrequest),
         isActive: initial.isActive !== false,
         departmentId: initial.departmentId ?? "",
-        accessExpiresAt: initial.accessExpiresAt
-          ? new Date(initial.accessExpiresAt).toISOString().slice(0, 16)
-          : "",
+        accessExpiresAt: toDateTimeLocal(initial.accessExpiresAt),
         password: "",
       }),
     [initial],
@@ -260,8 +255,11 @@ export default function UserEditForm({
       } else {
         // Convert empty string to null for optional UUID field
         if (body.departmentId === "") body.departmentId = null;
-        // Convert accessExpiresAt to ISO string or null
-        if (body.accessExpiresAt) {
+        // Only a changed expiry is sent: the input has no seconds, and an
+        // unchanged one must not be written again.
+        if (form.accessExpiresAt === toDateTimeLocal(initial.accessExpiresAt)) {
+          delete body.accessExpiresAt;
+        } else if (body.accessExpiresAt) {
           body.accessExpiresAt = new Date(
             body.accessExpiresAt as string,
           ).toISOString();

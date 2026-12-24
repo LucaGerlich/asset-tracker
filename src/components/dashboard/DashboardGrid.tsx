@@ -1123,11 +1123,14 @@ export default function DashboardGrid({
   serverStats,
   isAdmin = true,
   features = GATED_FEATURES,
+  permissions,
 }: {
   serverStats?: { assets: number; accessories: number; users: number };
   isAdmin?: boolean;
   /** Features of the viewer's organization; defaults to all. */
   features?: readonly GatedFeature[];
+  /** The viewer's permissions; without them no widget is held back. */
+  permissions?: readonly string[];
 } = {}) {
   const [widgets, setWidgets] = useState<DashboardWidgetData[]>([]);
   const [loading, setLoading] = useState(true);
@@ -1226,13 +1229,19 @@ export default function DashboardGrid({
     );
   }
 
+  const permitted = (type: string) => {
+    const needed = WIDGET_DEFINITIONS.find((d) => d.type === type)?.permission;
+    return !needed || !permissions || permissions.includes(needed);
+  };
+
   // Determine which widget types are already active so we can filter the add dialog
   const activeTypes = new Set(widgets.map((w) => w.widgetType));
   const availableWidgets = WIDGET_DEFINITIONS.filter(
     (d) =>
       !activeTypes.has(d.type) &&
       (isAdmin || !d.adminOnly) &&
-      (!d.feature || features.includes(d.feature)),
+      (!d.feature || features.includes(d.feature)) &&
+      permitted(d.type),
   );
 
   return (
@@ -1285,15 +1294,17 @@ export default function DashboardGrid({
           strategy={rectSortingStrategy}
         >
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {widgets.map((widget) => (
-              <SortableWidget
-                key={widget.id}
-                widget={widget}
-                onRemove={handleRemove}
-                serverStats={serverStats}
-                features={features}
-              />
-            ))}
+            {widgets
+              .filter((w) => permitted(w.widgetType))
+              .map((widget) => (
+                <SortableWidget
+                  key={widget.id}
+                  widget={widget}
+                  onRemove={handleRemove}
+                  serverStats={serverStats}
+                  features={features}
+                />
+              ))}
           </div>
         </SortableContext>
       </DndContext>

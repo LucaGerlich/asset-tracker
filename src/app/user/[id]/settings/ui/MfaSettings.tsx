@@ -29,7 +29,7 @@ const ISSUER = "AssetTracker";
 
 interface MfaSettingsProps {
   enabled: boolean;
-  /** Local accounts confirm enrolment changes with their password; LDAP/SSO accounts have none. */
+  /** Accounts with a stored password confirm enrolment changes with it. */
   requiresPassword: boolean;
 }
 

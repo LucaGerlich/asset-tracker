@@ -81,6 +81,7 @@ const newUser = (body: Record<string, unknown>) =>
         firstname: "New",
         lastname: "User",
         password: "a-long-enough-password-1",
+        email: "newbie@example.com",
         ...body,
       },
     }),

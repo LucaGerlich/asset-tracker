@@ -28,7 +28,7 @@ export function getAccountSections(userId: string): HelpSection[] {
         {
           question: "How do I turn on two-factor sign-in?",
           answer:
-            "This is for accounts with a password set in Asset Tracker. In Settings, find Two-Factor Authentication, click Enable MFA and enter your password. Scan the QR code with an authenticator app, click Continue, enter the Verification Code and click Verify & Enable. Save the backup codes, because they are shown only once and each works once. You are asked for a code when you sign in with your password, and can choose Use a backup code instead.",
+            "This is for accounts that sign in with a password, including a directory (LDAP) password. In Settings, find Two-Factor Authentication, click Enable MFA and enter your password. Scan the QR code with an authenticator app, click Continue, enter the Verification Code and click Verify & Enable. Save the backup codes, because they are shown only once and each works once. You are asked for a code when you sign in with your password, and can choose Use a backup code instead.",
           links: [settingsLink],
         },
         {

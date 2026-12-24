@@ -323,6 +323,7 @@ describe("PUT /api/user", () => {
       expect(setUserPassword).toHaveBeenCalledWith(
         "aaaaaaaa-0000-4000-8000-000000000001",
         "a-very-long-new-password",
+        expect.anything(),
       );
     });
   });
@@ -433,5 +434,66 @@ describe("PUT /api/user", () => {
       >;
       expect(data.email).toBe("new@example.com");
     });
+  });
+});
+
+describe("PUT /api/user clearing a field", () => {
+  const member = "aaaaaaaa-0000-4000-8000-000000000001";
+  const written = () => mockPrisma.user.update.mock.calls[0][0].data;
+
+  it("empties the nullable fields the form sends as empty", async () => {
+    const res = await put({
+      userid: member,
+      lan: "",
+      departmentId: null,
+      accessExpiresAt: null,
+      email: "",
+    });
+
+    expect(res.status).toBe(200);
+    expect(written()).toMatchObject({
+      lan: null,
+      departmentId: null,
+      accessExpiresAt: null,
+    });
+    // The account has no address, so there is none to remove.
+    expect(written()).not.toHaveProperty("email");
+  });
+
+  it.each([
+    ["firstname", "First name is required"],
+    ["lastname", "Last name is required"],
+  ])("refuses an empty %s with a sentence", async (field, message) => {
+    const res = await put({ userid: member, [field]: "" });
+
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe(message);
+    expect(mockPrisma.user.update).not.toHaveBeenCalled();
+  });
+
+  it.each(["", null])(
+    "refuses to remove an email address (%s)",
+    async (email) => {
+      const res = await put({ userid: admin.id, email });
+
+      expect(res.status).toBe(400);
+      expect((await res.json()).error).toContain(
+        "An email address cannot be removed",
+      );
+      expect(mockPrisma.user.update).not.toHaveBeenCalled();
+    },
+  );
+
+  it("answers 409 for a username that is taken, without saying where", async () => {
+    mockPrisma.user.update.mockRejectedValue(
+      Object.assign(new Error("Unique constraint"), { code: "P2002" }),
+    );
+
+    const res = await put({ userid: member, username: "taken" });
+
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toBe(
+      "A user with this username or email already exists",
+    );
   });
 });

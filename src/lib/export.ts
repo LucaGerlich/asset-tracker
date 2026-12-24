@@ -1,5 +1,5 @@
 import ExcelJS from "exceljs";
-import { csvField, exportText, isDecimalLike } from "@/lib/export-values";
+import { csvLine, exportText, isDecimalLike } from "@/lib/export-values";
 
 /**
  * Column definition for export.
@@ -40,10 +40,8 @@ export function generateCSV(
   data: Record<string, unknown>[],
   columns: ExportColumn[],
 ): string {
-  const headers = columns.map((c) => csvField(c.header)).join(",");
-  const lines = data.map((row) =>
-    columns.map((col) => csvField(row[col.key])).join(","),
-  );
+  const headers = csvLine(columns.map((c) => c.header));
+  const lines = data.map((row) => csvLine(columns.map((col) => row[col.key])));
 
   return [headers, ...lines].join("\n");
 }

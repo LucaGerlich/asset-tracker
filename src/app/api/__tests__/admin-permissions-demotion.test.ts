@@ -90,6 +90,7 @@ describe("PATCH /api/admin/users/bulk-permissions", () => {
         organizationId: "org-1",
         isadmin: true,
         isActive: true,
+        accessExpiresAt: null,
         userid: { notIn: [U2, U3] },
       },
     });

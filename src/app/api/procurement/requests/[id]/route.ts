@@ -6,6 +6,7 @@ import {
   requireNotDemoMode,
   requireFeature,
   requireWritableOrg,
+  hasEffectivePermission,
 } from "@/lib/api-auth";
 import { AppError, apiErrorResponse } from "@/lib/errors";
 import {
@@ -53,6 +54,8 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
   try {
     const { id } = await params;
     const user = await requirePermission("procurement:view");
+    // Addresses belong to the user list; everyone else gets names.
+    const showEmail = await hasEffectivePermission(user, "user:view");
 
     const orgContext = await getOrganizationContext();
     const orgId = orgContext?.organization?.id;
@@ -75,7 +78,7 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
             userid: true,
             firstname: true,
             lastname: true,
-            email: true,
+            email: showEmail,
           },
         },
         approver: {
@@ -83,7 +86,7 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
             userid: true,
             firstname: true,
             lastname: true,
-            email: true,
+            email: showEmail,
           },
         },
         department: {

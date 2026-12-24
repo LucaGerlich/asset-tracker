@@ -11,3 +11,13 @@ export const ATTACHMENT_EDIT_PERMISSION: Record<
   consumable: "consumable:edit",
   component: "component:edit",
 };
+
+/** Permission required to see the attachments of an entity. */
+export const ATTACHMENT_VIEW_PERMISSION: Record<
+  AttachmentEntityType,
+  Permission
+> = {
+  accessory: "accessory:view",
+  consumable: "consumable:view",
+  component: "component:view",
+};

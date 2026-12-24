@@ -22,6 +22,8 @@ import {
   passedExpiryReset,
 } from "@/lib/user-status";
 import { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITIES } from "@/lib/audit-log";
+import { guardedAdminDemotion } from "@/lib/admin-demotion";
+import type { Prisma } from "@prisma/client";
 
 /** SCIM answer for a refused or conflicting reactivation, or null. */
 function seatRejection(error: unknown): NextResponse | null {
@@ -57,9 +59,35 @@ function invalidValue(path: PropertyKey[]): NextResponse {
   });
 }
 
-/** A deactivated user's sessions end at once, as with the user form. */
-function endSessions(userId: string) {
-  return prisma.sessions.deleteMany({ where: { userId } });
+/**
+ * Deactivates through the last-administrator guard of the user form, and ends
+ * the sessions in the same transaction.
+ */
+function deactivateUser<T>(
+  organizationId: string,
+  userId: string,
+  write: (tx: Prisma.TransactionClient) => Promise<T>,
+) {
+  return guardedAdminDemotion(
+    { callerId: null, targetUserIds: [userId], organizationId },
+    async (tx) => {
+      const result = await write(tx);
+      await tx.sessions.deleteMany({ where: { userId } });
+      return result;
+    },
+  );
+}
+
+/** SCIM answer for a refused or conflicting deactivation. */
+function deactivationRejection(outcome: {
+  status: "violation" | "conflict";
+  message: string;
+}): NextResponse {
+  const status = outcome.status === "conflict" ? 409 : 400;
+  return NextResponse.json(scimError(outcome.message, status), {
+    status,
+    headers: scimHeaders(),
+  });
 }
 
 /** The shapes a patch value is read as; the chosen fields are checked below. */
@@ -178,7 +206,7 @@ export async function PUT(req: Request, { params }: RouteParams) {
 
     const writeUser = (db: Pick<typeof prisma, "user">) =>
       db.user.update({
-        where: { userid: id },
+        where: { userid: id, organizationId },
         data: {
           ...(reactivating ? passedExpiryReset(existing.accessExpiresAt) : {}),
           username: body.userName || undefined,
@@ -192,17 +220,23 @@ export async function PUT(req: Request, { params }: RouteParams) {
         },
         select: USER_SELECT,
       });
-    const user = reactivating
-      ? await withReactivationSeat(organizationId, id, writeUser)
-      : await writeUser(prisma);
-    if (body.active === false) await endSessions(id);
+    let user: Awaited<ReturnType<typeof writeUser>>;
+    if (body.active === false) {
+      const outcome = await deactivateUser(organizationId, id, writeUser);
+      if (outcome.status !== "ok") return deactivationRejection(outcome);
+      user = outcome.result;
+    } else {
+      user = reactivating
+        ? await withReactivationSeat(organizationId, id, writeUser)
+        : await writeUser(prisma);
+    }
 
     await createAuditLog({
-      userId: user.userid,
+      userId: null,
       action: AUDIT_ACTIONS.UPDATE,
       entity: AUDIT_ENTITIES.USER,
       entityId: user.userid,
-      details: { method: "scim" },
+      details: { actor: "SCIM", method: "scim" },
     });
 
     return NextResponse.json(userToScim(user, baseUrl), {
@@ -340,7 +374,7 @@ export async function PATCH(req: Request, { params }: RouteParams) {
 
     const writeUser = (db: Pick<typeof prisma, "user">) =>
       db.user.update({
-        where: { userid: id },
+        where: { userid: id, organizationId },
         data: {
           ...(reactivating ? passedExpiryReset(existing.accessExpiresAt) : {}),
           ...sanitized,
@@ -349,17 +383,27 @@ export async function PATCH(req: Request, { params }: RouteParams) {
         },
         select: USER_SELECT,
       });
-    const user = reactivating
-      ? await withReactivationSeat(organizationId, id, writeUser)
-      : await writeUser(prisma);
-    if (sanitized.isActive === false) await endSessions(id);
+    let user: Awaited<ReturnType<typeof writeUser>>;
+    if (sanitized.isActive === false) {
+      const outcome = await deactivateUser(organizationId, id, writeUser);
+      if (outcome.status !== "ok") return deactivationRejection(outcome);
+      user = outcome.result;
+    } else {
+      user = reactivating
+        ? await withReactivationSeat(organizationId, id, writeUser)
+        : await writeUser(prisma);
+    }
 
     await createAuditLog({
-      userId: user.userid,
+      userId: null,
       action: AUDIT_ACTIONS.UPDATE,
       entity: AUDIT_ENTITIES.USER,
       entityId: user.userid,
-      details: { method: "scim-patch", operations: operations.length },
+      details: {
+        actor: "SCIM",
+        method: "scim-patch",
+        operations: operations.length,
+      },
     });
 
     return NextResponse.json(userToScim(user, baseUrl), {
@@ -402,22 +446,24 @@ export async function DELETE(req: Request, { params }: RouteParams) {
     }
 
     // Soft-delete: deactivate the user
-    await prisma.user.update({
-      where: { userid: id },
-      data: {
-        isActive: false,
-        scimLastSync: new Date(),
-        change_date: new Date(),
-      },
-    });
-    await endSessions(id);
+    const outcome = await deactivateUser(organizationId, id, (tx) =>
+      tx.user.update({
+        where: { userid: id, organizationId },
+        data: {
+          isActive: false,
+          scimLastSync: new Date(),
+          change_date: new Date(),
+        },
+      }),
+    );
+    if (outcome.status !== "ok") return deactivationRejection(outcome);
 
     await createAuditLog({
-      userId: id,
+      userId: null,
       action: AUDIT_ACTIONS.DELETE,
       entity: AUDIT_ENTITIES.USER,
       entityId: id,
-      details: { method: "scim", softDelete: true },
+      details: { actor: "SCIM", method: "scim", softDelete: true },
     });
 
     return new NextResponse(null, { status: 204 });

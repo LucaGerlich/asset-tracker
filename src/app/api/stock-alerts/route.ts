@@ -5,6 +5,7 @@ import {
   requireApiAuth,
   requireNotDemoMode,
   requireWritableOrg,
+  requireEffectivePermission,
 } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import { scopeToOrganization } from "@/lib/organization-context";
@@ -18,6 +19,7 @@ import { logger, logCatchError } from "@/lib/logger";
 export async function GET(req: NextRequest) {
   try {
     const user = await requireApiAuth();
+    await requireEffectivePermission(user, "consumable:view");
 
     const lowStockOnly =
       req.nextUrl.searchParams.get("lowStockOnly") === "true";

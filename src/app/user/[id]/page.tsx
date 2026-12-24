@@ -26,6 +26,7 @@ import {
   getAccessories,
   getUserAccessoires,
   getLicences,
+  getHistory,
 } from "@/lib/data";
 
 export const metadata = {
@@ -119,22 +120,8 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
       lic.licenceduserid === user.userid || seatIds.includes(lic.licenceid),
   );
 
-  const historyEntries = await prisma.audit_logs.findMany({
-    where: {
-      OR: [{ entity: "user", entityId: params.id }, { userId: params.id }],
-    },
-    orderBy: { createdAt: "desc" },
-    take: 50,
-    include: {
-      user: {
-        select: {
-          userid: true,
-          username: true,
-          firstname: true,
-          lastname: true,
-        },
-      },
-    },
+  const historyEntries = await getHistory({
+    OR: [{ entity: "user", entityId: params.id }, { userId: params.id }],
   });
 
   const statusById = new Map<string, string>(
@@ -228,12 +215,15 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
             )}
             {canManageProfile && (
               <>
-                <Link
-                  href={`/user/${user.userid}/settings`}
-                  className="hover:bg-muted shadow-border rounded-md px-3 py-1.5 text-sm font-medium"
-                >
-                  Settings
-                </Link>
+                {/* Settings are personal; there is nothing on another's page. */}
+                {viewer.userId === params.id && (
+                  <Link
+                    href={`/user/${user.userid}/settings`}
+                    className="hover:bg-muted shadow-border rounded-md px-3 py-1.5 text-sm font-medium"
+                  >
+                    Settings
+                  </Link>
+                )}
                 <Link
                   href={`/user/${user.userid}/edit`}
                   className="bg-primary text-primary-foreground rounded-md px-3 py-1.5 text-sm font-medium hover:opacity-90"

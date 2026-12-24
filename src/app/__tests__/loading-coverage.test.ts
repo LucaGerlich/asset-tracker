@@ -18,6 +18,7 @@ const NO_LOADING_NEEDED = new Set([
   "page.tsx", // redirects to the dashboard or the sign-in page
   "suspended/page.tsx", // static notice, no list or form
   "invite/[token]/page.tsx", // resolves a token and renders a short card
+  "login/page.tsx", // redirects a signed-in user, otherwise the form
 ]);
 
 function collectPages(dir: string): string[] {

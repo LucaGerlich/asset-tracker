@@ -6,6 +6,125 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.21.10] - 2026-12-24
+
+### Changed
+
+- Every new account needs an email address, in the user form and in the API. The
+  CSV import still accepts users without one.
+- "Invite only" now sends the user a link to set a password, the same link the
+  other modes send.
+
+### Fixed
+
+- CSV import reads quoted fields with quotes and line breaks correctly, and files saved as Windows-1252 or UTF-16 keep their umlauts.
+- CSV import reads German and ISO numbers, dates and yes/no values. A value that could mean two things is refused instead of guessed, and every failed row names its row number and field.
+- CSV import keeps the minimum quantity of consumables.
+- CSV import asks which manufacturer, supplier, category and other references imported items get, instead of picking the first ones.
+- Imported records show up in the lists right away.
+- The CSV export of the Reports page keeps names with quotes and commas in one column, writes dates as YYYY-MM-DD and leaves a missing price empty.
+- A CSV export of the app can be imported again: values that start like a formula come back unchanged.
+- The export endpoint asks for a sign-in before it checks its parameters.
+- The audit log export contains every entry that matches the filters, not only the page on screen. It holds up to 10,000 entries and says when there are more, and it needs the right to export reports.
+- CSV exports neutralise formula characters after a semicolon or a line break too, and an import removes the added quotes again.
+- CSV import accepts a username that is the email address of the same row, so
+  such users can be imported from an export.
+- The import form also offers a default for a reference column that has empty
+  cells.
+- The user form marks its required fields, names the field that is wrong and
+  asks for passwords of at least 12 characters.
+- With "Generate password", the password shown in the form is now the one that
+  is set.
+- Users created through the API can request items unless `canrequest` is false.
+- A pending invitation for an account that has no password yet can now be
+  accepted from its link, which sets the name and password.
+- Another user's settings page no longer shows controls that act on your own
+  account. It says that settings are personal, and the user page links to it
+  only for yourself.
+- Directory (LDAP) users can turn on two-factor sign-in: they are asked for
+  their password.
+- Clearing a user's Language or username now saves the empty value. An email
+  address cannot be removed, only replaced, and the message says so.
+- Choosing a username that is already taken now says so instead of failing with
+  a server error.
+- The description of a role can be removed.
+- The invitation and password reset forms ask for at least 12 characters, as the
+  server does.
+- The sign-in page confirms that an invitation was accepted.
+- The user list shows a new name or account as soon as an invitation is
+  accepted.
+- Accepting an invitation allows at most 100 characters for the first and last
+  name, like the user forms.
+- Temporary access ends at the chosen time. From then on the account cannot sign
+  in or use the API, without waiting for the daily job.
+- The Access Expires field of the user form shows the time in your own time
+  zone, and saving the form does not move it.
+- An expiry date cannot be set on your own account or on the last administrator
+  without one, so an organization always keeps an administrator who can sign in.
+- The daily job ends the access of an expired administrator whenever the
+  organization has another one. The only administrator stays, without an expiry
+  date, and gets an email saying so.
+- Setting a new password for another user signs that user out everywhere.
+- SCIM keeps the last administrator active, refuses list filters it does not
+  support, and its changes are logged as made by SCIM.
+- The directory (LDAP) sync only changes users of its own organization, skips and
+  logs a username that is already in use, and keeps the last administrator.
+- The installed app keeps no signed-in pages. Without a connection it shows the
+  offline page, and changes made offline are still queued.
+- The personal data export covers every record that holds the person, without
+  passwords, tokens, licence keys or other people's email addresses.
+- Removing personal data also deletes invitations and queued emails, and takes
+  the name and email address out of tickets, notes and logs.
+- Removing personal data first lists what the person still holds or has open,
+  and continues only after you confirm it.
+- A signed-in browser whose account can no longer be used now reaches the
+  sign-in page.
+- The personal data export and removal read the directory sync logs of your own
+  organization, and the export lists only the lines about the person.
+- Removing personal data also takes the sign-in name sent by SCIM or SAML out of
+  the audit log.
+- The personal data export leaves out the text of queued emails, the answers of
+  webhook receivers, and links and keys noted in the audit log.
+- The personal data export and removal stay inside your organization.
+- When another person has the same name, both look for the email address only in
+  free text that is not linked to the account, and the removal says so.
+- Removing personal data takes the username out of directory sync logs.
+- Two removals of personal data started at the same time now run one after the
+  other, and both take full effect.
+- A name that goes on after a hyphen is treated as somebody else's name by the
+  personal data export and removal, and a longer name that holds the whole name
+  counts as the same name.
+- When two administrator changes meet, SCIM answers with a conflict and the
+  daily job takes that person on its next run and goes on with the others.
+- The offline page shows without a connection, also on a first visit.
+- Removing personal data handles organizations with large logs much faster.
+- Asset and licence pages receive only the names they show or offer, and a
+  member's asset pages only the people who hold what is on them.
+- The Users page shows the same department tree as the users API.
+- The unused endpoint GET /api/user/getUser was removed. Use GET /api/user.
+- History timelines on detail and profile pages show IP addresses and browser
+  details, also those of sign-in alerts, only with the right to view audit logs.
+- Global and advanced search show only the record types your role may view;
+  people appear only with the right to view users, from the same department
+  tree as the user list.
+- The API answers for licence seats, requests, approvals, tickets and purchases
+  name the people involved and give their email addresses only with the right to
+  view users.
+- Cost, report, maintenance, attachment, custom field, checkout history and
+  stock alert data need the same right as the page that shows it. The Upcoming
+  Maintenance widget needs the right to edit assets.
+- The webhook list shows webhooks without an organization only to super admins.
+- The Intune sync uses and creates the manufacturers, models and asset
+  categories of its own organization.
+- Item and person names appear in mails exactly as typed, also when they contain
+  characters such as <, & or quotes.
+- Mails that automation rules send to an address without an account now belong to
+  the organization, so removing personal data covers them.
+- The daily retention job also deletes queued mails, directory sync logs and
+  webhook deliveries that belong to no organization after 90 days.
+- Two people changing the same request, check-out or user at the same moment get
+  a message to try again in every case.
+
 ## [0.21.9] - 2026-12-24
 
 ### Changed

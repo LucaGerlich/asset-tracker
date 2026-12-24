@@ -4,7 +4,7 @@ import {
   getLicenceCategories,
   getManufacturers,
   getSuppliers,
-  getUsers,
+  getUserOptions,
 } from "@/lib/data";
 import Breadcrumb from "@/components/Breadcrumb";
 
@@ -19,7 +19,7 @@ export default async function Page() {
     getLicenceCategories(),
     getManufacturers(),
     getSuppliers(),
-    getUsers(),
+    getUserOptions(),
   ]);
 
   return (

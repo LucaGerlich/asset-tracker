@@ -58,10 +58,8 @@ const stubs = vi.hoisted(() => {
   return { stub };
 });
 
-vi.mock("@/lib/auth", () => ({
-  auth: {
-    api: { getSession: vi.fn(async () => ({ user: { id: "viewer-1" } })) },
-  },
+vi.mock("@/lib/auth-guards", () => ({
+  requireAuth: vi.fn(async () => ({ user: { id: "viewer-1" } })),
 }));
 vi.mock("@/app/assets/ui/AssetsTableClient", () =>
   stubs.stub("AssetsTableClient"),
@@ -108,6 +106,7 @@ vi.mock("@/lib/data", () => ({
   getSuppliers: vi.fn(async () => []),
   getAssetOptions: vi.fn(async () => []),
   getEntityHistory: vi.fn(async () => []),
+  getHistory: vi.fn(async () => []),
   getComponentById: vi.fn(async (id: string) => ({
     id,
     name: "RAM",
@@ -304,15 +303,16 @@ describe("user page", () => {
   });
 
   it.each([
-    ["their own profile", "viewer-1", false],
-    ["an administrator", "user-2", true],
-  ])("offers editing on %s", async (_name, id, isAdmin) => {
+    ["their own profile", "viewer-1", false, true],
+    // Settings are personal: there is nothing on another user's page.
+    ["an administrator", "user-2", true, false],
+  ])("offers editing on %s", async (_name, id, isAdmin, offersSettings) => {
     viewer(["user:view"], isAdmin);
 
     const tree = await UserPage(params(id));
 
     expect(linksOf(tree)).toContain(`/user/${id}/edit`);
-    expect(linksOf(tree)).toContain(`/user/${id}/settings`);
+    expect(linksOf(tree).includes(`/user/${id}/settings`)).toBe(offersSettings);
   });
 });
 

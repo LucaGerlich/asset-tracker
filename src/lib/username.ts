@@ -13,7 +13,8 @@ export function isValidUsername(username: string): boolean {
 }
 
 export const usernameSchema = z
-  .string()
+  .string("Username is required")
+  .min(1, { error: "Username is required", abort: true })
   .min(3, "Username must be at least 3 characters")
   .max(50, "Username too long")
   .refine(isValidUsername, { message: USERNAME_AT_SIGN_MESSAGE });

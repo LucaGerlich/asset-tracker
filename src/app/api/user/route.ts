@@ -79,6 +79,15 @@ const stripPassword = (user) => {
 // Pagination: ?page=1&pageSize=25&sortBy=lastname&sortOrder=asc&search=keyword
 const STALE_VERSION = Symbol("stale-version");
 
+/** Columns a form clears by sending an empty value. */
+const NULLABLE_FIELDS = new Set([
+  "username",
+  "email",
+  "lan",
+  "departmentId",
+  "accessExpiresAt",
+]);
+
 export async function GET(req: NextRequest) {
   try {
     // An API key needs the user:view scope; a signed-in user may at least read
@@ -296,10 +305,26 @@ export async function PUT(req: NextRequest) {
           accessExpiresAt: true,
         });
 
-    // Convert empty strings to undefined so optional fields pass validation
+    // An empty value clears a nullable column; any other field is validated
+    // as sent, so it is refused with a sentence.
     const cleanedData: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(data)) {
-      cleanedData[key] = value === "" ? undefined : value;
+      cleanedData[key] =
+        value === "" && NULLABLE_FIELDS.has(key) ? null : value;
+    }
+    // An account signs in with its address, so a stored one can only be
+    // replaced. An account without one echoes the empty field.
+    if (cleanedData.email === null) {
+      if (targetUser.email) {
+        return NextResponse.json(
+          {
+            error:
+              "An email address cannot be removed, because the account needs it to sign in. Enter another address instead.",
+          },
+          { status: 400 },
+        );
+      }
+      delete cleanedData.email;
     }
     // Invite, SSO and SCIM users have their email as username, which the
     // no-"@" username policy rejects. The edit form echoes it back unchanged,
@@ -317,7 +342,10 @@ export async function PUT(req: NextRequest) {
 
     if (!validationResult.success) {
       return NextResponse.json(
-        { error: "Validation failed", details: validationResult.error.issues },
+        {
+          error: validationResult.error.issues[0].message,
+          details: validationResult.error.issues,
+        },
         { status: 400 },
       );
     }
@@ -350,11 +378,18 @@ export async function PUT(req: NextRequest) {
       });
     }
 
-    // Convert accessExpiresAt string to Date or null
+    // Convert accessExpiresAt string to Date or null; only a change is written.
     if ("accessExpiresAt" in updateData) {
-      updateData.accessExpiresAt = updateData.accessExpiresAt
+      const expiry = updateData.accessExpiresAt
         ? new Date(updateData.accessExpiresAt as string)
         : null;
+      updateData.accessExpiresAt = expiry;
+      if (
+        expiry &&
+        expiry.getTime() === targetUser.accessExpiresAt?.getTime()
+      ) {
+        delete updateData.accessExpiresAt;
+      }
     }
 
     // Activation status: only a real change is applied and audited.
@@ -385,6 +420,14 @@ export async function PUT(req: NextRequest) {
       if (hasExpired(effectiveExpiry)) updateData.accessExpiresAt = null;
     }
 
+    const settingExpiry = updateData.accessExpiresAt instanceof Date;
+    if (settingExpiry && isSelf) {
+      return NextResponse.json(
+        { error: "You cannot set an expiry date on your own account." },
+        { status: 400 },
+      );
+    }
+
     const applyUpdate = async (db: Pick<typeof prisma, "user">) => {
       if (_expectedVersion) {
         // Atomic optimistic-lock write: only update if change_date still
@@ -412,9 +455,9 @@ export async function PUT(req: NextRequest) {
       });
     };
 
-    // Removing admin rights or deactivating goes through the same guard as the
-    // permissions routes: no self-demotion and never the org's last active
-    // admin. The check and the write share one Serializable transaction so two
+    // Removing admin rights, deactivating or setting an expiry goes through the
+    // same guard as the permissions routes: no self-demotion and never the
+    // org's last active admin. The check and the write share one Serializable transaction so two
     // admins demoting each other at once cannot both pass. A deactivated user's
     // sessions are deleted in that transaction so they stop working at once.
     const applyGuardedUpdate = async (tx: Prisma.TransactionClient) => {
@@ -431,7 +474,8 @@ export async function PUT(req: NextRequest) {
     let updated: Awaited<ReturnType<typeof applyUpdate>>;
     if (
       (validationResult.data as { isadmin?: boolean }).isadmin === false ||
-      deactivating
+      deactivating ||
+      settingExpiry
     ) {
       const outcome = await guardedAdminDemotion(
         {
@@ -467,8 +511,13 @@ export async function PUT(req: NextRequest) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
+    // Never the caller's own account (refused above): the sessions that end are
+    // those of the person whose password was set.
     if (newPassword) {
-      await setUserPassword(userid, newPassword);
+      await prisma.$transaction(async (tx) => {
+        await setUserPassword(userid, newPassword, tx);
+        await tx.sessions.deleteMany({ where: { userId: userid } });
+      });
     }
 
     const changedKeys = [
@@ -505,6 +554,13 @@ export async function PUT(req: NextRequest) {
     }
     if (error instanceof EmailConflictError) {
       return NextResponse.json({ error: error.message }, { status: 409 });
+    }
+    // Usernames are unique across organizations; the answer names none.
+    if (error instanceof Object && "code" in error && error.code === "P2002") {
+      return NextResponse.json(
+        { error: "A user with this username or email already exists" },
+        { status: 409 },
+      );
     }
     logger.error("PUT /api/user error", { error });
     return NextResponse.json(

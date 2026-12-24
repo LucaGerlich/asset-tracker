@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   requireApiAuth,
+  requireEffectivePermission,
   requirePermission,
   requireNotDemoMode,
   requireWritableOrg,
@@ -11,7 +12,10 @@ import { getOrganizationContext } from "@/lib/organization-context";
 import { basename, extname } from "path";
 import crypto from "crypto";
 import { getOrgStorage } from "@/lib/storage";
-import { ATTACHMENT_EDIT_PERMISSION } from "@/lib/attachment-permissions";
+import {
+  ATTACHMENT_EDIT_PERMISSION,
+  ATTACHMENT_VIEW_PERMISSION,
+} from "@/lib/attachment-permissions";
 import { isImageMimeType, generateThumbnails } from "@/lib/storage/thumbnails";
 import { validateBody, entityIdSchema } from "@/lib/validation";
 
@@ -92,7 +96,7 @@ const VALID_ENTITY_TYPES = new Set<EntityType>([
 
 export async function GET(req: NextRequest) {
   try {
-    await requireApiAuth();
+    const user = await requireApiAuth();
     const orgCtx = await getOrganizationContext();
     const orgId = orgCtx?.organization?.id;
 
@@ -106,6 +110,10 @@ export async function GET(req: NextRequest) {
         { status: 400 },
       );
     }
+    await requireEffectivePermission(
+      user,
+      ATTACHMENT_VIEW_PERMISSION[entityType],
+    );
     if (!entityId) {
       return NextResponse.json(
         { error: "entityId is required" },

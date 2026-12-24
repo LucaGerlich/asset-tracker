@@ -9,6 +9,7 @@
 
 import ldap from "ldapjs";
 import prisma from "@/lib/prisma";
+import { guardedAdminDemotion } from "@/lib/admin-demotion";
 import { withCapacity, withReactivationSeat } from "@/lib/tenant-limits";
 import { isAnonymizedEmail, passedExpiryReset } from "@/lib/user-status";
 import { decrypt } from "@/lib/encryption";
@@ -265,11 +266,34 @@ export async function syncUsers(
 
         seenExternalIds.add(externalId);
 
+        // A sync for one organization sees only its own users. The scheduled
+        // sync has none and sees directory users and users without one.
+        const matches = { OR: [{ externalId }, { username }] };
         const existingUser = await prisma.user.findFirst({
-          where: {
-            OR: [{ externalId }, { username }],
-          },
+          where: organizationId
+            ? { organizationId, ...matches }
+            : {
+                AND: [
+                  matches,
+                  { OR: [{ organizationId: null }, { authProvider: "ldap" }] },
+                ],
+              },
         });
+
+        // Usernames are unique across organizations.
+        if (
+          !existingUser &&
+          (await prisma.user.findFirst({
+            where: { username },
+            select: { userid: true },
+          }))
+        ) {
+          logger.warn("LDAP sync skipped user: username is already in use", {
+            dn,
+          });
+          errors.push(`Entry ${dn}: username is already in use`);
+          continue;
+        }
 
         // A directory entry can never take a reserved (super-admin) address or
         // one another user already holds. Skip that entry, keep syncing.
@@ -378,15 +402,39 @@ export async function syncUsers(
           isActive: true,
           ...(organizationId ? { organizationId } : {}),
         },
-        select: { userid: true, externalId: true, username: true },
+        select: {
+          userid: true,
+          externalId: true,
+          username: true,
+          organizationId: true,
+        },
       });
 
       for (const user of ldapUsers) {
         if (user.externalId && !seenExternalIds.has(user.externalId)) {
-          await prisma.user.update({
-            where: { userid: user.userid },
-            data: { isActive: false, change_date: new Date() },
-          });
+          const outcome = await guardedAdminDemotion(
+            {
+              callerId: null,
+              targetUserIds: [user.userid],
+              organizationId: user.organizationId,
+            },
+            (tx) =>
+              tx.user.update({
+                where: {
+                  userid: user.userid,
+                  organizationId: user.organizationId,
+                },
+                data: { isActive: false, change_date: new Date() },
+              }),
+          );
+          if (outcome.status !== "ok") {
+            logger.warn("LDAP sync kept an administrator active", {
+              userId: user.userid,
+              reason: outcome.message,
+            });
+            errors.push(`User ${user.username}: ${outcome.message}`);
+            continue;
+          }
           deactivated++;
         }
       }
@@ -395,6 +443,7 @@ export async function syncUsers(
     const durationMs = Date.now() - startTime;
     await prisma.ldapSyncLog.create({
       data: {
+        organizationId,
         status: errors.length > 0 ? "partial" : "success",
         usersCreated: created,
         usersUpdated: updated,
@@ -416,6 +465,7 @@ export async function syncUsers(
     const durationMs = Date.now() - startTime;
     await prisma.ldapSyncLog.create({
       data: {
+        organizationId,
         status: "failed",
         usersCreated: created,
         usersUpdated: updated,

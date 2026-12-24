@@ -19,8 +19,7 @@ import {
   ChevronDown,
 } from "lucide-react";
 import { toast } from "sonner";
-
-const MIN_PASSWORD_LENGTH = 12;
+import { MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
 
 // Character classes the generator pulls from. Excluded ambiguous chars (0/O, 1/l/I)
 // so generated passwords are easier to type if the user copies them by hand.

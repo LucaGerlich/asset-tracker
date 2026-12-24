@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { NextRequest } from "next/server";
+import { USERNAME_AT_SIGN_MESSAGE } from "@/lib/username";
 import { Prisma } from "@prisma/client";
 
 vi.mock("@/lib/prisma");
@@ -51,15 +52,15 @@ function importLocations(rows: string[]) {
   );
 }
 
-function importAccessories() {
+function importUserWithAtSign() {
   const form = new FormData();
   form.set(
     "file",
-    new File(["accessoriename,accessorietag\nCable,ACC-1"], "acc.csv", {
+    new File(["username,firstname,lastname\na@b,Ada,Lovelace"], "users.csv", {
       type: "text/csv",
     }),
   );
-  form.set("entityType", "accessory");
+  form.set("entityType", "user");
   return importCsv(
     new NextRequest("http://localhost:3000/api/import", {
       method: "POST",
@@ -151,14 +152,12 @@ describe("POST /api/import row errors", () => {
   );
 
   it("keeps the message of a problem the import itself reports", async () => {
-    const res = await importAccessories();
+    const res = await importUserWithAtSign();
     const job = (await res.json()) as { errors: RowError[] };
 
     expect(job.errors).toHaveLength(1);
-    expect(job.errors[0].error).toMatch(
-      /^Missing required reference data for accessory import\./,
-    );
-    expect(mockPrisma.accessories.create).not.toHaveBeenCalled();
+    expect(job.errors[0].error).toBe(USERNAME_AT_SIGN_MESSAGE);
+    expect(mockPrisma.user.create).not.toHaveBeenCalled();
   });
 });
 

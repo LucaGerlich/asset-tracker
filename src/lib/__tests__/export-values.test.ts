@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 import { Prisma } from "@prisma/client";
 import ExcelJS from "exceljs";
 import { generateCSV, generateXLSX } from "@/lib/export";
-import { csvField, exportText } from "@/lib/export-values";
+import {
+  csvField,
+  exportText,
+  neutraliseFormula,
+  readCsvText,
+} from "@/lib/export-values";
 
 describe("csvField", () => {
   it("writes a Prisma Decimal as plain text without quotes", () => {
@@ -48,7 +53,7 @@ describe("csvField", () => {
     ["@cmd", "'@cmd"],
     ["\t=1+1", "' =1+1"],
     ["  =1", "'  =1"],
-    ["\n=1", '"\'\n=1"'],
+    ["\n=1", `"\n'=1"`],
     ["＝1", "'＝1"],
     ["＋1", "'＋1"],
     ["－1", "'－1"],
@@ -56,6 +61,30 @@ describe("csvField", () => {
     ["\r=1+1", "'=1+1"],
   ])("neutralises the formula-like value %j", (value, expected) => {
     expect(csvField(value)).toBe(expected);
+  });
+
+  // German Excel splits a double-clicked CSV at semicolons, not at commas.
+  it.each([
+    ["foo;=1+1", "foo;'=1+1"],
+    ["foo; =1+1", "foo;' =1+1"],
+    ["foo;;@x", "foo;;'@x"],
+    ['foo;"=1+1', `"foo;'""=1+1"`],
+    ["a\n=1+1", `"a\n'=1+1"`],
+    ["plain; text", "plain; text"],
+  ])("neutralises a formula after a separator in %j", (value, expected) => {
+    expect(csvField(value)).toBe(expected);
+  });
+
+  it.each([
+    "=1+1",
+    "'=typed",
+    "foo;=1+1",
+    "foo;''-1",
+    "- a\n- b",
+    'Monitor 27"; black',
+    "it's; 'quoted'",
+  ])("reads %j back unchanged", (value) => {
+    expect(readCsvText(neutraliseFormula(value))).toBe(value);
   });
 
   it("does not prefix numbers or Decimals", () => {

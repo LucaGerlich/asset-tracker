@@ -61,7 +61,6 @@ export async function proxy(req: NextRequest) {
     "/forgot-password",
     "/reset-password",
     "/robots.txt",
-    "/offline",
     "/invite",
     "/suspended",
     "/mfa-verify",
@@ -134,11 +133,6 @@ export async function proxy(req: NextRequest) {
     });
 
     return response;
-  }
-
-  // Redirect logged-in users away from login page
-  if (isLoggedIn && pathname === "/login") {
-    return withHeaders(NextResponse.redirect(new URL("/dashboard", req.url)));
   }
 
   // Redirect non-logged-in users to login (except for API routes)

@@ -249,7 +249,7 @@ export async function getReportData(organizationId: string | null) {
         status: a.statusType?.statustypename || "N/A",
         location: a.location?.locationname || "N/A",
         manufacturer: a.manufacturer?.manufacturername || "N/A",
-        purchasePrice: a.purchaseprice ? Number(a.purchaseprice) : 0,
+        purchasePrice: a.purchaseprice ? Number(a.purchaseprice) : null,
         purchaseDate: a.purchasedate
           ? new Date(a.purchasedate).toISOString()
           : null,

@@ -4,6 +4,7 @@ import {
   requirePermission,
   requireNotDemoMode,
   requireWritableOrg,
+  hasEffectivePermission,
 } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import { hasPermission } from "@/lib/rbac";
@@ -23,6 +24,8 @@ const APPROVAL_SORT_FIELDS = ["status", "createdAt"];
 export async function GET(req: NextRequest) {
   try {
     const user = await requirePermission("reservation:view");
+    // Addresses belong to the user list; everyone else gets names.
+    const showEmail = await hasEffectivePermission(user, "user:view");
 
     const searchParams = req.nextUrl.searchParams;
     const status = searchParams.get("status");
@@ -46,10 +49,20 @@ export async function GET(req: NextRequest) {
 
     const include = {
       requester: {
-        select: { userid: true, firstname: true, lastname: true, email: true },
+        select: {
+          userid: true,
+          firstname: true,
+          lastname: true,
+          email: showEmail,
+        },
       },
       approver: {
-        select: { userid: true, firstname: true, lastname: true, email: true },
+        select: {
+          userid: true,
+          firstname: true,
+          lastname: true,
+          email: showEmail,
+        },
       },
     };
 

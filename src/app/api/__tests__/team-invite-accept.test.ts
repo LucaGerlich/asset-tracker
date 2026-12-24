@@ -7,6 +7,9 @@ import {
 vi.mock("@/lib/prisma");
 vi.mock("@/lib/api-auth");
 vi.mock("@/lib/logger");
+vi.mock("@/lib/cache", () => ({
+  invalidateCacheByPrefix: vi.fn().mockResolvedValue(undefined),
+}));
 
 vi.mock("@/lib/auth", () => ({
   auth: { api: { getSession: vi.fn() } },
@@ -47,6 +50,8 @@ import { assertCapacity } from "@/lib/tenant-limits";
 import { LimitError } from "@/lib/errors";
 import { createAuditLog } from "@/lib/audit-log";
 import { findUserByEmailInsensitive } from "@/lib/user-email-query";
+import { setUserPassword } from "@/lib/auth-utils";
+import { invalidateCacheByPrefix } from "@/lib/cache";
 
 const mockPrisma = vi.mocked(prisma, true);
 const mockGetSession = vi.mocked(auth.api.getSession);
@@ -520,5 +525,116 @@ describe("accepting as a new user", () => {
       where: { id: expect.any(String), status: "accepted" },
       data: { status: "pending", acceptedAt: null },
     });
+  });
+});
+
+describe("an invited account that has no password yet", () => {
+  const newPassword = {
+    firstname: "Ina",
+    lastname: "Invitee",
+    password: "a-long-enough-password",
+  };
+
+  beforeEach(() => {
+    existingUserIn(INVITE_ORG);
+    mockPrisma.user.findFirst.mockResolvedValue({
+      userid: "user-uuid-1",
+    } as never);
+  });
+
+  it("takes the link as proof and sets the password", async () => {
+    const { status } = await parseResponse(await accept(newPassword));
+
+    expect(status).toBe(200);
+    expect(mockPrisma.user.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          userid: "user-uuid-1",
+          organizationId: INVITE_ORG,
+          authProvider: "local",
+          isActive: true,
+          OR: [
+            { accessExpiresAt: null },
+            { accessExpiresAt: { gt: expect.any(Date) } },
+          ],
+          password: null,
+          accounts: { none: {} },
+        },
+      }),
+    );
+    expect(mockPrisma.user.update).toHaveBeenCalledWith({
+      where: { userid: "user-uuid-1", organizationId: INVITE_ORG },
+      data: { firstname: "Ina", lastname: "Invitee" },
+    });
+    expect(setUserPassword).toHaveBeenCalledWith(
+      "user-uuid-1",
+      newPassword.password,
+      expect.anything(),
+    );
+    expect(mockPrisma.user.create).not.toHaveBeenCalled();
+  });
+
+  it("asks for a password of at least 12 characters", async () => {
+    const { status, body } = await parseResponse<{ error: string }>(
+      await accept({ ...newPassword, password: "elevenchars" }),
+    );
+
+    expect(status).toBe(400);
+    expect(body.error).toBe("Password must be at least 12 characters");
+    expect(setUserPassword).not.toHaveBeenCalled();
+    expect(mockPrisma.teamInvitation.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("still asks any other account to sign in", async () => {
+    mockPrisma.user.findFirst.mockResolvedValue(null);
+
+    const { status } = await parseResponse(await accept(newPassword));
+
+    expect(status).toBe(401);
+    expect(setUserPassword).not.toHaveBeenCalled();
+  });
+});
+
+describe("the user list after acceptance", () => {
+  const body = {
+    firstname: "Ina",
+    lastname: "Invitee",
+    password: "a-long-enough-password",
+  };
+
+  it.each([
+    ["a first password", true],
+    ["a new account", false],
+  ])("is refreshed after %s", async (_label, accountExists) => {
+    if (accountExists) {
+      existingUserIn(INVITE_ORG);
+      mockPrisma.user.findFirst.mockResolvedValue({
+        userid: "user-uuid-1",
+      } as never);
+    } else {
+      mockPrisma.user.create.mockResolvedValue({
+        userid: "new-user-uuid",
+      } as never);
+    }
+
+    const { status } = await parseResponse(await accept(body));
+
+    expect(status).toBe(200);
+    expect(invalidateCacheByPrefix).toHaveBeenCalledWith("users");
+    expect(invalidateCacheByPrefix).toHaveBeenCalledWith("user_count");
+  });
+
+  it.each([
+    ["firstname", "First name must be 100 characters or less"],
+    ["lastname", "Last name must be 100 characters or less"],
+  ])("refuses a %s of more than 100 characters", async (field, message) => {
+    const { status, body: answer } = await parseResponse<{ error: string }>(
+      await accept({ ...body, [field]: "a".repeat(101) }),
+    );
+
+    expect(status).toBe(400);
+    expect(answer.error).toBe(message);
+    expect(mockPrisma.user.create).not.toHaveBeenCalled();
+    expect(mockPrisma.teamInvitation.updateMany).not.toHaveBeenCalled();
   });
 });

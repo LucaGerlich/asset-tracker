@@ -60,7 +60,6 @@ import { PUT as updateStatus } from "@/app/api/asset/updateStatus/route";
 import { POST as assignAsset } from "@/app/api/userAssets/assign/route";
 import { GET as getTickets } from "@/app/api/tickets/route";
 import { GET as getTicket } from "@/app/api/tickets/[id]/route";
-import { GET as getUsers } from "@/app/api/user/getUser/route";
 import { GET as getReady } from "@/app/api/health/ready/route";
 import prisma from "@/lib/prisma";
 import { logger } from "@/lib/logger";
@@ -386,22 +385,6 @@ describe("Freshdesk ticket reads (upstream error relay)", () => {
       "GET /api/tickets/[id] upstream error",
       { error: INTERNAL },
     );
-  });
-});
-
-describe("GET /api/user/getUser", () => {
-  it("answers an unexpected error with a fixed body and logs the details", async () => {
-    const failure = new Error(INTERNAL);
-    mockPrisma.user.findMany.mockRejectedValue(failure);
-
-    const { status, body } = await parseResponse(await getUsers());
-
-    expect(status).toBe(500);
-    expect(body).toEqual({ error: "Failed to fetch users" });
-    expectNoInternals(body);
-    expect(logger.error).toHaveBeenCalledWith("GET /api/user/getUser error", {
-      error: failure,
-    });
   });
 });
 

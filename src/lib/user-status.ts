@@ -83,6 +83,29 @@ export function hasExpired(
   return new Date(accessExpiresAt).getTime() <= now.getTime();
 }
 
+/**
+ * Whether an account may be used now: active and not past its access expiry.
+ * Every place that grants access asks this, so that temporary access ends at
+ * the stored (UTC) time and not only when the expiry job has run.
+ */
+export function mayUseAccount(user: {
+  isActive: boolean | null;
+  accessExpiresAt: Date | string | null;
+}): boolean {
+  return Boolean(user.isActive) && !hasExpired(user.accessExpiresAt);
+}
+
+/**
+ * A stored (UTC) time as the value of a `datetime-local` input, which reads and
+ * writes the viewer's local time.
+ */
+export function toDateTimeLocal(value: Date | string | null | undefined) {
+  if (!value) return "";
+  const date = new Date(value);
+  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
+  return local.toISOString().slice(0, 16);
+}
+
 /** Domain of the placeholder address an anonymized user is left with. */
 export const ANONYMIZED_EMAIL_DOMAIN = "anonymized.local";
 
