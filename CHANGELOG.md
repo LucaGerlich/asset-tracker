@@ -12,6 +12,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   and dashboard tips match the app. The API description at `public/openapi.json`
   now covers API keys, permissions and many more endpoints.
 
+## [0.21.6] - 2026-12-24
+
+### Security
+
+- A request that carries an API key is handled entirely as that key. Before,
+  a session cookie sent along with it could decide which organization the
+  request worked on.
+- User records loaded from the database no longer include the password hash
+  unless the code asks for it, and the component details return only the name
+  of the person who checked a component out.
+- Changing custom field values needs the right to edit that kind of record.
+  Completing maintenance needs the right to edit assets, or being the person it
+  is assigned to. Both were open to every signed-in member.
+
 ## [0.21.5] - 2026-12-24
 
 ### Fixed
