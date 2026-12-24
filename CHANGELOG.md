@@ -117,6 +117,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Users created through the API can request items unless `canrequest` is false.
 - A pending invitation for an account that has no password yet can now be
   accepted from its link, which sets the name and password.
+- Another user's settings page no longer shows controls that act on your own
+  account. It says that settings are personal, and the user page links to it
+  only for yourself.
+- Directory (LDAP) users can turn on two-factor sign-in: they are asked for
+  their password.
 
 ### Removed
 

@@ -48,10 +48,20 @@ export async function loadUserSettings(
       lastname: true,
       email: true,
       twoFactorEnabled: true,
-      authProvider: true,
     },
   });
   if (!user) notFound();
+
+  // Two-factor changes are confirmed with the password wherever one is stored,
+  // also for a directory account.
+  const hasPassword =
+    (await prisma.accounts.count({
+      where: {
+        userId: user.userid,
+        providerId: "credential",
+        password: { not: null },
+      },
+    })) > 0;
 
   const prefs = await prisma.user_preferences.findUnique({
     where: { userId: user.userid },
@@ -69,5 +79,5 @@ export async function loadUserSettings(
       }
     : DEFAULT_PREFERENCES;
 
-  return { user, preferences };
+  return { user, preferences, hasPassword };
 }
