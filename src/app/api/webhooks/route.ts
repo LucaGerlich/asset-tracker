@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { isSuperAdmin } from "@/lib/super-admin";
 import {
+  isAdminActor,
   requirePermission,
   requireNotDemoMode,
   requireSuperAdmin,
@@ -39,11 +41,13 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    // Own org's webhooks plus global ones (no organization).
+    // A global webhook (no organization) belongs to the platform, and its URL
+    // can carry a token: only a super-admin sees it.
+    const showGlobal = isAdminActor(authUser) && (await isSuperAdmin(authUser));
     const where: Record<string, unknown> = {
       OR: [
         { organizationId: authUser.organizationId },
-        { organizationId: null },
+        ...(showGlobal ? [{ organizationId: null }] : []),
       ],
     };
 

@@ -63,6 +63,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Cost, report, maintenance, attachment, custom field, checkout history and
   stock alert data need the same right as the page that shows it. The Upcoming
   Maintenance widget needs the right to edit assets.
+- The webhook list shows webhooks without an organization only to super admins.
 
 ## [0.21.9] - 2026-12-24
 
