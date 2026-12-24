@@ -1,5 +1,6 @@
 "use client";
 
+import { assignableUsers } from "@/lib/user-status";
 import { useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -250,11 +251,13 @@ export default function LicenceCreateForm({
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="__none__">Unassigned</SelectItem>
-                    {users.map((user) => (
-                      <SelectItem key={user.userid} value={user.userid}>
-                        {user.firstname} {user.lastname}
-                      </SelectItem>
-                    ))}
+                    {assignableUsers(users, initialData?.licenceduserid).map(
+                      (user) => (
+                        <SelectItem key={user.userid} value={user.userid}>
+                          {user.firstname} {user.lastname}
+                        </SelectItem>
+                      ),
+                    )}
                   </SelectContent>
                 </Select>
               </div>

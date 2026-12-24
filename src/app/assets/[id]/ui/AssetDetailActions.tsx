@@ -1,4 +1,5 @@
 "use client";
+import { assignableUsers } from "@/lib/user-status";
 import { useState, useCallback, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -119,7 +120,7 @@ export default function AssetDetailActions({
                 <SelectValue placeholder="Select a user" />
               </SelectTrigger>
               <SelectContent>
-                {users.map((u) => (
+                {assignableUsers(users, assigned?.userid).map((u) => (
                   <SelectItem key={u.userid} value={u.userid}>
                     {u.firstname} {u.lastname}
                   </SelectItem>

@@ -1,4 +1,5 @@
 "use client";
+import { assignableUsers } from "@/lib/user-status";
 import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useUrlState } from "@/hooks/useUrlState";
@@ -69,6 +70,13 @@ import {
   type AssignmentFilter,
 } from "@/ui/assets/assetFilters";
 import { sortAssets } from "@/ui/assets/sortAssets";
+
+interface AssetUser {
+  userid: string;
+  firstname: string;
+  lastname: string;
+  isActive?: boolean | null;
+}
 
 const statusColorMap = {
   Active: "default",
@@ -2033,11 +2041,13 @@ export default function App({
                       <SelectValue placeholder="Select a user" />
                     </SelectTrigger>
                     <SelectContent>
-                      {user.map((u) => (
-                        <SelectItem key={u.userid} value={String(u.userid)}>
-                          {u.firstname + " " + u.lastname}
-                        </SelectItem>
-                      ))}
+                      {assignableUsers(user as AssetUser[], assignedUserId).map(
+                        (u) => (
+                          <SelectItem key={u.userid} value={String(u.userid)}>
+                            {u.firstname + " " + u.lastname}
+                          </SelectItem>
+                        ),
+                      )}
                     </SelectContent>
                   </Select>
                 </div>

@@ -1,4 +1,5 @@
 "use client";
+import { assignableUsers } from "@/lib/user-status";
 import { useState, useCallback, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -805,7 +806,7 @@ export default function AssetCreateForm({
                 <SelectValue placeholder="Select a user" />
               </SelectTrigger>
               <SelectContent>
-                {users.map((u) => (
+                {assignableUsers(users).map((u) => (
                   <SelectItem key={u.userid} value={u.userid}>
                     {u.firstname} {u.lastname}
                   </SelectItem>

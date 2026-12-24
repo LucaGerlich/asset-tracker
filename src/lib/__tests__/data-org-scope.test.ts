@@ -131,11 +131,13 @@ describe("data.ts getUserById — no secrets in the returned row", () => {
 });
 
 describe("data.ts picker options — scoped to the caller's organization", () => {
-  it("getUserOptions filters users by organization", async () => {
+  it("getUserOptions offers the organization's active users", async () => {
     await getUserOptions();
 
     expect(mockPrisma.user.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { organizationId: ORG_ID } }),
+      expect.objectContaining({
+        where: { organizationId: ORG_ID, isActive: true },
+      }),
     );
   });
 

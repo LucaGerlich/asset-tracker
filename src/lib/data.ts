@@ -111,12 +111,13 @@ export async function getUsers() {
 /**
  * Minimal user rows for a picker, scoped to the caller's organization. Unlike
  * getUsers() this carries no email or role flags, so it is safe on pages that
- * every member of the organization can open.
+ * every member of the organization can open. Deactivated people are left out:
+ * nothing new is assigned to them.
  */
 export async function getUserOptions() {
   const where = await strictOrgWhere();
   return prisma.user.findMany({
-    where,
+    where: { ...where, isActive: true },
     select: { userid: true, firstname: true, lastname: true },
     orderBy: { firstname: "asc" },
   });
