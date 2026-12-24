@@ -13,44 +13,13 @@ import {
 } from "@/lib/organization-context";
 import { logger } from "@/lib/logger";
 import {
+  holdsItem,
   invalidateItemCaches,
   isRequestRefusal,
   lockRequestedItem,
   refuse,
   takeBackItem,
 } from "@/lib/request-items";
-
-/** Re-reads the caller's assignment inside the transaction, after the lock. */
-async function stillAssigned(
-  tx: Prisma.TransactionClient,
-  entityType: string,
-  entityId: string,
-  userId: string,
-): Promise<boolean> {
-  switch (entityType) {
-    case "asset":
-      return (
-        (await tx.userAssets.findFirst({
-          where: { assetid: entityId, userid: userId },
-          select: { userassetsid: true },
-        })) !== null
-      );
-    case "accessory":
-      return (
-        (await tx.userAccessoires.findFirst({
-          where: { accessorieid: entityId, userid: userId },
-          select: { userid: true },
-        })) !== null
-      );
-    default:
-      return (
-        (await tx.licence.findFirst({
-          where: { licenceid: entityId, licenceduserid: userId },
-          select: { licenceid: true },
-        })) !== null
-      );
-  }
-}
 
 /**
  * POST /api/requests/self-return
@@ -82,50 +51,30 @@ export async function POST(req: NextRequest) {
     const orgCtx = await getOrganizationContext();
     const orgId = orgCtx?.organization?.id;
 
-    // Verify the item is actually assigned to this user and belongs to the same org
-    let isAssigned = false;
-    switch (entityType) {
-      case "asset": {
-        const asset = await prisma.asset.findFirst({
+    // Verify the item belongs to the caller's organization and is held by them
+    const OWNED_BY_ORG = {
+      asset: () =>
+        prisma.asset.findFirst({
           where: scopeToOrganization({ assetid: entityId }, orgId),
-        });
-        if (!asset) break;
-        const ua = await prisma.userAssets.findFirst({
-          where: { assetid: entityId, userid: user.id },
-        });
-        isAssigned = !!ua;
-        break;
-      }
-      case "accessory": {
-        const acc = await prisma.accessories.findFirst({
+        }),
+      accessory: () =>
+        prisma.accessories.findFirst({
           where: scopeToOrganization({ accessorieid: entityId }, orgId),
-        });
-        if (!acc) break;
-        const ua = await prisma.userAccessoires.findFirst({
-          where: { accessorieid: entityId, userid: user.id },
-        });
-        isAssigned = !!ua;
-        break;
-      }
-      case "licence": {
-        const lic = await prisma.licence.findFirst({
+        }),
+      licence: () =>
+        prisma.licence.findFirst({
           where: scopeToOrganization({ licenceid: entityId }, orgId),
-        });
-        if (!lic) break;
-        const l = await prisma.licence.findFirst({
-          where: { licenceid: entityId, licenceduserid: user.id },
-        });
-        isAssigned = !!l;
-        break;
-      }
-      default:
-        return NextResponse.json(
-          { error: "Invalid entity type for self-return" },
-          { status: 400 },
-        );
+        }),
+    };
+    if (!Object.hasOwn(OWNED_BY_ORG, entityType)) {
+      return NextResponse.json(
+        { error: "Invalid entity type for self-return" },
+        { status: 400 },
+      );
     }
+    const item = await OWNED_BY_ORG[entityType as keyof typeof OWNED_BY_ORG]();
 
-    if (!isAssigned) {
+    if (!item || !(await holdsItem(prisma, entityType, entityId, user.id))) {
       return NextResponse.json(
         { error: "This item is not assigned to you" },
         { status: 403 },
@@ -141,7 +90,7 @@ export async function POST(req: NextRequest) {
       await lockRequestedItem(tx, entityType, entityId, organizationId);
 
       // The check above ran before the lock: the item may have moved on.
-      if (!(await stillAssigned(tx, entityType, entityId, userId))) {
+      if (!(await holdsItem(tx, entityType, entityId, userId))) {
         throw refuse(409, "This item is no longer assigned to you");
       }
 

@@ -8,6 +8,7 @@ import {
 import { apiErrorResponse } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import { invalidateCacheByPrefix } from "@/lib/cache";
+import { closeHeldRequests } from "@/lib/request-items";
 
 // Body: { userId, accessorieId }
 export async function DELETE(req: NextRequest) {
@@ -37,8 +38,16 @@ export async function DELETE(req: NextRequest) {
         status: 404,
       });
     }
-    const result = await prisma.userAccessoires.deleteMany({
-      where: { userid: userId, accessorieid: accessorieId },
+    const result = await prisma.$transaction(async (tx) => {
+      const removed = await tx.userAccessoires.deleteMany({
+        where: { userid: userId, accessorieid: accessorieId },
+      });
+      await closeHeldRequests(tx, {
+        entityType: "accessory",
+        entityId: accessorieId,
+        userId,
+      });
+      return removed;
     });
     await invalidateCacheByPrefix("user_accessoires_all").catch(() => {});
 

@@ -12,6 +12,13 @@ vi.mock("@/lib/logger");
 vi.mock("@/lib/audit-log", () => ({
   createAuditLog: vi.fn().mockResolvedValue(undefined),
   AUDIT_ACTIONS: { REQUEST: "REQUEST", APPROVE: "APPROVE", REJECT: "REJECT" },
+  AUDIT_ENTITIES: {},
+}));
+vi.mock("@/lib/webhooks", () => ({
+  triggerWebhook: vi.fn().mockResolvedValue(undefined),
+}));
+vi.mock("@/lib/integrations/slack-teams", () => ({
+  notifyIntegrations: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("@/lib/cache", () => ({
   invalidateCacheByPrefix: vi.fn().mockResolvedValue(undefined),
@@ -37,8 +44,19 @@ vi.mock("@/lib/organization-context", () => ({
 
 import { POST, PUT } from "@/app/api/requests/route";
 import { POST as selfReturn } from "@/app/api/requests/self-return/route";
+import { DELETE as unassignLicence } from "@/app/api/licence/unassign/route";
+import { DELETE as unassignAccessory } from "@/app/api/userAccessoires/unassign/route";
+import { DELETE as releaseSeat } from "@/app/api/licence/seats/[id]/route";
+import { DELETE as deleteAccessory } from "@/app/api/accessories/deleteAccessory/route";
+import { DELETE as deleteConsumable } from "@/app/api/consumable/route";
+import { DELETE as deleteLicence } from "@/app/api/licence/route";
 import prisma from "@/lib/prisma";
-import { hasEffectivePermission, requireApiAuth } from "@/lib/api-auth";
+import {
+  hasEffectivePermission,
+  requireApiAdmin,
+  requireApiAuth,
+  requirePermission,
+} from "@/lib/api-auth";
 import { checkInAsset, checkOutAsset } from "@/lib/asset-assignment";
 import { createAuditLog } from "@/lib/audit-log";
 import { lockItem } from "@/lib/item-lock";
@@ -334,13 +352,28 @@ describe("PUT /api/requests: approval", () => {
       { userId: "holder-2" },
     ] as never);
 
+    mockPrisma.licenceSeatAssignment.aggregate.mockResolvedValue({
+      _max: { seatNumber: 1 },
+    } as never);
+    mockPrisma.licenceSeatAssignment.create.mockResolvedValue({
+      id: "seat-2",
+      seatNumber: 2,
+    } as never);
+
     const res = await put({ status: "approved" });
 
     expect(res.status).toBe(200);
-    expect(mockPrisma.licence.update).toHaveBeenCalledWith({
-      where: { licenceid: "lic-1" },
-      data: { licenceduserid: "user-1" },
-    });
+    expect(mockPrisma.licenceSeatAssignment.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          licenceId: "lic-1",
+          userId: "user-1",
+          assignedBy: "admin-1",
+        }),
+      }),
+    );
+    // The person who holds the licence keeps it.
+    expect(mockPrisma.licence.update).not.toHaveBeenCalled();
   });
 
   it("answers 409 for a consumable beyond the free quantity", async () => {
@@ -700,4 +733,178 @@ describe("PUT /api/requests: recipient", () => {
       expect(mockPrisma.licence.update).not.toHaveBeenCalled();
     },
   );
+});
+
+describe("requests end when the item goes back", () => {
+  const closesHeld = (entityType: string, entityId: string) =>
+    expect(mockPrisma.itemRequest.updateMany).toHaveBeenCalledWith({
+      where: {
+        entityType,
+        entityId,
+        userId: "user-1",
+        status: { in: ["approved", "return_pending"] },
+      },
+      data: expect.objectContaining({ status: "returned" }),
+    });
+
+  it("frees the licence seat when a return is confirmed", async () => {
+    vi.mocked(requireApiAuth).mockResolvedValue(admin as never);
+    mockPrisma.itemRequest.findUnique.mockResolvedValue(
+      stored("return_pending", {
+        entityType: "licence",
+        entityId: "lic-1",
+      }) as never,
+    );
+
+    expect((await put({ status: "returned" })).status).toBe(200);
+
+    expect(mockPrisma.licenceSeatAssignment.updateMany).toHaveBeenCalledWith({
+      where: { licenceId: "lic-1", userId: "user-1", unassignedAt: null },
+      data: { unassignedAt: expect.any(Date) },
+    });
+    expect(mockPrisma.licence.updateMany).toHaveBeenCalledWith({
+      where: { licenceid: "lic-1", licenceduserid: "user-1" },
+      data: { licenceduserid: null },
+    });
+  });
+
+  it("closes the request when a licence is unassigned", async () => {
+    vi.mocked(requirePermission).mockResolvedValue(admin as never);
+    mockPrisma.licence.findFirst
+      .mockResolvedValueOnce({
+        licenceid: "lic-1",
+        licenceduserid: "user-1",
+      } as never)
+      .mockResolvedValue(null);
+    mockPrisma.licenceSeatAssignment.findFirst.mockResolvedValue(null);
+    mockPrisma.licence.update.mockResolvedValue({} as never);
+
+    const res = await unassignLicence(
+      createMockRequest("/api/licence/unassign", {
+        method: "DELETE",
+        body: { licenceId: "lic-1" },
+      }) as NextRequest,
+    );
+
+    expect(res.status).toBe(200);
+    closesHeld("licence", "lic-1");
+  });
+
+  it("releases the seat of the person named in the unassign call", async () => {
+    vi.mocked(requirePermission).mockResolvedValue(admin as never);
+    mockPrisma.licence.findFirst.mockResolvedValue({
+      licenceid: "lic-1",
+      licenceduserid: null,
+    } as never);
+    mockPrisma.licence.update.mockResolvedValue({} as never);
+
+    const res = await unassignLicence(
+      createMockRequest("/api/licence/unassign", {
+        method: "DELETE",
+        body: { licenceId: "lic-1", userId: "user-1" },
+      }) as NextRequest,
+    );
+
+    expect(res.status).toBe(200);
+    expect(mockPrisma.licenceSeatAssignment.updateMany).toHaveBeenCalled();
+    closesHeld("licence", "lic-1");
+  });
+
+  it("closes the request when an accessory is unassigned", async () => {
+    vi.mocked(requireApiAdmin).mockResolvedValue(admin as never);
+    mockPrisma.accessories.findFirst.mockResolvedValue({
+      accessorieid: "acc-1",
+    } as never);
+    mockPrisma.userAccessoires.deleteMany.mockResolvedValue({ count: 1 });
+
+    const res = await unassignAccessory(
+      createMockRequest("/api/userAccessoires/unassign", {
+        method: "DELETE",
+        body: { userId: "user-1", accessorieId: "acc-1" },
+      }) as NextRequest,
+    );
+
+    expect(res.status).toBe(200);
+    closesHeld("accessory", "acc-1");
+  });
+
+  it("closes the request when a licence seat is released", async () => {
+    vi.mocked(requirePermission).mockResolvedValue(admin as never);
+    mockPrisma.licenceSeatAssignment.findUnique.mockResolvedValue({
+      licenceId: "lic-1",
+      userId: "user-1",
+      seatNumber: 1,
+      unassignedAt: null,
+      user: {},
+      licence: { organizationId: ORG, licencekey: null },
+    } as never);
+    mockPrisma.licenceSeatAssignment.update.mockResolvedValue({} as never);
+    mockPrisma.licenceSeatAssignment.findFirst.mockResolvedValue(null);
+    mockPrisma.licence.findFirst.mockResolvedValue(null);
+
+    const res = await releaseSeat(
+      new Request("http://localhost/api/licence/seats/seat-1", {
+        method: "DELETE",
+      }),
+      { params: Promise.resolve({ id: "seat-1" }) },
+    );
+
+    expect(res.status).toBe(200);
+    closesHeld("licence", "lic-1");
+  });
+
+  it("lets a consumable that was handed out be requested again", async () => {
+    mockPrisma.consumable.findFirst.mockResolvedValue({
+      quantity: 5,
+    } as never);
+
+    const res = await post({ entityType: "consumable", entityId: "cons-1" });
+
+    expect(res.status).toBe(201);
+    expect(mockPrisma.itemRequest.findFirst).toHaveBeenCalledWith({
+      where: expect.objectContaining({
+        status: {
+          notIn: ["returned", "rejected", "cancelled", "approved"],
+        },
+      }),
+    });
+  });
+});
+
+describe("deleting an item ends its requests", () => {
+  const remove = (url: string, body: Record<string, unknown>) =>
+    createMockRequest(url, { method: "DELETE", body }) as NextRequest;
+  const ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+
+  beforeEach(() => {
+    vi.mocked(requirePermission).mockResolvedValue(admin as never);
+    mockPrisma.accessories.findFirst.mockResolvedValue({
+      accessorieid: ID,
+    } as never);
+    mockPrisma.consumable.findFirst.mockResolvedValue({
+      consumableid: ID,
+    } as never);
+    mockPrisma.licence.findFirst.mockResolvedValue({ licenceid: ID } as never);
+  });
+
+  it.each([
+    [
+      "accessory",
+      () =>
+        deleteAccessory(
+          remove("/api/accessories/deleteAccessory", { accessoryId: ID }),
+        ),
+    ],
+    [
+      "consumable",
+      () => deleteConsumable(remove("/api/consumable", { consumableid: ID })),
+    ],
+    ["licence", () => deleteLicence(remove("/api/licence", { licenceid: ID }))],
+  ])("%s", async (entityType, run) => {
+    expect((await run()).status).toBe(200);
+    expect(mockPrisma.itemRequest.deleteMany).toHaveBeenCalledWith({
+      where: { entityType, entityId: ID },
+    });
+    expect(mockPrisma.$transaction).toHaveBeenCalled();
+  });
 });

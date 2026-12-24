@@ -349,9 +349,13 @@ export async function DELETE(req: NextRequest) {
       );
     }
 
-    await prisma.consumable.delete({
-      where: { consumableid },
-    });
+    // The item first: a request filed at the same moment waits for its lock.
+    await prisma.$transaction([
+      prisma.consumable.delete({ where: { consumableid } }),
+      prisma.itemRequest.deleteMany({
+        where: { entityType: "consumable", entityId: consumableid },
+      }),
+    ]);
 
     await createAuditLog({
       userId: admin.id,

@@ -512,9 +512,13 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ error: "Licence not found" }, { status: 404 });
     }
 
-    await prisma.licence.delete({
-      where: { licenceid: licence.licenceid },
-    });
+    // The item first: a request filed at the same moment waits for its lock.
+    await prisma.$transaction([
+      prisma.licence.delete({ where: { licenceid: licence.licenceid } }),
+      prisma.itemRequest.deleteMany({
+        where: { entityType: "licence", entityId: licence.licenceid },
+      }),
+    ]);
 
     await createAuditLog({
       userId: admin.id,

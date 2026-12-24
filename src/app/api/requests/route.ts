@@ -26,6 +26,7 @@ import {
 import {
   HAND_OUT_PERMISSIONS,
   assertCanBeRequested,
+  closedStatuses,
   handOutItem,
   invalidateItemCaches,
   isRequestRefusal,
@@ -313,7 +314,7 @@ export async function POST(req: NextRequest) {
               entityType,
               entityId,
               userId: user.id,
-              status: { notIn: ["returned", "rejected", "cancelled"] },
+              status: { notIn: closedStatuses(entityType) },
             },
           });
           if (existingRequest) throw refuse(409, DUPLICATE_ACTIVE_MESSAGE);

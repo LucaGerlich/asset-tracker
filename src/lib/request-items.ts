@@ -11,6 +11,7 @@ import { invalidateCacheByPrefix } from "@/lib/cache";
 import { utcDay } from "@/lib/calendar-days";
 import { checkRecipient } from "@/lib/item-recipient";
 import { lockItem, type LockableEntity } from "@/lib/item-lock";
+import { assignLicenceSeat } from "@/lib/licence-seats";
 import type { Permission } from "@/lib/rbac";
 
 type Tx = Prisma.TransactionClient;
@@ -51,6 +52,81 @@ export const HAND_OUT_PERMISSIONS: Record<string, Permission> = {
   accessory: "accessory:edit",
   consumable: "consumable:edit",
 };
+
+const FINISHED_STATUSES = ["returned", "rejected", "cancelled"];
+
+/**
+ * Statuses in which a request of this item type no longer counts as open. An
+ * approved consumable request is final too: nothing comes back.
+ */
+export function closedStatuses(entityType: string): string[] {
+  return entityType === "consumable"
+    ? [...FINISHED_STATUSES, "approved"]
+    : FINISHED_STATUSES;
+}
+
+/** Whether the person holds the item right now. */
+export async function holdsItem(
+  db: Tx,
+  entityType: string,
+  entityId: string,
+  userId: string,
+): Promise<boolean> {
+  switch (entityType) {
+    case "asset":
+      return (
+        (await db.userAssets.findFirst({
+          where: { assetid: entityId, userid: userId },
+          select: { userassetsid: true },
+        })) !== null
+      );
+    case "accessory":
+      return (
+        (await db.userAccessoires.findFirst({
+          where: { accessorieid: entityId, userid: userId },
+          select: { userid: true },
+        })) !== null
+      );
+    case "licence":
+      // Held directly (assigned by an administrator) or through a seat.
+      return (
+        (await db.licence.findFirst({
+          where: { licenceid: entityId, licenceduserid: userId },
+          select: { licenceid: true },
+        })) !== null ||
+        (await db.licenceSeatAssignment.findFirst({
+          where: { licenceId: entityId, userId, unassignedAt: null },
+          select: { id: true },
+        })) !== null
+      );
+    default:
+      return false;
+  }
+}
+
+/**
+ * Closes the person's approved or returning request once the item is back.
+ * `checkInAsset` does this for assets.
+ */
+export async function closeHeldRequests(
+  tx: Tx,
+  {
+    entityType,
+    entityId,
+    userId,
+  }: { entityType: string; entityId: string; userId: string },
+): Promise<void> {
+  const now = new Date();
+  await tx.itemRequest.updateMany({
+    where: {
+      entityType,
+      entityId,
+      userId,
+      status: { in: ["approved", "return_pending"] },
+    },
+    data: { status: "returned", returnedAt: now, updatedAt: now },
+  });
+}
 
 /** Cached lists (src/lib/data.ts) that a request flow changes, per entity type. */
 const ITEM_CACHE_KEYS: Record<string, readonly string[]> = {
@@ -303,12 +379,14 @@ export async function handOutItem(tx: Tx, input: HandOutInput): Promise<void> {
       const alreadyHolds =
         licence.licenceduserid === userId ||
         seats.some((seat) => seat.userId === userId);
-      if (!alreadyHolds && used >= licence.seatCount) {
+      if (alreadyHolds) return;
+      if (used >= licence.seatCount) {
         throw refuse(409, "No free licence seat for this request");
       }
-      await tx.licence.update({
-        where: { licenceid: entityId },
-        data: { licenceduserid: userId },
+      await assignLicenceSeat(tx, {
+        licenceId: entityId,
+        userId,
+        assignedBy: input.actorId,
       });
       return;
     }
@@ -350,13 +428,20 @@ export async function takeBackItem(
       await tx.userAccessoires.deleteMany({
         where: { accessorieid: entityId, userid: userId },
       });
+      await closeHeldRequests(tx, input);
       return;
     }
     case "licence": {
+      await tx.licenceSeatAssignment.updateMany({
+        where: { licenceId: entityId, userId, unassignedAt: null },
+        data: { unassignedAt: new Date() },
+      });
+      // Requests approved before seats were used set the holder instead.
       await tx.licence.updateMany({
         where: { licenceid: entityId, licenceduserid: userId },
         data: { licenceduserid: null },
       });
+      await closeHeldRequests(tx, input);
       return;
     }
     default:

@@ -14,8 +14,14 @@ import {
   scopeToOrganization,
 } from "@/lib/organization-context";
 import { logger } from "@/lib/logger";
+import {
+  closeHeldRequests,
+  holdsItem,
+  takeBackItem,
+} from "@/lib/request-items";
 
-// Body: { licenceId }
+// Body: { licenceId, userId? }. With a userId that person's holding and seat
+// end; without one the licence's assigned user is cleared.
 export async function DELETE(req: NextRequest) {
   try {
     const demoBlock = requireNotDemoMode();
@@ -24,7 +30,15 @@ export async function DELETE(req: NextRequest) {
     await requireWritableOrg(user);
     const orgCtx = await getOrganizationContext();
     const orgId = orgCtx?.organization?.id;
-    const { licenceId } = await req.json();
+    const { licenceId, userId } = await req.json();
+    if (userId !== undefined && typeof userId !== "string") {
+      return new Response(
+        JSON.stringify({ error: "userId must be a string" }),
+        {
+          status: 400,
+        },
+      );
+    }
     if (!licenceId) {
       return new Response(JSON.stringify({ error: "licenceId is required" }), {
         status: 400,
@@ -34,7 +48,7 @@ export async function DELETE(req: NextRequest) {
     // Verify licence belongs to user's organization
     const licence = await prisma.licence.findFirst({
       where: scopeToOrganization({ licenceid: licenceId }, orgId),
-      select: { licenceid: true },
+      select: { licenceid: true, licenceduserid: true },
     });
     if (!licence) {
       return new Response(JSON.stringify({ error: "Licence not found" }), {
@@ -42,9 +56,29 @@ export async function DELETE(req: NextRequest) {
       });
     }
 
-    const updated = await prisma.licence.update({
-      where: { licenceid: licenceId },
-      data: { licenceduserid: null, change_date: new Date() },
+    const updated = await prisma.$transaction(async (tx) => {
+      const item = { entityType: "licence", entityId: licenceId };
+      if (userId) {
+        await takeBackItem(tx, {
+          ...item,
+          userId,
+          organizationId: orgId ?? null,
+        });
+        return tx.licence.update({
+          where: { licenceid: licenceId },
+          data: { change_date: new Date() },
+        });
+      }
+      const cleared = await tx.licence.update({
+        where: { licenceid: licenceId },
+        data: { licenceduserid: null, change_date: new Date() },
+      });
+      const holder = licence.licenceduserid;
+      // A seat of the same person keeps their request open.
+      if (holder && !(await holdsItem(tx, "licence", licenceId, holder))) {
+        await closeHeldRequests(tx, { ...item, userId: holder });
+      }
+      return cleared;
     });
 
     await invalidateCacheByPrefix("licences_all").catch(() => {});

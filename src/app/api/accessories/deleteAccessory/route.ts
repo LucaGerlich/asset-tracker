@@ -64,6 +64,9 @@ export async function DELETE(req: NextRequest) {
         where: { accessorieid: accessoryId },
       }),
       prisma.accessories.delete({ where: { accessorieid: accessoryId } }),
+      prisma.itemRequest.deleteMany({
+        where: { entityType: "accessory", entityId: accessoryId },
+      }),
     ]);
 
     await createAuditLog({
