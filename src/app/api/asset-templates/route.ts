@@ -17,6 +17,12 @@ import {
   scopeToOrganization,
 } from "@/lib/organization-context";
 import { logger } from "@/lib/logger";
+import {
+  validateBody,
+  assetTemplateSchema,
+  updateAssetTemplateSchema,
+  idSchema,
+} from "@/lib/validation";
 
 // List all active templates scoped to the user's organization
 export async function GET(_req: NextRequest) {
@@ -55,9 +61,10 @@ export async function POST(req: NextRequest) {
     const orgCtx = await getOrganizationContext();
     const orgId = orgCtx?.organization?.id;
 
-    const body = await req.json();
+    const body = validateBody(assetTemplateSchema, await req.json());
+    if (body instanceof NextResponse) return body;
 
-    if (!body.name || typeof body.name !== "string" || !body.name.trim()) {
+    if (!body.name?.trim()) {
       return NextResponse.json(
         { error: "Template name is required" },
         { status: 400 },
@@ -90,7 +97,7 @@ export async function POST(req: NextRequest) {
         supplierid: body.supplierid || null,
         defaultSpecs: body.defaultSpecs || null,
         defaultNotes: body.defaultNotes || null,
-        isActive: body.isActive !== undefined ? Boolean(body.isActive) : true,
+        isActive: body.isActive ?? true,
         organizationId: orgId || null,
         createdBy: user.id || null,
       },
@@ -120,15 +127,9 @@ export async function PUT(req: NextRequest) {
     const orgCtx = await getOrganizationContext();
     const orgId = orgCtx?.organization?.id;
 
-    const body = await req.json();
-    const { id, ...data } = body || {};
-
-    if (!id) {
-      return NextResponse.json(
-        { error: "Template id is required" },
-        { status: 400 },
-      );
-    }
+    const body = validateBody(updateAssetTemplateSchema, await req.json());
+    if (body instanceof NextResponse) return body;
+    const { id, ...data } = body;
 
     // Verify template belongs to user's organization
     const existing = await prisma.assetTemplate.findFirst({
@@ -143,7 +144,7 @@ export async function PUT(req: NextRequest) {
     }
 
     if (data.name !== undefined) {
-      if (typeof data.name !== "string" || !data.name.trim()) {
+      if (!data.name.trim()) {
         return NextResponse.json(
           { error: "Template name cannot be empty" },
           { status: 400 },
@@ -158,31 +159,7 @@ export async function PUT(req: NextRequest) {
       data.name = data.name.trim();
     }
 
-    const updateData: Record<string, unknown> = {};
-    const allowedFields = [
-      "name",
-      "description",
-      "assetcategorytypeid",
-      "manufacturerid",
-      "modelid",
-      "statustypeid",
-      "locationid",
-      "supplierid",
-      "defaultSpecs",
-      "defaultNotes",
-      "isActive",
-    ];
-
-    for (const field of allowedFields) {
-      if (data[field] !== undefined) {
-        updateData[field] = data[field];
-      }
-    }
-
-    const foreign = await findForeignReference(
-      orgId,
-      assetReferences(updateData),
-    );
+    const foreign = await findForeignReference(orgId, assetReferences(data));
     if (foreign) {
       return NextResponse.json(foreignReferenceError(foreign), {
         status: 400,
@@ -190,8 +167,8 @@ export async function PUT(req: NextRequest) {
     }
 
     const updated = await prisma.assetTemplate.update({
-      where: { id: existing.id },
-      data: updateData,
+      where: scopeToOrganization({ id: existing.id }, orgId),
+      data,
     });
 
     return NextResponse.json(updated, { status: 200 });
@@ -217,15 +194,9 @@ export async function DELETE(req: NextRequest) {
     const orgCtx = await getOrganizationContext();
     const orgId = orgCtx?.organization?.id;
 
-    const body = await req.json();
-    const { id } = body || {};
-
-    if (!id) {
-      return NextResponse.json(
-        { error: "Template id is required" },
-        { status: 400 },
-      );
-    }
+    const body = validateBody(idSchema, await req.json());
+    if (body instanceof NextResponse) return body;
+    const { id } = body;
 
     // Verify template belongs to user's organization
     const existing = await prisma.assetTemplate.findFirst({
@@ -240,7 +211,7 @@ export async function DELETE(req: NextRequest) {
     }
 
     await prisma.assetTemplate.delete({
-      where: { id: existing.id },
+      where: scopeToOrganization({ id: existing.id }, orgId),
     });
 
     return NextResponse.json(

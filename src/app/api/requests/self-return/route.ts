@@ -19,6 +19,7 @@ import {
   refuse,
   takeBackItem,
 } from "@/lib/request-items";
+import { validateBody, selfReturnSchema } from "@/lib/validation";
 
 /** Re-reads the caller's assignment inside the transaction, after the lock. */
 async function stillAssigned(
@@ -66,14 +67,9 @@ export async function POST(req: NextRequest) {
 
     const user = await requireApiAuth();
     await requireWritableOrg(user);
-    const { entityType, entityId, notes } = await req.json();
-
-    if (!entityType || !entityId) {
-      return NextResponse.json(
-        { error: "entityType and entityId required" },
-        { status: 400 },
-      );
-    }
+    const data = validateBody(selfReturnSchema, await req.json());
+    if (data instanceof NextResponse) return data;
+    const { entityType, entityId, notes } = data;
 
     if (!user.id) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -118,11 +114,6 @@ export async function POST(req: NextRequest) {
         isAssigned = !!l;
         break;
       }
-      default:
-        return NextResponse.json(
-          { error: "Invalid entity type for self-return" },
-          { status: 400 },
-        );
     }
 
     if (!isAssigned) {

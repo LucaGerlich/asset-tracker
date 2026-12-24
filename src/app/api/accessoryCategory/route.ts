@@ -154,7 +154,7 @@ export async function PUT(req: NextRequest) {
     const admin = await requireApiAdmin();
     await requireWritableOrg(admin);
 
-    const body = await req.json();
+    const body = (await req.json()) ?? {};
 
     const idValidation = uuidSchema.safeParse(body.accessoriecategorytypeid);
     if (!idValidation.success) {

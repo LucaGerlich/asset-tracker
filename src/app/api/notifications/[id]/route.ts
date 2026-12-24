@@ -21,7 +21,8 @@ export async function PATCH(
     await requireWritableOrg(user);
 
     const { id } = await params;
-    const body: { read?: unknown } = await request.json().catch(() => ({}));
+    const body: { read?: unknown } =
+      (await request.json().catch(() => null)) ?? {};
 
     // Reading never changes the email status; only readAt moves. Without a
     // `read` field the request means "mark as read".

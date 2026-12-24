@@ -25,8 +25,9 @@ import {
 import { invalidateCacheByPrefix } from "@/lib/cache";
 import {
   createLicenseSchema,
-  updateLicenseSchema,
+  licenceUpdateRequestSchema,
   uuidSchema,
+  validateBody,
 } from "@/lib/validation";
 import { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITIES } from "@/lib/audit-log";
 import {
@@ -199,13 +200,8 @@ export async function POST(req: NextRequest) {
       licencecategorytypeid,
       manufacturerid,
       supplierid,
+      seatCount,
     } = validationResult.data;
-
-    // Accept seatCount from body (default 1)
-    const seatCount =
-      typeof body.seatCount === "number" && body.seatCount >= 1
-        ? body.seatCount
-        : 1;
 
     const orgCtx = await getOrganizationContext();
     const orgId = orgCtx?.organization?.id ?? null;
@@ -251,7 +247,7 @@ export async function POST(req: NextRequest) {
         licencecategorytypeid,
         manufacturerid,
         supplierid,
-        seatCount,
+        seatCount: seatCount ?? 1,
         creation_date: new Date(),
         organizationId: orgId,
       } as Prisma.licenceUncheckedCreateInput,
@@ -312,26 +308,8 @@ export async function PUT(req: NextRequest) {
     const admin = await requirePermission("license:edit");
     await requireWritableOrg(admin);
 
-    const body = await req.json();
-
-    const idValidation = uuidSchema.safeParse(body.licenceid);
-    if (!idValidation.success) {
-      return NextResponse.json(
-        { error: "Invalid licence ID" },
-        { status: 400 },
-      );
-    }
-
-    const dataValidation = updateLicenseSchema.safeParse(body);
-    if (!dataValidation.success) {
-      return NextResponse.json(
-        {
-          error: "Validation failed",
-          details: dataValidation.error.issues,
-        },
-        { status: 400 },
-      );
-    }
+    const data = validateBody(licenceUpdateRequestSchema, await req.json());
+    if (data instanceof NextResponse) return data;
 
     const {
       licenceid,
@@ -348,7 +326,7 @@ export async function PUT(req: NextRequest) {
       supplierid,
       seatCount,
       _expectedVersion,
-    } = body;
+    } = data;
 
     // Fetch existing licence with org scoping for concurrency check
     const putOrgCtx = await getOrganizationContext();
@@ -362,7 +340,7 @@ export async function PUT(req: NextRequest) {
 
     // Optimistic concurrency check
     const conflict = conflictResponse(
-      _expectedVersion,
+      _expectedVersion ?? undefined,
       existingLicence.change_date,
     );
     if (conflict) return conflict;
@@ -379,10 +357,7 @@ export async function PUT(req: NextRequest) {
       });
     }
 
-    const trimmedKey =
-      typeof licencekey === "string" && licencekey.trim()
-        ? licencekey.trim()
-        : null;
+    const trimmedKey = licencekey?.trim() || null;
     if (trimmedKey && isMaskedLicenceKey(trimmedKey)) {
       return NextResponse.json(
         { error: MASKED_LICENCE_KEY_MESSAGE },
@@ -391,7 +366,7 @@ export async function PUT(req: NextRequest) {
     }
     if (
       trimmedKey &&
-      (await licenceKeyExists(putOrgId, trimmedKey, licenceid))
+      (await licenceKeyExists(putOrgId, trimmedKey, existingLicence.licenceid))
     ) {
       return NextResponse.json(
         { error: DUPLICATE_LICENCE_KEY_MESSAGE },
@@ -401,7 +376,10 @@ export async function PUT(req: NextRequest) {
     const sealed = trimmedKey ? sealLicenceKey(trimmedKey) : null;
 
     const updated = await prisma.licence.update({
-      where: { licenceid },
+      where: scopeToOrganization(
+        { licenceid: existingLicence.licenceid },
+        putOrgId,
+      ),
       data: {
         ...(licencekey !== undefined && {
           licencekey: sealed?.licencekey ?? null,
@@ -427,9 +405,7 @@ export async function PUT(req: NextRequest) {
         ...(licencecategorytypeid !== undefined && { licencecategorytypeid }),
         ...(manufacturerid !== undefined && { manufacturerid }),
         ...(supplierid !== undefined && { supplierid }),
-        ...(seatCount !== undefined &&
-          typeof seatCount === "number" &&
-          seatCount >= 1 && { seatCount }),
+        ...(seatCount != null && { seatCount }),
         change_date: new Date(),
       },
     });
@@ -489,7 +465,7 @@ export async function DELETE(req: NextRequest) {
     const admin = await requirePermission("license:delete");
     await requireWritableOrg(admin);
 
-    const body = await req.json();
+    const body = (await req.json()) ?? {};
     const { licenceid } = body;
 
     const idValidation = uuidSchema.safeParse(licenceid);

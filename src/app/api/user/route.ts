@@ -28,7 +28,11 @@ import {
   applyDepartmentScopeToUsers,
   getVisibleDepartmentIds,
 } from "@/lib/department-access";
-import { updateUserSchema } from "@/lib/validation";
+import {
+  updateUserSchema,
+  userUpdateTargetSchema,
+  validateBody,
+} from "@/lib/validation";
 import { setUserPassword } from "@/lib/auth-utils";
 import {
   assertSeatForReactivation,
@@ -210,15 +214,9 @@ export async function PUT(req: NextRequest) {
 
     const authUser = await requireApiAuth();
     await requireWritableOrg(authUser);
-    const body = await req.json();
-    const { userid, password, _expectedVersion, ...data } = body || {};
-
-    if (!userid) {
-      return NextResponse.json(
-        { error: "userid is required to update a user" },
-        { status: 400 },
-      );
-    }
+    const body = validateBody(userUpdateTargetSchema, await req.json());
+    if (body instanceof NextResponse) return body;
+    const { userid, password, _expectedVersion, ...data } = body;
 
     if (!authUser.isAdmin && authUser.id !== userid) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
@@ -393,7 +391,10 @@ export async function PUT(req: NextRequest) {
         // matches the version the client loaded, closing the read-check →
         // write window.
         const result = await db.user.updateMany({
-          where: { userid, change_date: new Date(_expectedVersion) },
+          where: scopeToOrganization(
+            { userid, change_date: new Date(_expectedVersion) },
+            authUser.organizationId,
+          ),
           data: {
             ...updateData,
             change_date: new Date(),
@@ -403,7 +404,7 @@ export async function PUT(req: NextRequest) {
         return db.user.findUnique({ where: { userid } });
       }
       return db.user.update({
-        where: { userid },
+        where: scopeToOrganization({ userid }, authUser.organizationId),
         data: {
           ...updateData,
           change_date: new Date(),

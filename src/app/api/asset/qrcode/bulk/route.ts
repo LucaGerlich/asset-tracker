@@ -10,6 +10,7 @@ import {
 } from "@/lib/organization-context";
 import { getBaseUrl } from "@/lib/url";
 import { logger } from "@/lib/logger";
+import { validateBody, assetIdListSchema } from "@/lib/validation";
 
 const COLS = 4;
 const ROWS = 8;
@@ -24,12 +25,9 @@ export async function POST(req: NextRequest) {
     const orgCtx = await getOrganizationContext();
     const orgId = orgCtx?.organization?.id;
 
-    const body = await req.json();
-    const { assetIds } = body as { assetIds: string[] };
-
-    if (!assetIds?.length) {
-      return NextResponse.json({ error: "assetIds required" }, { status: 400 });
-    }
+    const data = validateBody(assetIdListSchema, await req.json());
+    if (data instanceof NextResponse) return data;
+    const { assetIds } = data;
 
     const assets = await prisma.asset.findMany({
       where: scopeToOrganization({ assetid: { in: assetIds } }, orgId),

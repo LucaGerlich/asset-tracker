@@ -1,4 +1,4 @@
-import type { NextRequest } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
 import prisma from "../../../../lib/prisma";
 import { logger } from "@/lib/logger";
 import {
@@ -13,6 +13,7 @@ import {
 } from "@/lib/organization-context";
 import { invalidateCacheByPrefix } from "@/lib/cache";
 import { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITIES } from "@/lib/audit-log";
+import { validateBody, accessoryIdSchema } from "@/lib/validation";
 
 export async function DELETE(req: NextRequest) {
   const startTime = Date.now();
@@ -24,23 +25,9 @@ export async function DELETE(req: NextRequest) {
     await requireWritableOrg(admin);
     const orgCtx = await getOrganizationContext();
     const orgId = orgCtx?.organization?.id;
-    const { accessoryId } = await req.json();
-
-    if (!accessoryId) {
-      logger.warn(
-        "DELETE /api/accessories/deleteAccessory - Missing accessoryId",
-        {
-          type: "validation_error",
-        },
-      );
-      return new Response(
-        JSON.stringify({ error: "Accessory ID is required" }),
-        {
-          status: 400,
-          headers: { "Content-Type": "application/json" },
-        },
-      );
-    }
+    const data = validateBody(accessoryIdSchema, await req.json());
+    if (data instanceof NextResponse) return data;
+    const { accessoryId } = data;
 
     // Verify accessory belongs to user's organization
     const accessory = await prisma.accessories.findFirst({
@@ -54,6 +41,7 @@ export async function DELETE(req: NextRequest) {
       });
     }
 
+    const { accessorieid } = accessory;
     logger.info("Deleting accessory", {
       accessoryId,
       type: "accessory_delete",
@@ -61,16 +49,18 @@ export async function DELETE(req: NextRequest) {
 
     await prisma.$transaction([
       prisma.userAccessoires.deleteMany({
-        where: { accessorieid: accessoryId },
+        where: { accessorieid },
       }),
-      prisma.accessories.delete({ where: { accessorieid: accessoryId } }),
+      prisma.accessories.delete({
+        where: scopeToOrganization({ accessorieid }, orgId),
+      }),
     ]);
 
     await createAuditLog({
       userId: admin.id ?? null,
       action: AUDIT_ACTIONS.DELETE,
       entity: AUDIT_ENTITIES.ACCESSORY,
-      entityId: accessoryId,
+      entityId: accessorieid,
     });
 
     await invalidateCacheByPrefix("accessories_all").catch(() => {});

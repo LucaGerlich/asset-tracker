@@ -15,6 +15,7 @@ import {
   buildPaginatedResponse,
 } from "@/lib/pagination";
 import { logger } from "@/lib/logger";
+import { createTicketSchema, validateBody } from "@/lib/validation";
 import { notifyTicketCreated } from "@/lib/notifications";
 import { notifyEvent } from "@/lib/email";
 
@@ -234,13 +235,9 @@ export async function POST(req: Request) {
 
     const user = await requireApiAuth();
     await requireWritableOrg(user);
-    const body = await req.json();
-
-    const { title, description, priority } = body || {};
-
-    if (!title) {
-      return NextResponse.json({ error: "title is required" }, { status: 400 });
-    }
+    const data = validateBody(createTicketSchema, await req.json());
+    if (data instanceof NextResponse) return data;
+    const { title, description, priority } = data;
 
     const rawTicket = await prisma.tickets.create({
       data: {

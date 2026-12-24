@@ -151,14 +151,14 @@ describe("PUT /api/user", () => {
     updateUser(
       createMockRequest("/api/user", {
         method: "PUT",
-        body: { userid: "user-uuid-002", ...body },
+        body: { userid: "aaaaaaaa-0000-4000-8000-000000000002", ...body },
       }),
     );
 
   beforeEach(() => {
     // The org-scoped target lookup.
     mockPrisma.user.findFirst.mockResolvedValue({
-      userid: "user-uuid-002",
+      userid: "aaaaaaaa-0000-4000-8000-000000000002",
     } as never);
   });
 
@@ -201,7 +201,7 @@ describe("PUT /api/user", () => {
   });
 
   it("keeps a reserved address on the account that already holds it", async () => {
-    holdEmail(RESERVED, "user-uuid-002");
+    holdEmail(RESERVED, "aaaaaaaa-0000-4000-8000-000000000002");
 
     const { status } = await parseResponse(
       await put({ email: "Root@Example.com" }),
@@ -233,9 +233,14 @@ describe("PUT /api/user", () => {
     );
 
     expect(status).toBe(200);
-    const [lookup] = conflictLookupsExcluding("user-uuid-002");
+    const [lookup] = conflictLookupsExcluding(
+      "aaaaaaaa-0000-4000-8000-000000000002",
+    );
     expect(lookup.text).toContain(`"userid" <> $2::uuid`);
-    expect(lookup.values).toEqual(["new.address@example.com", "user-uuid-002"]);
+    expect(lookup.values).toEqual([
+      "new.address@example.com",
+      "aaaaaaaa-0000-4000-8000-000000000002",
+    ]);
     expect(mockPrisma.user.update).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({ email: "new.address@example.com" }),

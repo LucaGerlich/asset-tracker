@@ -11,6 +11,8 @@ import {
   validateBody,
   createEulaTemplateSchema,
   updateEulaTemplateSchema,
+  uuidSchema,
+  idSchema,
 } from "@/lib/validation";
 import { logger } from "@/lib/logger";
 
@@ -105,15 +107,12 @@ export async function PUT(req: Request) {
       );
     }
 
-    const body = await req.json();
-    const { id, ...rest } = body;
-
-    if (!id) {
-      return NextResponse.json(
-        { error: "Template ID is required" },
-        { status: 400 },
-      );
-    }
+    const validated = validateBody(
+      updateEulaTemplateSchema.extend({ id: uuidSchema }),
+      await req.json(),
+    );
+    if (validated instanceof NextResponse) return validated;
+    const { id } = validated;
 
     const existing = await prisma.eulaTemplate.findFirst({
       where: { id, organizationId: authUser.organizationId },
@@ -126,9 +125,6 @@ export async function PUT(req: Request) {
       );
     }
 
-    const validated = validateBody(updateEulaTemplateSchema, rest);
-    if (validated instanceof NextResponse) return validated;
-
     const updateData: Record<string, unknown> = {};
     if (validated.name !== undefined) updateData.name = validated.name;
     if (validated.content !== undefined) updateData.content = validated.content;
@@ -137,7 +133,7 @@ export async function PUT(req: Request) {
       updateData.isActive = validated.isActive;
 
     const updated = await prisma.eulaTemplate.update({
-      where: { id },
+      where: { id: existing.id, organizationId: authUser.organizationId },
       data: updateData,
     });
 
@@ -180,19 +176,13 @@ export async function DELETE(req: Request) {
       );
     }
 
-    const body = await req.json();
-    const { id } = body;
-
-    if (!id) {
-      return NextResponse.json(
-        { error: "Template ID is required" },
-        { status: 400 },
-      );
-    }
+    const data = validateBody(idSchema, await req.json());
+    if (data instanceof NextResponse) return data;
+    const { id } = data;
 
     const template = await prisma.eulaTemplate.findFirst({
       where: { id, organizationId: authUser.organizationId },
-      select: { name: true },
+      select: { id: true, name: true },
     });
 
     if (!template) {
@@ -202,7 +192,9 @@ export async function DELETE(req: Request) {
       );
     }
 
-    await prisma.eulaTemplate.delete({ where: { id } });
+    await prisma.eulaTemplate.delete({
+      where: { id: template.id, organizationId: authUser.organizationId },
+    });
 
     await createAuditLog({
       userId: authUser.id,

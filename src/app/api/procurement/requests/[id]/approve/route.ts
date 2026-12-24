@@ -56,7 +56,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       );
     }
 
-    const body = await req.json().catch(() => ({}));
+    const body = (await req.json().catch(() => null)) ?? {};
     const notes = typeof body.notes === "string" ? body.notes : undefined;
 
     const conflict = await moveRequest(

@@ -7,6 +7,11 @@ import {
   userToScim,
   scimEmailRejection,
 } from "@/lib/scim";
+import {
+  scimReplaceUserSchema,
+  scimPatchFieldsSchema,
+  scimPatchSchema,
+} from "@/lib/validation";
 import { logger } from "@/lib/logger";
 import { LimitError } from "@/lib/errors";
 import { SeatConflictError, withReactivationSeat } from "@/lib/tenant-limits";
@@ -43,9 +48,28 @@ function anonymizedRejection(): NextResponse {
   });
 }
 
+/** SCIM answer for a value of the wrong type. */
+function invalidValue(path: PropertyKey[]): NextResponse {
+  const field = path.join(".") || "the request body";
+  return NextResponse.json(scimError(`Invalid value for ${field}`, 400), {
+    status: 400,
+    headers: scimHeaders(),
+  });
+}
+
 /** A deactivated user's sessions end at once, as with the user form. */
 function endSessions(userId: string) {
   return prisma.sessions.deleteMany({ where: { userId } });
+}
+
+/** The shapes a patch value is read as; the chosen fields are checked below. */
+interface PatchValue {
+  [index: number]: { value?: unknown } | undefined;
+  active?: unknown;
+  userName?: unknown;
+  externalId?: unknown;
+  name?: { givenName?: unknown; familyName?: unknown };
+  emails?: { value?: unknown }[];
 }
 
 interface RouteParams {
@@ -113,7 +137,9 @@ export async function PUT(req: Request, { params }: RouteParams) {
 
   try {
     const { id } = await params;
-    const body = await req.json();
+    const parsed = scimReplaceUserSchema.safeParse(await req.json());
+    if (!parsed.success) return invalidValue(parsed.error.issues[0].path);
+    const body = parsed.data;
     const url = new URL(req.url);
     const baseUrl = `${url.protocol}//${url.host}`;
 
@@ -135,7 +161,8 @@ export async function PUT(req: Request, { params }: RouteParams) {
     }
 
     // IdPs can never assign a reserved (super-admin) or already-used address.
-    const requestedEmail: unknown = body.emails?.[0]?.value;
+    const emails = body.emails as { value?: unknown }[] | undefined;
+    const requestedEmail: unknown = emails?.[0]?.value;
     const email =
       typeof requestedEmail === "string" && requestedEmail.trim()
         ? await assertEmailAssignable(requestedEmail, {
@@ -158,7 +185,7 @@ export async function PUT(req: Request, { params }: RouteParams) {
           firstname: body.name?.givenName || undefined,
           lastname: body.name?.familyName || undefined,
           email,
-          isActive: body.active !== undefined ? body.active : undefined,
+          isActive: body.active ?? undefined,
           externalId: body.externalId || undefined,
           scimLastSync: new Date(),
           change_date: new Date(),
@@ -204,7 +231,9 @@ export async function PATCH(req: Request, { params }: RouteParams) {
 
   try {
     const { id } = await params;
-    const body = await req.json();
+    const parsed = scimPatchSchema.safeParse(await req.json());
+    if (!parsed.success) return invalidValue(parsed.error.issues[0].path);
+    const body = parsed.data;
     const url = new URL(req.url);
     const baseUrl = `${url.protocol}//${url.host}`;
 
@@ -233,19 +262,19 @@ export async function PATCH(req: Request, { params }: RouteParams) {
     const operations = body.Operations || body.operations || [];
     for (const op of operations) {
       const path = op.path?.toLowerCase();
-      const value = op.value;
+      const value = op.value as PatchValue | undefined;
 
       if (
         path === "active" ||
         (!path && typeof value === "object" && "active" in value)
       ) {
-        updateData.isActive = path ? value : value.active;
+        updateData.isActive = path ? value : value?.active;
       }
       if (
         path === "username" ||
         (!path && typeof value === "object" && "userName" in value)
       ) {
-        updateData.username = path ? value : value.userName;
+        updateData.username = path ? value : value?.userName;
       }
       if (path === "name.givenname") {
         updateData.firstname = value;
@@ -283,6 +312,12 @@ export async function PATCH(req: Request, { params }: RouteParams) {
     const sanitized: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(updateData)) {
       if (ALLOWED_SCIM_FIELDS.has(key)) sanitized[key] = value;
+    }
+
+    const checked = scimPatchFieldsSchema.safeParse(sanitized);
+    if (!checked.success) return invalidValue(checked.error.issues[0].path);
+    if (checked.data.isActive !== undefined) {
+      sanitized.isActive = checked.data.isActive;
     }
 
     // IdPs can never assign a reserved (super-admin) or already-used address.

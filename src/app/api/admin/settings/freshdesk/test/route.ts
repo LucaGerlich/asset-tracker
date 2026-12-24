@@ -5,6 +5,7 @@ import prisma from "@/lib/prisma";
 import { createFreshdeskClient } from "@/lib/freshdesk";
 import { decrypt } from "@/lib/encryption";
 import { logger } from "@/lib/logger";
+import { freshdeskSettingsSchema, validateBody } from "@/lib/validation";
 
 /**
  * POST /api/admin/settings/freshdesk/test
@@ -14,8 +15,9 @@ export async function POST(req: Request) {
   try {
     await requireSuperAdmin();
 
-    const body = await req.json();
-    let { domain, apiKey } = body;
+    const data = validateBody(freshdeskSettingsSchema, await req.json());
+    if (data instanceof NextResponse) return data;
+    let { domain, apiKey } = data;
 
     // If API key is masked, get the stored one and decrypt it
     if (apiKey === "********" || !apiKey) {

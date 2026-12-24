@@ -7,6 +7,7 @@ import {
 } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import { logger } from "@/lib/logger";
+import { validateBody, rateLimitResetSchema } from "@/lib/validation";
 
 const S = process.env.DB_SCHEMA || "assettool";
 const RL_TABLE = `"${S}"."rate_limits"`;
@@ -59,10 +60,9 @@ export async function DELETE(req: NextRequest) {
     const user = await requireSuperAdmin();
     await requireWritableOrg(user);
 
-    const { key } = await req.json();
-    if (!key) {
-      return NextResponse.json({ error: "key required" }, { status: 400 });
-    }
+    const data = validateBody(rateLimitResetSchema, await req.json());
+    if (data instanceof NextResponse) return data;
+    const { key } = data;
 
     await prisma.$executeRawUnsafe(
       `DELETE FROM ${RL_TABLE} WHERE "key" = $1`,

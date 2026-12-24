@@ -1,4 +1,4 @@
-import type { NextRequest } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
 import prisma from "../../../../lib/prisma";
 import {
   requirePermission,
@@ -15,6 +15,7 @@ import {
   scopeToOrganization,
 } from "@/lib/organization-context";
 import { logger } from "@/lib/logger";
+import { validateBody, licenceAssignSchema } from "@/lib/validation";
 
 // POST /api/licence/assign
 // Body: { licenceId, userId }
@@ -26,13 +27,9 @@ export async function POST(req: NextRequest) {
     await requireWritableOrg(user);
     const orgCtx = await getOrganizationContext();
     const orgId = orgCtx?.organization?.id;
-    const { licenceId, userId } = await req.json();
-    if (!licenceId || !userId) {
-      return new Response(
-        JSON.stringify({ error: "licenceId and userId are required" }),
-        { status: 400 },
-      );
-    }
+    const data = validateBody(licenceAssignSchema, await req.json());
+    if (data instanceof NextResponse) return data;
+    const { licenceId, userId } = data;
 
     // Verify licence belongs to user's organization
     const licence = await prisma.licence.findFirst({
@@ -57,8 +54,8 @@ export async function POST(req: NextRequest) {
     }
 
     const updated = await prisma.licence.update({
-      where: { licenceid: licenceId },
-      data: { licenceduserid: userId, change_date: new Date() },
+      where: scopeToOrganization({ licenceid: licence.licenceid }, orgId),
+      data: { licenceduserid: targetUser.userid, change_date: new Date() },
     });
 
     triggerWebhook(
