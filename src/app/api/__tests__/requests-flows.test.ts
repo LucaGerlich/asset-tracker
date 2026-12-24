@@ -11,6 +11,8 @@ vi.mock("@/lib/api-auth");
 vi.mock("@/lib/logger");
 vi.mock("@/lib/audit-log", () => ({
   createAuditLog: vi.fn().mockResolvedValue(undefined),
+  createAuditLogWithDiff: vi.fn().mockResolvedValue(undefined),
+  toRecord: (row: object) => row,
   AUDIT_ACTIONS: { REQUEST: "REQUEST", APPROVE: "APPROVE", REJECT: "REJECT" },
   AUDIT_ENTITIES: {},
 }));

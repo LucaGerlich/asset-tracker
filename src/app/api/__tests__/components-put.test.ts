@@ -9,6 +9,8 @@ vi.mock("@/lib/api-auth");
 vi.mock("@/lib/logger");
 vi.mock("@/lib/audit-log", () => ({
   createAuditLog: vi.fn().mockResolvedValue(undefined),
+  createAuditLogWithDiff: vi.fn().mockResolvedValue(undefined),
+  toRecord: (row: object) => row,
   AUDIT_ACTIONS: { UPDATE: "UPDATE" },
   AUDIT_ENTITIES: { COMPONENT: "COMPONENT" },
 }));
@@ -29,6 +31,8 @@ vi.mock("@/lib/organization-context", () => ({
 }));
 
 import { PUT } from "@/app/api/components/route";
+import { PUT as PUT_BY_ID } from "@/app/api/components/[id]/route";
+import { createAuditLogWithDiff } from "@/lib/audit-log";
 import prisma from "@/lib/prisma";
 
 const mockPrisma = vi.mocked(prisma, true);
@@ -131,5 +135,57 @@ describe("PUT /api/components remainingQuantity", () => {
       },
       data: { totalQuantity: 20, remainingQuantity: 17 },
     });
+  });
+});
+
+describe("component updates and two editors", () => {
+  const seen = new Date("2026-05-01T10:00:00.000Z");
+
+  beforeEach(() => {
+    mockPrisma.component.findFirst.mockResolvedValue({
+      ...existing,
+      updatedAt: seen,
+    } as never);
+  });
+
+  const putById = (body: Record<string, unknown>) =>
+    PUT_BY_ID(
+      createMockRequest(`/api/components/${COMPONENT_ID}`, {
+        method: "PUT",
+        body,
+      }),
+      { params: Promise.resolve({ id: COMPONENT_ID }) },
+    );
+
+  it.each([
+    ["PUT /api/components", (b: object) => put({ id: COMPONENT_ID, ...b })],
+    ["PUT /api/components/[id]", (b: object) => putById({ ...b })],
+  ])("%s refuses a change made on an older version", async (_, send) => {
+    const stale = await parseResponse(
+      await send({
+        name: "RAM 32",
+        _expectedVersion: "2026-04-30T10:00:00.000Z",
+      }),
+    );
+    expect(stale.status).toBe(409);
+    expect(mockPrisma.component.update).not.toHaveBeenCalled();
+
+    const current = await send({
+      name: "RAM 32",
+      _expectedVersion: seen.toISOString(),
+    });
+    expect(current.status).toBe(200);
+  });
+
+  it("records the old and new values", async () => {
+    await put({ id: COMPONENT_ID, name: "RAM 32" });
+
+    expect(createAuditLogWithDiff).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "UPDATE",
+        before: expect.objectContaining({ name: "RAM" }),
+        after: expect.any(Object),
+      }),
+    );
   });
 });

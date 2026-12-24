@@ -29,7 +29,13 @@ import {
   uuidSchema,
   validateBody,
 } from "@/lib/validation";
-import { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITIES } from "@/lib/audit-log";
+import {
+  createAuditLog,
+  createAuditLogWithDiff,
+  toRecord,
+  AUDIT_ACTIONS,
+  AUDIT_ENTITIES,
+} from "@/lib/audit-log";
 import {
   getOrganizationContext,
   scopeToOrganization,
@@ -42,11 +48,7 @@ import {
 import { checkRecipient } from "@/lib/item-recipient";
 import { REFUSAL_MESSAGES, refusalStatus } from "@/lib/asset-assignment";
 import { isRequestRefusal, refuse } from "@/lib/request-items";
-import {
-  NO_FREE_SEAT_MESSAGE,
-  countSeatsInUse,
-  holderExceedsSeats,
-} from "@/lib/licence-seats";
+import { checkHolderAndSeats } from "@/lib/licence-edit";
 import { lockItem } from "@/lib/item-lock";
 import { isTransactionConflict } from "@/lib/db-errors";
 import { logger } from "@/lib/logger";
@@ -416,7 +418,7 @@ export async function PUT(req: NextRequest) {
 
     // Seat writers queue on the licence row, so a seat taken meanwhile cannot
     // slip under a lower count.
-    const updated = await prisma.$transaction(async (tx) => {
+    const result = await prisma.$transaction(async (tx) => {
       const where = scopeToOrganization(
         { licenceid: existingLicence.licenceid },
         putOrgId,
@@ -431,39 +433,12 @@ export async function PUT(req: NextRequest) {
         : null;
       if (!current) throw refuse(404, "Licence not found");
 
-      const holder =
-        licenceduserid !== undefined ? licenceduserid : current.licenceduserid;
-      if (licenceduserid && licenceduserid !== current.licenceduserid) {
-        const refusal = await checkRecipient(
-          tx,
-          licenceduserid,
-          putOrgId ?? null,
-        );
-        if (refusal) {
-          throw refuse(refusalStatus(refusal), REFUSAL_MESSAGES[refusal]);
-        }
-      }
-      if (seatCount !== undefined && seatCount < current.seatCount) {
-        const inUse = await countSeatsInUse(
-          tx,
-          existingLicence.licenceid,
-          holder,
-        );
-        if (seatCount < inUse) {
-          throw refuse(
-            409,
-            `${inUse} seats are in use. The seat count cannot be lower than that.`,
-          );
-        }
-      } else if (
-        await holderExceedsSeats(
-          tx,
-          { ...current, seatCount: seatCount ?? current.seatCount },
-          holder,
-        )
-      ) {
-        throw refuse(409, NO_FREE_SEAT_MESSAGE);
-      }
+      await checkHolderAndSeats(
+        tx,
+        current,
+        { licenceduserid, seatCount },
+        putOrgId ?? null,
+      );
       const saved = await tx.licence.update({
         where,
         data: {
@@ -503,14 +478,20 @@ export async function PUT(req: NextRequest) {
       if (licenceduserid !== undefined) {
         await closeLostRequests(tx, "licence", existingLicence.licenceid);
       }
-      return saved;
+      return { before: current, saved };
     });
+    const { before, saved: updated } = result;
 
-    await createAuditLog({
+    // The key is sealed anew on every save and only a new hash means a new key.
+    const { licencekeyHash: oldKey, ...old } = before;
+    const { licencekeyHash: newKey, ...now } = updated;
+    await createAuditLogWithDiff({
       userId: admin.id,
       action: AUDIT_ACTIONS.UPDATE,
       entity: AUDIT_ENTITIES.LICENSE,
       entityId: updated.licenceid,
+      before: toRecord({ ...old, licencekey: oldKey }),
+      after: toRecord({ ...now, licencekey: newKey }),
       details: { keyChanged: licencekey !== undefined },
     });
 

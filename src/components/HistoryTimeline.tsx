@@ -110,6 +110,8 @@ const HIDDEN_FIELDS = new Set([
   "after",
   "changes",
   "comment",
+  "statusIds",
+  "keyChanged",
 ]);
 
 function formatFieldName(key: string): string {

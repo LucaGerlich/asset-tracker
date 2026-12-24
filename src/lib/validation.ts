@@ -559,7 +559,6 @@ export const createComponentSchema = componentFields.extend({
 
 export const updateComponentSchema = componentFields.partial().extend({
   remainingQuantity: z.number().int().nonnegative("Must be >= 0").optional(),
-  // The edit form sends it; component updates do not compare it.
   _expectedVersion: optionalDate,
 });
 

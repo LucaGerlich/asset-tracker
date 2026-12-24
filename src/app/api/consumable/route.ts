@@ -20,7 +20,13 @@ import {
   uuidSchema,
   validateBody,
 } from "@/lib/validation";
-import { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITIES } from "@/lib/audit-log";
+import {
+  createAuditLog,
+  createAuditLogWithDiff,
+  toRecord,
+  AUDIT_ACTIONS,
+  AUDIT_ENTITIES,
+} from "@/lib/audit-log";
 import {
   getOrganizationContext,
   scopeToOrganization,
@@ -278,11 +284,13 @@ export async function PUT(req: NextRequest) {
       },
     });
 
-    await createAuditLog({
+    await createAuditLogWithDiff({
       userId: admin.id,
       action: AUDIT_ACTIONS.UPDATE,
       entity: AUDIT_ENTITIES.CONSUMABLE,
       entityId: updated.consumableid,
+      before: toRecord(existingConsumable),
+      after: toRecord(updated),
       details: { consumablename: updated.consumablename },
     });
 

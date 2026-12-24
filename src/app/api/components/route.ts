@@ -8,11 +8,18 @@ import {
   requireWritableOrg,
 } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
+import { conflictResponse } from "@/lib/concurrency";
 import {
   findForeignReference,
   foreignReferenceError,
 } from "@/lib/org-references";
-import { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITIES } from "@/lib/audit-log";
+import {
+  createAuditLog,
+  createAuditLogWithDiff,
+  toRecord,
+  AUDIT_ACTIONS,
+  AUDIT_ENTITIES,
+} from "@/lib/audit-log";
 import { invalidateCacheByPrefix } from "@/lib/cache";
 import {
   validateBody,
@@ -235,7 +242,7 @@ export async function PUT(req: Request) {
       await req.json(),
     );
     if (validated instanceof NextResponse) return validated;
-    const { id, ...data } = validated;
+    const { id, _expectedVersion, ...data } = validated;
 
     const orgCtx = await getOrganizationContext();
     const orgId = orgCtx?.organization?.id;
@@ -250,6 +257,12 @@ export async function PUT(req: Request) {
         { status: 404 },
       );
     }
+
+    const conflict = conflictResponse(
+      _expectedVersion || undefined,
+      existing.updatedAt,
+    );
+    if (conflict) return conflict;
 
     const foreign = await findForeignReference(orgId, {
       componentCategory: data.categoryId,
@@ -295,12 +308,14 @@ export async function PUT(req: Request) {
       });
     });
 
-    await createAuditLog({
+    await createAuditLogWithDiff({
       userId: authUser.id,
       action: AUDIT_ACTIONS.UPDATE,
       entity: AUDIT_ENTITIES.COMPONENT,
       entityId: updated.id,
-      details: { name: updated.name, changes: Object.keys(data) },
+      before: toRecord(existing),
+      after: toRecord(updated),
+      details: { name: updated.name },
     });
 
     // Webhook + integrations
