@@ -8,7 +8,7 @@ export const metadata = {
 };
 
 export default async function AuditLogsPage() {
-  await requirePageAccess({ permission: "audit:view" });
+  const ctx = await requirePageAccess({ permission: "audit:view" });
 
   return (
     <div>
@@ -20,7 +20,7 @@ export default async function AuditLogsPage() {
         ]}
       />
       <div className="mt-6">
-        <AuditLogViewer />
+        <AuditLogViewer canExport={ctx.permissions.has("report:export")} />
       </div>
     </div>
   );

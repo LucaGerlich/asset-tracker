@@ -107,3 +107,21 @@ describe("POST /api/import user rows", () => {
     expect(createdUsers().map((u) => u.isadmin)).toEqual([false, false, false]);
   });
 });
+
+describe("POST /api/import usernames with an @", () => {
+  it.each([
+    ["another address", "eve@example.test,mallory@example.test"],
+    ["no email", "eve@example.test,"],
+  ])("refuses a username that is an address with %s", async (_, cells) => {
+    caller(true);
+
+    const res = await importUsers(
+      `username,email,firstname,lastname\n${cells},Eve,Adams\n`,
+    );
+
+    expect(((await res.json()) as { errors: unknown }).errors).toEqual([
+      { row: 2, error: "Username must not contain '@'" },
+    ]);
+    expect(mockPrisma.user.create).not.toHaveBeenCalled();
+  });
+});

@@ -17,189 +17,29 @@ import { FileDropZone } from "@/components/FileDropZone";
 import { toast } from "sonner";
 import { ArrowLeft, Download, Upload } from "lucide-react";
 import HelpTooltip from "@/components/HelpTooltip";
+import { CsvError, decodeCsv, parseCsv, type CsvRow } from "@/lib/csv";
+import { csvLine } from "@/lib/export-values";
+import {
+  ENTITY_FIELDS,
+  FIELD_LABELS,
+  IMPORT_ENTITIES,
+  REQUIRED_FIELDS,
+  matchColumns,
+  referencesToChoose,
+  type ColumnMapping,
+  type ImportEntity,
+  type ReferenceField,
+} from "@/lib/import-fields";
+import { ReferenceDefaults, type ReferenceOptions } from "./ReferenceDefaults";
 
-const ENTITY_TYPES = [
-  { value: "asset", label: "Assets" },
-  { value: "accessory", label: "Accessories" },
-  { value: "consumable", label: "Consumables" },
-  { value: "licence", label: "Licences" },
-  { value: "user", label: "Users" },
-  { value: "location", label: "Locations" },
-] as const;
-
-const ENTITY_FIELDS: Record<string, string[]> = {
-  asset: [
-    "assetname",
-    "assettag",
-    "serialnumber",
-    "specs",
-    "notes",
-    "purchaseprice",
-    "purchasedate",
-    "mobile",
-    "requestable",
-  ],
-  accessory: [
-    "accessoriename",
-    "accessorietag",
-    "purchaseprice",
-    "purchasedate",
-    "requestable",
-  ],
-  consumable: [
-    "consumablename",
-    "purchaseprice",
-    "purchasedate",
-    "quantity",
-    "minQuantity",
-  ],
-  licence: [
-    "licencekey",
-    "licensedtoemail",
-    "purchaseprice",
-    "purchasedate",
-    "expirationdate",
-    "notes",
-    "requestable",
-  ],
-  user: ["username", "email", "firstname", "lastname", "isadmin", "canrequest"],
-  location: ["locationname", "street", "housenumber", "city", "country"],
+const ENTITY_LABELS: Record<ImportEntity, string> = {
+  asset: "Assets",
+  accessory: "Accessories",
+  consumable: "Consumables",
+  licence: "Licences",
+  user: "Users",
+  location: "Locations",
 };
-
-const REQUIRED_FIELDS: Record<string, string[]> = {
-  asset: ["assetname", "assettag", "serialnumber"],
-  accessory: ["accessoriename", "accessorietag"],
-  consumable: ["consumablename"],
-  licence: [],
-  user: ["username", "firstname", "lastname"],
-  location: ["locationname"],
-};
-
-const FIELD_LABELS: Record<string, string> = {
-  assetname: "Asset Name",
-  assettag: "Asset Tag",
-  serialnumber: "Serial Number",
-  specs: "Specifications",
-  notes: "Notes",
-  purchaseprice: "Purchase Price",
-  purchasedate: "Purchase Date",
-  mobile: "Mobile",
-  requestable: "Requestable",
-  accessoriename: "Accessory Name",
-  accessorietag: "Accessory Tag",
-  consumablename: "Consumable Name",
-  quantity: "Quantity",
-  minQuantity: "Min Quantity",
-  licencekey: "Licence Key",
-  licensedtoemail: "Licensed To (Email)",
-  expirationdate: "Expiration Date",
-  username: "Username",
-  email: "Email",
-  firstname: "First Name",
-  lastname: "Last Name",
-  isadmin: "Is Admin",
-  canrequest: "Can Request",
-  locationname: "Location Name",
-  street: "Street",
-  housenumber: "House Number",
-  city: "City",
-  country: "Country",
-};
-
-// Column mapping type: entity field name → CSV column index (or -1 for skip)
-type ColumnMapping = Record<string, number>;
-
-/** Normalize a string for fuzzy matching: lowercase, strip non-alphanumeric */
-function normalize(s: string): string {
-  return s.toLowerCase().replace(/[^a-z0-9]/g, "");
-}
-
-/** Fuzzy auto-match CSV headers to entity fields. Returns a mapping of field → column index. */
-function autoMatchColumns(
-  csvHeaders: string[],
-  entityFields: string[],
-): ColumnMapping {
-  const mapping: ColumnMapping = {};
-  const normalizedCsv = csvHeaders.map(normalize);
-
-  for (const field of entityFields) {
-    const normalizedField = normalize(field);
-
-    // 1. Exact normalized match
-    const exactIdx = normalizedCsv.indexOf(normalizedField);
-    if (exactIdx !== -1) {
-      mapping[field] = exactIdx;
-      continue;
-    }
-
-    // 2. CSV header contains the field name (e.g., "location_name" contains "locationname")
-    const containsIdx = normalizedCsv.findIndex((h) =>
-      h.includes(normalizedField),
-    );
-    if (containsIdx !== -1) {
-      mapping[field] = containsIdx;
-      continue;
-    }
-
-    // 3. Field name contains the CSV header (e.g., "purchaseprice" contains "price")
-    const reverseIdx = normalizedCsv.findIndex(
-      (h) => h.length >= 3 && normalizedField.includes(h),
-    );
-    if (reverseIdx !== -1) {
-      mapping[field] = reverseIdx;
-      continue;
-    }
-
-    // No match — skip
-    mapping[field] = -1;
-  }
-
-  return mapping;
-}
-
-/** Detect delimiter from the first line of a CSV (comma, semicolon, or tab) */
-function detectDelimiter(line: string): string {
-  // Count occurrences outside of quotes
-  const counts: Record<string, number> = { ",": 0, ";": 0, "\t": 0 };
-  let inQuotes = false;
-  for (const char of line) {
-    if (char === '"') {
-      inQuotes = !inQuotes;
-    } else if (!inQuotes && char in counts) {
-      counts[char]++;
-    }
-  }
-  // Pick the most frequent delimiter; default to comma
-  let best = ",";
-  let bestCount = 0;
-  for (const [delim, count] of Object.entries(counts)) {
-    if (count > bestCount) {
-      best = delim;
-      bestCount = count;
-    }
-  }
-  return best;
-}
-
-/** Parse a single CSV/DSV line respecting quoted fields */
-function parseCSVLine(line: string, delimiter = ","): string[] {
-  const result: string[] = [];
-  let current = "";
-  let inQuotes = false;
-  for (let i = 0; i < line.length; i++) {
-    const char = line[i];
-    if (char === '"') {
-      inQuotes = !inQuotes;
-    } else if (char === delimiter && !inQuotes) {
-      result.push(current.trim());
-      current = "";
-    } else {
-      current += char;
-    }
-  }
-  result.push(current.trim());
-  return result;
-}
 
 interface ImportJob {
   id: string;
@@ -261,8 +101,16 @@ function StatusBadge({ status }: { status: string }) {
   }
 }
 
-export default function ImportPageClient() {
-  const [entityType, setEntityType] = useState("");
+export default function ImportPageClient({
+  referenceOptions,
+}: {
+  referenceOptions: ReferenceOptions;
+}) {
+  const [entityType, setEntityType] = useState<ImportEntity | "">("");
+  const [defaults, setDefaults] = useState<
+    Partial<Record<ReferenceField, string>>
+  >({});
+  const [importError, setImportError] = useState<string | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const [result, setResult] = useState<ImportResult | null>(null);
@@ -271,7 +119,7 @@ export default function ImportPageClient() {
 
   // Column mapping state
   const [csvHeaders, setCsvHeaders] = useState<string[]>([]);
-  const [csvPreview, setCsvPreview] = useState<string[][]>([]);
+  const [csvRows, setCsvRows] = useState<CsvRow[]>([]);
   const [columnMapping, setColumnMapping] = useState<ColumnMapping>({});
   const [showMapping, setShowMapping] = useState(false);
 
@@ -295,9 +143,7 @@ export default function ImportPageClient() {
 
   const handleDownloadTemplate = () => {
     if (!entityType) return;
-    const fields = ENTITY_FIELDS[entityType];
-    if (!fields) return;
-    const csv = fields.join(",") + "\n";
+    const csv = csvLine(ENTITY_FIELDS[entityType]) + "\n";
     const blob = new Blob([csv], { type: "text/csv" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -310,37 +156,31 @@ export default function ImportPageClient() {
   };
 
   const handleFileSelected = useCallback(
-    (files: File[]) => {
+    async (files: File[]) => {
       const file = files[0];
       if (!file || !entityType) return;
-      setSelectedFile(file);
       setResult(null);
+      setImportError(null);
 
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const text = e.target?.result as string;
-        if (!text) return;
-        const lines = text.split("\n").filter((l) => l.trim());
-        if (lines.length < 1) return;
-
-        const delim = detectDelimiter(lines[0]);
-        const headers = parseCSVLine(lines[0], delim);
-        setCsvHeaders(headers);
-
-        // First 3 data rows as preview
-        const preview: string[][] = [];
-        for (let i = 1; i < Math.min(lines.length, 4); i++) {
-          preview.push(parseCSVLine(lines[i], delim));
+      try {
+        const { headers, rows } = parseCsv(
+          decodeCsv(new Uint8Array(await file.arrayBuffer())),
+        );
+        if (headers.length === 0) {
+          toast.error("The file is empty");
+          return;
         }
-        setCsvPreview(preview);
-
-        // Auto-match columns
-        const fields = ENTITY_FIELDS[entityType] || [];
-        const mapping = autoMatchColumns(headers, fields);
-        setColumnMapping(mapping);
+        setSelectedFile(file);
+        setCsvHeaders(headers);
+        setCsvRows(rows);
+        setColumnMapping(matchColumns(entityType, headers));
+        setDefaults({});
         setShowMapping(true);
-      };
-      reader.readAsText(file);
+      } catch (err) {
+        toast.error(
+          err instanceof CsvError ? err.message : "The file cannot be read",
+        );
+      }
     },
     [entityType],
   );
@@ -349,17 +189,25 @@ export default function ImportPageClient() {
     setColumnMapping((prev) => ({ ...prev, [field]: csvIndex }));
   };
 
-  const requiredFields = REQUIRED_FIELDS[entityType] || [];
+  const requiredFields = entityType ? REQUIRED_FIELDS[entityType] : [];
   const allRequiredMapped = requiredFields.every(
     (f) => columnMapping[f] !== undefined && columnMapping[f] !== -1,
+  );
+
+  const references = entityType
+    ? referencesToChoose(entityType, csvHeaders, csvRows)
+    : [];
+  const allDefaultsChosen = references.every(
+    ({ field, required }) => !required || defaults[field],
   );
 
   const handleBackToUpload = () => {
     setShowMapping(false);
     setSelectedFile(null);
     setCsvHeaders([]);
-    setCsvPreview([]);
+    setCsvRows([]);
     setColumnMapping({});
+    setImportError(null);
   };
 
   const handleImport = async () => {
@@ -367,11 +215,13 @@ export default function ImportPageClient() {
 
     setUploading(true);
     setResult(null);
+    setImportError(null);
     try {
       const formData = new FormData();
       formData.append("file", selectedFile);
       formData.append("entityType", entityType);
       formData.append("columnMapping", JSON.stringify(columnMapping));
+      formData.append("defaults", JSON.stringify(defaults));
 
       const res = await fetch("/api/import", {
         method: "POST",
@@ -402,11 +252,12 @@ export default function ImportPageClient() {
       setSelectedFile(null);
       setShowMapping(false);
       setCsvHeaders([]);
-      setCsvPreview([]);
+      setCsvRows([]);
       setColumnMapping({});
       fetchHistory();
     } catch (err) {
-      toast.error("Import failed", { description: (err as Error).message });
+      setImportError((err as Error).message);
+      toast.error("Import failed");
     } finally {
       setUploading(false);
     }
@@ -459,14 +310,20 @@ export default function ImportPageClient() {
                 Entity Type
                 <HelpTooltip text="Select the type of data you want to import. Each type has specific required columns — download a template to see the expected format." />
               </label>
-              <Select value={entityType} onValueChange={setEntityType}>
+              <Select
+                value={entityType}
+                onValueChange={(value) => {
+                  handleBackToUpload();
+                  setEntityType(value as ImportEntity);
+                }}
+              >
                 <SelectTrigger id="entity-type-select">
                   <SelectValue placeholder="Select type..." />
                 </SelectTrigger>
                 <SelectContent>
-                  {ENTITY_TYPES.map((t) => (
-                    <SelectItem key={t.value} value={t.value}>
-                      {t.label}
+                  {IMPORT_ENTITIES.map((entity) => (
+                    <SelectItem key={entity} value={entity}>
+                      {ENTITY_LABELS[entity]}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -516,13 +373,11 @@ export default function ImportPageClient() {
               </CardHeader>
               <CardContent className="space-y-3">
                 <div className="grid gap-2">
-                  {(ENTITY_FIELDS[entityType] || []).map((field) => {
+                  {ENTITY_FIELDS[entityType].map((field) => {
                     const isRequired = requiredFields.includes(field);
                     const mappedIdx = columnMapping[field] ?? -1;
                     const previewValue =
-                      mappedIdx >= 0 && csvPreview[0]
-                        ? csvPreview[0][mappedIdx]
-                        : null;
+                      mappedIdx >= 0 ? csvRows[0]?.cells[mappedIdx] : null;
 
                     return (
                       <div
@@ -563,6 +418,21 @@ export default function ImportPageClient() {
                   })}
                 </div>
 
+                <ReferenceDefaults
+                  references={references}
+                  options={referenceOptions}
+                  values={defaults}
+                  onChange={(field, id) =>
+                    setDefaults((prev) => ({ ...prev, [field]: id }))
+                  }
+                />
+
+                {importError && (
+                  <p role="alert" className="text-destructive text-sm">
+                    {importError}
+                  </p>
+                )}
+
                 {!allRequiredMapped && (
                   <p className="text-muted-foreground text-sm">
                     All required fields (*) must be mapped before importing.
@@ -572,7 +442,9 @@ export default function ImportPageClient() {
                 <div className="flex items-center gap-3 pt-2">
                   <Button
                     onClick={handleImport}
-                    disabled={uploading || !allRequiredMapped}
+                    disabled={
+                      uploading || !allRequiredMapped || !allDefaultsChosen
+                    }
                   >
                     <Upload className="mr-2 h-4 w-4" />
                     {uploading ? "Importing..." : "Import"}

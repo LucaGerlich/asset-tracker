@@ -1,6 +1,16 @@
 // Characters a spreadsheet reads as the start of a formula, including the
-// full-width forms some applications also accept.
-const FORMULA_START = /^\s*[=+\-@＝＋－＠]/;
+// full-width forms some applications also accept. Leading quotes count too, so
+// that readCsvText() can tell an added single quote from a typed one.
+const FORMULA_START = /^['"\s]*[=+\-@＝＋－＠]/;
+
+// Where a spreadsheet can begin a new cell inside a text: Excel splits a CSV
+// at semicolons in countries that write decimals with a comma.
+const CELL_BREAK = /([;\n])/;
+
+/** Change every part of a text that can end up as a cell of its own. */
+function mapCells(text: string, change: (part: string) => string): string {
+  return text.split(CELL_BREAK).map(change).join("");
+}
 
 /**
  * True for objects whose own `toString` is meaningful, such as Prisma Decimal
@@ -54,14 +64,17 @@ export function exportText(value: unknown): string {
 }
 
 /**
- * Neutralise spreadsheet formulas: tabs and carriage returns are dropped and
- * a value starting (after any leading whitespace) with =, +, - or @, or their
- * full-width forms, is prefixed with a single quote so the cell is read as
- * text. The test runs on the original value, before whitespace is rewritten.
+ * Neutralise spreadsheet formulas: tabs become spaces, carriage returns are
+ * dropped, and a value starting (after any leading whitespace or quotes) with
+ * =, +, - or @, or their full-width forms, is prefixed with a single quote so
+ * the cell is read as text. The same goes for the text after each semicolon
+ * and line break.
  */
 export function neutraliseFormula(text: string): string {
   const cleaned = text.replace(/\t/g, " ").replace(/\r/g, "");
-  return FORMULA_START.test(text) ? "'" + cleaned : cleaned;
+  return mapCells(cleaned, (part) =>
+    FORMULA_START.test(part) ? `'${part}` : part,
+  );
 }
 
 /**
@@ -80,4 +93,18 @@ export function csvField(value: unknown): string {
     ? neutraliseFormula(exportText(value))
     : exportText(value);
   return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+/** One CSV line, without the line break. Every CSV the app writes uses it. */
+export function csvLine(values: readonly unknown[]): string {
+  return values.map(csvField).join(",");
+}
+
+/** A cell of a CSV file without the quotes neutraliseFormula() added to it. */
+export function readCsvText(cell: string): string {
+  return mapCells(cell, (part) =>
+    part.startsWith("'") && FORMULA_START.test(part.slice(1))
+      ? part.slice(1)
+      : part,
+  );
 }

@@ -511,11 +511,13 @@ function presentLicenceRows(canViewKey: boolean) {
 
 export async function GET(req: NextRequest) {
   try {
+    // Sign-in and the export permission come before the parameters are read.
+    const exporter = await requirePermission("report:export");
     const searchParams = req.nextUrl.searchParams;
     const entityParam = searchParams.get("entity") as EntityKey | null;
     const formatParam = (searchParams.get("format") || "csv") as ExportFormat;
 
-    if (!entityParam || !ENTITIES[entityParam]) {
+    if (!entityParam || !Object.hasOwn(ENTITIES, entityParam)) {
       return NextResponse.json(
         {
           error: `Invalid entity. Must be one of: ${Object.keys(ENTITIES).join(", ")}`,
@@ -534,7 +536,6 @@ export async function GET(req: NextRequest) {
     const config = ENTITIES[entityParam];
     // Exporting needs the export permission on top of viewing the entity.
     await requirePermission(ENTITY_VIEW_PERMISSION[entityParam]);
-    const exporter = await requirePermission("report:export");
     const presentRows =
       entityParam === "licences"
         ? presentLicenceRows(
