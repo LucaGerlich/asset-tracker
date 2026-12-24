@@ -22,6 +22,8 @@ const COLUMNS: ExportColumn[] = [
 
 export async function GET(req: Request) {
   try {
+    // Two calls: one call with both would accept either of them.
+    await requirePermission("report:export");
     const user = await requirePermission("audit:view");
 
     const { searchParams } = new URL(req.url);

@@ -254,7 +254,7 @@ function DetailPanel({
   );
 }
 
-export default function AuditLogViewer() {
+export default function AuditLogViewer({ canExport }: { canExport: boolean }) {
   const [logs, setLogs] = useState<AuditLogEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
@@ -410,26 +410,28 @@ export default function AuditLogViewer() {
       <CardHeader>
         <div className="flex items-center justify-between">
           <CardTitle>Audit Logs</CardTitle>
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => exportLogs("csv")}
-              disabled={exporting || total === 0}
-            >
-              <Download className="mr-2 h-4 w-4" />
-              Export CSV
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => exportLogs("xlsx")}
-              disabled={exporting || total === 0}
-            >
-              <FileSpreadsheet className="mr-2 h-4 w-4" />
-              Export Excel
-            </Button>
-          </div>
+          {canExport && (
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => exportLogs("csv")}
+                disabled={exporting || total === 0}
+              >
+                <Download className="mr-2 h-4 w-4" />
+                Export CSV
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => exportLogs("xlsx")}
+                disabled={exporting || total === 0}
+              >
+                <FileSpreadsheet className="mr-2 h-4 w-4" />
+                Export Excel
+              </Button>
+            </div>
+          )}
         </div>
       </CardHeader>
       <CardContent className="space-y-4">

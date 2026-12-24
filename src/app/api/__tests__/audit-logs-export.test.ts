@@ -38,17 +38,25 @@ beforeEach(() => {
 });
 
 describe("GET /api/admin/audit-logs/export", () => {
-  it("needs the permission of the page", async () => {
-    vi.mocked(requirePermission).mockRejectedValueOnce(
-      new ForbiddenError("insufficient_permission", "Insufficient"),
-    );
+  it.each(["audit:view", "report:export"])(
+    "refuses a caller without %s",
+    async (missing) => {
+      // Like the real one, several arguments mean any one of them is enough.
+      const allow = vi.mocked(requirePermission).getMockImplementation();
+      vi.mocked(requirePermission).mockImplementation(async (...asked) => {
+        if (asked.every((permission) => permission === missing)) {
+          throw new ForbiddenError("insufficient_permission", "Insufficient");
+        }
+        return allow!(...asked);
+      });
 
-    const res = await get();
+      const res = await get();
+      vi.mocked(requirePermission).mockImplementation(allow!);
 
-    expect(res.status).toBe(403);
-    expect(requirePermission).toHaveBeenCalledWith("audit:view");
-    expect(mockPrisma.audit_logs.findMany).not.toHaveBeenCalled();
-  });
+      expect(res.status).toBe(403);
+      expect(mockPrisma.audit_logs.findMany).not.toHaveBeenCalled();
+    },
+  );
 
   it("exports every matching entry of the organization, not one page", async () => {
     const res = await get("?action=UPDATE&entity=asset&page=3&pageSize=10");

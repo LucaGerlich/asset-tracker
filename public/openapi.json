@@ -7081,7 +7081,7 @@
       "get": {
         "tags": ["Audit Logs"],
         "summary": "Export the matching audit log entries",
-        "description": "Requires permission audit:view. Takes the filters of the list. Holds the newest 10,000 matching entries; if there are more, the response carries X-Export-Truncated, X-Export-Total and X-Export-Limit.",
+        "description": "Requires the permissions audit:view and report:export. Takes the filters of the list. Holds the newest 10,000 matching entries; if there are more, the response carries X-Export-Truncated, X-Export-Total and X-Export-Limit.",
         "security": [
           {
             "cookieAuth": []
