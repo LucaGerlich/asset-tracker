@@ -6,40 +6,57 @@ import jsQR from "jsqr";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/StatusBadge";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Camera, CheckCircle2, Loader2, Search, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { Alert } from "@/components/ui/alert";
 
+interface ScanEntry {
+  id: string;
+  /** Null once the asset was deleted; name and tag stay on the entry. */
+  assetId: string | null;
+  status: string;
+  auditedAt: string | null;
+  assetName: string;
+  assetTag: string;
+}
+
 interface AuditScanProps {
   campaignId: string;
   campaignName: string;
-  entries: Array<{
-    id: string;
-    assetId: string;
-    status: string;
-    asset: { assetid: string; assetname: string; assettag: string };
-  }>;
-}
-
-interface ScannedItem {
-  assetId: string;
-  assetName: string;
-  assetTag: string;
-  status: string;
-  timestamp: Date;
+  entries: ScanEntry[];
+  locations: { locationid: string; locationname: string | null }[];
 }
 
 export default function AuditScanClient({
   campaignId,
   campaignName,
   entries: initialEntries,
+  locations,
 }: AuditScanProps) {
   const router = useRouter();
 
   // Entry state (mutated locally as scans happen)
   const [entries, setEntries] = useState(initialEntries);
-  const [recentScans, setRecentScans] = useState<ScannedItem[]>([]);
+  // The item asked about in the "moved" dialog, and where it was found.
+  const [moving, setMoving] = useState<ScanEntry | null>(null);
+  const [foundAt, setFoundAt] = useState("");
 
   // Camera state
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -63,6 +80,10 @@ export default function AuditScanClient({
   const scannedCount = entries.filter((e) => e.status !== "unscanned").length;
   const progressPercent =
     total > 0 ? Math.round((scannedCount / total) * 100) : 0;
+  const remaining = entries.filter((e) => e.status === "unscanned");
+  const scanned = entries
+    .filter((e) => e.status !== "unscanned")
+    .sort((a, b) => (b.auditedAt ?? "").localeCompare(a.auditedAt ?? ""));
 
   useEffect(() => {
     return () => {
@@ -107,25 +128,18 @@ export default function AuditScanClient({
     }
   }, []);
 
-  // Submit a scan to the API
-  const submitScan = useCallback(
-    async (assetId: string) => {
+  // Record the result for one asset
+  const record = useCallback(
+    async (assetId: string, status: string, locationId?: string) => {
       // Prevent duplicate concurrent scans for same asset
       if (scanningAssetRef.current.has(assetId)) return;
-
-      const entry = entries.find((e) => e.assetId === assetId);
-      if (entry && entry.status !== "unscanned") {
-        toast.info(`${entry.asset.assetname} already scanned`);
-        return;
-      }
-
       scanningAssetRef.current.add(assetId);
 
       try {
         const res = await fetch(`/api/audits/${campaignId}/scan`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ assetId, status: "found" }),
+          body: JSON.stringify({ assetId, status, locationId }),
         });
 
         if (!res.ok) {
@@ -133,38 +147,50 @@ export default function AuditScanClient({
           throw new Error(data.error || "Scan failed");
         }
 
-        // Find the asset info from entries
-        const matchedEntry = entries.find((e) => e.assetId === assetId);
-        const assetName = matchedEntry?.asset.assetname || "Unknown asset";
-        const assetTag = matchedEntry?.asset.assettag || "";
+        const assetName =
+          entries.find((e) => e.assetId === assetId)?.assetName ||
+          "Unknown asset";
 
         setEntries((prev) =>
           prev.map((e) =>
-            e.assetId === assetId ? { ...e, status: "found" } : e,
+            e.assetId === assetId
+              ? { ...e, status, auditedAt: new Date().toISOString() }
+              : e,
           ),
         );
 
-        // Add to recent scans
-        setRecentScans((prev) => [
-          {
-            assetId,
-            assetName,
-            assetTag,
-            status: "found",
-            timestamp: new Date(),
-          },
-          ...prev,
-        ]);
-
-        toast.success(`Scanned: ${assetName}`);
-      } catch (err: any) {
-        toast.error(err.message || "Failed to scan asset");
+        toast.success(
+          status === "found"
+            ? `Scanned: ${assetName}`
+            : `Marked as ${status}: ${assetName}`,
+        );
+      } catch (err) {
+        toast.error((err as Error).message || "Failed to scan asset");
       } finally {
         scanningAssetRef.current.delete(assetId);
       }
     },
     [campaignId, entries],
   );
+
+  // A scanned or typed tag says the asset is here
+  const submitScan = useCallback(
+    async (assetId: string) => {
+      const entry = entries.find((e) => e.assetId === assetId);
+      if (entry?.status === "found" || entry?.status === "moved") {
+        toast.info(`${entry.assetName} already scanned`);
+        return;
+      }
+      await record(assetId, "found");
+    },
+    [entries, record],
+  );
+
+  const confirmMoved = useCallback(async () => {
+    if (!moving?.assetId || !foundAt) return;
+    setMoving(null);
+    await record(moving.assetId, "moved", foundAt);
+  }, [moving, foundAt, record]);
 
   const extractAssetId = useCallback((rawValue: string): string | null => {
     try {
@@ -270,10 +296,10 @@ export default function AuditScanClient({
 
     // Find matching entry by asset tag
     const matchedEntry = entries.find(
-      (e) => e.asset.assettag.toLowerCase() === tag.toLowerCase(),
+      (e) => e.assetTag.toLowerCase() === tag.toLowerCase(),
     );
 
-    if (!matchedEntry) {
+    if (!matchedEntry?.assetId) {
       toast.error(`No asset with tag "${tag}" found in this audit`);
       setManualLoading(false);
       return;
@@ -283,6 +309,39 @@ export default function AuditScanClient({
     setManualTag("");
     setManualLoading(false);
   }, [manualTag, entries, submitScan]);
+
+  // What else a person can say about an item than "here it is"
+  const itemActions = (entry: ScanEntry) => {
+    const { assetId } = entry;
+    if (!assetId) return null;
+    return (
+      <div className="flex shrink-0 gap-1">
+        {entry.status !== "moved" && (
+          <Button
+            variant="outline"
+            size="sm"
+            aria-label={`Moved: ${entry.assetName}`}
+            onClick={() => {
+              setFoundAt("");
+              setMoving(entry);
+            }}
+          >
+            Moved
+          </Button>
+        )}
+        {entry.status !== "missing" && (
+          <Button
+            variant="outline"
+            size="sm"
+            aria-label={`Missing: ${entry.assetName}`}
+            onClick={() => record(assetId, "missing")}
+          >
+            Missing
+          </Button>
+        )}
+      </div>
+    );
+  };
 
   const handleFinish = useCallback(() => {
     stopCamera();
@@ -417,40 +476,31 @@ export default function AuditScanClient({
         </CardContent>
       </Card>
 
-      {/* Recently scanned items */}
-      {recentScans.length > 0 && (
+      {/* Scanned items, newest first */}
+      {scanned.length > 0 && (
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="text-base">
-              Recently Scanned ({recentScans.length})
+              Scanned ({scanned.length})
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="max-h-[300px] space-y-2 overflow-y-auto">
-              {recentScans.map((item, idx) => (
+              {scanned.map((entry) => (
                 <div
-                  key={`${item.assetId}-${idx}`}
-                  className="shadow-border flex items-center justify-between rounded-lg p-3"
+                  key={entry.id}
+                  className="shadow-border flex items-center justify-between gap-2 rounded-lg p-3"
                 >
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium">
-                      {item.assetName}
+                      {entry.assetName}
                     </p>
-                    {item.assetTag && (
-                      <p className="text-muted-foreground truncate font-mono text-xs">
-                        {item.assetTag}
-                      </p>
-                    )}
+                    <p className="text-muted-foreground truncate font-mono text-xs">
+                      {entry.assetTag}
+                    </p>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <Badge variant="default">
-                      <CheckCircle2 className="mr-1 h-3 w-3" />
-                      {item.status}
-                    </Badge>
-                    <span className="text-muted-foreground text-xs">
-                      {item.timestamp.toLocaleTimeString()}
-                    </span>
-                  </div>
+                  <StatusBadge status={entry.status} />
+                  {itemActions(entry)}
                 </div>
               ))}
             </div>
@@ -458,35 +508,73 @@ export default function AuditScanClient({
         </Card>
       )}
 
-      {/* Unscanned items summary */}
-      {entries.filter((e) => e.status === "unscanned").length > 0 && (
+      {/* Unscanned items */}
+      {remaining.length > 0 && (
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="flex items-center gap-2 text-base">
               <XCircle className="text-signal-amber h-4 w-4" />
-              Remaining (
-              {entries.filter((e) => e.status === "unscanned").length})
+              Remaining ({remaining.length})
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="max-h-[200px] space-y-1 overflow-y-auto">
-              {entries
-                .filter((e) => e.status === "unscanned")
-                .map((entry) => (
-                  <div
-                    key={entry.id}
-                    className="text-muted-foreground flex items-center justify-between py-1 text-sm"
-                  >
-                    <span className="truncate">{entry.asset.assetname}</span>
-                    <span className="shrink-0 font-mono text-xs">
-                      {entry.asset.assettag}
-                    </span>
-                  </div>
-                ))}
+            <div className="max-h-[300px] space-y-1 overflow-y-auto">
+              {remaining.map((entry) => (
+                <div
+                  key={entry.id}
+                  className="text-muted-foreground flex items-center justify-between gap-2 py-1 text-sm"
+                >
+                  <span className="min-w-0 flex-1 truncate">
+                    {entry.assetName}
+                  </span>
+                  <span className="shrink-0 font-mono text-xs">
+                    {entry.assetTag}
+                  </span>
+                  {itemActions(entry)}
+                </div>
+              ))}
             </div>
           </CardContent>
         </Card>
       )}
+
+      <Dialog
+        open={moving !== null}
+        onOpenChange={(open) => !open && setMoving(null)}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Moved: {moving?.assetName}</DialogTitle>
+            <DialogDescription>Where did you find this item?</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Label htmlFor="found-at">Found at</Label>
+            <Select value={foundAt} onValueChange={setFoundAt}>
+              <SelectTrigger id="found-at">
+                <SelectValue placeholder="Select a location" />
+              </SelectTrigger>
+              <SelectContent>
+                {locations.map((location) => (
+                  <SelectItem
+                    key={location.locationid}
+                    value={location.locationid}
+                  >
+                    {location.locationname ?? "Unnamed location"}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setMoving(null)}>
+              Cancel
+            </Button>
+            <Button onClick={confirmMoved} disabled={!foundAt}>
+              Mark as moved
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

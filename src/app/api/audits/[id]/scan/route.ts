@@ -68,25 +68,35 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       });
     }
 
-    const entry = await prisma.auditEntry.upsert({
-      where: { campaignId_assetId: { campaignId: id, assetId } },
-      update: {
+    // Writing to the campaign row first holds it until the entry is written, so
+    // a completion running at the same time cannot slip in between.
+    const entry = await prisma.$transaction(async (tx) => {
+      const open = await tx.auditCampaign.updateMany({
+        where: { id, organizationId: orgId ?? null, status: "active" },
+        data: { updatedAt: new Date() },
+      });
+      if (open.count !== 1) return null;
+
+      const scanned = {
         status,
         auditedBy: authUser.id,
         auditedAt: new Date(),
         locationId: locationId ?? null,
         notes: notes ?? null,
-      },
-      create: {
-        campaignId: id,
-        assetId,
-        status,
-        auditedBy: authUser.id,
-        auditedAt: new Date(),
-        locationId: locationId ?? null,
-        notes: notes ?? null,
-      },
+      };
+      return tx.auditEntry.upsert({
+        where: { campaignId_assetId: { campaignId: id, assetId } },
+        update: scanned,
+        create: { campaignId: id, assetId, ...scanned },
+      });
     });
+
+    if (!entry) {
+      return NextResponse.json(
+        { error: "Campaign must be active to scan assets" },
+        { status: 400 },
+      );
+    }
 
     triggerWebhook(
       "audit.asset_scanned",

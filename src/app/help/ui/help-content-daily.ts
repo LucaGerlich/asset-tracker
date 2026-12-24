@@ -113,7 +113,7 @@ export const dailySections: HelpSection[] = [
         question: "How do audit campaigns work?",
         permission: "audit_campaign:view",
         answer:
-          "An audit campaign checks that assets are where you expect them. Admins, or roles with the right to create and edit campaigns, click Create Campaign on the Audits page and then Activate. Scanning needs the scan right. During Start Scan, scan each asset's QR code or type its tag and click Mark Found, then click Finish. The campaign page shows the progress and which assets were found.",
+          "An audit campaign checks that assets are where you expect them. Admins, or roles with the right to create and edit campaigns, click Create Campaign on the Audits page and then Activate. Scanning needs the scan right. During Start Scan, scan each asset's QR code or type its tag and click Mark Found. An item that is somewhere else or gone can be marked as Moved, with the location where you found it, or as Missing. Then click Finish. Complete closes the campaign: items nobody scanned are marked as missing, and a completed campaign no longer changes. The campaign page shows the progress and the result of each item.",
         links: [{ label: "Audits", href: "/audits" }],
       },
     ],

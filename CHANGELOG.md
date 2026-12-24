@@ -14,6 +14,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Completing an audit asks first, says how many items were not scanned and
+  marks them as missing. During a scan an item can be marked as moved, with the
+  location where it was found, or as missing. A completed campaign no longer
+  changes.
 - Audit campaigns and asset templates offer locations, categories and the
   other references by name instead of asking for internal ids, and a campaign
   switched back to all assets can be created.
