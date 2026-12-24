@@ -23,6 +23,7 @@ import PurchaseOrderDetail from "@/app/procurement/orders/[id]/ui/PurchaseOrderD
 import MaintenancePageClient from "@/app/maintenance/ui/MaintenancePageClient";
 import UserResources from "@/app/user/[id]/ui/UserResources";
 import ReturnItemButton from "@/components/ReturnItemButton";
+import CustomFieldsAdminTab from "@/app/admin/settings/ui/CustomFieldsAdminTab";
 
 const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
 vi.mock("next/navigation", () => ({
@@ -182,5 +183,21 @@ describe("returning an item", () => {
     await waitFor(() => expect(router.refresh).toHaveBeenCalled());
     expect(onReturned).toHaveBeenCalled();
     expect(toast.success).toHaveBeenCalled();
+  });
+});
+
+describe("custom field settings", () => {
+  it("offers only delete for a field of a type that no longer takes them", async () => {
+    const field = { fieldType: "text", isRequired: false, options: null };
+    serve([
+      { ...field, id: "f-1", name: "Rack", entityType: "asset" },
+      { ...field, id: "f-2", name: "Case", entityType: "kit" },
+    ]);
+    render(createElement(CustomFieldsAdminTab, { canEdit: true }));
+
+    await screen.findByText("Case");
+    expect(screen.getByText("Kit")).toBeTruthy();
+    expect(screen.getAllByLabelText("Edit")).toHaveLength(1);
+    expect(screen.getAllByLabelText("Delete")).toHaveLength(2);
   });
 });

@@ -72,7 +72,10 @@ const FIELD_TYPES = [
   { id: "textarea", name: "Textarea" },
 ];
 
-import { getEntitiesWithCustomFields } from "@/lib/entity-registry";
+import {
+  ENTITY_REGISTRY,
+  getEntitiesWithCustomFields,
+} from "@/lib/entity-registry";
 import { parseCustomFieldOptions } from "@/lib/custom-field-options";
 
 const ENTITY_TYPES = getEntitiesWithCustomFields().map((e) => ({
@@ -252,7 +255,11 @@ export default function CustomFieldsAdminTab({
     FIELD_TYPES.find((t) => t.id === type)?.name ?? type;
 
   const entityTypeLabel = (type: string) =>
-    ENTITY_TYPES.find((t) => t.id === type)?.name ?? type;
+    ENTITY_REGISTRY[type]?.label ?? type;
+
+  // Fields made for a type that no longer takes them can only be deleted.
+  const isEditable = (field: CustomFieldDefinition) =>
+    canEdit && ENTITY_TYPES.some((t) => t.id === field.entityType);
 
   return (
     <div className="space-y-6">
@@ -330,7 +337,7 @@ export default function CustomFieldsAdminTab({
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-1">
-                        {canEdit && (
+                        {isEditable(field) && (
                           <Button
                             aria-label="Edit"
                             variant="ghost"
