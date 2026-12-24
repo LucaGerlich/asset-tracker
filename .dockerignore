@@ -35,7 +35,9 @@ docs/
 
 # Testing
 coverage
-tests/
+# tests/setup stays: unit tests under src/ import it and `next build` type-checks them.
+tests/*
+!tests/setup
 postman/
 
 # Other apps / tooling not needed in the Next.js image
