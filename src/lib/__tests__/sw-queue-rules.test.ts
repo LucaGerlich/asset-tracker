@@ -99,7 +99,7 @@ describe("shouldQueue", () => {
       ["PUT", "/api/user"],
       ["POST", "/api/asset"],
       ["PUT", "/api/asset"],
-      ["POST", "/api/user/getUser"],
+      ["POST", "/api/user/validate"],
       ["POST", "/api/setupfoo"],
       ["PUT", "/api/admin/settingsfoo"],
       ["POST", "/api/team"],

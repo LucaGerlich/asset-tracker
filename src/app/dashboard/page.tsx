@@ -46,7 +46,11 @@ export default async function DashboardPage() {
           Your assets, requests, and tickets at a glance
         </p>
         <div className="mt-6">
-          <DashboardGrid isAdmin={false} features={features} />
+          <DashboardGrid
+            isAdmin={false}
+            features={features}
+            permissions={[...ctx.permissions]}
+          />
         </div>
       </main>
     );

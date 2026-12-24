@@ -1,13 +1,16 @@
 /**
  * Guard for removing admin rights. An organization must always keep at least
- * one active admin, and an admin must not demote themself (a mis-click would
- * otherwise lock the tenant out of its own settings).
+ * one active admin without an access expiry, and an admin must not demote
+ * themself (a mis-click would otherwise lock the tenant out of its own
+ * settings). Deactivating an admin and giving one an expiry date count as
+ * removing them.
  */
 
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { scopeToOrganization } from "@/lib/organization-context";
+import { isTransactionConflict } from "@/lib/db-errors";
 
 export const SELF_DEMOTION_MESSAGE =
   "You cannot remove your own admin rights. Ask another administrator.";
@@ -43,13 +46,26 @@ export async function findAdminDemotionViolation(
       {
         isadmin: true,
         isActive: true,
+        accessExpiresAt: null,
         userid: { notIn: targetUserIds },
       },
       organizationId,
     ),
   });
+  if (remainingAdmins > 0) return null;
 
-  return remainingAdmins === 0 ? LAST_ADMIN_MESSAGE : null;
+  // Nothing is lost when none of the targets is an active administrator.
+  const others = await client.user.count({
+    where: scopeToOrganization(
+      {
+        userid: { in: targetUserIds },
+        OR: [{ isadmin: false }, { isActive: false }],
+      },
+      organizationId,
+    ),
+  });
+
+  return others === targetUserIds.length ? null : LAST_ADMIN_MESSAGE;
 }
 
 export type GuardedDemotion<T> =
@@ -61,7 +77,7 @@ export type GuardedDemotion<T> =
  * Runs the last-admin check and the demoting write in one Serializable
  * transaction. Counting and updating separately let two admins who demote each
  * other at the same moment both pass the check; under Serializable one of the
- * two transactions aborts (P2034), which is reported as a conflict to retry.
+ * two transactions aborts, which is reported as a conflict to retry.
  */
 export async function guardedAdminDemotion<T>(
   params: DemotionParams,
@@ -77,10 +93,7 @@ export async function guardedAdminDemotion<T>(
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
     );
   } catch (error) {
-    if (
-      error instanceof Prisma.PrismaClientKnownRequestError &&
-      error.code === "P2034"
-    ) {
+    if (isTransactionConflict(error)) {
       return { status: "conflict", message: DEMOTION_CONFLICT_MESSAGE };
     }
     throw error;

@@ -40,7 +40,7 @@ describe("findAdminDemotionViolation", () => {
     );
 
     expect(message).toBe(LAST_ADMIN_MESSAGE);
-    expect(tx.user.count).toHaveBeenCalledTimes(1);
+    expect(tx.user.count).toHaveBeenCalled();
     expect(mockPrisma.user.count).not.toHaveBeenCalled();
   });
 
@@ -83,6 +83,19 @@ describe("guardedAdminDemotion", () => {
       new Prisma.PrismaClientKnownRequestError("write conflict", {
         code: "P2034",
         clientVersion: "test",
+      }),
+    );
+
+    const outcome = await guardedAdminDemotion(params, vi.fn());
+
+    expect(outcome.status).toBe("conflict");
+  });
+
+  it("reports a write conflict at commit as a conflict", async () => {
+    mockPrisma.$transaction.mockRejectedValueOnce(
+      Object.assign(new Error("TransactionWriteConflict"), {
+        name: "DriverAdapterError",
+        cause: { originalCode: "40001" },
       }),
     );
 

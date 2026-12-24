@@ -378,11 +378,18 @@ export async function PUT(req: NextRequest) {
       });
     }
 
-    // Convert accessExpiresAt string to Date or null
+    // Convert accessExpiresAt string to Date or null; only a change is written.
     if ("accessExpiresAt" in updateData) {
-      updateData.accessExpiresAt = updateData.accessExpiresAt
+      const expiry = updateData.accessExpiresAt
         ? new Date(updateData.accessExpiresAt as string)
         : null;
+      updateData.accessExpiresAt = expiry;
+      if (
+        expiry &&
+        expiry.getTime() === targetUser.accessExpiresAt?.getTime()
+      ) {
+        delete updateData.accessExpiresAt;
+      }
     }
 
     // Activation status: only a real change is applied and audited.
@@ -413,6 +420,14 @@ export async function PUT(req: NextRequest) {
       if (hasExpired(effectiveExpiry)) updateData.accessExpiresAt = null;
     }
 
+    const settingExpiry = updateData.accessExpiresAt instanceof Date;
+    if (settingExpiry && isSelf) {
+      return NextResponse.json(
+        { error: "You cannot set an expiry date on your own account." },
+        { status: 400 },
+      );
+    }
+
     const applyUpdate = async (db: Pick<typeof prisma, "user">) => {
       if (_expectedVersion) {
         // Atomic optimistic-lock write: only update if change_date still
@@ -440,9 +455,9 @@ export async function PUT(req: NextRequest) {
       });
     };
 
-    // Removing admin rights or deactivating goes through the same guard as the
-    // permissions routes: no self-demotion and never the org's last active
-    // admin. The check and the write share one Serializable transaction so two
+    // Removing admin rights, deactivating or setting an expiry goes through the
+    // same guard as the permissions routes: no self-demotion and never the
+    // org's last active admin. The check and the write share one Serializable transaction so two
     // admins demoting each other at once cannot both pass. A deactivated user's
     // sessions are deleted in that transaction so they stop working at once.
     const applyGuardedUpdate = async (tx: Prisma.TransactionClient) => {
@@ -459,7 +474,8 @@ export async function PUT(req: NextRequest) {
     let updated: Awaited<ReturnType<typeof applyUpdate>>;
     if (
       (validationResult.data as { isadmin?: boolean }).isadmin === false ||
-      deactivating
+      deactivating ||
+      settingExpiry
     ) {
       const outcome = await guardedAdminDemotion(
         {
@@ -495,8 +511,13 @@ export async function PUT(req: NextRequest) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
+    // Never the caller's own account (refused above): the sessions that end are
+    // those of the person whose password was set.
     if (newPassword) {
-      await setUserPassword(userid, newPassword);
+      await prisma.$transaction(async (tx) => {
+        await setUserPassword(userid, newPassword, tx);
+        await tx.sessions.deleteMany({ where: { userId: userid } });
+      });
     }
 
     const changedKeys = [

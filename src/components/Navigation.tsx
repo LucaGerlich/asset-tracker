@@ -1,5 +1,6 @@
 "use client";
 
+import { htmlToText } from "@/lib/html-escape";
 import {
   useEffect,
   useState,
@@ -424,9 +425,7 @@ function Navigation() {
                             {notification.subject}
                           </p>
                           <p className="text-muted-foreground mt-0.5 line-clamp-2 text-xs leading-relaxed">
-                            {notification.body
-                              .replace(/<[^>]*>/g, "")
-                              .slice(0, 120)}
+                            {htmlToText(notification.body).slice(0, 120)}
                           </p>
                           <p className="text-muted-foreground/60 mt-1 text-[11px]">
                             {timeAgo}

@@ -20,6 +20,7 @@ import {
 interface PageProps {
   params: Promise<{ id: string }>;
 }
+import { assignableUsers } from "@/lib/user-status";
 
 export const metadata = {
   title: "Asset Tracker - Kit Details",
@@ -38,7 +39,7 @@ export default async function KitDetailPage({ params }: PageProps) {
 
   const historyEntries = await getEntityHistory("kit", id);
   const canCheckOut = ctx.permissions.has("kit:checkout") && kit.isActive;
-  const users = canCheckOut ? await getUserOptions() : [];
+  const users = canCheckOut ? assignableUsers(await getUserOptions()) : [];
 
   const entityTypeLabels: Record<string, string> = {
     asset_category: "Asset Category",

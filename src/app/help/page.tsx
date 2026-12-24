@@ -1,11 +1,10 @@
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
 import Breadcrumb from "@/components/Breadcrumb";
 import { getUserPermissions } from "@/lib/rbac";
 import prisma from "@/lib/prisma";
 import { isSuperAdmin } from "@/lib/super-admin";
 import { isBillingEnabled } from "@/lib/deployment-mode";
 import HelpPage from "./ui/HelpPage";
+import { requireAuth } from "@/lib/auth-guards";
 
 export const metadata = {
   title: "Asset Tracker - Help & FAQ",
@@ -13,9 +12,9 @@ export const metadata = {
 };
 
 export default async function Page() {
-  const session = await auth.api.getSession({ headers: await headers() });
-  const isAdmin = !!session?.user?.isadmin;
-  const userId = session?.user?.id ?? "";
+  const session = await requireAuth();
+  const isAdmin = !!session.user.isAdmin;
+  const userId = session.user.id!;
   const permissions = userId
     ? Array.from(await getUserPermissions(userId))
     : [];

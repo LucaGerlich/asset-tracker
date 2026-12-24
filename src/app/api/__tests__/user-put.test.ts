@@ -323,6 +323,7 @@ describe("PUT /api/user", () => {
       expect(setUserPassword).toHaveBeenCalledWith(
         "aaaaaaaa-0000-4000-8000-000000000001",
         "a-very-long-new-password",
+        expect.anything(),
       );
     });
   });

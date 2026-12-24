@@ -9,7 +9,7 @@ vi.mock("@/lib/org-lock-redirect", () => ({
 import { proxy } from "@/proxy";
 
 describe("proxy and the service worker files", () => {
-  it.each(["/sw.js", "/sw-queue-rules.js"])(
+  it.each(["/sw.js", "/sw-queue-rules.js", "/offline.html"])(
     "serves %s without a session instead of redirecting to the login page",
     async (pathname) => {
       const res = await proxy(new NextRequest(`http://localhost${pathname}`));

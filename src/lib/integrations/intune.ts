@@ -232,12 +232,18 @@ export function mapDeviceCategory(
   return "Other Device";
 }
 
-async function getOrCreateManufacturer(name: string): Promise<string> {
+async function getOrCreateManufacturer(
+  name: string,
+  organizationId: string | null,
+): Promise<string> {
   const normalized = name.trim();
   if (!normalized) return "";
 
   const existing = await prisma.manufacturer.findFirst({
-    where: { manufacturername: { equals: normalized, mode: "insensitive" } },
+    where: {
+      manufacturername: { equals: normalized, mode: "insensitive" },
+      organizationId,
+    },
     select: { manufacturerid: true },
   });
 
@@ -246,18 +252,25 @@ async function getOrCreateManufacturer(name: string): Promise<string> {
   const created = await prisma.manufacturer.create({
     data: {
       manufacturername: normalized,
+      organizationId,
       creation_date: new Date(),
     } as Prisma.manufacturerUncheckedCreateInput,
   });
   return created.manufacturerid;
 }
 
-async function getOrCreateModel(name: string): Promise<string> {
+async function getOrCreateModel(
+  name: string,
+  organizationId: string | null,
+): Promise<string> {
   const normalized = name.trim();
   if (!normalized) return "";
 
   const existing = await prisma.model.findFirst({
-    where: { modelname: { equals: normalized, mode: "insensitive" } },
+    where: {
+      modelname: { equals: normalized, mode: "insensitive" },
+      organizationId,
+    },
     select: { modelid: true },
   });
 
@@ -266,16 +279,21 @@ async function getOrCreateModel(name: string): Promise<string> {
   const created = await prisma.model.create({
     data: {
       modelname: normalized,
+      organizationId,
       creation_date: new Date(),
     } as Prisma.modelUncheckedCreateInput,
   });
   return created.modelid;
 }
 
-async function getOrCreateCategory(name: string): Promise<string> {
+async function getOrCreateCategory(
+  name: string,
+  organizationId: string | null,
+): Promise<string> {
   const existing = await prisma.assetCategoryType.findFirst({
     where: {
       assetcategorytypename: { equals: name, mode: "insensitive" },
+      organizationId,
     },
     select: { assetcategorytypeid: true },
   });
@@ -283,7 +301,7 @@ async function getOrCreateCategory(name: string): Promise<string> {
   if (existing) return existing.assetcategorytypeid;
 
   const created = await prisma.assetCategoryType.create({
-    data: { assetcategorytypename: name },
+    data: { assetcategorytypename: name, organizationId },
   });
   return created.assetcategorytypeid;
 }
@@ -346,7 +364,10 @@ export async function syncIntuneDevices(
         if (cached) {
           manufacturerId = cached;
         } else {
-          manufacturerId = await getOrCreateManufacturer(device.manufacturer);
+          manufacturerId = await getOrCreateManufacturer(
+            device.manufacturer,
+            organizationId || null,
+          );
           if (manufacturerId) {
             manufacturerCache.set(device.manufacturer, manufacturerId);
           }
@@ -360,7 +381,10 @@ export async function syncIntuneDevices(
         if (cached) {
           modelId = cached;
         } else {
-          modelId = await getOrCreateModel(device.model);
+          modelId = await getOrCreateModel(
+            device.model,
+            organizationId || null,
+          );
           if (modelId) {
             modelCache.set(device.model, modelId);
           }
@@ -378,7 +402,10 @@ export async function syncIntuneDevices(
       if (cachedCat) {
         categoryId = cachedCat;
       } else {
-        categoryId = await getOrCreateCategory(categoryName);
+        categoryId = await getOrCreateCategory(
+          categoryName,
+          organizationId || null,
+        );
         if (categoryId) {
           categoryCache.set(categoryName, categoryId);
         }

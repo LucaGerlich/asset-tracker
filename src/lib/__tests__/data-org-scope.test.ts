@@ -130,15 +130,68 @@ describe("data.ts getUserById — no secrets in the returned row", () => {
   });
 });
 
+describe("data.ts getUsers — the department tree of the viewer", () => {
+  const viewer = {
+    id: "viewer-1",
+    isAdmin: false,
+    departmentId: "dept-a",
+    organizationId: ORG_ID,
+  };
+  const listWhere = () => mockPrisma.user.findMany.mock.calls[0][0]?.where;
+
+  beforeEach(() => {
+    mockPrisma.user.findUnique.mockResolvedValue(null);
+    mockPrisma.user.findMany.mockResolvedValue([]);
+    mockPrisma.department.findMany.mockResolvedValue([
+      { id: "dept-a", parentId: null },
+      { id: "dept-a1", parentId: "dept-a" },
+      { id: "dept-b", parentId: null },
+    ] as never);
+  });
+
+  it("limits a viewer to the own department and those below it", async () => {
+    await data.getUsers(viewer);
+
+    expect(listWhere()).toEqual({
+      organizationId: ORG_ID,
+      departmentId: { in: ["dept-a", "dept-a1"] },
+    });
+  });
+
+  it("shows a viewer without a department only the own record", async () => {
+    await data.getUsers({ ...viewer, departmentId: null });
+
+    expect(listWhere()).toEqual({
+      organizationId: ORG_ID,
+      userid: "viewer-1",
+    });
+  });
+
+  it("shows an administrator the whole organization, without secrets", async () => {
+    await data.getUsers({ ...viewer, isAdmin: true });
+
+    expect(listWhere()).toEqual({ organizationId: ORG_ID });
+    const args = mockPrisma.user.findMany.mock.calls[0][0];
+    for (const column of SECRET_USER_COLUMNS) {
+      expect(args?.select).not.toHaveProperty(column);
+    }
+  });
+});
+
 describe("data.ts picker options — scoped to the caller's organization", () => {
-  it("getUserOptions offers the organization's active users", async () => {
+  it("getUserOptions reads names only, of the organization", async () => {
     await getUserOptions();
 
-    expect(mockPrisma.user.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { organizationId: ORG_ID, isActive: true },
-      }),
-    );
+    expect(mockPrisma.user.findMany).toHaveBeenCalledWith({
+      where: { organizationId: ORG_ID },
+      select: {
+        userid: true,
+        firstname: true,
+        lastname: true,
+        isActive: true,
+      },
+      orderBy: { firstname: "asc" },
+    });
   });
 
   it("getAssetOptions filters assets by organization", async () => {
@@ -179,5 +232,74 @@ describe("data.ts has no unscoped write helpers", () => {
   it("does not export updateUser or updateUserAsset", () => {
     expect(data).not.toHaveProperty("updateUser");
     expect(data).not.toHaveProperty("updateUserAsset");
+  });
+});
+
+describe("data.ts history — only the columns a timeline shows", () => {
+  it("reads no IP address or user agent", async () => {
+    mockPrisma.audit_logs.findMany.mockResolvedValue([]);
+
+    await data.getEntityHistory("kit", "kit-1");
+
+    const args = mockPrisma.audit_logs.findMany.mock.calls[0][0];
+    expect(args).not.toHaveProperty("include");
+    expect(Object.keys(args?.select ?? {}).sort()).toEqual([
+      "action",
+      "createdAt",
+      "details",
+      "entity",
+      "entityId",
+      "id",
+      "user",
+    ]);
+  });
+});
+
+describe("data.ts history — client data in details", () => {
+  // As the sign-in hook writes it.
+  const alert = JSON.stringify({
+    type: "suspicious_login",
+    reasons: [
+      "New IP address: 10.0.0.7 not seen for this user in the last 30 days",
+      "Impossible travel: login from 10.0.0.7 within 1 minute(s) of login from 10.0.0.8",
+    ],
+    ip: "10.0.0.7",
+    userAgent: "Mozilla/5.0",
+  });
+  const revoke = JSON.stringify({
+    type: "session_revoke",
+    deviceName: "macOS - Firefox",
+    ipAddress: "10.0.0.9",
+  });
+
+  const detailsFor = async (permissions: string[]) => {
+    mockGetOrgContext.mockResolvedValue({
+      organization: { id: ORG_ID },
+      permissions: new Set(permissions),
+    } as any);
+    mockPrisma.audit_logs.findMany.mockResolvedValue([
+      { id: "1", details: alert },
+      { id: "2", details: revoke },
+      { id: "3", details: null },
+      { id: "4", details: "plain text" },
+    ] as any);
+    const entries = await data.getHistory({ userId: "u-1" });
+    return entries.map((entry) => entry.details);
+  };
+
+  it("drops addresses and browser details without audit:view", async () => {
+    const details = await detailsFor([]);
+
+    expect(details.join()).not.toMatch(/10\.0\.0|Mozilla|Firefox/);
+    expect(details).toEqual([
+      JSON.stringify({ type: "suspicious_login" }),
+      JSON.stringify({ type: "session_revoke" }),
+      null,
+      "plain text",
+    ]);
+  });
+
+  it("keeps the details with audit:view", async () => {
+    expect((await detailsFor(["audit:view"]))[0]).toBe(alert);
   });
 });

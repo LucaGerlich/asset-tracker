@@ -96,3 +96,55 @@ describe("processAccessExpiry 7-day warning fires once", () => {
     expect(queueEmail).not.toHaveBeenCalled();
   });
 });
+
+describe("processAccessExpiry admin notice", () => {
+  it("shows the name as text in the mail and plainly in the subject", async () => {
+    mockPrisma.user.updateMany.mockResolvedValue({ count: 1 });
+    mockPrisma.user.findMany
+      .mockResolvedValueOnce([
+        {
+          userid: "u1",
+          firstname: "<b>Ann</b>",
+          lastname: "O'Neil",
+          email: null,
+          organizationId: "org-1",
+          accessExpiresAt: new Date(Date.now() - HOUR_MS),
+        },
+      ] as never)
+      .mockResolvedValueOnce([{ userid: "a1", email: "a@x.test" }] as never);
+
+    await processAccessExpiry();
+
+    const [, , , subject, body] = vi.mocked(queueEmail).mock.calls[0];
+    expect(subject).toBe("User Access Expired: <b>Ann</b> O'Neil");
+    expect(body).toContain("&lt;b&gt;Ann&lt;/b&gt; O&#39;Neil");
+    expect(body).not.toContain("<b>");
+  });
+});
+
+describe("processAccessExpiry and a write conflict at commit", () => {
+  it("leaves that person to the next run and goes on with the others", async () => {
+    const person = (userid: string) => ({
+      userid,
+      firstname: "A",
+      lastname: "B",
+      email: null,
+      organizationId: null,
+      accessExpiresAt: new Date(Date.now() - HOUR_MS),
+      isadmin: false,
+    });
+    mockPrisma.user.findMany.mockResolvedValueOnce([
+      person("u1"),
+      person("u2"),
+    ] as never);
+    mockPrisma.user.updateMany.mockResolvedValue({ count: 1 });
+    mockPrisma.$transaction.mockRejectedValueOnce(
+      Object.assign(new Error("TransactionWriteConflict"), {
+        name: "DriverAdapterError",
+        cause: { originalCode: "40001" },
+      }),
+    );
+
+    await expect(processAccessExpiry()).resolves.toMatchObject({ expired: 1 });
+  });
+});

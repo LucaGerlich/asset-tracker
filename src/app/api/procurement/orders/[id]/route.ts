@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import { requirePermission } from "@/lib/api-auth";
+import { requirePermission, hasEffectivePermission } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import {
   getOrganizationContext,
@@ -17,6 +17,8 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
   try {
     const { id } = await params;
     const user = await requirePermission("procurement:view");
+    // Addresses belong to the user list; everyone else gets names.
+    const showEmail = await hasEffectivePermission(user, "user:view");
 
     const orgContext = await getOrganizationContext();
     const orgId = orgContext?.organization?.id;
@@ -48,7 +50,7 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
                 userid: true,
                 firstname: true,
                 lastname: true,
-                email: true,
+                email: showEmail,
               },
             },
           },
@@ -60,7 +62,7 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
                 userid: true,
                 firstname: true,
                 lastname: true,
-                email: true,
+                email: showEmail,
               },
             },
           },

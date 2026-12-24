@@ -587,6 +587,7 @@ describe("send_email action", () => {
       "ops@example.com",
       "Expiring: Laptop",
       "Check it",
+      ORG_A,
     );
   });
 
@@ -909,5 +910,37 @@ describe("create_ticket priority", () => {
     expect(mockPrisma.tickets.create).toHaveBeenCalledWith({
       data: expect.objectContaining({ priority: stored }),
     });
+  });
+});
+
+describe("send_email values", () => {
+  it("escapes record values in the HTML body, not in the subject", async () => {
+    givenRules(
+      rule([
+        {
+          type: "send_email",
+          config: {
+            to: "ops@example.com",
+            subject: "{{assetName}}",
+            body: "<p>{{assetName}}</p>",
+          },
+        },
+      ]),
+    );
+
+    await processWorkflowTrigger(
+      "warranty_expiring",
+      { assetName: "<b>A & B</b>" },
+      ORG_A,
+    );
+
+    expect(mockQueueEmail).toHaveBeenCalledWith(
+      null,
+      "workflow",
+      "ops@example.com",
+      "<b>A & B</b>",
+      "<p>&lt;b&gt;A &amp; B&lt;/b&gt;</p>",
+      ORG_A,
+    );
   });
 });

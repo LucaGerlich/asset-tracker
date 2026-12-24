@@ -4,6 +4,7 @@ import {
   requirePermission,
   requireNotDemoMode,
   requireWritableOrg,
+  requireEffectivePermission,
 } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import prisma from "@/lib/prisma";
@@ -75,7 +76,8 @@ function sanitizeFilename(name: string): string {
 
 export async function GET(req: NextRequest) {
   try {
-    await requireApiAuth();
+    const user = await requireApiAuth();
+    await requireEffectivePermission(user, "asset:view");
     const orgCtx = await getOrganizationContext();
     const orgId = orgCtx?.organization?.id;
 

@@ -553,6 +553,10 @@ describe("an invited account that has no password yet", () => {
           organizationId: INVITE_ORG,
           authProvider: "local",
           isActive: true,
+          OR: [
+            { accessExpiresAt: null },
+            { accessExpiresAt: { gt: expect.any(Date) } },
+          ],
           password: null,
           accounts: { none: {} },
         },

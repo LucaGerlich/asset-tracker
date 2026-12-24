@@ -130,8 +130,13 @@ function getOperatorLabel(
   return OPERATOR_LABELS[op];
 }
 
-export default function AdvancedSearchClient() {
-  const [entity, setEntity] = useState<SearchableEntity>("asset");
+export default function AdvancedSearchClient({
+  entities,
+}: {
+  /** The record types the viewer may view; at least one. */
+  entities: SearchableEntity[];
+}) {
+  const [entity, setEntity] = useState<SearchableEntity>(entities[0]);
   const [filters, setFilters] = useState<FilterRow[]>(() => [
     { id: generateId(), field: "", op: "eq", value: "", isCustom: false },
   ]);
@@ -308,11 +313,9 @@ export default function AdvancedSearchClient() {
                 <SelectValue placeholder="Select entity type" />
               </SelectTrigger>
               <SelectContent>
-                {(
-                  Object.entries(ENTITY_LABELS) as [SearchableEntity, string][]
-                ).map(([key, label]) => (
+                {entities.map((key) => (
                   <SelectItem key={key} value={key}>
-                    {label}
+                    {ENTITY_LABELS[key]}
                   </SelectItem>
                 ))}
               </SelectContent>

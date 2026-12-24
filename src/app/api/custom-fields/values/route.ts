@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   hasEffectivePermission,
   requireApiAuth,
+  requireEffectivePermission,
   requireFeature,
   requireNotDemoMode,
   requireWritableOrg,
@@ -82,6 +83,19 @@ export async function GET(request: NextRequest) {
       return NextResponse.json(
         { error: "entityType and entityId are required" },
         { status: 400 },
+      );
+    }
+
+    // Reading needs a right on the record type; the forms that create a record
+    // load the field list before the record exists.
+    if (Object.hasOwn(PERMISSION_PREFIX, entityType)) {
+      const prefix =
+        PERMISSION_PREFIX[entityType as keyof typeof PERMISSION_PREFIX];
+      await requireEffectivePermission(
+        user,
+        `${prefix}:view`,
+        `${prefix}:create`,
+        `${prefix}:edit`,
       );
     }
 

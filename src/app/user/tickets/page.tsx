@@ -1,9 +1,7 @@
-import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
 import Breadcrumb from "@/components/Breadcrumb";
 import UserTicketsPage from "./ui/UserTicketsPage";
 import prisma from "@/lib/prisma";
+import { requireAuth } from "@/lib/auth-guards";
 
 export const metadata = {
   title: "My Tickets - Asset Tracker",
@@ -22,7 +20,6 @@ async function getUserTickets(userId: string) {
           username: true,
           firstname: true,
           lastname: true,
-          email: true,
         },
       },
       user_tickets_assignedToTouser: {
@@ -31,7 +28,6 @@ async function getUserTickets(userId: string) {
           username: true,
           firstname: true,
           lastname: true,
-          email: true,
         },
       },
       ticket_comments: {
@@ -65,11 +61,7 @@ async function getUserTickets(userId: string) {
 }
 
 export default async function TicketsPage() {
-  const session = await auth.api.getSession({ headers: await headers() });
-
-  if (!session?.user) {
-    redirect("/login");
-  }
+  const session = await requireAuth();
 
   const tickets = await getUserTickets(session.user.id!);
 

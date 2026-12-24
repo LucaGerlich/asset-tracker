@@ -6,7 +6,7 @@ import {
   getModel,
   getStatus,
   getSuppliers,
-  getUsers,
+  getUserOptions,
 } from "@/lib/data";
 import AssetCreateForm from "./ui/AssetCreateForm";
 import Breadcrumb from "@/components/Breadcrumb";
@@ -33,7 +33,8 @@ export default async function Page() {
     getModel(),
     getStatus(),
     getSuppliers(),
-    getUsers(),
+    // Assigning an asset directly is an administrator's action.
+    ctx.isAdmin ? getUserOptions() : [],
   ]);
 
   return (
@@ -53,7 +54,6 @@ export default async function Page() {
         statuses={statuses}
         suppliers={suppliers}
         users={users}
-        // Assigning an asset directly is an administrator's action.
         canAssign={ctx.isAdmin}
       />
     </>

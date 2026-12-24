@@ -58,10 +58,8 @@ const stubs = vi.hoisted(() => {
   return { stub };
 });
 
-vi.mock("@/lib/auth", () => ({
-  auth: {
-    api: { getSession: vi.fn(async () => ({ user: { id: "viewer-1" } })) },
-  },
+vi.mock("@/lib/auth-guards", () => ({
+  requireAuth: vi.fn(async () => ({ user: { id: "viewer-1" } })),
 }));
 vi.mock("@/app/assets/ui/AssetsTableClient", () =>
   stubs.stub("AssetsTableClient"),
@@ -108,6 +106,7 @@ vi.mock("@/lib/data", () => ({
   getSuppliers: vi.fn(async () => []),
   getAssetOptions: vi.fn(async () => []),
   getEntityHistory: vi.fn(async () => []),
+  getHistory: vi.fn(async () => []),
   getComponentById: vi.fn(async (id: string) => ({
     id,
     name: "RAM",

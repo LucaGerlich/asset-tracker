@@ -165,7 +165,7 @@ Each job is a `GET` request with `Authorization: Bearer <CRON_SECRET>`. Vercel r
 | `/api/cron/notifications`     | `0 2 * * *`  | Notifications and reminders                 |
 | `/api/cron/workflows`         | `0 3 * * *`  | Scheduled automation rules                  |
 | `/api/cron/check-trials`      | `0 3 * * *`  | Legacy billing only; does nothing otherwise |
-| `/api/cron/gdpr-retention`    | `0 4 * * *`  | Data retention                              |
+| `/api/cron/gdpr-retention`    | `0 4 * * *`  | Audit logs, records without an organization |
 | `/api/cron/ldap-sync`         | `0 5 * * *`  | LDAP user sync                              |
 | `/api/cron/cleanup`           | `0 6 * * *`  | Remove expired cache and rate-limit rows    |
 | `/api/cron/scheduled-reports` | `0 7 * * *`  | Send scheduled reports                      |

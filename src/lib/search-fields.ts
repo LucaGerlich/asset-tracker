@@ -7,6 +7,7 @@ export interface SearchableField {
 }
 
 import { getSearchableEntities } from "./entity-registry";
+import type { Permission } from "./rbac";
 
 const searchable = getSearchableEntities();
 const searchableKeys = searchable.map((e) => e.key);
@@ -16,6 +17,15 @@ export type SearchableEntity = (typeof searchableKeys)[number];
 export const ENTITY_LABELS = Object.fromEntries(
   searchable.map((e) => [e.key, e.label]),
 ) as Record<SearchableEntity, string>;
+
+/** Permission needed to search each kind of record. */
+export const SEARCH_VIEW_PERMISSION: Record<SearchableEntity, Permission> = {
+  asset: "asset:view",
+  accessory: "accessory:view",
+  consumable: "consumable:view",
+  licence: "license:view",
+  component: "component:view",
+};
 
 export const ENTITY_ID_FIELD = Object.fromEntries(
   searchable.map((e) => [e.key, e.idField]),

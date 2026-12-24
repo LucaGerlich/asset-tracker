@@ -5,6 +5,7 @@ import {
   requireNotDemoMode,
   requireFeature,
   requireWritableOrg,
+  hasEffectivePermission,
 } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import {
@@ -55,6 +56,8 @@ const createPurchaseRequestSchema = z.object({
 export async function GET(req: NextRequest) {
   try {
     const user = await requirePermission("procurement:view");
+    // Addresses belong to the user list; everyone else gets names.
+    const showEmail = await hasEffectivePermission(user, "user:view");
 
     const orgContext = await getOrganizationContext();
     const orgId = orgContext?.organization?.id;
@@ -73,7 +76,12 @@ export async function GET(req: NextRequest) {
 
     const include = {
       requester: {
-        select: { userid: true, firstname: true, lastname: true, email: true },
+        select: {
+          userid: true,
+          firstname: true,
+          lastname: true,
+          email: showEmail,
+        },
       },
       _count: {
         select: { items: true },

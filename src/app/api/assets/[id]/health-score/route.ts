@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import { requireApiAuth } from "@/lib/api-auth";
+import { requireApiAuth, requireEffectivePermission } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import {
   getOrganizationContext,
@@ -20,7 +20,8 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    await requireApiAuth();
+    const user = await requireApiAuth();
+    await requireEffectivePermission(user, "asset:view");
     const orgCtx = await getOrganizationContext();
     const orgId = orgCtx?.organization?.id;
     const { id } = await params;

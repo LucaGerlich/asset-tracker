@@ -1,15 +1,41 @@
 import { z } from "zod";
 import { capSearch } from "@/lib/pagination";
+import prisma from "@/lib/prisma";
 
 /**
  * The audit log filters of the page's query string, for the list and the
- * export. Always scoped to one organization through the acting user.
+ * export. Always scoped to one organization: through the acting user, or, for
+ * entries without one (provisioning, scheduled jobs), through the user they
+ * are about.
  */
-export function buildAuditLogWhere(
+export async function buildAuditLogWhere(
   searchParams: URLSearchParams,
   organizationId: string,
-): { where: Record<string, unknown> } | { error: string } {
-  const where: Record<string, unknown> = { user: { organizationId } };
+): Promise<{ where: Record<string, unknown> } | { error: string }> {
+  const members = organizationId
+    ? await prisma.user.findMany({
+        where: { organizationId },
+        select: { userid: true },
+      })
+    : [];
+  const byActor = { user: { organizationId } };
+  const where: Record<string, unknown> =
+    members.length === 0
+      ? { ...byActor }
+      : {
+          AND: [
+            {
+              OR: [
+                byActor,
+                {
+                  userId: null,
+                  entity: "user",
+                  entityId: { in: members.map((member) => member.userid) },
+                },
+              ],
+            },
+          ],
+        };
 
   const userId = searchParams.get("userId");
   if (userId) {

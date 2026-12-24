@@ -34,7 +34,7 @@ export const dailySections: HelpSection[] = [
       {
         question: "How do I customize my dashboard?",
         answer:
-          "Click Add Widget on the dashboard and pick from Custom Widgets. You can drag widgets to reorder them and remove the ones you don't need. Widgets include Assets by Status, Recent Activity, Upcoming Maintenance, Expiring Licences, Asset Map, My Assets, My Requests and My Tickets. Some widgets are only for admins or depend on your plan.",
+          "Click Add Widget on the dashboard and pick from Custom Widgets. You can drag widgets to reorder them and remove the ones you don't need. Widgets include Assets by Status, Recent Activity, Upcoming Maintenance, Expiring Licences, Asset Map, My Assets, My Requests and My Tickets. Some widgets are only for admins or depend on your plan, and Upcoming Maintenance needs the right to edit assets.",
         links: [{ label: "Dashboard", href: "/dashboard" }],
       },
     ],

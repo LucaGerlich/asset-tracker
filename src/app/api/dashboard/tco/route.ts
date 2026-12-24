@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import { requireApiAuth, requireFeature } from "@/lib/api-auth";
+import {
+  requireApiAuth,
+  requireFeature,
+  requireEffectivePermission,
+} from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import {
   getOrganizationContext,
@@ -19,6 +23,7 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   try {
     const user = await requireApiAuth();
+    await requireEffectivePermission(user, "report:view");
     // Before the cache: the entry is keyed per organization and would
     // otherwise keep serving cached totals to an organization that lost the
     // feature.

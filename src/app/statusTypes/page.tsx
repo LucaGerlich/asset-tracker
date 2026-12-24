@@ -2,6 +2,7 @@ import Breadcrumb from "@/components/Breadcrumb";
 import { getOrganizationContext } from "@/lib/organization-context";
 import StatusTypesTable from "../../ui/statusTypes/StatusTypesTable";
 import { getStatus } from "@/lib/data";
+import { requireAuth } from "@/lib/auth-guards";
 
 export const metadata = {
   title: "Asset Tracker - Status Types",
@@ -9,6 +10,7 @@ export const metadata = {
 };
 
 export default async function Page() {
+  await requireAuth();
   const ctx = await getOrganizationContext();
   const statusTypesRaw = await getStatus();
   const statusTypes = statusTypesRaw.map((item) => ({

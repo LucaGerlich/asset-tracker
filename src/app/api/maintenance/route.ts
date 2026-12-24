@@ -5,6 +5,7 @@ import {
   requirePermission,
   requireNotDemoMode,
   requireWritableOrg,
+  requireEffectivePermission,
 } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import { triggerWebhook } from "@/lib/webhooks";
@@ -29,6 +30,7 @@ const MAINTENANCE_SORT_FIELDS = [
 export async function GET(req: NextRequest) {
   try {
     const user = await requireApiAuth();
+    await requireEffectivePermission(user, "asset:edit");
 
     const searchParams = req.nextUrl.searchParams;
     const assetId = searchParams.get("assetId");

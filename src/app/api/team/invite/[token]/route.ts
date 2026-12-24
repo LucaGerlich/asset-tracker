@@ -70,6 +70,7 @@ async function isAwaitingPassword(
       organizationId,
       authProvider: "local",
       isActive: true,
+      OR: [{ accessExpiresAt: null }, { accessExpiresAt: { gt: new Date() } }],
       password: null,
       accounts: { none: {} },
     },

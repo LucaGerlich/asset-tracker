@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { escapeHtml } from "@/lib/html-escape";
 import { z } from "zod";
 import prisma from "@/lib/prisma";
 import { auth } from "@/lib/auth";
@@ -148,12 +149,12 @@ export async function POST(req: NextRequest) {
       const userAgent = req.headers.get("user-agent") || "unknown";
       const subject = "Your Asset Tracker password was changed";
       const html = `
-        <p>Hello ${user.name || ""},</p>
+        <p>Hello ${escapeHtml(user.name || "")},</p>
         <p>Your password was just changed.</p>
         <ul>
           <li><strong>When:</strong> ${new Date().toUTCString()}</li>
-          <li><strong>IP address:</strong> ${ip}</li>
-          <li><strong>Device:</strong> ${userAgent}</li>
+          <li><strong>IP address:</strong> ${escapeHtml(ip)}</li>
+          <li><strong>Device:</strong> ${escapeHtml(userAgent)}</li>
         </ul>
         <p>If this was you, you can ignore this email. If you did not change your password, please reset it immediately and contact your administrator.</p>
       `;

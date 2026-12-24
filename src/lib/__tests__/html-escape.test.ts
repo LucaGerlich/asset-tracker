@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { escapeHtml } from "@/lib/html-escape";
+import { escapeHtml, htmlToText } from "@/lib/html-escape";
 
 describe("escapeHtml", () => {
   it("escapes the five characters that matter in HTML text and attributes", () => {
@@ -14,5 +14,15 @@ describe("escapeHtml", () => {
 
   it("leaves plain text alone", () => {
     expect(escapeHtml("Asset Tracker 1.0")).toBe("Asset Tracker 1.0");
+  });
+});
+
+describe("htmlToText", () => {
+  it("drops the tags and gives back escaped values as typed", () => {
+    const value = `<b>O'Neil & "Co"</b> &lt;`;
+
+    expect(htmlToText(`<p>${escapeHtml(value)} left</p>`)).toBe(
+      `${value} left`,
+    );
   });
 });

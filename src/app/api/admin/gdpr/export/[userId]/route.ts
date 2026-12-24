@@ -5,6 +5,7 @@ import { apiErrorResponse } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import { AUDIT_ACTIONS, AUDIT_ENTITIES, createAuditLog } from "@/lib/audit-log";
 import { getOrganizationContext } from "@/lib/organization-context";
+import { collectPersonalData } from "@/lib/personal-data-export";
 
 interface RouteParams {
   params: Promise<{ userId: string }>;
@@ -30,6 +31,13 @@ export async function GET(req: Request, { params }: RouteParams) {
         lastname: true,
         email: true,
         lan: true,
+        image: true,
+        authProvider: true,
+        externalId: true,
+        ldapDN: true,
+        scimProviderId: true,
+        isActive: true,
+        accessExpiresAt: true,
         isadmin: true,
         canrequest: true,
         organizationId: true,
@@ -50,91 +58,17 @@ export async function GET(req: Request, { params }: RouteParams) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
-    // Collect all data associated with this user
-    const [
-      userAssets,
-      userHistory,
-      auditLogs,
-      userPreferences,
-      consumableCheckouts,
-      assetReservations,
-      assetTransfers,
-      approvalRequests,
-    ] = await Promise.all([
-      prisma.userAssets.findMany({
-        where: { userid: userId },
-        include: {
-          asset: {
-            select: {
-              assetid: true,
-              assetname: true,
-              assettag: true,
-              serialnumber: true,
-            },
-          },
-        },
-      }),
-      prisma.userHistory.findMany({
-        where: { userid: userId },
-        orderBy: { creation_date: "desc" },
-      }),
-      prisma.audit_logs.findMany({
-        where: { userId },
-        orderBy: { createdAt: "desc" },
-      }),
-      prisma.user_preferences.findUnique({
-        where: { userId },
-      }),
-      prisma.consumable_checkouts.findMany({
-        where: { userId },
-        include: {
-          consumable: {
-            select: {
-              consumableid: true,
-              consumablename: true,
-            },
-          },
-        },
-        orderBy: { createdAt: "desc" },
-      }),
-      prisma.assetReservation.findMany({
-        where: { userId },
-        include: {
-          asset: {
-            select: {
-              assetid: true,
-              assetname: true,
-              assettag: true,
-            },
-          },
-        },
-        orderBy: { createdAt: "desc" },
-      }),
-      prisma.assetTransfer.findMany({
-        where: {
-          OR: [{ fromUserId: userId }, { toUserId: userId }],
-        },
-        orderBy: { transferredAt: "desc" },
-      }),
-      prisma.approvalRequest.findMany({
-        where: {
-          OR: [{ requesterId: userId }, { approverId: userId }],
-        },
-        orderBy: { createdAt: "desc" },
-      }),
-    ]);
-
     const exportData = {
       exportedAt: new Date().toISOString(),
       dataSubject: user,
-      userAssets,
-      userHistory,
-      auditLogs,
-      userPreferences,
-      consumableCheckouts,
-      assetReservations,
-      assetTransfers,
-      approvalRequests,
+      ...(await collectPersonalData({
+        userId,
+        organizationId: orgId ?? null,
+        email: user.email,
+        firstname: user.firstname,
+        lastname: user.lastname,
+        username: user.username,
+      })),
     };
 
     const jsonString = JSON.stringify(exportData, null, 2);

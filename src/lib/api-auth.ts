@@ -22,6 +22,7 @@ import {
 } from "./entitlements-shared";
 import { EntitlementError, ForbiddenError, UnauthorizedError } from "./errors";
 import { isSuperAdmin } from "./super-admin";
+import { mayUseAccount } from "./user-status";
 
 /**
  * Block mutating operations in demo mode.
@@ -70,7 +71,7 @@ async function authenticateWithApiKey(
   if (!record) return null;
 
   const dbUser = record.user;
-  if (!dbUser || !dbUser.isActive) return null;
+  if (!dbUser || !mayUseAccount(dbUser)) return null;
 
   const access = resolveOrgAccess(
     dbUser.organization ?? null,
@@ -140,11 +141,12 @@ export async function getAuthUser(): Promise<AuthUser> {
       organizationId: true,
       departmentId: true,
       isActive: true,
+      accessExpiresAt: true,
       organization: { select: orgAccessSelect },
     },
   });
 
-  if (!dbUser || !dbUser.isActive) {
+  if (!dbUser || !mayUseAccount(dbUser)) {
     throw new UnauthorizedError();
   }
 
@@ -206,6 +208,23 @@ export async function hasEffectivePermission(
   }
   if (user.isAdmin) return true;
   return hasPermission(user.id, permission);
+}
+
+/**
+ * Refuse unless the caller holds one of the permissions. For routes that already
+ * passed requireApiAuth: unlike requirePermission it opens nothing to API keys.
+ */
+export async function requireEffectivePermission(
+  user: AuthUser,
+  ...permissions: Permission[]
+): Promise<void> {
+  for (const permission of permissions) {
+    if (await hasEffectivePermission(user, permission)) return;
+  }
+  throw new ForbiddenError(
+    "insufficient_permission",
+    "Insufficient permissions",
+  );
 }
 
 /** Block every access for a locked-out org (past grace, or deactivated). */

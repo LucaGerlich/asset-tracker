@@ -5,6 +5,7 @@
  * plus warning notifications at 7-day and 1-day thresholds.
  */
 
+import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { queueEmail } from "@/lib/email";
 import { renderTemplate, emailTemplates } from "@/lib/email/templates";
@@ -15,11 +16,99 @@ import {
   withMarker,
 } from "@/lib/notifications";
 import { escapeHtml } from "@/lib/html-escape";
+import { isTransactionConflict } from "@/lib/db-errors";
 
 interface ExpiryResult {
   expired: number;
   notified7d: number;
   notified1d: number;
+}
+
+interface ExpiredUser {
+  userid: string;
+  firstname: string;
+  lastname: string;
+  email: string | null;
+  organizationId: string | null;
+  accessExpiresAt: Date | null;
+  isadmin: boolean;
+}
+
+const AUDIT_SOURCE = { ipAddress: "system", userAgent: "cron/access-expiry" };
+
+/**
+ * Deactivates an expired account. An administrator stays when the organization
+ * has no other one who can sign in: then the expiry date is removed instead.
+ * The writes name the expiry date that was read, so that access extended in the
+ * meantime is not ended.
+ */
+async function endExpiredAccess(
+  user: ExpiredUser,
+  now: Date,
+): Promise<"ended" | "kept" | "skipped"> {
+  const { userid, organizationId, accessExpiresAt, isadmin } = user;
+  // The column keeps microseconds, a Date only milliseconds.
+  const read = accessExpiresAt!.getTime();
+  const where = {
+    userid,
+    isActive: true,
+    accessExpiresAt: { gt: new Date(read - 1), lt: new Date(read + 1) },
+  };
+  try {
+    return await prisma.$transaction(
+      async (tx) => {
+        const keep =
+          isadmin &&
+          (await tx.user.count({
+            where: {
+              organizationId,
+              userid: { not: userid },
+              isadmin: true,
+              isActive: true,
+              OR: [{ accessExpiresAt: null }, { accessExpiresAt: { gt: now } }],
+            },
+          })) === 0;
+        const { count } = await tx.user.updateMany({
+          where,
+          data: keep ? { accessExpiresAt: null } : { isActive: false },
+        });
+        if (count === 0) return "skipped";
+        if (!keep) return "ended";
+        await tx.audit_logs.create({
+          data: {
+            userId: null,
+            action: "UPDATE",
+            entity: "user",
+            entityId: userid,
+            details: JSON.stringify({ reason: "last_admin_expiry_removed" }),
+            ...AUDIT_SOURCE,
+          },
+        });
+        return "kept";
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
+  } catch (error) {
+    // Another change happened at the same time: the next run decides.
+    if (isTransactionConflict(error)) return "skipped";
+    throw error;
+  }
+}
+
+async function tellKeptAdmin(user: ExpiredUser): Promise<void> {
+  logger.warn(
+    "Access expiry skipped for the only administrator; the expiry date was removed",
+    { userId: user.userid, organizationId: user.organizationId },
+  );
+  if (!user.email) return;
+  const name = escapeHtml(`${user.firstname} ${user.lastname}`);
+  await queueEmail(
+    user.userid,
+    "access_expiry_kept",
+    user.email,
+    "Your access stays active",
+    `<p>Hello ${name},</p><p>your temporary access has reached its end date, but your organization has no other administrator. Your account therefore stays active and no longer has an expiry date.</p>`,
+  );
 }
 
 export async function processAccessExpiry(): Promise<ExpiryResult> {
@@ -44,14 +133,16 @@ export async function processAccessExpiry(): Promise<ExpiryResult> {
       email: true,
       organizationId: true,
       accessExpiresAt: true,
+      isadmin: true,
     },
+    // Of several expired administrators, the one with the latest date stays.
+    orderBy: { accessExpiresAt: "desc" },
   });
 
   for (const user of expiredUsers) {
-    await prisma.user.update({
-      where: { userid: user.userid },
-      data: { isActive: false },
-    });
+    const outcome = await endExpiredAccess(user, now);
+    if (outcome === "kept") await tellKeptAdmin(user);
+    if (outcome !== "ended") continue;
 
     // Audit log (inline to avoid headers() dependency in cron context)
     await prisma.audit_logs.create({
@@ -64,8 +155,7 @@ export async function processAccessExpiry(): Promise<ExpiryResult> {
           reason: "access_expired",
           accessExpiresAt: user.accessExpiresAt?.toISOString(),
         }),
-        ipAddress: "system",
-        userAgent: "cron/access-expiry",
+        ...AUDIT_SOURCE,
       },
     });
 
@@ -295,7 +385,7 @@ async function notifyOrgAdmins(
       event === "expired"
         ? `User Access Expired: ${userName}`
         : `User Access Expiring: ${userName}`;
-    const body = `<p>The temporary access for <strong>${userName}</strong> has expired (${expiryDate}). Their account has been deactivated.</p>`;
+    const body = `<p>The temporary access for <strong>${escapeHtml(userName)}</strong> has expired (${escapeHtml(expiryDate)}). Their account has been deactivated.</p>`;
     await queueEmail(
       admin.userid,
       "access_expiry_admin",

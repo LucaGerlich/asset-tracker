@@ -2,6 +2,7 @@ import Breadcrumb from "@/components/Breadcrumb";
 import { getOrganizationContext } from "@/lib/organization-context";
 import AccessoryCategoriesTable from "../../ui/accessoryCategories/AccessoryCategoriesTable";
 import { getAccessoryCategories } from "@/lib/data";
+import { requireAuth } from "@/lib/auth-guards";
 
 export const metadata = {
   title: "Asset Tracker - Accessory Categories",
@@ -9,6 +10,7 @@ export const metadata = {
 };
 
 export default async function Page() {
+  await requireAuth();
   const ctx = await getOrganizationContext();
   const categoriesRaw = await getAccessoryCategories();
   const categories = categoriesRaw.map((item) => ({

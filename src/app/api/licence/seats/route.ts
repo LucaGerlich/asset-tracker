@@ -5,6 +5,7 @@ import {
   requirePermission,
   requireNotDemoMode,
   requireWritableOrg,
+  hasEffectivePermission,
 } from "@/lib/api-auth";
 import { apiErrorResponse } from "@/lib/errors";
 import {
@@ -27,6 +28,8 @@ import { isTransactionConflict } from "@/lib/db-errors";
 export async function GET(req: Request) {
   try {
     const user = await requirePermission("license:view");
+    // Addresses belong to the user list; everyone else gets names.
+    const showEmail = await hasEffectivePermission(user, "user:view");
 
     const { searchParams } = new URL(req.url);
     const licenceId = searchParams.get("licenceId");
@@ -61,7 +64,7 @@ export async function GET(req: Request) {
             userid: true,
             firstname: true,
             lastname: true,
-            email: true,
+            email: showEmail,
           },
         },
         assignedByUser: {
@@ -69,7 +72,7 @@ export async function GET(req: Request) {
             userid: true,
             firstname: true,
             lastname: true,
-            email: true,
+            email: showEmail,
           },
         },
       },
@@ -109,6 +112,8 @@ export async function POST(req: Request) {
     const demoBlock = requireNotDemoMode();
     if (demoBlock) return demoBlock;
     const admin = await requirePermission("license:assign");
+    // Addresses belong to the user list; everyone else gets names.
+    const showEmail = await hasEffectivePermission(admin, "user:view");
     await requireWritableOrg(admin);
 
     const body = await req.json();
@@ -188,7 +193,7 @@ export async function POST(req: Request) {
               userid: true,
               firstname: true,
               lastname: true,
-              email: true,
+              email: showEmail,
             },
           },
           assignedByUser: {
@@ -196,7 +201,7 @@ export async function POST(req: Request) {
               userid: true,
               firstname: true,
               lastname: true,
-              email: true,
+              email: showEmail,
             },
           },
         },

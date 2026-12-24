@@ -2,6 +2,7 @@ import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import prisma from "./prisma";
+import { mayUseAccount } from "./user-status";
 
 interface ExtendedSession {
   user: {
@@ -44,10 +45,11 @@ export async function requireAuth(): Promise<ExtendedSession> {
       organizationId: true,
       departmentId: true,
       isActive: true,
+      accessExpiresAt: true,
     },
   });
 
-  if (!dbUser || !dbUser.isActive) {
+  if (!dbUser || !mayUseAccount(dbUser)) {
     redirect("/login");
   }
 

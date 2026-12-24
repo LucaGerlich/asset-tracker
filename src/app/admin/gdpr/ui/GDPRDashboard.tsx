@@ -16,6 +16,8 @@ import {
   DialogFooter,
   DialogDescription,
 } from "@/components/ui/dialog";
+import { HoldingsWarning } from "@/components/HoldingsWarning";
+import type { Holding } from "@/lib/user-holdings";
 import { toast } from "sonner";
 import { Alert } from "@/components/ui/alert";
 
@@ -209,6 +211,8 @@ function DataAnonymizationTab() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [anonymizing, setAnonymizing] = useState(false);
   const [confirmText, setConfirmText] = useState("");
+  // Filled when the server asks for a confirmation.
+  const [holdings, setHoldings] = useState<Holding[]>([]);
 
   const searchUsers = useCallback(async () => {
     if (!search.trim()) {
@@ -251,14 +255,21 @@ function DataAnonymizationTab() {
         `/api/admin/gdpr/anonymize/${selectedUser.userid}`,
         {
           method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ confirmHoldings: holdings.length > 0 }),
         },
       );
       const data = await res.json();
+      if (res.status === 409 && data.holdings) {
+        setHoldings(data.holdings);
+        return;
+      }
       if (!res.ok) {
         throw new Error(data.error || "Anonymization failed");
       }
       toast.success(
         `User ${selectedUser.firstname} ${selectedUser.lastname} has been anonymized.`,
+        { description: data.notice },
       );
       setDialogOpen(false);
       setSelectedUser(null);
@@ -279,6 +290,7 @@ function DataAnonymizationTab() {
   const openConfirmDialog = (user: User) => {
     setSelectedUser(user);
     setConfirmText("");
+    setHoldings([]);
     setDialogOpen(true);
   };
 
@@ -354,7 +366,10 @@ function DataAnonymizationTab() {
           <DialogHeader>
             <DialogTitle>Confirm User Anonymization</DialogTitle>
             <DialogDescription>
-              This action is permanent and cannot be undone.
+              This action is permanent and cannot be undone. If another person
+              here has the same name, or a longer one that contains it, only the
+              email address is removed from free text, except in entries linked
+              to this account.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
@@ -375,9 +390,15 @@ function DataAnonymizationTab() {
                 <li>Email will be replaced with a random anonymized address</li>
                 <li>Username will be removed</li>
                 <li>User preferences will be deleted</li>
-                <li>PII in audit logs will be redacted</li>
+                <li>Invitations and queued emails will be deleted</li>
+                <li>
+                  Their name and email address will be removed from notes,
+                  tickets and audit logs
+                </li>
               </ul>
             </Alert>
+
+            <HoldingsWarning holdings={holdings} />
 
             <div>
               <Label htmlFor="confirm-anonymize">
@@ -408,7 +429,11 @@ function DataAnonymizationTab() {
               onClick={handleAnonymize}
               disabled={confirmText !== "ANONYMIZE" || anonymizing}
             >
-              {anonymizing ? "Anonymizing..." : "Anonymize User"}
+              {anonymizing
+                ? "Anonymizing..."
+                : holdings.length > 0
+                  ? "Anonymize anyway"
+                  : "Anonymize User"}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -44,7 +44,7 @@ export async function GET(req: Request) {
       });
     }
 
-    const filter = buildAuditLogWhere(searchParams, orgId);
+    const filter = await buildAuditLogWhere(searchParams, orgId);
     if ("error" in filter) {
       return NextResponse.json({ error: filter.error }, { status: 400 });
     }

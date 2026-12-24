@@ -6,7 +6,7 @@ vi.mock("next/headers", () => ({
   headers: vi.fn().mockResolvedValue(new Headers()),
 }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn(), notFound: vi.fn() }));
-vi.mock("@/lib/auth", () => ({ auth: { api: { getSession: vi.fn() } } }));
+vi.mock("@/lib/auth-guards", () => ({ requireAuth: vi.fn() }));
 vi.mock("@/lib/organization-context", () => ({
   getOrganizationContext: vi
     .fn()
@@ -46,7 +46,7 @@ vi.mock("../user/[id]/settings/SessionManagement", () => ({
 
 import Page from "../user/[id]/settings/page";
 import prisma from "@/lib/prisma";
-import { auth } from "@/lib/auth";
+import { requireAuth } from "@/lib/auth-guards";
 
 const mockPrisma = vi.mocked(prisma, true);
 
@@ -79,9 +79,9 @@ const open = async (id: string) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(auth.api.getSession).mockResolvedValue({
-    user: { id: "viewer-1", isadmin: true },
-  } as never);
+  vi.mocked(requireAuth).mockResolvedValue({
+    user: { id: "viewer-1", isAdmin: true },
+  });
   mockPrisma.user.findFirst.mockResolvedValue({
     userid: "viewer-1",
     firstname: "Vera",

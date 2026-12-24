@@ -243,7 +243,7 @@ describe("syncUsers email ownership", () => {
         data: expect.objectContaining({ username: "erin", email: null }),
       }),
     );
-    expect(mockPrisma.user.findFirst).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.user.findFirst).toHaveBeenCalledTimes(2);
     expect(mockPrisma.$queryRaw).not.toHaveBeenCalled();
   });
 });
@@ -302,5 +302,45 @@ describe("syncUsers reactivation", () => {
 
     expect(result.updated).toBe(0);
     expect(mockPrisma.user.update).not.toHaveBeenCalled();
+  });
+});
+
+describe("syncUsers organizations", () => {
+  it("looks for existing users inside the organization only", async () => {
+    directory.entries = [entry("erin", "erin@example.com", "guid-7")];
+
+    await syncUsers("org-1");
+
+    expect(mockPrisma.user.findFirst.mock.calls[0][0]?.where).toEqual({
+      organizationId: "org-1",
+      OR: [{ externalId: "guid-7" }, { username: "erin" }],
+    });
+  });
+
+  it("skips and logs a username that belongs to another organization", async () => {
+    directory.entries = [entry("erin", "erin@example.com", "guid-7")];
+    mockPrisma.user.findFirst
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ userid: "elsewhere" } as never);
+
+    const result = await syncUsers("org-1");
+
+    expect(result.errors).toEqual([
+      "Entry CN=erin,DC=example: username is already in use",
+    ]);
+    expect(mockPrisma.user.create).not.toHaveBeenCalled();
+    expect(mockPrisma.user.update).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledWith(
+      "LDAP sync skipped user: username is already in use",
+      expect.objectContaining({ dn: "CN=erin,DC=example" }),
+    );
+  });
+
+  it("records the organization on the sync log", async () => {
+    await syncUsers("org-1");
+
+    expect(mockPrisma.ldapSyncLog.create.mock.calls[0][0].data).toEqual(
+      expect.objectContaining({ organizationId: "org-1" }),
+    );
   });
 });

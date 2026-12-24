@@ -1,8 +1,6 @@
-import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
 import Breadcrumb from "@/components/Breadcrumb";
 import TicketsPageClient from "./ui/TicketsPageClient";
+import { requireAuth } from "@/lib/auth-guards";
 
 export const metadata = {
   title: "Asset Tracker - IT Tickets",
@@ -10,11 +8,7 @@ export const metadata = {
 };
 
 export default async function Page() {
-  const session = await auth.api.getSession({ headers: await headers() });
-
-  if (!session?.user) {
-    redirect("/login");
-  }
+  const session = await requireAuth();
 
   const breadcrumbOptions = [
     { label: "Home", href: "/" },
@@ -24,7 +18,7 @@ export default async function Page() {
   return (
     <>
       <Breadcrumb options={breadcrumbOptions} />
-      <TicketsPageClient isAdmin={session.user.isadmin || false} />
+      <TicketsPageClient isAdmin={session.user.isAdmin || false} />
     </>
   );
 }

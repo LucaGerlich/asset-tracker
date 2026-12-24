@@ -26,6 +26,7 @@ import {
   getAccessories,
   getUserAccessoires,
   getLicences,
+  getHistory,
 } from "@/lib/data";
 
 export const metadata = {
@@ -119,22 +120,8 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
       lic.licenceduserid === user.userid || seatIds.includes(lic.licenceid),
   );
 
-  const historyEntries = await prisma.audit_logs.findMany({
-    where: {
-      OR: [{ entity: "user", entityId: params.id }, { userId: params.id }],
-    },
-    orderBy: { createdAt: "desc" },
-    take: 50,
-    include: {
-      user: {
-        select: {
-          userid: true,
-          username: true,
-          firstname: true,
-          lastname: true,
-        },
-      },
-    },
+  const historyEntries = await getHistory({
+    OR: [{ entity: "user", entityId: params.id }, { userId: params.id }],
   });
 
   const statusById = new Map<string, string>(

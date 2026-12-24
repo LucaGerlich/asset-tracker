@@ -38,7 +38,7 @@ export async function GET(req: Request) {
     // A caller without an organization owns no audit logs. Never drop the
     // filter: it would list every organization's trail.
     const orgId = user.organizationId;
-    const filter = buildAuditLogWhere(searchParams, orgId ?? "");
+    const filter = await buildAuditLogWhere(searchParams, orgId ?? "");
     if ("error" in filter) {
       return NextResponse.json({ error: filter.error }, { status: 400 });
     }

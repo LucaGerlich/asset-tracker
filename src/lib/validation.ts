@@ -1274,3 +1274,8 @@ export const importDefaultsSchema = z.strictObject({
   consumablecategorytypeid: z.guid().optional(),
   licencecategorytypeid: z.guid().optional(),
 });
+
+/** POST /api/admin/gdpr/anonymize/[userId] */
+export const anonymizeUserSchema = z.object({
+  confirmHoldings: z.boolean().optional(),
+});

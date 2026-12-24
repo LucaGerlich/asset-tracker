@@ -18,13 +18,13 @@ export const adminSections: HelpSection[] = [
       {
         question: "How do roles and permissions work?",
         answer:
-          "Create roles under Admin Settings > Roles with permissions such as asset:view, asset:create or license:assign. Assign roles on a user's edit page, and the user gets all permissions of those roles. Users without any role get the Standard User permissions.",
+          "Create roles under Admin Settings > Roles with permissions such as asset:view, asset:create or license:assign. Assign roles on a user's edit page, and the user gets all permissions of those roles. Users without any role get the Standard User permissions. Search, detail data and reports show only what those permissions let a user view.",
         links: [{ label: "Roles", href: "/admin/settings?tab=roles" }],
       },
       {
         question: "What are temporary access grants?",
         answer:
-          "Set Access Expires on a user account. The user is deactivated after that date, and warning emails go out 7 days and 1 day before to the user and the organization's admins. This suits contractors and temporary staff.",
+          "Set Access Expires on a user account. From that time on the user cannot sign in or use the API, a daily job then deactivates the account, and warning emails go out 7 days and 1 day before to the user and the organization's admins. This suits contractors and temporary staff. You cannot set it on your own account, and at least one administrator always stays without an expiry date. Should the access of the only remaining administrator run out, the daily job removes the date instead and tells them by email.",
         links: [{ label: "Users", href: "/user" }],
       },
       {
