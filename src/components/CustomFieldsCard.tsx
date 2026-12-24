@@ -25,7 +25,7 @@ export async function CustomFieldsCard({
   return (
     <div className={className}>
       <DetailCard title="Custom Fields">
-        <dl className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2 lg:grid-cols-3">
+        <dl className="grid grid-cols-1 gap-x-8 gap-y-2 text-sm sm:grid-cols-2 lg:grid-cols-3">
           {fields.map((field) => (
             <CustomFieldValue
               key={field.id}
