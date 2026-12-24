@@ -59,6 +59,7 @@ function groupPermissions(allPermissions: string[]): PermissionGroup[] {
     report: "Report",
     audit: "Audit",
     webhook: "Webhook",
+    procurement: "Procurement",
     import: "Import",
   };
 
@@ -82,7 +83,8 @@ function groupPermissions(allPermissions: string[]): PermissionGroup[] {
 function permissionAction(perm: string): string {
   const action = perm.split(":")[1];
   if (!action) return perm;
-  return action.charAt(0).toUpperCase() + action.slice(1);
+  const words = action.replace("_", " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 export default function RolesTab() {
@@ -101,6 +103,10 @@ export default function RolesTab() {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deletingRole, setDeletingRole] = useState<Role | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+
+  /** A stored role may still list permissions that no longer exist. */
+  const offered = (permissions: string[]) =>
+    permissions.filter((p) => allPermissions.includes(p));
 
   const fetchRoles = useCallback(async () => {
     try {
@@ -151,7 +157,7 @@ export default function RolesTab() {
     setEditingRole(role);
     setFormName(role.name);
     setFormDescription(role.description ?? "");
-    setFormPermissions([...role.permissions]);
+    setFormPermissions(offered(role.permissions));
     setDialogOpen(true);
   }
 
@@ -325,7 +331,7 @@ export default function RolesTab() {
                     )}
                   </TableCell>
                   <TableCell className="text-center tabular-nums">
-                    {role.permissions.length}
+                    {offered(role.permissions).length}
                   </TableCell>
                   <TableCell className="text-center tabular-nums">
                     {role._count.userRoles}

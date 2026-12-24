@@ -11,7 +11,8 @@ export const metadata = {
 };
 
 export default async function AuditsPage() {
-  await requirePageAccess({ permission: "audit_campaign:view" });
+  const ctx = await requirePageAccess({ permission: "audit_campaign:view" });
+  const canCreate = ctx.permissions.has("audit_campaign:create");
 
   const campaigns = await getAuditCampaigns();
 
@@ -25,11 +26,17 @@ export default async function AuditsPage() {
       />
       <div className="flex items-center justify-between">
         <h1 className="text-title">Audit Campaigns</h1>
-        <Button asChild>
-          <Link href="/audits/create">Create Campaign</Link>
-        </Button>
+        {canCreate && (
+          <Button asChild>
+            <Link href="/audits/create">Create Campaign</Link>
+          </Button>
+        )}
       </div>
-      <AuditCampaignsTable campaigns={campaigns} />
+      <AuditCampaignsTable
+        campaigns={campaigns}
+        canCreate={canCreate}
+        canDelete={ctx.permissions.has("audit_campaign:edit")}
+      />
     </div>
   );
 }

@@ -104,6 +104,7 @@ export default function App({
   selectOptions,
   userAssets,
   isAdmin = true,
+  canPrintLabels = false,
   currentUserId = null,
 }) {
   // -- URL-synced state for shareable filter / pagination URLs --
@@ -950,12 +951,14 @@ export default function App({
                   <QrCode className="mr-2 h-4 w-4" />
                   QR Code
                 </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() => handleOpenModal(asset, "label")}
-                >
-                  <Label className="mr-2 h-4 w-4" />
-                  Print Label
-                </DropdownMenuItem>
+                {canPrintLabels && (
+                  <DropdownMenuItem
+                    onClick={() => handleOpenModal(asset, "label")}
+                  >
+                    <Label className="mr-2 h-4 w-4" />
+                    Print Label
+                  </DropdownMenuItem>
+                )}
                 {isAdmin && (
                   <>
                     <DropdownMenuSeparator />
@@ -986,6 +989,7 @@ export default function App({
       userAssetsData,
       handleOpenModal,
       isAdmin,
+      canPrintLabels,
       currentUserId,
       setRequestingAsset,
       setRequestDialogOpen,
@@ -1755,12 +1759,14 @@ export default function App({
                           <QrCode className="mr-2 h-4 w-4" />
                           QR Code
                         </DropdownMenuItem>
-                        <DropdownMenuItem
-                          onClick={() => handleOpenModal(item, "label")}
-                        >
-                          <Label className="mr-2 h-4 w-4" />
-                          Print Label
-                        </DropdownMenuItem>
+                        {canPrintLabels && (
+                          <DropdownMenuItem
+                            onClick={() => handleOpenModal(item, "label")}
+                          >
+                            <Label className="mr-2 h-4 w-4" />
+                            Print Label
+                          </DropdownMenuItem>
+                        )}
                         {isAdmin && (
                           <>
                             <DropdownMenuSeparator />

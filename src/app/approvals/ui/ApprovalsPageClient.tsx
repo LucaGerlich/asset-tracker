@@ -4,7 +4,6 @@ import { ListSkeleton } from "@/components/skeletons/ListSkeleton";
 import { TableSkeleton } from "@/components/skeletons/TableSkeleton";
 import { useState, useEffect, useCallback, useMemo } from "react";
 import Link from "next/link";
-import { useSession, type SessionUser } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -111,13 +110,16 @@ interface ItemRequest {
 }
 
 interface ApprovalsPageClientProps {
-  isAdmin: boolean;
+  /** The viewer holds reservation:approve. */
+  canDecide: boolean;
+  /** Item types the viewer may also hand out when approving a request. */
+  handOutTypes: string[];
 }
 
 export default function ApprovalsPageClient({
-  isAdmin,
+  canDecide,
+  handOutTypes,
 }: ApprovalsPageClientProps) {
-  const { data: session } = useSession();
   const [approvals, setApprovals] = useState<ApprovalRequest[]>([]);
   const [reservations, setReservations] = useState<Reservation[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -154,9 +156,6 @@ export default function ApprovalsPageClient({
   const [approvalsPage, setApprovalsPage] = useState(1);
   const [reservationsPage, setReservationsPage] = useState(1);
   const [itemRequestsPage, setItemRequestsPage] = useState(1);
-
-  const user = session?.user as SessionUser | undefined;
-  const userIsAdmin = user?.isadmin || isAdmin;
 
   const ITEMS_PER_PAGE = 20;
 
@@ -562,7 +561,7 @@ export default function ApprovalsPageClient({
                     <TableHead>Notes</TableHead>
                     <TableHead>Requested Date</TableHead>
                     <TableHead>Status</TableHead>
-                    {userIsAdmin && <TableHead>Actions</TableHead>}
+                    {canDecide && <TableHead>Actions</TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -596,7 +595,7 @@ export default function ApprovalsPageClient({
                         {new Date(approval.createdAt).toLocaleDateString()}
                       </TableCell>
                       <TableCell>{getStatusBadge(approval.status)}</TableCell>
-                      {userIsAdmin && (
+                      {canDecide && (
                         <TableCell>
                           {approval.status === "pending" && (
                             <div className="flex items-center gap-2">
@@ -703,7 +702,7 @@ export default function ApprovalsPageClient({
                   <TableHead>Dates</TableHead>
                   <TableHead>Notes</TableHead>
                   <TableHead>Status</TableHead>
-                  {userIsAdmin && <TableHead>Actions</TableHead>}
+                  {canDecide && <TableHead>Actions</TableHead>}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -731,7 +730,7 @@ export default function ApprovalsPageClient({
                       {reservation.notes || "-"}
                     </TableCell>
                     <TableCell>{getStatusBadge(reservation.status)}</TableCell>
-                    {userIsAdmin && (
+                    {canDecide && (
                       <TableCell>
                         {reservation.status === "pending" && (
                           <div className="flex items-center gap-2">
@@ -844,7 +843,7 @@ export default function ApprovalsPageClient({
                   <TableHead>Notes</TableHead>
                   <TableHead>Requested Date</TableHead>
                   <TableHead>Status</TableHead>
-                  {userIsAdmin && <TableHead>Actions</TableHead>}
+                  {canDecide && <TableHead>Actions</TableHead>}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -876,20 +875,22 @@ export default function ApprovalsPageClient({
                       {new Date(ir.createdAt).toLocaleDateString()}
                     </TableCell>
                     <TableCell>{getStatusBadge(ir.status)}</TableCell>
-                    {userIsAdmin && (
+                    {canDecide && (
                       <TableCell>
                         {ir.status === "pending" && (
                           <div className="flex items-center gap-2">
-                            <Button
-                              size="sm"
-                              variant="default"
-                              onClick={() =>
-                                openItemRequestConfirmDialog(ir, "approve")
-                              }
-                            >
-                              <CheckCircle className="mr-1 h-4 w-4" />
-                              Approve
-                            </Button>
+                            {handOutTypes.includes(ir.entityType) && (
+                              <Button
+                                size="sm"
+                                variant="default"
+                                onClick={() =>
+                                  openItemRequestConfirmDialog(ir, "approve")
+                                }
+                              >
+                                <CheckCircle className="mr-1 h-4 w-4" />
+                                Approve
+                              </Button>
+                            )}
                             <Button
                               size="sm"
                               variant="destructive"

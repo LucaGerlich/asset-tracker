@@ -8,7 +8,7 @@ import {
 import { apiErrorResponse } from "@/lib/errors";
 import prisma from "@/lib/prisma";
 import { updateRoleSchema } from "@/lib/validation-organization";
-import { PERMISSIONS } from "@/lib/rbac";
+import { PERMISSIONS, withoutRetiredPermissions } from "@/lib/rbac";
 import { createAuditLog, AUDIT_ACTIONS } from "@/lib/audit-log";
 import { z } from "zod";
 import { logger } from "@/lib/logger";
@@ -121,6 +121,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
     const validated = updateRoleSchema.parse(body);
 
     if (validated.permissions) {
+      validated.permissions = withoutRetiredPermissions(validated.permissions);
       const validPermissions = Object.keys(PERMISSIONS);
       const invalidPerms = validated.permissions.filter(
         (p) => !validPermissions.includes(p),

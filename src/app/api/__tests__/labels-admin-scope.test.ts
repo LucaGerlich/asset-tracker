@@ -9,7 +9,7 @@ import { GET, POST } from "@/app/api/admin/labels/route";
 import { PUT, DELETE } from "@/app/api/admin/labels/[id]/route";
 import { POST as SET_DEFAULT } from "@/app/api/admin/labels/[id]/default/route";
 import prisma from "@/lib/prisma";
-import { requireApiAdmin } from "@/lib/api-auth";
+import { requireApiAdmin, requirePermission } from "@/lib/api-auth";
 
 const mockPrisma = vi.mocked(prisma, true);
 
@@ -30,6 +30,7 @@ const ownTemplate = { id: OWN_TEMPLATE, organizationId: OWN_ORG } as never;
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(requireApiAdmin).mockResolvedValue(caller as never);
+  vi.mocked(requirePermission).mockResolvedValue(caller as never);
   // Only the caller's own template exists in the caller's organization.
   mockPrisma.label_templates.findFirst.mockImplementation((async (args: {
     where: { id: string; organizationId: string };
@@ -43,6 +44,13 @@ beforeEach(() => {
 });
 
 describe("admin label templates are scoped to the caller's organization", () => {
+  it("lets anyone who may edit assets read the templates, and only read", async () => {
+    await GET();
+
+    expect(requirePermission).toHaveBeenCalledWith("asset:edit");
+    expect(requireApiAdmin).not.toHaveBeenCalled();
+  });
+
   it("lists only the caller's organization", async () => {
     await GET();
 
@@ -52,7 +60,7 @@ describe("admin label templates are scoped to the caller's organization", () => 
   });
 
   it("returns an empty list for a caller without an organization", async () => {
-    vi.mocked(requireApiAdmin).mockResolvedValue({
+    vi.mocked(requirePermission).mockResolvedValue({
       ...caller,
       organizationId: undefined,
     } as never);

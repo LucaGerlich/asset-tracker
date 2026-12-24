@@ -1,5 +1,6 @@
 import prisma from "./prisma";
 import { hasPermission } from "./rbac";
+import { getDescendantIds } from "./department-tree";
 import type { AuthUser } from "./api-auth";
 
 /**
@@ -18,28 +19,7 @@ export async function getDepartmentAndDescendants(
     select: { id: true, parentId: true },
   });
 
-  const childrenOf = new Map<string, string[]>();
-  for (const dept of allDepts) {
-    if (dept.parentId) {
-      const siblings = childrenOf.get(dept.parentId) ?? [];
-      siblings.push(dept.id);
-      childrenOf.set(dept.parentId, siblings);
-    }
-  }
-
-  // BFS from the target department using the in-memory map
-  const ids: string[] = [departmentId];
-  const queue: string[] = [departmentId];
-  while (queue.length > 0) {
-    const currentId = queue.shift()!;
-    const children = childrenOf.get(currentId) ?? [];
-    for (const childId of children) {
-      ids.push(childId);
-      queue.push(childId);
-    }
-  }
-
-  return ids;
+  return getDescendantIds(allDepts, departmentId);
 }
 
 /**

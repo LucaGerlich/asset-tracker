@@ -3,9 +3,12 @@ import prisma from "../../../lib/prisma";
 import { searchIdsByFullText } from "@/lib/fulltext-search";
 import {
   requireApiAuth,
+  requirePermission,
+  isAdminActor,
   requireNotDemoMode,
   requireWritableOrg,
 } from "@/lib/api-auth";
+import { apiKeyFromHeaders } from "@/lib/api-key-header";
 import { apiErrorResponse } from "@/lib/errors";
 import {
   findForeignReference,
@@ -74,7 +77,14 @@ const STALE_VERSION = Symbol("stale-version");
 
 export async function GET(req: NextRequest) {
   try {
-    const authUser = await requireApiAuth();
+    // An API key needs the user:view scope; a signed-in user may at least read
+    // their own profile. A key never counts as an administrator, so it gets the
+    // columns a colleague with that permission gets, its owner's row included.
+    const viaApiKey = apiKeyFromHeaders(req.headers) !== null;
+    const authUser = viaApiKey
+      ? await requirePermission("user:view")
+      : await requireApiAuth();
+    const ownFullProfile = (id: string) => !viaApiKey && authUser.id === id;
     const searchParams = req.nextUrl.searchParams;
     const id = searchParams.get("id");
 
@@ -92,14 +102,14 @@ export async function GET(req: NextRequest) {
       // Scope to organization (except for own profile). Colleagues are shown
       // to non-admins with public columns only.
       let user;
-      if (authUser.id === id) {
+      if (ownFullProfile(id)) {
         user = await prisma.user.findUnique({ where: { userid: id } });
       } else {
         const orgContext = await getOrganizationContext();
         const orgId = orgContext?.organization?.id;
         user = await prisma.user.findFirst({
           where: scopeToOrganization({ userid: id }, orgId),
-          ...viewerSelect(Boolean(authUser.isAdmin)),
+          ...viewerSelect(isAdminActor(authUser)),
         });
       }
 
@@ -122,7 +132,7 @@ export async function GET(req: NextRequest) {
 
     const orgContext = await getOrganizationContext();
     const orgId = orgContext?.organization?.id;
-    const listSelect = viewerSelect(Boolean(authUser.isAdmin));
+    const listSelect = viewerSelect(isAdminActor(authUser));
 
     // If no `page` param, return all results for backward compatibility
     if (!searchParams.has("page")) {

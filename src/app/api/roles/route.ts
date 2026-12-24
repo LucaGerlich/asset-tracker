@@ -8,7 +8,11 @@ import {
 import { apiErrorResponse } from "@/lib/errors";
 import prisma from "@/lib/prisma";
 import { roleSchema } from "@/lib/validation-organization";
-import { PERMISSIONS, getAllPermissions } from "@/lib/rbac";
+import {
+  PERMISSIONS,
+  getAllPermissions,
+  withoutRetiredPermissions,
+} from "@/lib/rbac";
 import { createAuditLog, AUDIT_ACTIONS } from "@/lib/audit-log";
 import { z } from "zod";
 import {
@@ -110,6 +114,7 @@ export async function POST(req: NextRequest) {
 
     const body = await req.json();
     const validated = roleSchema.parse(body);
+    validated.permissions = withoutRetiredPermissions(validated.permissions);
 
     const validPermissions = Object.keys(PERMISSIONS);
     const invalidPerms = validated.permissions.filter(

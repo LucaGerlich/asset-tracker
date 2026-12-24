@@ -11,6 +11,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - You can no longer approve your own purchase request unless you are an
   administrator.
 - Deciding a purchase request that was already decided answers 409.
+- The permissions that nothing checked (edit users, delete users, manage
+  organizations, view and edit settings) are no longer offered for roles and API
+  keys. Stored roles and keys that list them keep working.
+- API keys can be given the procurement scopes.
 
 ### Fixed
 
@@ -28,6 +32,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   list and a single request follow the same rule.
 - A purchase request can only be edited or deleted while it is a draft, also when
   it is submitted at the same moment.
+- Users without any role can open the pages the Standard User role opens.
+- Roles with the approval right, such as Asset Manager, see the approve, reject
+  and confirm buttons and everyone's reservations.
+- Buttons on the user, component, kit and audit pages show only to people who
+  may use them.
+- Print Label is offered with the right to edit assets and loads the label
+  templates for those users.
+- The maintenance page fills the "Assigned To" list without the right to view
+  users.
+- A department can no longer be placed under one of its own sub-departments, and
+  its parent can be removed again.
+- API keys with the Users read scope can list users.
+- The help answer about depreciation says which categories can be set up today.
+- The project page on GitHub Pages builds again.
+
+### Removed
+
+- The old `install.sh` and the SQL scripts from before the Prisma migrations.
+  `docs/DEPLOYMENT.md` describes the current setup.
 
 ## [0.21.7] - 2026-12-24
 

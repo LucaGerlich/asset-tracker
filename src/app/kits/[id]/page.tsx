@@ -26,7 +26,7 @@ export const metadata = {
 
 export default async function KitDetailPage({ params }: PageProps) {
   const { id } = await params;
-  await requirePageAccess({ permission: "kit:view" });
+  const ctx = await requirePageAccess({ permission: "kit:view" });
 
   let kit;
   try {
@@ -65,9 +65,11 @@ export default async function KitDetailPage({ params }: PageProps) {
             <Badge variant={kit.isActive ? "default" : "secondary"}>
               {kit.isActive ? "Active" : "Inactive"}
             </Badge>
-            <Button variant="outline" asChild>
-              <Link href={`/kits/${id}/edit`}>Edit</Link>
-            </Button>
+            {ctx.permissions.has("kit:edit") && (
+              <Button variant="outline" asChild>
+                <Link href={`/kits/${id}/edit`}>Edit</Link>
+              </Button>
+            )}
           </div>
         </div>
 
