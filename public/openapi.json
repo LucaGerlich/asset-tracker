@@ -6883,7 +6883,7 @@
       "post": {
         "tags": ["Users"],
         "summary": "Create a user",
-        "description": "Requires permission user:create. generate and invite need an email. Only an administrator session can create an administrator.",
+        "description": "Requires permission user:create. The user is mailed a link to set a password; invite sets none until then. Only an administrator session can create an administrator.",
         "security": [
           {
             "cookieAuth": []
@@ -6917,8 +6917,7 @@
                   },
                   "email": {
                     "type": "string",
-                    "format": "email",
-                    "nullable": true
+                    "format": "email"
                   },
                   "password": {
                     "type": "string",
@@ -6949,7 +6948,7 @@
                     "nullable": true
                   }
                 },
-                "required": ["username", "firstname", "lastname"]
+                "required": ["username", "email", "firstname", "lastname"]
               }
             }
           }

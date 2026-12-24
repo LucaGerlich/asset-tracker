@@ -9,7 +9,7 @@ export const adminSections: HelpSection[] = [
       {
         question: "How do I add a new user?",
         answer:
-          "Go to Users and click Create. Choose Generate password, Set manually or Invite only. Invite only sends an invitation email, and a generated password is shown to you while the user gets a link to set their own. Generate and invite need an email address. You can also import users from a CSV file.",
+          "Go to Users and click Create. Choose Generate password, Set manually or Invite only. Every new account needs a username and an email address. In all three modes the user receives an email with a link to set their own password. Invite only sets no password until then, and a generated password is also shown to you. You can also import users from a CSV file.",
         links: [
           { label: "Create user", href: "/user/create" },
           { label: "Import", href: "/import" },

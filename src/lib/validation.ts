@@ -3,6 +3,10 @@ import { NextResponse } from "next/server";
 import { getEntitiesWithCustomFields } from "@/lib/entity-registry";
 import { usernameSchema } from "@/lib/username";
 import {
+  MIN_PASSWORD_LENGTH,
+  MIN_PASSWORD_MESSAGE,
+} from "@/lib/password-policy";
+import {
   workflowActionsField,
   workflowConditionsField,
 } from "@/lib/workflow-rule-schema";
@@ -102,38 +106,52 @@ export const loginSchema = z.object({
   password: z.string().min(1, "Password is required"),
 });
 
+// The messages name their field: they are shown to the user as they are.
+const personName = (label: string) =>
+  z
+    .string(`${label} is required`)
+    .min(1, `${label} is required`)
+    .max(100, `${label} must be 100 characters or less`);
+const INVALID_EMAIL_MESSAGE = "Enter a valid email address";
+const EMAIL_REQUIRED_MESSAGE = "An email address is required";
+const userPassword = z
+  .string()
+  .min(MIN_PASSWORD_LENGTH, MIN_PASSWORD_MESSAGE)
+  .max(128, "Password must be 128 characters or less");
+const languageField = z
+  .string()
+  .max(50, "Language must be 50 characters or less")
+  .nullable()
+  .optional();
+
 export const createUserSchema = z.object({
   username: usernameSchema,
-  email: z.string().email().nullable().optional(),
-  firstname: z.string().min(1).max(100),
-  lastname: z.string().min(1).max(100),
-  password: z
-    .string()
-    .min(12, "Password must be at least 12 characters")
-    .max(128)
-    .optional(),
+  // Needed to sign in, so no account is created without one.
+  email: z
+    .string(EMAIL_REQUIRED_MESSAGE)
+    .min(1, { error: EMAIL_REQUIRED_MESSAGE, abort: true })
+    .email(INVALID_EMAIL_MESSAGE),
+  firstname: personName("First name"),
+  lastname: personName("Last name"),
+  password: userPassword.optional(),
   isadmin: z.boolean().default(false),
   canrequest: z.boolean().default(true),
-  lan: z.string().max(50).nullable().optional(),
+  lan: languageField,
   passwordMode: z.enum(["generate", "manual", "invite"]).default("manual"),
   accessExpiresAt: z.string().datetime({ offset: true }).optional().nullable(),
 });
 
 export const updateUserSchema = z.object({
-  username: usernameSchema.optional(),
-  email: z.string().email().optional().nullable(),
-  firstname: z.string().min(1).max(100).optional(),
-  lastname: z.string().min(1).max(100).optional(),
-  password: z
-    .string()
-    .min(12, "Password must be at least 12 characters")
-    .max(128)
-    .optional(),
+  username: usernameSchema.nullable().optional(),
+  email: z.string().email(INVALID_EMAIL_MESSAGE).optional().nullable(),
+  firstname: personName("First name").optional(),
+  lastname: personName("Last name").optional(),
+  password: userPassword.optional(),
   isadmin: z.boolean().optional(),
   canrequest: z.boolean().optional(),
   // Admin only: the route's non-admin schema omits it.
   isActive: z.boolean().optional(),
-  lan: z.string().max(50).optional().nullable(),
+  lan: languageField,
   departmentId: z.guid().optional().nullable(),
   accessExpiresAt: z.string().datetime({ offset: true }).optional().nullable(),
 });
@@ -1135,9 +1153,16 @@ export const updateInvitationSchema = z.object({
 
 // Which fields are required depends on whether the invited account exists.
 export const acceptInvitationSchema = z.object({
-  firstname: z.string().nullish(),
-  lastname: z.string().nullish(),
-  password: z.string().max(128).nullish(),
+  firstname: dbText
+    .max(100, "First name must be 100 characters or less")
+    .nullish(),
+  lastname: dbText
+    .max(100, "Last name must be 100 characters or less")
+    .nullish(),
+  password: z
+    .string()
+    .max(128, "Password must be 128 characters or less")
+    .nullish(),
 });
 
 export const emailTestSchema = z.object({ email: z.string().nullish() });
@@ -1218,7 +1243,7 @@ export const resetPasswordSchema = z.object({
   password: z
     .string(RESET_MESSAGE)
     .min(1, RESET_MESSAGE)
-    .min(12, "Password must be at least 12 characters"),
+    .min(MIN_PASSWORD_LENGTH, MIN_PASSWORD_MESSAGE),
 });
 
 const flag = (name: string) =>

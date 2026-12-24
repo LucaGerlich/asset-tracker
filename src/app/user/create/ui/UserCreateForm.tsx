@@ -10,6 +10,7 @@ import { Copy, Check, RefreshCw, Mail, KeyRound, Send } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import Breadcrumb from "@/components/Breadcrumb";
+import { MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
 
 export default function UserCreateForm() {
   const router = useRouter();
@@ -34,7 +35,6 @@ export default function UserCreateForm() {
     null,
   );
   const [copied, setCopied] = useState(false);
-  const [_magicLinkSent, setMagicLinkSent] = useState(false);
 
   useEffect(() => {
     const handle = setTimeout(async () => {
@@ -73,6 +73,13 @@ export default function UserCreateForm() {
     }, 400);
     return () => clearTimeout(handle);
   }, [form.email]);
+
+  // Both Create buttons; missing text fields are reported by the browser.
+  const cannotCreate =
+    submitting ||
+    usernameTaken ||
+    emailTaken ||
+    (passwordMode === "generate" && !generatedPassword);
 
   const onChange = (e) => {
     const { name, value } = e.target;
@@ -120,17 +127,15 @@ export default function UserCreateForm() {
       }
       const created = await res.json();
       if (created.magicLinkSent) {
-        setMagicLinkSent(true);
         toast.success("User created", {
-          description: `Magic link sent to ${form.email}`,
-        });
-      } else if (passwordMode === "invite") {
-        toast.success("User created", {
-          description: `Invitation sent to ${form.email}`,
+          description: `A link to set a password was sent to ${form.email}`,
         });
       } else {
-        toast.success("User created", {
-          description: created.username ?? created.userid,
+        toast.warning("User created, but the email could not be sent", {
+          description:
+            passwordMode === "invite"
+              ? "Set a password for them on their edit page."
+              : "Give them the password yourself.",
         });
       }
       router.push(`/user`);
@@ -171,7 +176,7 @@ export default function UserCreateForm() {
             <Button
               type="submit"
               className="w-full sm:w-auto"
-              disabled={submitting}
+              disabled={cannotCreate}
             >
               {submitting ? "Creating..." : "Create"}
             </Button>
@@ -204,12 +209,14 @@ export default function UserCreateForm() {
                 />
               </div>
               <div>
-                <Label htmlFor="username">Username</Label>
+                <Label htmlFor="username">Username *</Label>
                 <Input
                   id="username"
                   name="username"
                   value={form.username}
                   onChange={onChange}
+                  required
+                  minLength={3}
                   aria-invalid={usernameTaken}
                 />
                 {usernameTaken && (
@@ -234,13 +241,14 @@ export default function UserCreateForm() {
             <h2 className="mb-3 text-sm font-semibold">Contact</h2>
             <div className="grid grid-cols-1 gap-3">
               <div>
-                <Label htmlFor="email">Email</Label>
+                <Label htmlFor="email">Email *</Label>
                 <Input
                   id="email"
                   name="email"
                   type="email"
                   value={form.email}
                   onChange={onChange}
+                  required
                   aria-invalid={emailTaken}
                 />
                 {emailTaken && (
@@ -421,26 +429,24 @@ export default function UserCreateForm() {
                       value={form.password}
                       onChange={onChange}
                       required
-                      minLength={8}
+                      minLength={MIN_PASSWORD_LENGTH}
                     />
+                    <p className="text-muted-foreground mt-1 text-xs">
+                      At least {MIN_PASSWORD_LENGTH} characters.
+                    </p>
                   </div>
                   <p className="text-muted-foreground flex items-center gap-1 text-xs">
                     <Mail className="h-3.5 w-3.5" />
-                    If an email is provided, a magic link will also be sent.
+                    The user also receives a link to set their own password.
                   </p>
                 </div>
               )}
 
               {passwordMode === "invite" && (
-                <div className="space-y-2">
-                  <p className="text-muted-foreground text-sm">
-                    No password will be set. The user will receive an invitation
-                    email to set up their own account.
-                  </p>
-                  <p className="text-destructive text-xs">
-                    Email address is required for invitation mode.
-                  </p>
-                </div>
+                <p className="text-muted-foreground text-sm">
+                  No password is set. The user receives an email with a link to
+                  choose one.
+                </p>
               )}
             </div>
           </section>
@@ -465,14 +471,7 @@ export default function UserCreateForm() {
           <Button
             type="submit"
             className="w-full sm:w-auto"
-            disabled={
-              submitting ||
-              usernameTaken ||
-              emailTaken ||
-              (passwordMode === "manual" && !form.password) ||
-              (passwordMode === "generate" && !generatedPassword) ||
-              (passwordMode === "invite" && !form.email)
-            }
+            disabled={cannotCreate}
           >
             {submitting ? "Creating..." : "Create"}
           </Button>

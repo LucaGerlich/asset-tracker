@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- Every new account needs an email address, in the user form and in the API.
+- "Invite only" now sends the user a link to set a password, the same link the
+  other modes send.
+
 ### Fixed
 
 - CSV import reads quoted fields with quotes and line breaks correctly, and files saved as Windows-1252 or UTF-16 keep their umlauts.
@@ -22,6 +28,30 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   such users can be imported from an export.
 - The import form also offers a default for a reference column that has empty
   cells.
+- The user form marks its required fields, names the field that is wrong and
+  asks for passwords of at least 12 characters.
+- With "Generate password", the password shown in the form is now the one that
+  is set.
+- Users created through the API can request items unless `canrequest` is false.
+- A pending invitation for an account that has no password yet can now be
+  accepted from its link, which sets the name and password.
+- Another user's settings page no longer shows controls that act on your own
+  account. It says that settings are personal, and the user page links to it
+  only for yourself.
+- Directory (LDAP) users can turn on two-factor sign-in: they are asked for
+  their password.
+- Clearing a user's Language or username now saves the empty value. An email
+  address cannot be removed, only replaced, and the message says so.
+- Choosing a username that is already taken now says so instead of failing with
+  a server error.
+- The description of a role can be removed.
+- The invitation and password reset forms ask for at least 12 characters, as the
+  server does.
+- The sign-in page confirms that an invitation was accepted.
+- The user list shows a new name or account as soon as an invitation is
+  accepted.
+- Accepting an invitation allows at most 100 characters for the first and last
+  name, like the user forms.
 
 ## [0.21.9] - 2026-12-24
 

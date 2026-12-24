@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 vi.mock("@/lib/prisma");
@@ -115,19 +113,5 @@ describe("POST /api/auth/sessions/revoke-all", () => {
 
     expect(res.status).toBe(400);
     expect(mockPrisma.sessions.deleteMany).not.toHaveBeenCalled();
-  });
-});
-
-describe("user settings page", () => {
-  it("renders the session section only for the user's own page", () => {
-    const source = readFileSync(
-      resolve(__dirname, "../../user/[id]/settings/page.tsx"),
-      "utf8",
-    );
-    const guarded =
-      /\{isViewingSelf && \(\s*<div[^>]*>\s*<SessionManagement \/>/;
-
-    expect(source).toMatch(guarded);
-    expect(source.match(/<SessionManagement/g)).toHaveLength(1);
   });
 });

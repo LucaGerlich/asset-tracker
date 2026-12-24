@@ -15,6 +15,10 @@ import {
 } from "@/components/ui/card";
 import { CheckCircle2 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import {
+  MIN_PASSWORD_LENGTH,
+  MIN_PASSWORD_MESSAGE,
+} from "@/lib/password-policy";
 
 export default function ResetPasswordForm() {
   const searchParams = useSearchParams();
@@ -31,8 +35,8 @@ export default function ResetPasswordForm() {
     e.preventDefault();
     setError("");
 
-    if (password.length < 8) {
-      setError("Password must be at least 8 characters");
+    if (password.length < MIN_PASSWORD_LENGTH) {
+      setError(MIN_PASSWORD_MESSAGE);
       return;
     }
 
@@ -121,10 +125,10 @@ export default function ResetPasswordForm() {
                   onChange={(e) => setPassword(e.target.value)}
                   disabled={isLoading}
                   required
-                  minLength={8}
+                  minLength={MIN_PASSWORD_LENGTH}
                 />
                 <p className="text-muted-foreground text-xs">
-                  Must be at least 8 characters
+                  Must be at least {MIN_PASSWORD_LENGTH} characters
                 </p>
               </div>
               <div className="space-y-2">
