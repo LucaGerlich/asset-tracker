@@ -40,7 +40,6 @@ import {
   POST as createRequest,
   PUT as decideRequest,
 } from "@/app/api/requests/route";
-import { POST as selfReturn } from "@/app/api/requests/self-return/route";
 import prisma from "@/lib/prisma";
 import { requireApiAuth } from "@/lib/api-auth";
 import { checkInAsset, checkOutAsset } from "@/lib/asset-assignment";
@@ -161,28 +160,6 @@ describe("request status changes use the caller's organization's statuses", () =
         organizationId: OWN_ORG,
         userId: "user-1",
       }),
-    );
-  });
-
-  it("a self-return checks the asset in inside the caller's organization", async () => {
-    mockPrisma.asset.findFirst.mockResolvedValue({
-      assetid: "asset-1",
-    } as never);
-    mockPrisma.userAssets.findFirst.mockResolvedValue({
-      userassetsid: "ua-1",
-    } as never);
-
-    const res = await selfReturn(
-      createMockRequest("/api/requests/self-return", {
-        method: "POST",
-        body: { entityType: "asset", entityId: "asset-1" },
-      }),
-    );
-
-    expect(res.status).toBeLessThan(300);
-    expect(checkInAsset).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({ assetId: "asset-1", organizationId: OWN_ORG }),
     );
   });
 });

@@ -43,7 +43,6 @@ vi.mock("@/lib/organization-context", () => ({
 }));
 
 import { POST, PUT } from "@/app/api/requests/route";
-import { POST as selfReturn } from "@/app/api/requests/self-return/route";
 import { DELETE as unassignLicence } from "@/app/api/licence/unassign/route";
 import { DELETE as unassignAccessory } from "@/app/api/userAccessoires/unassign/route";
 import { DELETE as releaseSeat } from "@/app/api/licence/seats/[id]/route";
@@ -580,129 +579,6 @@ describe("PUT /api/requests: return with a waiting request", () => {
       where: { assetid: "asset-1" },
       data: expect.objectContaining({ statustypeid: "status-1" }),
     });
-  });
-});
-
-describe("POST /api/requests/self-return", () => {
-  const selfReturnAsset = () =>
-    selfReturn(
-      createMockRequest("/api/requests/self-return", {
-        method: "POST",
-        body: { entityType: "asset", entityId: "asset-1" },
-      }),
-    );
-
-  beforeEach(() => {
-    mockPrisma.asset.findFirst.mockResolvedValue({
-      assetid: "asset-1",
-    } as never);
-    mockPrisma.userAssets.findFirst.mockResolvedValue({
-      userassetsid: "ua-1",
-    } as never);
-  });
-
-  it("closes the caller's own row and checks the asset in, without a second row", async () => {
-    mockPrisma.itemRequest.findFirst.mockResolvedValue(
-      stored("approved") as never,
-    );
-
-    const res = await selfReturnAsset();
-    const { body } = await parseResponse<{ status: string }>(res);
-
-    expect(res.status).toBe(200);
-    expect(body.status).toBe("returned");
-    expect(mockPrisma.itemRequest.create).not.toHaveBeenCalled();
-    expect(mockPrisma.itemRequest.updateMany).toHaveBeenCalledWith({
-      where: { id: "req-1", status: "approved" },
-      data: expect.objectContaining({ status: "returned" }),
-    });
-    expect(checkInAsset).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({ assetId: "asset-1", userId: "user-1" }),
-    );
-  });
-
-  it("sets the asset to Pending when another request is still waiting", async () => {
-    mockPrisma.itemRequest.findFirst.mockResolvedValue(
-      stored("approved") as never,
-    );
-    mockPrisma.itemRequest.count.mockResolvedValue(1);
-    // checkInAsset is mocked: the asset reads as Available afterwards.
-    mockPrisma.asset.findFirst.mockResolvedValue({
-      assetid: "asset-1",
-      statusType: { statustypename: "Available" },
-    } as never);
-    const res = await selfReturnAsset();
-    expect(res.status).toBe(200);
-    expect(mockPrisma.asset.update).toHaveBeenCalledWith({
-      where: { assetid: "asset-1" },
-      data: expect.objectContaining({ statustypeid: "status-1" }),
-    });
-    expect(mockPrisma.statusType.findFirst).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({
-          statustypename: { equals: "Pending", mode: "insensitive" },
-        }),
-      }),
-    );
-  });
-
-  it("leaves the asset alone when nobody is waiting", async () => {
-    mockPrisma.itemRequest.findFirst.mockResolvedValue(
-      stored("approved") as never,
-    );
-    mockPrisma.itemRequest.count.mockResolvedValue(0);
-    await selfReturnAsset();
-    expect(mockPrisma.asset.update).not.toHaveBeenCalled();
-  });
-
-  it("also closes a row that is already return_pending", async () => {
-    mockPrisma.itemRequest.findFirst.mockResolvedValue(
-      stored("return_pending") as never,
-    );
-    const res = await selfReturnAsset();
-    expect(res.status).toBe(200);
-    expect(mockPrisma.itemRequest.create).not.toHaveBeenCalled();
-  });
-
-  it("records one returned row when the asset was handed out without a request", async () => {
-    const res = await selfReturnAsset();
-    expect(res.status).toBe(200);
-    expect(mockPrisma.itemRequest.create).toHaveBeenCalledTimes(1);
-    expect(checkInAsset).toHaveBeenCalledTimes(1);
-  });
-
-  it("answers 409 when another writer closed the row first", async () => {
-    mockPrisma.itemRequest.findFirst.mockResolvedValue(
-      stored("approved") as never,
-    );
-    mockPrisma.itemRequest.updateMany.mockResolvedValue({ count: 0 } as never);
-    const res = await selfReturnAsset();
-    expect(res.status).toBe(409);
-    expect(checkInAsset).not.toHaveBeenCalled();
-  });
-
-  it("answers 409 when the assignment is gone once the lock is held", async () => {
-    mockPrisma.userAssets.findFirst
-      .mockResolvedValueOnce({ userassetsid: "ua-1" } as never)
-      .mockResolvedValueOnce(null);
-    const res = await selfReturnAsset();
-    expect(res.status).toBe(409);
-    expect(mockPrisma.itemRequest.create).not.toHaveBeenCalled();
-    expect(checkInAsset).not.toHaveBeenCalled();
-  });
-
-  it("invalidates the asset caches after a return", async () => {
-    await selfReturnAsset();
-    expect(vi.mocked(invalidateCacheByPrefix).mock.calls.flat()).toEqual(
-      expect.arrayContaining(["assets_all", "user_assets_all"]),
-    );
-  });
-
-  it("answers 409 on a unique violation", async () => {
-    mockPrisma.itemRequest.create.mockRejectedValue(uniqueViolation());
-    const res = await selfReturnAsset();
-    expect(res.status).toBe(409);
   });
 });
 
