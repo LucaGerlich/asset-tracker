@@ -58,6 +58,14 @@ const stubs = vi.hoisted(() => {
   return { stub };
 });
 
+vi.mock("@/lib/auth", () => ({
+  auth: {
+    api: { getSession: vi.fn(async () => ({ user: { id: "viewer-1" } })) },
+  },
+}));
+vi.mock("@/app/assets/ui/AssetsTableClient", () =>
+  stubs.stub("AssetsTableClient"),
+);
 vi.mock("@/app/components/ui/ComponentsTable", () =>
   stubs.stub("ComponentsTable"),
 );
@@ -74,6 +82,10 @@ vi.mock("@/app/audits/[id]/ui/AuditCampaignActions", () =>
 
 vi.mock("@/lib/data", () => ({
   getComponents: vi.fn(async () => []),
+  getLocation: vi.fn(async () => []),
+  getUsers: vi.fn(async () => []),
+  getModel: vi.fn(async () => []),
+  getCategories: vi.fn(async () => []),
   getComponentCategories: vi.fn(async () => []),
   getManufacturers: vi.fn(async () => []),
   getSuppliers: vi.fn(async () => []),
@@ -119,6 +131,7 @@ vi.mock("@/lib/prisma", () => ({
   default: {
     userRole: { findMany: vi.fn(async () => []) },
     component_attachments: { findFirst: vi.fn(async () => null) },
+    itemRequest: { findMany: vi.fn(async () => []) },
     assetCheckout: { findMany: vi.fn(async () => []) },
     audit_logs: { findMany: vi.fn(async () => []) },
   },
@@ -127,6 +140,7 @@ vi.mock("@/lib/prisma", () => ({
 import ApprovalsPage from "@/app/approvals/page";
 import ReservationsPage from "@/app/reservations/page";
 import { getReservations } from "@/app/reservations/data";
+import AssetsPage from "@/app/assets/page";
 import UserPage from "@/app/user/[id]/page";
 import ComponentsPage from "@/app/components/page";
 import ComponentPage from "@/app/components/[id]/page";
@@ -332,5 +346,18 @@ describe("audit pages", () => {
     expect(
       propsOf(await AuditPage(params("a-1")), "AuditCampaignActions"),
     ).toMatchObject({ canEdit, canScan });
+  });
+});
+
+describe("asset list", () => {
+  it.each([
+    [["asset:view"], false],
+    [["asset:view", "asset:edit"], true],
+  ])("offers label printing for %s", async (rights, canPrintLabels) => {
+    viewer(rights);
+
+    const props = propsOf(await AssetsPage(), "AssetsTableClient");
+
+    expect(props.canPrintLabels).toBe(canPrintLabels);
   });
 });

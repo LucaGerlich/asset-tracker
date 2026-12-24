@@ -145,6 +145,7 @@ export default async function Page() {
         selectOptions={selectOptions}
         userAssets={userAssets}
         isAdmin={isAdmin}
+        canPrintLabels={ctx?.permissions.has("asset:edit") ?? false}
         currentUserId={ctx?.userId ?? null}
       ></AssetsTableClient>
     </div>
