@@ -79,6 +79,10 @@ vi.mock("@/app/consumables/[id]/ui/ConsumableDetailClient", () =>
   stubs.stub("ConsumableDetailClient"),
 );
 
+vi.mock("@/app/kits/[id]/ui/KitCheckoutButton", () =>
+  stubs.stub("KitCheckoutButton"),
+);
+
 vi.mock("@/lib/data", () => {
   const none = async () => [];
   const people = [
@@ -117,6 +121,27 @@ vi.mock("@/lib/data", () => {
       licenceid: id,
       licencekey: null,
     })),
+    getKitById: vi.fn(async (id: string) => ({
+      id,
+      name: "Starter",
+      isActive: true,
+      items: [
+        {
+          id: "line-1",
+          entityType: "accessory",
+          quantity: 1,
+          name: "Mouse (M-1)",
+          href: "/accessories/x-1",
+        },
+        {
+          id: "line-2",
+          entityType: "component",
+          quantity: 1,
+          name: null,
+          href: null,
+        },
+      ],
+    })),
     getConsumableById: vi.fn(async (id: string) => ({
       consumableid: id,
       consumablename: "Toner",
@@ -144,6 +169,7 @@ vi.mock("@/lib/prisma", () => {
   };
 });
 
+import KitPage from "@/app/kits/[id]/page";
 import AssetsPage from "@/app/assets/page";
 import AssetPage from "@/app/assets/[id]/page";
 import AccessoriesPage from "@/app/accessories/page";
@@ -279,5 +305,38 @@ describe("consumable page actions", () => {
       canEdit,
       canSetAlert,
     });
+  });
+});
+
+/** The text the tree renders itself (component internals stay closed). */
+const textOf = (tree: ReactNode): string => {
+  if (typeof tree === "string" || typeof tree === "number") return `${tree}`;
+  if (Array.isArray(tree)) return tree.map(textOf).join(" ");
+  if (!tree || typeof tree !== "object" || !("props" in tree)) return "";
+  return textOf(
+    (tree as ReactElement<{ children?: ReactNode }>).props.children,
+  );
+};
+
+describe("kit page", () => {
+  it("names its items, links to them and says when one is gone", async () => {
+    viewer(["kit:view"]);
+
+    const tree = await KitPage(params("k-1"));
+
+    expect(textOf(tree)).toContain("Mouse (M-1)");
+    expect(textOf(tree)).toContain("Deleted item");
+    expect(links(tree)).toContain("/accessories/x-1");
+  });
+
+  it.each([
+    [["kit:view"], false],
+    [["kit:view", "kit:checkout"], true],
+  ])("offers the check-out for %s: %s", async (rights, shown) => {
+    viewer(rights);
+
+    const tree = await KitPage(params("k-1"));
+
+    expect(find(tree, "KitCheckoutButton") !== undefined).toBe(shown);
   });
 });

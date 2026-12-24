@@ -130,18 +130,16 @@ describe("POST /api/kits/[id]/checkout licence items", () => {
       { params: Promise.resolve({ id: KIT_ID }) },
     );
 
-  const seat = (userId: string, seatNumber: number) => ({
-    userId,
-    seatNumber,
-  });
-
   beforeEach(() => {
     mockPrisma.kit.findFirst.mockResolvedValue({
       id: KIT_ID,
       name: "Starter",
       isActive: true,
-      items: [{ entityType: "licence", entityId: LICENCE_ID }],
+      items: [{ entityType: "licence", entityId: LICENCE_ID, quantity: 1 }],
     } as never);
+    mockPrisma.$queryRaw.mockResolvedValue([{}]);
+    mockPrisma.licenceSeatAssignment.findFirst.mockResolvedValue(null);
+    mockPrisma.licenceSeatAssignment.findMany.mockResolvedValue([]);
     mockPrisma.user.findFirst.mockResolvedValue({
       userid: USER_ID,
       isActive: true,
@@ -155,8 +153,12 @@ describe("POST /api/kits/[id]/checkout licence items", () => {
     mockPrisma.licence.findFirst.mockResolvedValue({
       licenceid: LICENCE_ID,
       seatCount: 5,
-      seatAssignments: [seat(uuid(10), 1), seat(uuid(11), 3)],
+      licenceduserid: null,
     } as never);
+    mockPrisma.licenceSeatAssignment.findMany.mockResolvedValue([
+      { userId: uuid(10) },
+      { userId: uuid(11) },
+    ] as never);
     mockPrisma.licenceSeatAssignment.findUnique.mockResolvedValue(null);
     mockPrisma.licenceSeatAssignment.aggregate.mockResolvedValue({
       _max: { seatNumber: 3 },
@@ -187,7 +189,10 @@ describe("POST /api/kits/[id]/checkout licence items", () => {
     mockPrisma.licence.findFirst.mockResolvedValue({
       licenceid: LICENCE_ID,
       seatCount: 5,
-      seatAssignments: [seat(USER_ID, 1)],
+      licenceduserid: null,
+    } as never);
+    mockPrisma.licenceSeatAssignment.findFirst.mockResolvedValue({
+      id: "seat-1",
     } as never);
 
     const res = await post();
@@ -204,7 +209,7 @@ describe("POST /api/kits/[id]/checkout licence items", () => {
     mockPrisma.licence.findFirst.mockResolvedValue({
       licenceid: LICENCE_ID,
       seatCount: 5,
-      seatAssignments: [],
+      licenceduserid: null,
     } as never);
     mockPrisma.licenceSeatAssignment.findUnique.mockResolvedValue({
       id: "seat-old",

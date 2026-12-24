@@ -5,6 +5,7 @@ import { getOrganizationContext } from "./organization-context";
 
 import { publicUserSelect } from "./user-select";
 import { isDirectoryLinked } from "./user-status";
+import { getKitItemNames, kitItemHref } from "@/lib/kit-items";
 
 export { publicUserSelect };
 
@@ -654,14 +655,24 @@ export async function getKits() {
   );
 }
 
+/** A kit with the name of, and the link to, what each of its lines is for. */
 export async function getKitById(id: string) {
   if (!id) throw new Error("Invalid ID parameter");
+  const where = await strictOrgWhere();
   const kit = await prisma.kit.findFirst({
-    where: { id, ...(await strictOrgWhere()) },
+    where: { id, ...where },
     include: { items: true },
   });
   if (!kit) throw new Error(`Kit with ID ${id} not found`);
-  return kit;
+  const names = await getKitItemNames(prisma, kit.items, where.organizationId);
+  return {
+    ...kit,
+    items: kit.items.map((item) => ({
+      ...item,
+      name: names.get(item.entityId) ?? null,
+      href: kitItemHref(item),
+    })),
+  };
 }
 
 // Audit Campaigns

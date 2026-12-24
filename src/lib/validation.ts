@@ -633,7 +633,6 @@ export const createKitSchema = z.object({
 export const updateKitSchema = createKitSchema.partial();
 
 export const kitCheckoutSchema = z.object({
-  kitId: uuidField,
   userId: uuidField,
   notes: optionalString,
 });
