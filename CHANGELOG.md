@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- The help answer about depreciation says which categories can be set up today.
+
+### Fixed
+
+- The project page on GitHub Pages builds again.
+
+### Removed
+
+- The old `install.sh` and the SQL scripts from before the Prisma migrations.
+  `docs/DEPLOYMENT.md` describes the current setup.
+
 ## [0.21.7] - 2026-12-24
 
 ### Changed
