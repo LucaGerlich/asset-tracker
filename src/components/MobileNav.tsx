@@ -167,7 +167,7 @@ export default function MobileNav({ permissions, features }: MobileNavProps) {
                   </p>
                   <div className="mb-2 px-3">
                     <p className="text-sm font-medium">
-                      {user.firstname} {user.lastname}
+                      {user.name} {user.lastname}
                     </p>
                     <p className="text-muted-foreground text-xs">
                       {user.email || user.username}
