@@ -547,7 +547,9 @@ export async function PUT(req: NextRequest) {
       }
     }
 
-    return NextResponse.json(reservation);
+    // The address was read for the mails, not for the answer.
+    const { email: _email, ...person } = reservation.user;
+    return NextResponse.json({ ...reservation, user: person });
   } catch (error) {
     if (isRequestRefusal(error)) {
       return NextResponse.json(

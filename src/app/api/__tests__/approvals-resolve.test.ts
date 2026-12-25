@@ -57,6 +57,15 @@ beforeEach(() => {
 });
 
 describe("PUT /api/approvals/[id]", () => {
+  it("answers with names, not with addresses", async () => {
+    await resolve();
+    const query = JSON.stringify(
+      mockPrisma.approvalRequest.findUnique.mock.calls,
+    );
+    expect(query).toContain('"firstname"');
+    expect(query).not.toContain('"email"');
+  });
+
   it("decides only while the approval is still pending", async () => {
     expect((await resolve()).status).toBe(200);
     expect(mockPrisma.approvalRequest.updateMany).toHaveBeenCalledWith({

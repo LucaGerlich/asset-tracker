@@ -148,3 +148,30 @@ describe("completing a series that started on the 31st", () => {
     expect(data.nextDueDate).toEqual(new Date("2027-03-31"));
   });
 });
+
+describe("the answer after completing a schedule", () => {
+  it("names the assigned person without the address", async () => {
+    mockPrisma.maintenance_schedules.findFirst.mockResolvedValue(
+      schedule("2026-11-20T08:00:00Z") as never,
+    );
+    mockPrisma.maintenance_schedules.findUniqueOrThrow.mockResolvedValue({
+      ...schedule("2026-12-03T10:00:00Z"),
+      asset: { assetname: "Laptop" },
+      user: {
+        userid: "user-2",
+        firstname: "Ada",
+        lastname: "Byron",
+        email: "ada@example.com",
+        organizationId: "org-1",
+      },
+    } as never);
+
+    const { schedule: saved } = await (await post()).json();
+
+    expect(saved.user).toEqual({
+      userid: "user-2",
+      firstname: "Ada",
+      lastname: "Byron",
+    });
+  });
+});
