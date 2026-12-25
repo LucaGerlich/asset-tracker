@@ -59,6 +59,42 @@ beforeEach(() => {
   vi.mocked(hasPermission).mockResolvedValue(true);
 });
 
+describe("GET /api/user?id= for a viewer limited to a department", () => {
+  const open = async (departmentId: string | null) => {
+    mockRequireAuth.mockResolvedValue({ ...regularUser, departmentId } as any);
+    vi.mocked(hasPermission).mockImplementation(
+      async (_id, permission) => permission === "user:view",
+    );
+    mockPrisma.department.findMany.mockResolvedValue([
+      { id: "dept-a1", parentId: "dept-a" },
+      { id: "dept-b", parentId: null },
+    ] as any);
+    mockPrisma.user.findFirst.mockResolvedValue(null);
+    const res = await GET(createMockRequest("/api/user?id=colleague"));
+    return {
+      status: res.status,
+      where: mockPrisma.user.findFirst.mock.calls[0][0]?.where,
+    };
+  };
+  const asked = { userid: "colleague", organizationId: "org-uuid-001" };
+
+  it("looks for the colleague in the own department tree only", async () => {
+    expect(await open("dept-a")).toEqual({
+      status: 404,
+      where: {
+        AND: [asked, { departmentId: { in: ["dept-a", "dept-a1"] } }],
+      },
+    });
+  });
+
+  it("finds nobody else without a department", async () => {
+    expect(await open(null)).toEqual({
+      status: 404,
+      where: { AND: [asked, { userid: "user-uuid-001" }] },
+    });
+  });
+});
+
 describe("GET /api/user", () => {
   const mockUserData = {
     userid: "user-uuid-001",

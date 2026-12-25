@@ -87,7 +87,7 @@ describe("data.ts getUserById — no secrets in the returned row", () => {
   it("selects an explicit, secret-free column set", async () => {
     mockPrisma.user.findFirst.mockResolvedValue({ userid: "user-1" } as never);
 
-    await getUserById("user-1");
+    await getUserById("user-1", { isAdmin: true });
 
     const args = mockPrisma.user.findFirst.mock.calls[0][0] as {
       where: Record<string, unknown>;
@@ -126,7 +126,7 @@ describe("data.ts getUserById — no secrets in the returned row", () => {
   it("throws when the user is outside the caller's organization", async () => {
     mockPrisma.user.findFirst.mockResolvedValue(null);
 
-    await expect(getUserById("user-1")).rejects.toThrow();
+    await expect(getUserById("user-1", { isAdmin: true })).rejects.toThrow();
   });
 });
 
@@ -153,8 +153,10 @@ describe("data.ts getUsers — the department tree of the viewer", () => {
     await data.getUsers(viewer);
 
     expect(listWhere()).toEqual({
-      organizationId: ORG_ID,
-      departmentId: { in: ["dept-a", "dept-a1"] },
+      AND: [
+        { organizationId: ORG_ID },
+        { departmentId: { in: ["dept-a", "dept-a1"] } },
+      ],
     });
   });
 
@@ -162,8 +164,20 @@ describe("data.ts getUsers — the department tree of the viewer", () => {
     await data.getUsers({ ...viewer, departmentId: null });
 
     expect(listWhere()).toEqual({
-      organizationId: ORG_ID,
-      userid: "viewer-1",
+      AND: [{ organizationId: ORG_ID }, { userid: "viewer-1" }],
+    });
+  });
+
+  it("limits a single record in the same way", async () => {
+    mockPrisma.user.findFirst.mockResolvedValue(null);
+
+    await expect(getUserById("colleague", viewer)).rejects.toThrow();
+
+    expect(mockPrisma.user.findFirst.mock.calls[0][0]?.where).toEqual({
+      AND: [
+        { userid: "colleague", organizationId: ORG_ID },
+        { departmentId: { in: ["dept-a", "dept-a1"] } },
+      ],
     });
   });
 

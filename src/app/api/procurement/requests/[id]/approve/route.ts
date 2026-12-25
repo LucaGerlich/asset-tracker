@@ -92,7 +92,6 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
             userid: true,
             firstname: true,
             lastname: true,
-            email: true,
           },
         },
         approver: {
@@ -100,7 +99,6 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
             userid: true,
             firstname: true,
             lastname: true,
-            email: true,
           },
         },
       },

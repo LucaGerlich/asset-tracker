@@ -218,7 +218,7 @@ describe("global search", () => {
 
     // Without a department the user list shows the caller's own record.
     expect(mockPrisma.user.findMany.mock.calls[0][0]?.where).toMatchObject({
-      userid: "member-1",
+      AND: [{ organizationId: "org-1" }, { userid: "member-1" }],
     });
   });
 });

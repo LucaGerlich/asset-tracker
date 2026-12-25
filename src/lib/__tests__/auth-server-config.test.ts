@@ -12,11 +12,8 @@ vi.mock("@/lib/audit-log", () => ({
 import { auth } from "@/lib/auth-server";
 
 describe("auth server configuration", () => {
-  it("keeps the session cookie cache short so revoked sessions die quickly", () => {
-    const cookieCache = auth.options.session?.cookieCache;
-
-    expect(cookieCache?.enabled).toBe(true);
-    expect(cookieCache?.maxAge).toBeLessThanOrEqual(60);
+  it("reads every session from the database, so an ended one stops at once", () => {
+    expect(auth.options.session).not.toHaveProperty("cookieCache");
   });
 
   it("does not count reading the own session, only that", () => {

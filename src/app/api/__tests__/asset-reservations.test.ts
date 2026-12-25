@@ -467,6 +467,11 @@ describe("PUT /api/asset/reservations: cancelling", () => {
     const res = await put({ status: "cancelled" });
 
     expect(res.status).toBe(200);
+    expect((await res.json()).user).toEqual({
+      userid: "owner-1",
+      firstname: "Ada",
+      lastname: "Lovelace",
+    });
     expect(notifyReservationCancelled).toHaveBeenCalledWith(
       expect.objectContaining({
         owner: {

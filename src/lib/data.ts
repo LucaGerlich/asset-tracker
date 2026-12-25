@@ -431,16 +431,20 @@ export async function getUserAccessoires() {
   );
 }
 
-export async function getUserById(id: string) {
+/** One person, under the same department limit as getUsers(). */
+export async function getUserById(
+  id: string,
+  viewer: Parameters<typeof applyDepartmentScopeToUsers>[1],
+) {
   if (!id) {
     throw new Error("Invalid ID parameter");
   }
 
   const user = await prisma.user.findFirst({
-    where: {
-      userid: id,
-      ...(await strictOrgWhere()),
-    },
+    where: await applyDepartmentScopeToUsers(
+      { userid: id, ...(await strictOrgWhere()) },
+      viewer,
+    ),
     select: publicUserSelect,
   });
 

@@ -334,3 +334,63 @@ describe("whose purchase requests a viewer sees", () => {
     }
   });
 });
+
+describe("the answer after saving a purchase request", () => {
+  const post = (body?: Record<string, unknown>) =>
+    createMockRequest("/api/procurement/requests", { method: "POST", body });
+
+  it.each([
+    ["create", "draft", () => create(post(formBody))],
+    [
+      "edit",
+      "draft",
+      () =>
+        update(
+          createMockRequest("/api/procurement/requests/x", {
+            method: "PUT",
+            body: formBody,
+          }),
+          params,
+        ),
+    ],
+    ["submit", "draft", () => submit(post(), params)],
+    ["approve", "pending_approval", () => approve(post({}), params)],
+    [
+      "reject",
+      "pending_approval",
+      () => reject(post({ reason: "Too much" }), params),
+    ],
+  ])("%s: names people without their address", async (_name, status, save) => {
+    vi.clearAllMocks();
+    vi.mocked(requirePermission).mockResolvedValue({
+      id: ADMIN,
+      isAdmin: true,
+      orgStatus: "active",
+    });
+    mockPrisma.purchaseRequest.findFirst.mockResolvedValue({
+      id: REQUEST_ID,
+      status,
+      requesterId: ADMIN,
+      _count: { items: 1 },
+    } as never);
+    mockPrisma.purchaseRequest.updateMany.mockResolvedValue({
+      count: 1,
+    } as never);
+    const saved = {
+      id: REQUEST_ID,
+      title: "Laptops",
+      requester: { firstname: "Ada", lastname: "Byron" },
+    } as never;
+    mockPrisma.purchaseRequest.create.mockResolvedValue(saved);
+    mockPrisma.purchaseRequest.findUniqueOrThrow.mockResolvedValue(saved);
+
+    expect((await save()).status).toBeLessThan(300);
+
+    const query = JSON.stringify([
+      mockPrisma.purchaseRequest.create.mock.calls,
+      mockPrisma.purchaseRequest.findUniqueOrThrow.mock.calls,
+    ]);
+    expect(query).toContain('"firstname"');
+    expect(query).not.toContain('"email"');
+  });
+});

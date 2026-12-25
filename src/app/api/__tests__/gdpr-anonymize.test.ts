@@ -366,6 +366,60 @@ describe("POST /api/admin/gdpr/anonymize/[userId]", () => {
     expect(body.notice).toBeUndefined();
   });
 
+  it("goes through the log entries written while it ran", async () => {
+    const late = {
+      id: "log-late",
+      userId: ADMIN_ID,
+      entityId: null,
+      details: JSON.stringify({ assignedTo: "Tina Target" }),
+    };
+    // Nothing is there until the transaction is through.
+    mockPrisma.audit_logs.findMany.mockImplementation((async () =>
+      mockPrisma.$transaction.mock.calls.length > 0 &&
+      mockPrisma.user.update.mock.calls.length > 0
+        ? [late]
+        : []) as never);
+    const before = Date.now();
+
+    await anonymize();
+
+    expect(
+      mockPrisma.audit_logs.updateMany.mock.calls.map((call) => call[0]?.data),
+    ).toContainEqual({ details: '{"assignedTo":"[Deleted] User"}' });
+    const search = JSON.stringify(
+      mockPrisma.audit_logs.findMany.mock.calls.map((call) => call[0]?.where),
+    );
+    const since = /"createdAt":{"gte":"([^"]+)"}/.exec(search)?.[1];
+    expect(new Date(since!).getTime()).toBeLessThanOrEqual(before);
+  });
+
+  it("clears address and device of entries the person wrote meanwhile", async () => {
+    await anonymize();
+
+    const cleared = mockPrisma.audit_logs.updateMany.mock.calls
+      .map((call) => call[0])
+      .filter((args) => args?.data.ipAddress === null);
+    expect(cleared).toHaveLength(2);
+    expect(cleared[1]?.where).toEqual({
+      ...cleared[0]?.where,
+      createdAt: { gte: expect.any(Date) },
+    });
+  });
+
+  it("tells the administrator when the newest entries could not be checked", async () => {
+    mockPrisma.$transaction
+      .mockImplementationOnce(((work: (tx: unknown) => unknown) =>
+        work(mockPrisma)) as never)
+      .mockRejectedValueOnce(new Error("timeout"));
+
+    const { status, body } = await parseResponse<{ notice?: string }>(
+      await anonymize(),
+    );
+
+    expect(status).toBe(200);
+    expect(body.notice).toContain("newest entries of the audit log");
+  });
+
   it("reads free text before the transaction opens", async () => {
     await anonymize();
 

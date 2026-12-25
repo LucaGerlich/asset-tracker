@@ -197,7 +197,6 @@ export async function POST(req: NextRequest) {
             userid: true,
             firstname: true,
             lastname: true,
-            email: true,
           },
         },
       },

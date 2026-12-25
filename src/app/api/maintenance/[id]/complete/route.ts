@@ -184,10 +184,19 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       });
     }
 
+    // The address was read for the mail, not for the answer.
+    const { user: assignee, ...saved } = updatedSchedule;
     return NextResponse.json(
       {
         log,
-        schedule: updatedSchedule,
+        schedule: {
+          ...saved,
+          user: assignee && {
+            userid: assignee.userid,
+            firstname: assignee.firstname,
+            lastname: assignee.lastname,
+          },
+        },
       },
       { status: 201 },
     );

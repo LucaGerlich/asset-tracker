@@ -21,6 +21,7 @@ import { toast } from "sonner";
 import { X, Eye, EyeOff, Check } from "lucide-react";
 import { useConfirm } from "@/components/ConfirmDialog";
 import { MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
+import { useSession } from "@/lib/auth-client";
 
 export default function UserEditForm({
   initial,
@@ -43,6 +44,7 @@ export default function UserEditForm({
 }) {
   const confirmAction = useConfirm();
   const router = useRouter();
+  const { refetch: refetchSession } = useSession();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [usernameTaken, setUsernameTaken] = useState(false);
@@ -290,6 +292,8 @@ export default function UserEditForm({
       toast.success("User updated", {
         description: updated.email || updated.username || "",
       });
+      // The menus show the name from the session.
+      if (isSelf) void refetchSession();
       router.push(`/user/${updated.userid}`);
     } catch (e) {
       setError(e.message);

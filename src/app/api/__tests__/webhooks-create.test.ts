@@ -23,6 +23,7 @@ import {
   requireWritableOrg,
 } from "@/lib/api-auth";
 import { ForbiddenError } from "@/lib/errors";
+import { createAuditLog } from "@/lib/audit-log";
 
 const mockPrisma = vi.mocked(prisma, true);
 
@@ -63,6 +64,23 @@ beforeEach(() => {
 });
 
 describe("POST /api/webhooks", () => {
+  it("logs where the webhook points to, not its whole address", async () => {
+    mockPrisma.webhook.create.mockResolvedValue({
+      id: "hook-new",
+      name: "Hook",
+      url: "https://user:pw@hooks.example.com:8443/services/T0/abc?key=1",
+      events: ["asset.created"],
+    } as never);
+
+    await create();
+
+    expect(vi.mocked(createAuditLog).mock.calls[0][0].details).toEqual({
+      name: "Hook",
+      url: "https://hooks.example.com:8443",
+      events: ["asset.created"],
+    });
+  });
+
   it("creates the webhook in the caller's org without a super-admin check", async () => {
     vi.mocked(requireSuperAdmin).mockRejectedValue(
       new ForbiddenError("not_super_admin", "Super-admin access required"),
