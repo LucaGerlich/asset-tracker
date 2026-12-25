@@ -121,7 +121,10 @@ export async function GET(req: NextRequest) {
         const orgContext = await getOrganizationContext();
         const orgId = orgContext?.organization?.id;
         user = await prisma.user.findFirst({
-          where: scopeToOrganization({ userid: id }, orgId),
+          where: await applyDepartmentScopeToUsers(
+            scopeToOrganization({ userid: id }, orgId),
+            authUser,
+          ),
           ...viewerSelect(isAdminActor(authUser)),
         });
       }

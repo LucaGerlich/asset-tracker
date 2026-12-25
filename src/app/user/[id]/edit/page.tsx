@@ -12,12 +12,17 @@ export const metadata = {
 
 export default async function Page(props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
-  await requirePageAccess({ selfId: params.id });
+  const viewer = await requirePageAccess({ selfId: params.id });
   // Fetched in its own try/catch so a scoped miss maps to notFound() without
   // risking swallowing requireAuth()'s redirect.
   let user;
   try {
-    user = await getUserById(params.id);
+    user = await getUserById(params.id, {
+      id: viewer.userId,
+      isAdmin: viewer.isAdmin,
+      departmentId: viewer.departmentId,
+      organizationId: viewer.organization?.id,
+    });
   } catch {
     notFound();
   }

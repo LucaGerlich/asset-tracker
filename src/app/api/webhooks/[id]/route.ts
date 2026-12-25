@@ -8,7 +8,7 @@ import {
 import { apiErrorResponse } from "@/lib/errors";
 import { updateWebhookSchema } from "@/lib/validation-organization";
 import { getWebhookEvents, RETIRED_WEBHOOK_EVENTS } from "@/lib/webhooks";
-import { toPublicWebhook } from "@/lib/webhook-response";
+import { toPublicWebhook, webhookTarget } from "@/lib/webhook-response";
 import { createAuditLog, AUDIT_ACTIONS } from "@/lib/audit-log";
 import { z } from "zod";
 import { encrypt } from "@/lib/encryption";
@@ -114,7 +114,10 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
       action: AUDIT_ACTIONS.UPDATE,
       entity: "Webhook",
       entityId: webhook.id,
-      details: validated as Record<string, unknown>,
+      details: {
+        ...validated,
+        ...(validated.url && { url: webhookTarget(validated.url) }),
+      },
     });
 
     return NextResponse.json(toPublicWebhook(webhook));
@@ -158,7 +161,7 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
       action: AUDIT_ACTIONS.DELETE,
       entity: "Webhook",
       entityId: id,
-      details: { name: webhook.name, url: webhook.url },
+      details: { name: webhook.name, url: webhookTarget(webhook.url) },
     });
 
     return NextResponse.json({ success: true });

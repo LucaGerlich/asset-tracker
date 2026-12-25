@@ -13,6 +13,7 @@ import {
 /** User fields available in BetterAuth session (includes additionalFields) */
 export interface SessionUser {
   id: string;
+  /** The first name: the session has no `firstname`. */
   name: string;
   email: string;
   emailVerified: boolean;
@@ -21,7 +22,6 @@ export interface SessionUser {
   updatedAt: Date;
   twoFactorEnabled?: boolean;
   // Custom additionalFields
-  firstname?: string;
   lastname?: string;
   username?: string;
   isadmin?: boolean;

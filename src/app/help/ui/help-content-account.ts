@@ -34,7 +34,7 @@ export function getAccountSections(userId: string): HelpSection[] {
         {
           question: "How do I see where I am signed in?",
           answer:
-            "Your Settings page has an Active Sessions card. Use Revoke to end one session, or Revoke all other sessions. It can take up to a minute before a revoked session stops working.",
+            "Your Settings page has an Active Sessions card. Use Revoke to end one session, or Revoke all other sessions. A revoked session stops working at once.",
           links: [settingsLink],
         },
       ],

@@ -2,7 +2,7 @@
  * BetterAuth server instance
  *
  * Central auth configuration.
- * Uses database-backed sessions with cookie caching.
+ * Uses database-backed sessions.
  */
 
 import { betterAuth } from "better-auth";
@@ -283,11 +283,7 @@ export const auth = betterAuth({
     },
     expiresIn: 60 * 60 * 24 * 7,
     updateAge: 60 * 60 * 24,
-    cookieCache: {
-      enabled: true,
-      // Short: a revoked session keeps working until its cached cookie expires.
-      maxAge: 60,
-    },
+    // No cookie cache: an ended session would work until it runs out.
   },
 
   plugins: [

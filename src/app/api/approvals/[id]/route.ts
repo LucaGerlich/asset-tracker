@@ -141,7 +141,6 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
                   userid: true,
                   firstname: true,
                   lastname: true,
-                  email: true,
                 },
               },
               approver: {
@@ -149,7 +148,6 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
                   userid: true,
                   firstname: true,
                   lastname: true,
-                  email: true,
                 },
               },
             },

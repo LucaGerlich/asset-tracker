@@ -1,6 +1,6 @@
 # Technical Debt
 
-Last updated: 2026-12-24 (v0.21.9, rights, requests, stock and purchasing)
+Last updated: 2026-12-25 (v0.22.1)
 
 This document tracks issues found by whole-application audits. Items marked
 **FIXED** were resolved in the version noted; **DEFERRED** items are documented
@@ -24,7 +24,7 @@ with a recommended fix. The audits so far:
   dual-write, the guarded backfill script, the organization-route allow-list) with a
   review per task and a final whole-branch review. What it left open is item 81.
 
-## Summary (as of 2026-12-24)
+## Summary (as of 2026-12-25)
 
 | Area                                           | Status                                                                                                                            |
 | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
@@ -996,11 +996,7 @@ planned upgrade (`better-auth` 1.7 is item 91, `maplibre-gl` 6 is item 92):
      seats. Reactivation is already checked inside a Serializable transaction. Fix:
      count and create in one Serializable transaction.
 
-122. **Revoked sessions stay valid for up to 60 seconds (low):** BetterAuth's cookie cache
-     (`session.cookieCache`, 60 s in `src/lib/auth-server.ts`) keeps a session that "sign out
-     other sessions" deleted usable until the cache expires. Deactivated users are refused at
-     once, because every request checks `isActive`. Fix if needed: shorter cache or a revocation
-     check on sensitive routes.
+122. **FIXED in v0.22.1: revoked sessions stay valid for up to 60 seconds.** Every request reads its session from the database; the cookie cache is gone.
 
 123. **Server search ignores the leading "S" of scanned Apple serials (low):** since
      0.18.3 the asset table also matches a serial when the query is an Apple serial with

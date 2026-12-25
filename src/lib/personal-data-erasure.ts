@@ -55,15 +55,17 @@ export interface ErasureTarget extends Person {
 async function redactAuditEntries(
   tx: Prisma.TransactionClient,
   userId: string,
+  since?: Date,
 ) {
+  const written = since ? { createdAt: { gte: since } } : {};
   const about = { entity: "user", entityId: userId };
   // Somebody else's address and device stay on the entries they wrote.
   await tx.audit_logs.updateMany({
-    where: { OR: [{ userId }, { ...about, userId: null }] },
+    where: { ...written, OR: [{ userId }, { ...about, userId: null }] },
     data: { userAgent: null, ipAddress: null },
   });
   const entries = await tx.audit_logs.findMany({
-    where: { OR: [{ userId }, about], details: { not: null } },
+    where: { ...written, OR: [{ userId }, about], details: { not: null } },
     select: { id: true, details: true },
   });
   for (const entry of entries) {
@@ -78,20 +80,32 @@ export interface FoundMentions {
   tables: { table: PersonalTable; ids: unknown[] }[];
 }
 
+const logSince = (since: Date): PersonalTable[] =>
+  PERSONAL_TABLES.filter(({ model }) => model === "audit_logs").map(
+    (table) => ({
+      ...table,
+      scope: (scope) => ({
+        AND: [table.scope(scope), { createdAt: { gte: since } }],
+      }),
+    }),
+  );
+
 /**
  * Searches every table for free text that names the person. Reading large
  * tables takes a while, so this runs before the erasure transaction, which then
- * reads only the rows found here again.
+ * reads only the rows found here again. With `since` it searches only the log
+ * entries written from then on.
  */
 export async function findErasureMentions(
   target: ErasureTarget,
+  since?: Date,
 ): Promise<FoundMentions> {
   const subject = {
     ...target,
     namesake: await hasNamesake(prisma, target),
   };
   const tables: FoundMentions["tables"] = [];
-  for (const table of PERSONAL_TABLES) {
+  for (const table of since ? logSince(since) : PERSONAL_TABLES) {
     const found = await findMentions(prisma, table, subject, subject);
     if (found.length === 0) continue;
     tables.push({ table, ids: found.map(({ row }) => row[idOf(table)]) });
@@ -163,8 +177,15 @@ export async function erasePersonalData(
   });
 
   await redactAuditEntries(tx, userId);
+  await redactMentions(tx, { subject, tables });
+}
 
-  // Whatever names the person in free text.
+/** Whatever names the person in free text. */
+async function redactMentions(
+  tx: Prisma.TransactionClient,
+  { subject, tables }: FoundMentions,
+): Promise<void> {
+  const { userId, organizationId } = subject;
   const scope = { organizationId, userId };
   for (const { table, ids } of tables) {
     for (let start = 0; start < ids.length; start += BATCH) {
@@ -187,4 +208,32 @@ export async function erasePersonalData(
       }
     }
   }
+}
+
+/** One write per row that names the person: more than the default 5s. */
+export const ERASURE_TRANSACTION = { maxWait: 10_000, timeout: 120_000 };
+
+/**
+ * Removals of one organization run one after the other: each rewrites whole
+ * texts, which can name several people.
+ */
+export const lockErasures = (
+  tx: Prisma.TransactionClient,
+  organizationId: string,
+) => tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${organizationId}))`;
+
+/**
+ * What others did while the removal ran is in the log by now and can still
+ * hold the name.
+ */
+export async function eraseLateLogEntries(
+  target: ErasureTarget,
+  since: Date,
+): Promise<void> {
+  const late = await findErasureMentions(target, since);
+  await prisma.$transaction(async (tx) => {
+    await lockErasures(tx, target.organizationId);
+    await redactAuditEntries(tx, target.userId, since);
+    await redactMentions(tx, late);
+  }, ERASURE_TRANSACTION);
 }

@@ -195,7 +195,22 @@ describe("applyDepartmentScopeToUsers", () => {
         departmentId: null,
       },
     );
-    expect(result).toMatchObject({ userid: "u1" });
+    expect(result).toEqual({
+      AND: [{ organizationId: "org-1" }, { userid: "u1" }],
+    });
+  });
+
+  it("keeps the question for one person apart from the limit", async () => {
+    mockHasPermission.mockResolvedValue(false);
+    const result = await applyDepartmentScopeToUsers(
+      { userid: "colleague" },
+      { id: "u1", isAdmin: false, orgStatus: "active", departmentId: null },
+    );
+    // Merged into one object, the limit would replace the question and answer
+    // with the viewer's own record.
+    expect(result).toEqual({
+      AND: [{ userid: "colleague" }, { userid: "u1" }],
+    });
   });
 
   it("scopes to departmentId { in: [...] } when user has a department", async () => {
@@ -212,8 +227,8 @@ describe("applyDepartmentScopeToUsers", () => {
         organizationId: "org-1",
       },
     );
-    expect(result).toMatchObject({
-      departmentId: { in: ["dept-1"] },
+    expect(result).toEqual({
+      AND: [{ organizationId: "org-1" }, { departmentId: { in: ["dept-1"] } }],
     });
   });
 
@@ -232,8 +247,8 @@ describe("applyDepartmentScopeToUsers", () => {
         departmentId: "dept-1",
       },
     );
-    expect(result).toMatchObject({
-      departmentId: { in: expect.arrayContaining(["dept-1", "dept-2"]) },
+    expect(result).toEqual({
+      AND: [{}, { departmentId: { in: ["dept-1", "dept-2"] } }],
     });
   });
 
@@ -262,8 +277,12 @@ describe("applyDepartmentScopeToUsers", () => {
         departmentId: "dept-1",
       },
     );
-    expect(result).toMatchObject({ organizationId: "org-1", isActive: true });
-    expect(result).toHaveProperty("departmentId");
+    expect(result).toEqual({
+      AND: [
+        { organizationId: "org-1", isActive: true },
+        { departmentId: { in: ["dept-1"] } },
+      ],
+    });
   });
 });
 

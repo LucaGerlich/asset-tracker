@@ -1004,6 +1004,7 @@ model status_transitions {
   id                 String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   fromStatusId       String     @db.Uuid
   toStatusId         String     @db.Uuid
+  /// Neither is enforced, so the API does not accept them.
   requiredRole       String?    @db.VarChar(50)
   notifyOnTransition Boolean    @default(false)
   fromStatus         statusType @relation("from_status", fields: [fromStatusId], references: [statustypeid], onDelete: Cascade)

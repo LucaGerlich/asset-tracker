@@ -15,17 +15,20 @@ import { ANONYMIZED_EMAIL_DOMAIN } from "@/lib/user-status";
 import { cancelOpenBookings } from "@/lib/request-items";
 import { clearCache } from "@/lib/cache";
 import {
+  ERASURE_TRANSACTION,
+  eraseLateLogEntries,
   erasePersonalData,
   findErasureMentions,
+  lockErasures,
 } from "@/lib/personal-data-erasure";
 import { findHoldings } from "@/lib/user-holdings";
 import { anonymizeUserSchema, validateBody } from "@/lib/validation";
 
-/** One write per row that names the person: more than the default 5s. */
-const ERASURE_TRANSACTION = { maxWait: 10_000, timeout: 120_000 };
-
 const NAMESAKE_NOTICE =
   "Another person here has the same name, or a longer one that contains it, so in free text only the email address was removed, except in entries linked to this account.";
+
+const LATE_ENTRIES_NOTICE =
+  "The newest entries of the audit log could not be checked. One written while the data was removed can still hold the name.";
 
 interface RouteParams {
   params: Promise<{ userId: string }>;
@@ -118,19 +121,20 @@ export async function POST(req: Request, { params }: RouteParams) {
 
     const anonymizedEmail = `deleted-${randomUUID()}@${ANONYMIZED_EMAIL_DOMAIN}`;
 
-    const mentions = await findErasureMentions({
+    const person = {
       userId,
       organizationId: orgId,
       email: targetUser.email,
       firstname: targetUser.firstname,
       lastname: targetUser.lastname,
       username: targetUser.username,
-    });
+    };
+    // A minute early: the database stamps the entries with its own clock.
+    const startedAt = new Date(Date.now() - 60_000);
+    const mentions = await findErasureMentions(person);
 
     await prisma.$transaction(async (tx) => {
-      // Removals of one organization run one after the other: each rewrites
-      // whole texts, which can name several people.
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${orgId}))`;
+      await lockErasures(tx, orgId);
 
       // 1. Anonymize the user record
       await tx.user.update({
@@ -217,10 +221,20 @@ export async function POST(req: Request, { params }: RouteParams) {
       },
     });
 
+    const notices = mentions.subject.namesake ? [NAMESAKE_NOTICE] : [];
+    // The account is gone by now, so a failure here must not read as if it were
+    // still there.
+    try {
+      await eraseLateLogEntries(person, startedAt);
+    } catch (error) {
+      logger.error("Failed to check the newest log entries", { error });
+      notices.push(LATE_ENTRIES_NOTICE);
+    }
+
     return NextResponse.json({
       success: true,
       message: `User ${userId} has been anonymized.`,
-      ...(mentions.subject.namesake ? { notice: NAMESAKE_NOTICE } : {}),
+      ...(notices.length > 0 ? { notice: notices.join(" ") } : {}),
     });
   } catch (error) {
     const denied = apiErrorResponse(error);

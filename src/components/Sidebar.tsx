@@ -120,7 +120,7 @@ const Sidebar = ({
   }, [pathname, filteredSections]);
 
   const userInitials = user
-    ? `${(user.firstname || "")[0] || ""}${(user.lastname || "")[0] || ""}`.toUpperCase() ||
+    ? `${(user.name || "")[0] || ""}${(user.lastname || "")[0] || ""}`.toUpperCase() ||
       "U"
     : "U";
 
@@ -350,7 +350,7 @@ const Sidebar = ({
                   <>
                     <div className="flex-1 truncate">
                       <p className="truncate text-sm font-medium">
-                        {user?.firstname} {user?.lastname}
+                        {user?.name} {user?.lastname}
                       </p>
                       <p className="text-muted-foreground truncate text-xs">
                         {user?.email}
@@ -368,7 +368,7 @@ const Sidebar = ({
             >
               <div className="px-2 py-1.5">
                 <p className="text-sm font-medium">
-                  {user?.firstname} {user?.lastname}
+                  {user?.name} {user?.lastname}
                 </p>
                 <p className="text-muted-foreground text-xs">{user?.email}</p>
               </div>

@@ -193,7 +193,9 @@ const cases: [string, string, Case["values"], Case["run"]][] = [
   [
     "POST admin/status-workflow",
     "requiredRole",
-    [...NOT_TEXT, "x".repeat(51)],
+    // Nothing checks a role on a status change, so a rule that asks for one is
+    // refused instead of being stored without effect.
+    ["Asset Manager", ...NOT_TEXT],
     (v) =>
       postTransition(
         json({

@@ -6,6 +6,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.22.1] - 2026-12-25
+
+### Changed
+
+- A person's page, the user API with an id and the export of users follow the
+  same department limit as the user list.
+- An ended session stops working at once instead of within a minute.
+- The audit log keeps where a webhook points to, not its whole address. Entries
+  that are already there are shortened by a migration.
+- Answers after saving purchase requests, approvals, reservations and maintenance
+  name people without their email address.
+- The status workflow API accepts the two statuses of a rule and refuses other
+  fields. `requiredRole` and `notifyOnTransition` were stored but had no effect.
+
+### Fixed
+
+- Someone without a department who searches the user list no longer finds
+  themselves for every search text.
+- The menus show the first name of the signed-in person, and a new name right
+  after saving the own profile.
+- Removing a person's data also covers log entries that are written while the
+  removal runs, and says so if they could not be checked.
+
 ## [0.22.0] - 2026-12-24
 
 ### Changed
