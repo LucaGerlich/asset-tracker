@@ -19,6 +19,7 @@ import { DELETE, GET, PUT } from "@/app/api/webhooks/[id]/route";
 import prisma from "@/lib/prisma";
 import { requireApiAdmin, requireWritableOrg } from "@/lib/api-auth";
 import { ForbiddenError } from "@/lib/errors";
+import { createAuditLog } from "@/lib/audit-log";
 
 const mockPrisma = vi.mocked(prisma, true);
 
@@ -194,6 +195,33 @@ describe("DELETE /api/webhooks/[id]", () => {
 
     expect(res.status).toBe(404);
     expect(mockPrisma.webhook.delete).not.toHaveBeenCalled();
+  });
+});
+
+describe("the audit log names where a webhook points to, not its address", () => {
+  const logged = () => vi.mocked(createAuditLog).mock.calls[0][0].details;
+  const request = (method: string, body?: Record<string, unknown>) =>
+    createMockRequest("/api/webhooks/hook-own", { method, body });
+
+  it("after an edit", async () => {
+    await PUT(
+      request("PUT", { url: "https://hooks.example.com/services/T0/abc" }),
+      params("hook-own"),
+    );
+    expect(logged()).toEqual({ url: "https://hooks.example.com" });
+    expect(mockPrisma.webhook.update.mock.calls[0][0].data).toMatchObject({
+      url: "https://hooks.example.com/services/T0/abc",
+    });
+  });
+
+  it("after an edit of something else", async () => {
+    await PUT(request("PUT", { name: "Renamed" }), params("hook-own"));
+    expect(logged()).toEqual({ name: "Renamed" });
+  });
+
+  it("after a deletion", async () => {
+    await DELETE(request("DELETE"), params("hook-own"));
+    expect(logged()).toEqual({ name: "Own hook", url: "https://example.com" });
   });
 });
 

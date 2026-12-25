@@ -15,3 +15,10 @@ export function toPublicWebhook<T extends { secret: string | null }>(
   const { secret, ...rest } = webhook;
   return { ...rest, hasSecret: Boolean(secret) };
 }
+
+/**
+ * Where a webhook points to, for the audit log. The path, the query and a
+ * user name in the address are how many receivers recognise the sender.
+ */
+export const webhookTarget = (url: string): string | null =>
+  URL.canParse(url) ? new URL(url).origin : null;

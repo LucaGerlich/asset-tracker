@@ -11,7 +11,7 @@ import {
 import { apiErrorResponse } from "@/lib/errors";
 import { webhookSchema } from "@/lib/validation-organization";
 import { getWebhookEvents } from "@/lib/webhooks";
-import { toPublicWebhook } from "@/lib/webhook-response";
+import { toPublicWebhook, webhookTarget } from "@/lib/webhook-response";
 import { createAuditLog, AUDIT_ACTIONS } from "@/lib/audit-log";
 import { z } from "zod";
 import crypto from "crypto";
@@ -161,7 +161,11 @@ export async function POST(req: NextRequest) {
       action: AUDIT_ACTIONS.CREATE,
       entity: "Webhook",
       entityId: webhook.id,
-      details: { name: webhook.name, url: webhook.url, events: webhook.events },
+      details: {
+        name: webhook.name,
+        url: webhookTarget(webhook.url),
+        events: webhook.events,
+      },
     });
 
     return NextResponse.json(toPublicWebhook(webhook), { status: 201 });
