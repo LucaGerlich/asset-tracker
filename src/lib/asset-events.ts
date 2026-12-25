@@ -5,11 +5,14 @@
  * exactly one run.
  */
 
-import type { AssetEvent } from "@prisma/client";
+import { Prisma, type AssetEvent } from "@prisma/client";
+import { qualifiedTable } from "@/lib/db-schema";
 import prisma from "@/lib/prisma";
 import { logger } from "@/lib/logger";
 import { triggerWebhook } from "@/lib/webhooks";
 import { newWorkflowRun, processWorkflowTrigger } from "@/lib/workflow-engine";
+
+const EVENTS_TABLE = Prisma.raw(qualifiedTable("asset_events"));
 
 type Results = { trigger: string; executed: number; errors: string[] }[];
 
@@ -98,12 +101,12 @@ async function sendAssignmentEvents(events: AssetEvent[]): Promise<void> {
  */
 async function takeNextAsset(last: number): Promise<AssetEvent[]> {
   const events = await prisma.$queryRaw<AssetEvent[]>`
-    DELETE FROM "public"."asset_events"
+    DELETE FROM ${EVENTS_TABLE}
     WHERE "assetId" = (
-      SELECT e."assetId" FROM "public"."asset_events" e
+      SELECT e."assetId" FROM ${EVENTS_TABLE} e
       WHERE e."id" <= ${last}
         AND NOT EXISTS (
-          SELECT 1 FROM "public"."asset_events" older
+          SELECT 1 FROM ${EVENTS_TABLE} older
           WHERE older."assetId" = e."assetId" AND older."id" < e."id"
         )
       ORDER BY e."id"
@@ -130,7 +133,7 @@ async function processWaitingAssets(): Promise<Results> {
   try {
     // Rows written from here on have a run of their own, so this one ends.
     const [{ last }] = await prisma.$queryRaw<[{ last: number | null }]>`
-      SELECT max("id") AS last FROM "public"."asset_events"`;
+      SELECT max("id") AS last FROM ${EVENTS_TABLE}`;
     if (last === null) return results;
 
     const run = newWorkflowRun();

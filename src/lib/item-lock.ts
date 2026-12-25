@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { qualifiedTable } from "@/lib/db-schema";
 
 export type LockableEntity =
   "asset" | "accessory" | "component" | "consumable" | "licence";
@@ -36,7 +37,7 @@ export async function lockItem(
       ? Prisma.sql`"organizationId" IS NULL`
       : Prisma.sql`"organizationId" = ${organizationId}::uuid`;
   const rows = await tx.$queryRaw<unknown[]>(
-    Prisma.sql`SELECT 1 FROM ${Prisma.raw(`"public"."${table}"`)} WHERE ${Prisma.raw(`"${idColumn}"`)} = ${entityId}::uuid AND ${organizationFilter} FOR UPDATE`,
+    Prisma.sql`SELECT 1 FROM ${Prisma.raw(qualifiedTable(table))} WHERE ${Prisma.raw(`"${idColumn}"`)} = ${entityId}::uuid AND ${organizationFilter} FOR UPDATE`,
   );
   return rows.length > 0;
 }

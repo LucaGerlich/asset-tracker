@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { isTransactionConflict } from "@/lib/db-errors";
+import { qualifiedTable } from "@/lib/db-schema";
 import prisma from "@/lib/prisma";
 import { isCloudMode } from "@/lib/deployment-mode";
 import { getEffectiveEntitlements } from "@/lib/entitlements";
@@ -159,7 +160,7 @@ export async function lockOrganization(
   orgId: string,
 ): Promise<void> {
   await tx.$executeRaw(
-    Prisma.sql`UPDATE "public"."organizations" SET "id" = "id" WHERE "id" = ${orgId}::uuid`,
+    Prisma.sql`UPDATE ${Prisma.raw(qualifiedTable("organizations"))} SET "id" = "id" WHERE "id" = ${orgId}::uuid`,
   );
 }
 

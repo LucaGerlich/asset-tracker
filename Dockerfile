@@ -48,6 +48,10 @@ WORKDIR /app
 
 ENV NODE_ENV=production
 
+# Raw SQL reads the schema at runtime; it must match the one built in.
+ARG DB_SCHEMA=assettool
+ENV DB_SCHEMA=$DB_SCHEMA
+
 # Create non-root user for security
 RUN addgroup --system --gid 1001 nodejs
 RUN adduser --system --uid 1001 nextjs
