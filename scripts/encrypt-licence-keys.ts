@@ -70,7 +70,14 @@ async function main(): Promise<void> {
     failed: 0,
   };
 
-  const client = new pg.Client({ connectionString });
+  const client = new pg.Client({
+    connectionString,
+    // The same rule as the app's pool in src/lib/prisma.ts.
+    ssl:
+      process.env.DATABASE_SSL === "true"
+        ? { rejectUnauthorized: false }
+        : undefined,
+  });
   await client.connect();
   try {
     const taken = new Set<string>();
