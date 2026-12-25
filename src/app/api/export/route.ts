@@ -24,6 +24,7 @@ import {
   buildStreamingCsvResponse,
   type StreamingExportConfig,
 } from "@/lib/streaming-export";
+import { applyDepartmentScopeToUsers } from "@/lib/department-access";
 import { logger } from "@/lib/logger";
 
 const ASSET_COLUMNS: ExportColumn[] = [
@@ -116,14 +117,17 @@ const ENTITY_VIEW_PERMISSION: Record<EntityKey, Permission> = {
   depreciation: "asset:view",
 };
 
+/** Which rows the exporter may have, as a Prisma filter. */
+type RowScope = Record<string, unknown>;
+
 interface EntityConfig {
   columns: ExportColumn[];
   sheetName: string;
   /** Full fetch for XLSX (needs all data in memory) */
-  fetch: (orgId?: string | null) => Promise<Record<string, unknown>[]>;
+  fetch: (where: RowScope) => Promise<Record<string, unknown>[]>;
   /** Batch fetch for streaming CSV */
   fetchBatch: (
-    orgId: string | null | undefined,
+    where: RowScope,
     params: { skip: number; take: number },
   ) => Promise<Record<string, unknown>[]>;
   /** Optional row transform (e.g., strip sensitive fields) */
@@ -141,8 +145,7 @@ const ENTITIES: Record<EntityKey, EntityConfig> = {
   assets: {
     columns: ASSET_COLUMNS,
     sheetName: "Assets",
-    fetch: async (orgId) => {
-      const where = scopeToOrganization({}, orgId);
+    fetch: async (where) => {
       const items = await prisma.asset.findMany({
         where,
         orderBy: [{ creation_date: "desc" }, { assetid: "asc" }],
@@ -163,8 +166,7 @@ const ENTITIES: Record<EntityKey, EntityConfig> = {
       });
       return toExportRows(items);
     },
-    fetchBatch: async (orgId, { skip, take }) => {
-      const where = scopeToOrganization({}, orgId);
+    fetchBatch: async (where, { skip, take }) => {
       const items = await prisma.asset.findMany({
         where,
         orderBy: [{ creation_date: "desc" }, { assetid: "asc" }],
@@ -191,8 +193,7 @@ const ENTITIES: Record<EntityKey, EntityConfig> = {
   users: {
     columns: USER_COLUMNS,
     sheetName: "Users",
-    fetch: async (orgId) => {
-      const where = scopeToOrganization({}, orgId);
+    fetch: async (where) => {
       const items = await prisma.user.findMany({
         where,
         orderBy: [{ lastname: "asc" }, { userid: "asc" }],
@@ -208,8 +209,7 @@ const ENTITIES: Record<EntityKey, EntityConfig> = {
       });
       return toExportRows(items);
     },
-    fetchBatch: async (orgId, { skip, take }) => {
-      const where = scopeToOrganization({}, orgId);
+    fetchBatch: async (where, { skip, take }) => {
       const items = await prisma.user.findMany({
         where,
         orderBy: [{ lastname: "asc" }, { userid: "asc" }],
@@ -231,8 +231,7 @@ const ENTITIES: Record<EntityKey, EntityConfig> = {
   licences: {
     columns: LICENCE_COLUMNS,
     sheetName: "Licences",
-    fetch: async (orgId) => {
-      const where = scopeToOrganization({}, orgId);
+    fetch: async (where) => {
       const items = await prisma.licence.findMany({
         where,
         orderBy: [{ creation_date: "desc" }, { licenceid: "asc" }],
@@ -249,8 +248,7 @@ const ENTITIES: Record<EntityKey, EntityConfig> = {
       });
       return toExportRows(items);
     },
-    fetchBatch: async (orgId, { skip, take }) => {
-      const where = scopeToOrganization({}, orgId);
+    fetchBatch: async (where, { skip, take }) => {
       const items = await prisma.licence.findMany({
         where,
         orderBy: [{ creation_date: "desc" }, { licenceid: "asc" }],
@@ -273,8 +271,7 @@ const ENTITIES: Record<EntityKey, EntityConfig> = {
   accessories: {
     columns: ACCESSORY_COLUMNS,
     sheetName: "Accessories",
-    fetch: async (orgId) => {
-      const where = scopeToOrganization({}, orgId);
+    fetch: async (where) => {
       const items = await prisma.accessories.findMany({
         where,
         orderBy: [{ creation_date: "desc" }, { accessorieid: "asc" }],
@@ -289,8 +286,7 @@ const ENTITIES: Record<EntityKey, EntityConfig> = {
       });
       return toExportRows(items);
     },
-    fetchBatch: async (orgId, { skip, take }) => {
-      const where = scopeToOrganization({}, orgId);
+    fetchBatch: async (where, { skip, take }) => {
       const items = await prisma.accessories.findMany({
         where,
         orderBy: [{ creation_date: "desc" }, { accessorieid: "asc" }],
@@ -311,8 +307,7 @@ const ENTITIES: Record<EntityKey, EntityConfig> = {
   consumables: {
     columns: CONSUMABLE_COLUMNS,
     sheetName: "Consumables",
-    fetch: async (orgId) => {
-      const where = scopeToOrganization({}, orgId);
+    fetch: async (where) => {
       const items = await prisma.consumable.findMany({
         where,
         orderBy: [{ consumablename: "asc" }, { consumableid: "asc" }],
@@ -327,8 +322,7 @@ const ENTITIES: Record<EntityKey, EntityConfig> = {
       });
       return toExportRows(items);
     },
-    fetchBatch: async (orgId, { skip, take }) => {
-      const where = scopeToOrganization({}, orgId);
+    fetchBatch: async (where, { skip, take }) => {
       const items = await prisma.consumable.findMany({
         where,
         orderBy: [{ consumablename: "asc" }, { consumableid: "asc" }],
@@ -349,13 +343,9 @@ const ENTITIES: Record<EntityKey, EntityConfig> = {
   depreciation: {
     columns: DEPRECIATION_COLUMNS,
     sheetName: "Depreciation Schedule",
-    fetch: async (orgId) => {
-      const where = scopeToOrganization(
-        { purchaseprice: { not: null } },
-        orgId,
-      );
+    fetch: async (where) => {
       const assets = await prisma.asset.findMany({
-        where,
+        where: { ...where, purchaseprice: { not: null } },
         orderBy: [{ assetname: "asc" }, { assetid: "asc" }],
         select: {
           assetname: true,
@@ -376,15 +366,10 @@ const ENTITIES: Record<EntityKey, EntityConfig> = {
 
       return buildDepreciationRows(assets, settingsMap);
     },
-    fetchBatch: async (orgId, { skip, take }) => {
-      const where = scopeToOrganization(
-        { purchaseprice: { not: null } },
-        orgId,
-      );
-
+    fetchBatch: async (where, { skip, take }) => {
       const [assets, depSettings] = await Promise.all([
         prisma.asset.findMany({
-          where,
+          where: { ...where, purchaseprice: { not: null } },
           orderBy: [{ assetname: "asc" }, { assetid: "asc" }],
           skip,
           take,
@@ -536,7 +521,12 @@ export async function GET(req: NextRequest) {
         ? config.columns.filter((column) => column.key !== "licensedtoemail")
         : config.columns;
     const orgCtx = await getOrganizationContext();
-    const orgId = orgCtx?.organization?.id;
+    const ownRows = scopeToOrganization({}, orgCtx?.organization?.id);
+    // The people in the file are those of the exporter's user list.
+    const where =
+      entityParam === "users"
+        ? await applyDepartmentScopeToUsers(ownRows, exporter)
+        : ownRows;
 
     const dateStr = new Date().toISOString().split("T")[0];
     const filename = `${entityParam}-export-${dateStr}`;
@@ -546,7 +536,7 @@ export async function GET(req: NextRequest) {
       const streamConfig: StreamingExportConfig = {
         columns,
         fetchBatch: async (params) =>
-          presentRows(await config.fetchBatch(orgId, params)),
+          presentRows(await config.fetchBatch(where, params)),
         batchSize: 1000,
         transformRow: config.transformRow,
       };
@@ -554,7 +544,7 @@ export async function GET(req: NextRequest) {
     }
 
     // XLSX requires all data in memory (library limitation)
-    const data = presentRows(await config.fetch(orgId));
+    const data = presentRows(await config.fetch(where));
     return await buildExportResponse(
       data,
       columns,

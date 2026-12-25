@@ -52,7 +52,12 @@ export default async function Page(props: { params: Promise<{ id: string }> }) {
   const canAssignLicences = viewer.permissions.has("license:assign");
   let user;
   try {
-    user = await getUserById(params.id);
+    user = await getUserById(params.id, {
+      id: viewer.userId,
+      isAdmin: viewer.isAdmin,
+      departmentId: viewer.departmentId,
+      organizationId: viewer.organization?.id,
+    });
   } catch {
     notFound();
   }

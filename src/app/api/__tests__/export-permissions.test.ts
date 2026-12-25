@@ -89,6 +89,40 @@ describe("GET /api/export licence keys", () => {
   });
 });
 
+describe("GET /api/export of users", () => {
+  const exportedWhere = async (format: string, isAdmin: boolean) => {
+    vi.mocked(requirePermission).mockResolvedValue({
+      id: "u1",
+      isAdmin,
+      departmentId: "dept-a",
+      organizationId: "org-1",
+      orgStatus: "active" as const,
+    });
+    vi.mocked(prisma.department.findMany).mockResolvedValue([
+      { id: "dept-a1", parentId: "dept-a" },
+      { id: "dept-b", parentId: null },
+    ] as never);
+    vi.mocked(prisma.user.findMany).mockResolvedValue([]);
+    await GET(createMockRequest(`/api/export?entity=users&format=${format}`));
+    if (format === "csv") {
+      const config = vi.mocked(buildStreamingCsvResponse).mock.calls[0][0];
+      await config.fetchBatch({ skip: 0, take: 10 });
+    }
+    return vi.mocked(prisma.user.findMany).mock.calls[0][0]?.where;
+  };
+
+  it.each(["csv", "xlsx"])(
+    "%s holds the same people as the user list",
+    async (format) => {
+      expect(await exportedWhere(format, false)).toEqual({
+        AND: [{}, { departmentId: { in: ["dept-a", "dept-a1"] } }],
+      });
+      vi.clearAllMocks();
+      expect(await exportedWhere(format, true)).toEqual({});
+    },
+  );
+});
+
 describe("GET /api/export permissions", () => {
   it.each([
     ["assets", "asset:view"],

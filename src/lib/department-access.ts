@@ -67,6 +67,9 @@ export async function getVisibleDepartmentIds(
  * - Admin / dept:view holders → no additional filter (cross-department).
  * - Users with a department  → filter to own department tree.
  * - Users with no department → filter to only their own user record.
+ *
+ * The limit is added next to `where`, never merged into it: a query for one
+ * person would otherwise lose its `userid` to the limit's.
  */
 export async function applyDepartmentScopeToUsers(
   where: Record<string, unknown>,
@@ -82,12 +85,9 @@ export async function applyDepartmentScopeToUsers(
   // [] → no department assigned; scope to the user's own record only
   if (visibleIds.length === 0) {
     const selfId = authUser.id ?? "";
-    return { ...where, userid: selfId };
+    return { AND: [where, { userid: selfId }] };
   }
 
   // Scope to users whose departmentId is within the visible set
-  return {
-    ...where,
-    departmentId: { in: visibleIds },
-  };
+  return { AND: [where, { departmentId: { in: visibleIds } }] };
 }
