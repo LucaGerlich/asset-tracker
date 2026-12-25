@@ -905,11 +905,10 @@ export const bulkPermissionsSchema = z.object({
 
 export const userRoleSchema = z.object({ roleId: uuidSchema });
 
-export const statusTransitionSchema = z.object({
+/** Strict: a rule asking for more than the app enforces is refused. */
+export const statusTransitionSchema = z.strictObject({
   fromStatusId: uuidSchema,
   toStatusId: uuidSchema,
-  requiredRole: z.string().max(50).nullable().optional(),
-  notifyOnTransition: z.boolean().nullable().optional(),
 });
 
 export const rateLimitResetSchema = z.object({ key: z.string().min(1) });

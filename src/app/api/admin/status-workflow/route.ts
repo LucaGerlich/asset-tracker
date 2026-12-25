@@ -61,7 +61,7 @@ export async function POST(req: NextRequest) {
 
     const data = validateBody(statusTransitionSchema, await req.json());
     if (data instanceof NextResponse) return data;
-    const { fromStatusId, toStatusId, requiredRole, notifyOnTransition } = data;
+    const { fromStatusId, toStatusId } = data;
 
     if (fromStatusId === toStatusId) {
       return NextResponse.json(
@@ -87,12 +87,7 @@ export async function POST(req: NextRequest) {
     }
 
     const transition = await prisma.status_transitions.create({
-      data: {
-        fromStatusId,
-        toStatusId,
-        requiredRole: requiredRole || null,
-        notifyOnTransition: notifyOnTransition ?? false,
-      },
+      data: { fromStatusId, toStatusId },
       include: {
         fromStatus: true,
         toStatus: true,
