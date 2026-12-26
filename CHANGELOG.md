@@ -10,7 +10,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - The documentation describes how to set up a hosted (cloud mode) environment on
   Vercel, including an encrypted and verified database connection.
-- Amazon SES is no longer listed as a mail provider. It is not implemented.
+- The README, `.env.example` and the in-app help no longer list Amazon SES as a
+  mail provider. It is not implemented.
 
 ### Fixed
 

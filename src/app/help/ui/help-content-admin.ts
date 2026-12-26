@@ -48,7 +48,7 @@ export const adminSections: HelpSection[] = [
       {
         question: "How do I configure email notifications?",
         answer:
-          "On the hosted service only the platform operator can see the Email tab. On a self-hosted installation a super admin opens Admin Settings > Email, chooses Brevo, SendGrid, Mailgun, Postmark or Amazon SES, enters the credentials and the sender address, saves and sends a test email. Most event emails go out right away, and the daily checks run at 2 AM UTC.",
+          "On the hosted service only the platform operator can see the Email tab. On a self-hosted installation a super admin opens Admin Settings > Email, chooses Brevo, SendGrid, Mailgun or Postmark, enters the credentials and the sender address, saves and sends a test email. Most event emails go out right away, and the daily checks run at 2 AM UTC.",
         links: [{ label: "Email settings", href: "/admin/settings?tab=email" }],
       },
       {
