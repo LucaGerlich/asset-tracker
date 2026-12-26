@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.22.3] - 2026-12-26
+
 ### Changed
 
 - The documentation describes how to set up a hosted (cloud mode) environment on
