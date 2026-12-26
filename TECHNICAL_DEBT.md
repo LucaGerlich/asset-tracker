@@ -1,6 +1,6 @@
 # Technical Debt
 
-Last updated: 2026-12-25 (v0.22.1)
+Last updated: 2026-12-26 (v0.22.3)
 
 This document tracks issues found by whole-application audits. Items marked
 **FIXED** were resolved in the version noted; **DEFERRED** items are documented
