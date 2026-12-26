@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- The documentation describes how to set up a hosted (cloud mode) environment on
+  Vercel, including an encrypted and verified database connection.
+- Amazon SES is no longer listed as a mail provider. It is not implemented.
+
+### Fixed
+
+- The organization created by `/setup` gets the default status types, categories
+  and label template, like every organization created later.
+
 ## [0.22.1] - 2026-12-25
 
 ### Changed
