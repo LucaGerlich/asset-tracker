@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import type { Prisma } from "@prisma/client";
 import { lockItem } from "@/lib/item-lock";
 
+const SCHEMA = process.env.DB_SCHEMA || "assettool";
 const ID = "00000000-0000-4000-8000-000000000001";
 const ORG = "00000000-0000-4000-8000-0000000000aa";
 
@@ -20,7 +21,7 @@ describe("lockItem", () => {
     const { tx, $queryRaw } = makeTx([{ "?column?": 1 }]);
     await expect(lockItem(tx, "asset", ID, ORG)).resolves.toBe(true);
     const query = sqlOf($queryRaw.mock.calls[0][0]);
-    expect(query.sql).toContain('FROM "public"."asset"');
+    expect(query.sql).toContain(`FROM "${SCHEMA}"."asset"`);
     expect(query.sql).toContain('"assetid" = ?::uuid');
     expect(query.sql).toContain('"organizationId" = ?::uuid');
     expect(query.sql).toMatch(/FOR UPDATE$/);
@@ -35,7 +36,7 @@ describe("lockItem", () => {
     const { tx, $queryRaw } = makeTx([{}]);
     await lockItem(tx, type, ID, ORG);
     const query = sqlOf($queryRaw.mock.calls[0][0]);
-    expect(query.sql).toContain(`"public"."${table}"`);
+    expect(query.sql).toContain(`"${SCHEMA}"."${table}"`);
     expect(query.sql).toContain(`"${column}"`);
   });
 

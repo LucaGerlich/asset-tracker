@@ -252,8 +252,9 @@ describe("with limits", () => {
       const [sql] = mockPrisma.$executeRaw.mock.calls[0] as unknown as [
         { strings: string[] },
       ];
-      expect(sql.strings.join("?")).toMatch(
-        /^UPDATE "public"\."organizations"/,
+      const schema = process.env.DB_SCHEMA || "assettool";
+      expect(sql.strings.join("?")).toContain(
+        `UPDATE "${schema}"."organizations"`,
       );
     });
 
