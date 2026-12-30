@@ -7120,6 +7120,139 @@
         }
       }
     },
+    "/organization-export": {
+      "get": {
+        "tags": ["Export"],
+        "summary": "List everything the organization can download",
+        "description": "Administrators with a browser session only, also when the organization is read-only or locked. API keys are refused, as is demo mode. The format is described in docs/DATA_EXPORT.md.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Number of records and the parts of the uploaded files",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "asOf": { "type": "string", "format": "date-time" },
+                    "data": {
+                      "type": "object",
+                      "properties": { "rows": { "type": "integer" } }
+                    },
+                    "files": {
+                      "type": "object",
+                      "properties": {
+                        "count": { "type": "integer" },
+                        "bytes": { "type": "integer" }
+                      }
+                    },
+                    "parts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "number": { "type": "integer" },
+                          "files": { "type": "integer" },
+                          "bytes": { "type": "integer" },
+                          "after": { "type": "string" },
+                          "until": { "type": "string" }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/organization-export/download": {
+      "get": {
+        "tags": ["Export"],
+        "summary": "Download one archive of the export",
+        "description": "Same access as the list. Limited per organization and hour: 10 data archives, 200 file parts. A broken download is not a valid ZIP file and can be repeated.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "part",
+            "in": "query",
+            "required": true,
+            "description": "The data archive or one part of the files",
+            "schema": { "type": "string", "enum": ["data", "files"] }
+          },
+          {
+            "name": "number",
+            "in": "query",
+            "required": false,
+            "description": "Required for files: the number in the list, used in the file name",
+            "schema": { "type": "integer", "minimum": 1 }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "description": "For files: after of the part; empty for the first",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "until",
+            "in": "query",
+            "required": false,
+            "description": "Required for files: until of the part",
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ZIP file",
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
     "/admin/audit-logs/export": {
       "get": {
         "tags": ["Audit Logs"],
