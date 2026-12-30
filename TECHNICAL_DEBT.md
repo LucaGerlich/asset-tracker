@@ -1,6 +1,6 @@
 # Technical Debt
 
-Last updated: 2026-12-29 (v0.22.4)
+Last updated: 2026-12-30 (v0.23.0)
 
 This document tracks issues found by whole-application audits. Items marked
 **FIXED** were resolved in the version noted; **DEFERRED** items are documented
@@ -1073,6 +1073,12 @@ planned upgrade (`better-auth` 1.7 is item 91, `maplibre-gl` 6 is item 92):
      visible effect. Probable cause, not proven: the session hook of the sign-in
      library answers before the page is hydrated, and the sidebar already shows the
      name. Fix: read the session from the server in the layout.
+
+142. **"Export everything" has a size limit (low):** the data archive is built in
+     memory within two minutes, and more than 32,767 people in one organization
+     exceed the parameter limit of the database. 305,000 records took about 12
+     seconds. Fix if it matters: build the archive in a background job and filter the
+     activity log in blocks.
 
 ## Repository loose ends (2026-09-07)
 
