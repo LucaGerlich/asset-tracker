@@ -2,7 +2,7 @@
   "openapi": "3.0.0",
   "info": {
     "title": "Asset Tracker API",
-    "version": "0.22.4",
+    "version": "0.23.0",
     "description": "API of Asset Tracker. All data is limited to your organization.\n\nAuthentication. Operations accept a browser session cookie, and most also accept an API key. Scripts send the key as Authorization: Bearer at_live_... and need no cookie. Each operation lists what it accepts.\n\nAPI keys. An administrator creates them under Admin Settings > API Keys. The key is shown once. On the hosted service the plan must include API keys.\n\nScopes. A scope is a permission name such as asset:view. A request needs the scope on the key and the same permission on the key's owner. A key never counts as an administrator.\n\nRate limit. Per client IP and path: 100 reads and 30 writes per minute. Responses carry X-RateLimit-Limit, X-RateLimit-Remaining and X-RateLimit-Reset, and 429 adds Retry-After. Operators can turn the limit off.\n\nErrors. The body is JSON with an error message and often a code. Validation errors add fields or details, or put a list of issues in error. A suspended organization can be read-only or locked (403). Demo mode refuses changes (403).\n\nPagination. Where page is accepted, sending it returns data, total, page, pageSize and totalPages. Without it you usually get a plain array and the other paging parameters are ignored.",
     "contact": {
       "name": "API Support"
@@ -7095,6 +7095,139 @@
                 }
               },
               "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/organization-export": {
+      "get": {
+        "tags": ["Export"],
+        "summary": "List everything the organization can download",
+        "description": "Administrators with a browser session only, also when the organization is read-only or locked. API keys are refused, as is demo mode. The format is described in docs/DATA_EXPORT.md.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Number of records and the parts of the uploaded files",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "asOf": { "type": "string", "format": "date-time" },
+                    "data": {
+                      "type": "object",
+                      "properties": { "rows": { "type": "integer" } }
+                    },
+                    "files": {
+                      "type": "object",
+                      "properties": {
+                        "count": { "type": "integer" },
+                        "bytes": { "type": "integer" }
+                      }
+                    },
+                    "parts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "number": { "type": "integer" },
+                          "files": { "type": "integer" },
+                          "bytes": { "type": "integer" },
+                          "after": { "type": "string" },
+                          "until": { "type": "string" }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/organization-export/download": {
+      "get": {
+        "tags": ["Export"],
+        "summary": "Download one archive of the export",
+        "description": "Same access as the list. Limited per organization and hour: 10 data archives, 200 file parts. A broken download is not a valid ZIP file and can be repeated.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "part",
+            "in": "query",
+            "required": true,
+            "description": "The data archive or one part of the files",
+            "schema": { "type": "string", "enum": ["data", "files"] }
+          },
+          {
+            "name": "number",
+            "in": "query",
+            "required": false,
+            "description": "Required for files: the number in the list, used in the file name",
+            "schema": { "type": "integer", "minimum": 1 }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "description": "For files: after of the part; empty for the first",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "until",
+            "in": "query",
+            "required": false,
+            "description": "Required for files: until of the part",
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ZIP file",
+            "content": {
+              "application/zip": {
                 "schema": {
                   "type": "string",
                   "format": "binary"

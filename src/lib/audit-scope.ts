@@ -13,3 +13,27 @@ export function auditScope(
     OR: [{ user: { organizationId } }, { userId: null, organizationId }],
   };
 }
+
+/**
+ * The entries an organization gets to see. Older entries without an author that
+ * name no organization count through the account they are about. What somebody
+ * from outside wrote about it stays out: it carries their id and address.
+ */
+export function visibleAuditScope(
+  organizationId: string | null | undefined,
+  memberIds: string[],
+): Prisma.audit_logsWhereInput {
+  const scope = auditScope(organizationId);
+  if (!organizationId || memberIds.length === 0) return scope;
+  return {
+    OR: [
+      scope,
+      {
+        userId: null,
+        organizationId: null,
+        entity: "user",
+        entityId: { in: memberIds },
+      },
+    ],
+  };
+}

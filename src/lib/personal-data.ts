@@ -183,7 +183,13 @@ export const PERSONAL_TABLES: PersonalTable[] = [
     model: "ReportSchedule",
     key: "reportSchedules",
     refs: ["userId"],
-    scope: byOrganization,
+    // Without an organization: set up before the account joined it.
+    scope: ({ organizationId }) => ({
+      OR: [
+        { organizationId },
+        { organizationId: null, user: { organizationId } },
+      ],
+    }),
   },
   {
     model: "userAssets",

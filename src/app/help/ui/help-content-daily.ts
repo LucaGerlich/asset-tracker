@@ -282,7 +282,7 @@ export const dailySections: HelpSection[] = [
         question: "How do I export data?",
         permission: "report:export",
         answer:
-          "The Reports page has CSV, Excel and PDF buttons for assets. Other data can be downloaded from /api/export with entity set to assets, users, licences, accessories, consumables or depreciation, and format set to csv or xlsx. You need the right to view that data as well as to export reports.",
+          "The Reports page has CSV, Excel and PDF buttons for assets. Other data can be downloaded from /api/export with entity set to assets, users, licences, accessories, consumables or depreciation, and format set to csv or xlsx. You need the right to view that data as well as to export reports. To take everything at once, an admin uses Export everything under Admin, GDPR Management.",
         links: [{ label: "Reports", href: "/reports" }],
       },
     ],

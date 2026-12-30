@@ -109,6 +109,15 @@ export class LimitError extends ForbiddenError {
   }
 }
 
+/** 429: the same expensive work is already running. */
+export class BusyError extends AppError {
+  readonly code = "busy";
+
+  constructor(message: string) {
+    super(message, 429);
+  }
+}
+
 /** 404 — Resource not found */
 export class NotFoundError extends AppError {
   constructor(resource?: string, id?: string) {
@@ -226,7 +235,7 @@ export function apiErrorResponse(error: unknown): NextResponse | null {
       { status: error.statusCode },
     );
   }
-  if (error instanceof UnauthorizedError) {
+  if (error instanceof UnauthorizedError || error instanceof BusyError) {
     return NextResponse.json(
       { error: error.message, code: error.code },
       { status: error.statusCode },

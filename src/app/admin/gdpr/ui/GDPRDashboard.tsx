@@ -1,7 +1,7 @@
 "use client";
 
 import { ListSkeleton } from "@/components/skeletons/ListSkeleton";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -38,10 +38,13 @@ interface RetentionSettings {
 interface GDPRDashboardProps {
   /** Retention is deployment-wide; only platform super-admins may change it. */
   canEditRetention: boolean;
+  /** The card that exports the whole organization, if the admin has one. */
+  organizationExport?: ReactNode;
 }
 
 export default function GDPRDashboard({
   canEditRetention,
+  organizationExport,
 }: GDPRDashboardProps) {
   return (
     <div>
@@ -58,8 +61,9 @@ export default function GDPRDashboard({
           <TabsTrigger value="retention">Retention Policy</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="export">
+        <TabsContent value="export" className="space-y-6">
           <DataExportTab />
+          {organizationExport}
         </TabsContent>
 
         <TabsContent value="anonymize">

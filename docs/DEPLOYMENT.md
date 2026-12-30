@@ -241,6 +241,9 @@ docker compose --profile with-db up -d
 To move to another server or provider, see the
 [database migration guide](DATABASE_MIGRATION_GUIDE.md).
 
+A backup covers the whole installation. To hand one organization its own records
+and files, see [Data export](DATA_EXPORT.md).
+
 ## Updating
 
 Take a backup first. Then:
