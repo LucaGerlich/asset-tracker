@@ -27,7 +27,7 @@ const ERRORS = {
   purge_started: [409, "A purge of this organization has started"],
   storage_failed: [
     503,
-    "A file could not be deleted. No row was deleted. Run it again.",
+    "A file could not be listed or deleted. No row was deleted. Run it again.",
   ],
 } as const;
 
