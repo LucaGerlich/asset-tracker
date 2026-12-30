@@ -1,51 +1,14 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   PERSONAL_TABLES,
   TABLES_WITHOUT_PERSONAL_DATA,
 } from "@/lib/personal-data";
 import { personMatcher } from "@/lib/personal-data-text";
+import { schemaModels } from "./helpers/prisma-schema";
 
 /** Columns that by their name hold a person, an address or a device. */
 const PERSON_COLUMN =
   /user(?!name$)|username|e-?mail|recipient|assignedTo|approver|requester|inviter|licensedto|By$|To$|ipAddress|signature/i;
-
-interface Model {
-  name: string;
-  /** Table name in the database. */
-  table: string;
-  columns: Map<string, string>;
-  /** Columns that are foreign keys to the user table. */
-  userKeys: string[];
-  /** A primary key is no reference, whatever the table is called. */
-  id?: string;
-}
-
-function schemaModels(): Model[] {
-  const schema = readFileSync(
-    join(process.cwd(), "prisma/schema.prisma"),
-    "utf8",
-  );
-  return [...schema.matchAll(/^model (\w+) \{$([\s\S]*?)^\}$/gm)].map(
-    ([, name, body]) => {
-      const columns = new Map<string, string>();
-      const userKeys: string[] = [];
-      let id: string | undefined;
-      for (const line of body.split("\n")) {
-        const field = line.match(/^\s+(\w+)\s+(\w+)(\[\])?/);
-        if (!field) continue;
-        const [, column, type] = field;
-        const relation = line.match(/@relation\(.*fields: \[(\w+)\]/);
-        if (type === "user" && relation) userKeys.push(relation[1]);
-        columns.set(column, type);
-        if (line.includes("@id")) id = column;
-      }
-      const table = body.match(/@@map\("(\w+)"\)/)?.[1] ?? name;
-      return { name, table, columns, userKeys, id };
-    },
-  );
-}
 
 const listed = new Map(PERSONAL_TABLES.map((table) => [table.model, table]));
 
