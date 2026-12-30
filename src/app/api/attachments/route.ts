@@ -10,13 +10,13 @@ import { apiErrorResponse } from "@/lib/errors";
 import prisma from "@/lib/prisma";
 import { getOrganizationContext } from "@/lib/organization-context";
 import { basename, extname } from "path";
-import crypto from "crypto";
 import { getOrgStorage } from "@/lib/storage";
 import {
   ATTACHMENT_EDIT_PERMISSION,
   ATTACHMENT_VIEW_PERMISSION,
 } from "@/lib/attachment-permissions";
 import { isImageMimeType, generateThumbnails } from "@/lib/storage/thumbnails";
+import { newFileName } from "@/lib/storage/file-names";
 import { validateBody, entityIdSchema } from "@/lib/validation";
 
 type EntityType = "accessory" | "consumable" | "component";
@@ -239,7 +239,7 @@ export async function POST(req: NextRequest) {
     }
 
     const safeName = sanitizeFilename(file.name);
-    const uniqueFilename = `${crypto.randomUUID()}${ext}`;
+    const uniqueFilename = newFileName(orgId, ext);
 
     const bytes = await file.arrayBuffer();
     const buffer = Buffer.from(bytes);
