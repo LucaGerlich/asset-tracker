@@ -260,6 +260,7 @@ with `demo-`. The script lists the demo logins and the password (`DemoPass-2026!
 - [Contributing](CONTRIBUTING.md)
 - [Deployment guide](docs/DEPLOYMENT.md)
 - [Database migration guide](docs/DATABASE_MIGRATION_GUIDE.md)
+- [Data export format](docs/DATA_EXPORT.md)
 - [Environments and release flow](docs/ENVIRONMENTS.md)
 - [Design language](docs/DESIGN.md)
 - [Tenant isolation](docs/SECURITY_GUIDE.md)
