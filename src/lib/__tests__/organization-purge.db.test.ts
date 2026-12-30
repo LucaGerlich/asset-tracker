@@ -31,10 +31,11 @@ const describeDb =
 
 const DB_TEST = { timeout: 90_000 };
 const PAUSE = 7_340_211;
+const SECRET = "test-control-plane-secret-0123456789abcdef";
 
 /** Everything that reads the database URL or the folder when it is loaded. */
 async function load() {
-  const [prisma, fixtures, purge, preview, record, storage, data] =
+  const [prisma, fixtures, purge, preview, record, storage, data, status] =
     await Promise.all([
       import("@/lib/prisma"),
       import("./helpers/purge-fixtures"),
@@ -43,6 +44,7 @@ async function load() {
       import("@/lib/organization-purge/record"),
       import("@/lib/storage"),
       import("@/lib/organization-data"),
+      import("@/app/api/internal/orgs/[id]/status/route"),
     ]);
   return {
     db: prisma.default,
@@ -52,6 +54,7 @@ async function load() {
     assertNoPurge: record.assertNoPurge,
     storage: await storage.getStorage(),
     tables: data.ORGANIZATION_TABLES,
+    setStatus: status.POST,
   };
 }
 
@@ -109,6 +112,7 @@ describeDb("the purge of an organization", () => {
     await client.query(
       `DROP TRIGGER IF EXISTS test_hook ON "${schema}"."userAssets";
        DROP TRIGGER IF EXISTS test_hook ON "${schema}"."user";
+       DROP TRIGGER IF EXISTS test_hook ON "${schema}"."organization_purges";
        DROP TRIGGER IF EXISTS test_hook ON "${schema}"."asset"`,
     );
   });
@@ -155,14 +159,12 @@ describeDb("the purge of an organization", () => {
   }
 
   /** Holds the real deletion at its start until `release` is called. */
-  async function pauseAtFirstDelete() {
+  const pauseAtFirstDelete = () => pauseAt("userAssets", "BEFORE DELETE", 2);
+
+  async function pauseAt(table: string, when: string, from: number) {
     await client.query(`SELECT pg_advisory_lock(${PAUSE})`);
-    await hook(
-      "userAssets",
-      "BEFORE DELETE",
-      `PERFORM pg_advisory_xact_lock(${PAUSE})`,
-      2,
-    );
+    const wait = `PERFORM pg_advisory_xact_lock(${PAUSE})`;
+    await hook(table, when, wait, from);
     return {
       reached: () =>
         vi.waitFor(
@@ -563,6 +565,153 @@ describeDb("the purge of an organization", () => {
     ).resolves.toBe(2);
     await client.query(`DROP TRIGGER test_hook ON "${schema}"."userAssets"`);
     await expect(purge(a)).resolves.toMatchObject({ done: true });
+    expect(await remaining(a)).toEqual([]);
+  });
+
+  /** What the billing service sends when a customer pays again. */
+  const reactivate = (org: Tenant) => {
+    vi.stubEnv("CONTROL_PLANE_SECRET", SECRET);
+    vi.stubEnv(
+      "NEW_ORG_ENTITLEMENTS",
+      JSON.stringify({ features: [], maxAssets: 100, maxUsers: 3 }),
+    );
+    return lib.setStatus(
+      new Request("http://localhost/api/internal", {
+        method: "POST",
+        headers: { authorization: `Bearer ${SECRET}` },
+        body: JSON.stringify({ action: "reactivate" }),
+      }),
+      { params: Promise.resolve({ id: org.organizationId }) },
+    );
+  };
+
+  it("cannot be reactivated while a purge starts", DB_TEST, async () => {
+    const a = await tenant();
+    // Locked by hand, so that the start itself has no reason to write the row.
+    await lib.db.organization.update({
+      where: { id: a.organizationId },
+      data: { lockedAt: new Date() },
+    });
+    // The record is written at the end of the transaction that starts it.
+    const pause = await pauseAt("organization_purges", "BEFORE INSERT", 1);
+
+    const running = purge(a);
+    await pause.reached();
+    const answer = reactivate(a);
+    // Long enough for a route that does not wait to go through.
+    await new Promise((done) => setTimeout(done, 300));
+    await pause.release();
+
+    const response = await answer;
+    expect(response.status).toBe(409);
+    await expect(response.json()).resolves.toMatchObject({
+      code: "purge_started",
+    });
+    await expect(running).resolves.toMatchObject({ done: true });
+  });
+
+  it(
+    "does not start when it is reactivated or renamed after the checks",
+    DB_TEST,
+    async () => {
+      const a = await tenant();
+      const list = lib.storage.list.bind(lib.storage);
+      const afterTheChecks = (change: () => Promise<unknown>) =>
+        vi.spyOn(lib.storage, "list").mockImplementationOnce(async (prefix) => {
+          await change();
+          return list(prefix);
+        });
+      const untouched = async () => {
+        await expect(purgeRecord(a)).resolves.toBeNull();
+        const member = { user: { organizationId: a.organizationId } };
+        await expect(
+          lib.db.sessions.count({ where: member }),
+        ).resolves.toBeGreaterThan(0);
+        expect(await files()).toMatchObject(
+          Object.fromEntries(a.files.map((key) => [key, expect.anything()])),
+        );
+      };
+
+      afterTheChecks(async () => {
+        expect((await reactivate(a)).status).toBe(200);
+      });
+      await expect(purge(a)).rejects.toMatchObject({ code: "org_not_locked" });
+      await untouched();
+
+      await lib.db.organization.update({
+        where: { id: a.organizationId },
+        data: { lockedAt: new Date() },
+      });
+      afterTheChecks(() =>
+        lib.db.organization.update({
+          where: { id: a.organizationId },
+          data: { slug: `${a.slug}-renamed` },
+        }),
+      );
+      await expect(purge(a)).rejects.toMatchObject({
+        code: "confirm_mismatch",
+      });
+      await untouched();
+    },
+  );
+
+  it(
+    "keeps the rows when it was unlocked after the start",
+    DB_TEST,
+    async () => {
+      const a = await tenant();
+      const remove = lib.storage.delete.bind(lib.storage);
+      // No code does this today; the last check has to hold even so.
+      vi.spyOn(lib.storage, "delete").mockImplementationOnce(async (key) => {
+        await lib.db.organization.update({
+          where: { id: a.organizationId },
+          data: { lockedAt: null, suspendedAt: null },
+        });
+        await remove(key);
+      });
+
+      await expect(purge(a)).rejects.toMatchObject({ code: "org_not_locked" });
+      await expect(
+        lib.db.asset.count({ where: { organizationId: a.organizationId } }),
+      ).resolves.toBe(2);
+    },
+  );
+
+  it("deletes what is written about it meanwhile", DB_TEST, async () => {
+    const [a, b] = [await tenant(), await tenant()];
+    const webhook = await lib.db.webhook.create({
+      data: { name: "operator", url: "https://hooks.example.test", events: [] },
+    });
+    const write = (organizationId: string) =>
+      Promise.all([
+        lib.db.webhookDelivery.create({
+          data: {
+            webhookId: webhook.id,
+            event: "asset.updated",
+            payload: { organizationId },
+          },
+        }),
+        lib.db.intuneSyncLog.create({
+          data: { organizationId, status: "success" },
+        }),
+      ]);
+    const pause = await pauseAtFirstDelete();
+
+    const running = purge(a);
+    await pause.reached();
+    await write(a.organizationId);
+    await write(b.organizationId);
+    await pause.release();
+
+    await expect(running).resolves.toMatchObject({ done: true });
+    expect(await remaining(a)).toEqual([]);
+    await expect(
+      lib.db.webhookDelivery.count({ where: { webhookId: webhook.id } }),
+    ).resolves.toBe(1);
+
+    // The same for something that comes even later.
+    await write(a.organizationId);
+    await purge(a);
     expect(await remaining(a)).toEqual([]);
   });
 

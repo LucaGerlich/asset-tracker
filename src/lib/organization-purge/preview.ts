@@ -54,23 +54,27 @@ export interface PurgePreview {
 }
 
 /** The newer of the last sign-in in the activity log and the last session. */
-async function lastSignIn(userId: string): Promise<string | null> {
-  const [login, session] = await Promise.all([
-    prisma.audit_logs.findFirst({
-      where: { userId, action: AUDIT_ACTIONS.LOGIN },
-      orderBy: { createdAt: "desc" },
-      select: { createdAt: true },
-    }),
-    prisma.sessions.findFirst({
-      where: { userId },
-      orderBy: { createdAt: "desc" },
-      select: { createdAt: true },
-    }),
-  ]);
-  const times = [login, session].flatMap(
-    (found) => found?.createdAt.getTime() ?? [],
-  );
-  return times.length ? new Date(Math.max(...times)).toISOString() : null;
+async function lastSignIns(userIds: string[]): Promise<Map<string, Date>> {
+  const newest = {
+    by: ["userId" as const],
+    _max: { createdAt: true as const },
+  };
+  const found = [
+    ...(await prisma.audit_logs.groupBy({
+      ...newest,
+      where: { userId: { in: userIds }, action: AUDIT_ACTIONS.LOGIN },
+    })),
+    ...(await prisma.sessions.groupBy({
+      ...newest,
+      where: { userId: { in: userIds } },
+    })),
+  ];
+  const last = new Map<string, Date>();
+  for (const { userId, _max } of found) {
+    const known = last.get(userId);
+    if (!known || known < _max.createdAt) last.set(userId, _max.createdAt);
+  }
+  return last;
 }
 
 async function people(organizationId: string) {
@@ -79,13 +83,12 @@ async function people(organizationId: string) {
     select: { userid: true, email: true },
     orderBy: { creation_date: "asc" },
   });
+  const last = await lastSignIns(admins.map((admin) => admin.userid));
   return {
-    admins: await Promise.all(
-      admins.map(async ({ userid, email }) => ({
-        email,
-        lastSignInAt: await lastSignIn(userid),
-      })),
-    ),
+    admins: admins.map(({ userid, email }) => ({
+      email,
+      lastSignInAt: last.get(userid)?.toISOString() ?? null,
+    })),
     users: await prisma.user.count({ where: { organizationId } }),
   };
 }

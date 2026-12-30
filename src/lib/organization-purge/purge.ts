@@ -27,6 +27,7 @@ import {
   refusals,
 } from "@/lib/organization-purge/refusals";
 import { startPurge } from "@/lib/organization-purge/start";
+import { deleteStragglers } from "@/lib/organization-purge/stragglers";
 
 /** How long after the start of a call files are still deleted. */
 const FILE_BUDGET_MS = 150_000;
@@ -73,8 +74,9 @@ async function removeFiles(
   return left;
 }
 
-/** Catches an upload that was still under way while the rows went. */
+/** Catches what was still under way while the rows went. */
 async function sweep(organizationId: string): Promise<void> {
+  await deleteStragglers(organizationId);
   try {
     const storage = await getStorage();
     const files = await listPrefixed(storage, organizationId);

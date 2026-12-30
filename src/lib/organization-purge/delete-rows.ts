@@ -6,6 +6,8 @@ import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { schemaName } from "@/lib/db-schema";
 import { isTransactionConflict } from "@/lib/db-errors";
+import { getOrgStatus } from "@/lib/org-suspension";
+import { lockOrganization } from "@/lib/tenant-limits";
 import {
   loadOrganizationScope,
   ORGANIZATION_TABLES,
@@ -191,11 +193,16 @@ async function run(
 ): Promise<DeletedRows> {
   await takePurgeLock(db, organizationId);
   await db.$executeRawUnsafe(`SET LOCAL statement_timeout = ${TIMEOUT_MS}`);
+  if (!dryRun) await lockOrganization(db, organizationId);
   const organization = await db.organization.findUnique({
     where: { id: organizationId },
-    select: { id: true },
+    select: { isActive: true, suspendedAt: true, lockedAt: true },
   });
   if (!organization) throw new PurgeError("org_not_found");
+  // Whatever unlocked it since the start: an organization in use never goes.
+  if (!dryRun && getOrgStatus(organization) !== "locked_out") {
+    throw new PurgeError("org_not_locked");
+  }
 
   const catalog = await readCatalog(db);
   const before = await countAll(db, catalog.tables);

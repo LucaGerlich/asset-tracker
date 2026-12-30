@@ -4,8 +4,8 @@
  */
 import type { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
-import { qualifiedTable } from "@/lib/db-schema";
 import { getOrgStatus } from "@/lib/org-suspension";
+import { lockOrganization } from "@/lib/tenant-limits";
 import { PurgeError } from "@/lib/organization-purge/errors";
 import { takePurgeLock } from "@/lib/organization-purge/lock";
 import { addCounts } from "@/lib/organization-purge/record";
@@ -16,11 +16,7 @@ async function start(
   confirm: string,
 ): Promise<void> {
   await takePurgeLock(db, organizationId);
-  await db.$queryRawUnsafe(
-    `SELECT 1 FROM ${qualifiedTable("organizations")}
-       WHERE "id" = $1::uuid FOR UPDATE`,
-    organizationId,
-  );
+  await lockOrganization(db, organizationId);
   // Looked at again: it may have been reactivated or renamed meanwhile.
   const organization = await db.organization.findUnique({
     where: { id: organizationId },
