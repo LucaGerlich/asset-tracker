@@ -146,14 +146,23 @@ describe("POST /api/internal/orgs/[id]/purge", () => {
     });
   });
 
-  it("answers a storage failure with 503", async () => {
-    purge.mockRejectedValue(new PurgeError("storage_failed"));
+  it("answers a storage failure with 503 and logs its cause", async () => {
+    const cause = new Error("bucket unreachable");
+    purge.mockRejectedValue(
+      new PurgeError("storage_failed", undefined, undefined, { cause }),
+    );
 
     const { status, body } = await call({ confirm: "acme", dryRun: false });
 
     expect(status).toBe(503);
     expect(body.code).toBe("storage_failed");
     expect(body).not.toHaveProperty("details");
+    // The logger writes nothing of a cause that is only attached to an error.
+    expect(logger.error).toHaveBeenCalledWith(expect.any(String), {
+      organizationId: ORG_ID,
+      code: "storage_failed",
+      error: cause,
+    });
   });
 
   it("says nothing about an unexpected error", async () => {

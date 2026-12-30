@@ -27,10 +27,12 @@ interface RouteParams {
 
 function failure(organizationId: string, error: unknown): NextResponse {
   const code = error instanceof PurgeError ? error.code : "internal_error";
+  // The logger writes an error's message and stack, but not its cause.
+  const cause = error instanceof PurgeError ? error.cause : undefined;
   logger.error("Organization purge request failed", {
     organizationId,
     code,
-    error,
+    error: cause ?? error,
   });
   if (!(error instanceof PurgeError)) return internalFailure();
   return controlPlaneError(error.status, error.message, error.code, {
