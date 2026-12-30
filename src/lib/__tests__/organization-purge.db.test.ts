@@ -51,7 +51,7 @@ async function load() {
     fixtures,
     purge: purge.purgeOrganization,
     preview: preview.previewPurge,
-    assertNoPurge: record.assertNoPurge,
+    hasPurgeStarted: record.hasPurgeStarted,
     storage: await storage.getStorage(),
     tables: data.ORGANIZATION_TABLES,
     setStatus: status.POST,
@@ -218,11 +218,8 @@ describeDb("the purge of an organization", () => {
         files: originals(a).length,
       },
     });
-    await expect(lib.assertNoPurge(a.organizationId)).rejects.toMatchObject({
-      code: "purge_started",
-      status: 409,
-    });
-    await expect(lib.assertNoPurge(b.organizationId)).resolves.toBeUndefined();
+    await expect(lib.hasPurgeStarted(a.organizationId)).resolves.toBe(true);
+    await expect(lib.hasPurgeStarted(b.organizationId)).resolves.toBe(false);
 
     // A repeat, also with an upload that arrived too late.
     const late = `${a.organizationId}-${randomUUID()}.png`;
@@ -568,7 +565,7 @@ describeDb("the purge of an organization", () => {
     expect(await remaining(a)).toEqual([]);
   });
 
-  /** What the billing service sends when a customer pays again. */
+  /** What the control plane sends when a customer pays again. */
   const reactivate = (org: Tenant) => {
     vi.stubEnv("CONTROL_PLANE_SECRET", SECRET);
     vi.stubEnv(
@@ -784,9 +781,7 @@ describeDb("the purge of an organization", () => {
       const record = await purgeRecord(a);
       expect(record?.finishedAt).toBeNull();
       expect(record?.files).toBeLessThan(originals(a).length);
-      await expect(lib.assertNoPurge(organizationId)).rejects.toMatchObject({
-        code: "purge_started",
-      });
+      await expect(lib.hasPurgeStarted(organizationId)).resolves.toBe(true);
 
       vi.restoreAllMocks();
       const outcome = await purge(a);

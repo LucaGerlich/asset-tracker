@@ -5,7 +5,9 @@ import {
   rejectApiKey,
   requireNotDemoMode,
 } from "@/lib/api-auth";
+import { purgeStarted } from "@/lib/control-plane/responses";
 import { ForbiddenError } from "@/lib/errors";
+import { hasPurgeStarted } from "@/lib/organization-purge/record";
 
 export interface ExportActor {
   userId: string;
@@ -14,8 +16,8 @@ export interface ExportActor {
 
 /**
  * Who may export everything: an admin of an organization with a browser
- * session. Returns the demo mode refusal as a response; every other refusal
- * throws.
+ * session. Returns the refusals in demo mode and once the organization is being
+ * deleted as a response; every other refusal throws.
  */
 export async function requireExportAdmin(
   req: Request,
@@ -40,5 +42,6 @@ export async function requireExportAdmin(
       "An organization is required",
     );
   }
+  if (await hasPurgeStarted(user.organizationId)) return purgeStarted();
   return { userId: user.id, organizationId: user.organizationId };
 }

@@ -4,16 +4,15 @@ import prisma from "@/lib/prisma";
 import { lockOrganization } from "@/lib/tenant-limits";
 import { PurgeError } from "@/lib/organization-purge/errors";
 
-/** For everything that must not happen to an organization that is going. */
-export async function assertNoPurge(
+export async function hasPurgeStarted(
   organizationId: string,
   db: Prisma.TransactionClient = prisma,
-): Promise<void> {
+): Promise<boolean> {
   const record = await db.organizationPurge.findUnique({
     where: { organizationId },
     select: { organizationId: true },
   });
-  if (record) throw new PurgeError("purge_started");
+  return Boolean(record);
 }
 
 /**
@@ -26,7 +25,9 @@ export function changeUnlessPurged<T>(
 ): Promise<T> {
   return prisma.$transaction(async (db) => {
     await lockOrganization(db, organizationId);
-    await assertNoPurge(organizationId, db);
+    if (await hasPurgeStarted(organizationId, db)) {
+      throw new PurgeError("purge_started");
+    }
     return change(db);
   });
 }
