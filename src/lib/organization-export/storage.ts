@@ -10,7 +10,6 @@ export type MissingReason = "not_found" | "customer_storage_unreachable";
 
 export type UploadContent = { buffer: Buffer } | { missing: MissingReason };
 
-const OWN_STORAGE_TIMEOUT_MS = 30_000;
 /** A storage that fails this often in a row is not asked again. */
 const OWN_STORAGE_FAILURES = 3;
 
@@ -31,17 +30,6 @@ function isMissingObject(error: unknown): boolean {
     statusCode === 404 ||
     $metadata?.httpStatusCode === 404
   );
-}
-
-function withTimeout<T>(work: Promise<T>, milliseconds: number): Promise<T> {
-  let timer: ReturnType<typeof setTimeout>;
-  const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(
-      () => reject(new Error("Storage did not answer in time")),
-      milliseconds,
-    );
-  });
-  return Promise.race([work, timeout]).finally(() => clearTimeout(timer));
 }
 
 /**
@@ -69,10 +57,7 @@ export async function openUploadReader(
     let ownFailed = ownFailures > 0;
     if (own && ownFailures < OWN_STORAGE_FAILURES) {
       try {
-        const { buffer } = await withTimeout(
-          own.download(filename),
-          OWN_STORAGE_TIMEOUT_MS,
-        );
+        const { buffer } = await own.download(filename);
         ownFailures = 0;
         return { buffer };
       } catch (error) {

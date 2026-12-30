@@ -211,20 +211,6 @@ describe("a part of the uploaded files", () => {
     );
   });
 
-  it("does not wait forever for the organization's storage", async () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    connectOwnStorage();
-    storage.own.download.mockReturnValue(new Promise(() => {}));
-    storage.ours.download.mockImplementation(
-      holding({ [upload(1).filename]: Buffer.from("ours") }),
-    );
-
-    const done = archive(stream([upload(1)]));
-    await vi.advanceTimersByTimeAsync(60_000);
-
-    expect((await done).files.get(upload(1).path)?.toString()).toBe("ours");
-  });
-
   it.each([
     ["the first file", 0],
     ["a later file", 1],
