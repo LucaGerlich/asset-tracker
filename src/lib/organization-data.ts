@@ -12,7 +12,7 @@
  */
 import { Prisma } from "@prisma/client";
 import { AUDIT_ENTITIES } from "@/lib/audit-log";
-import { auditScope } from "@/lib/audit-scope";
+import { auditScope, visibleAuditScope } from "@/lib/audit-scope";
 import { PERSONAL_TABLES, type PersonalTable } from "@/lib/personal-data";
 import { transitionsOfOrganization } from "@/lib/status-transitions";
 
@@ -33,6 +33,8 @@ export interface OrganizationTable {
   id: string;
   /** Prisma filter for the organization's rows. */
   rows: (scope: OrganizationScope) => Record<string, unknown>;
+  /** Filter for the export where it hands out fewer rows than `rows`. */
+  exportRows?: (scope: OrganizationScope) => Record<string, unknown>;
   /** Columns that never leave the database in an export. */
   secret?: string[];
   /** How a column is rewritten before it is exported. */
@@ -110,6 +112,9 @@ const DIFFERENT: Record<string, Partial<OrganizationTable>> = {
         { entity: AUDIT_ENTITIES.ORGANIZATION, entityId: organizationId },
       ],
     }),
+    exportRows: ({ organizationId, userIds }) => ({
+      ...visibleAuditScope(organizationId, userIds),
+    }),
   },
   WebhookDelivery: {
     rows: ({ organizationId }) => ({
@@ -122,15 +127,8 @@ const DIFFERENT: Record<string, Partial<OrganizationTable>> = {
         },
       ],
     }),
-  },
-  ReportSchedule: {
-    rows: ({ organizationId }) => ({
-      OR: [
-        { organizationId },
-        // Set up by a member before they joined.
-        { organizationId: null, user: { organizationId } },
-      ],
-    }),
+    // Those deliveries went to the operator, not to the organization.
+    exportRows: ({ organizationId }) => ({ webhook: { organizationId } }),
   },
 };
 

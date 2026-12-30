@@ -26,16 +26,17 @@ type Ids = Record<string, string[]>;
 async function idsFound(
   db: Prisma.TransactionClient,
   scope: OrganizationScope,
+  forExport = false,
 ): Promise<Ids> {
   const delegates = db as unknown as Record<
     string,
     { findMany: (args: object) => Promise<Record<string, unknown>[]> }
   >;
   const found: Ids = {};
-  for (const { model, table, id, rows } of ORGANIZATION_TABLES) {
+  for (const { model, table, id, rows, exportRows } of ORGANIZATION_TABLES) {
     const delegate = delegates[model.charAt(0).toLowerCase() + model.slice(1)];
     const matches = await delegate.findMany({
-      where: rows(scope),
+      where: (forExport && exportRows ? exportRows : rows)(scope),
       select: { [id]: true },
     });
     found[table] = matches.map((row) => String(row[id])).sort();
@@ -105,6 +106,16 @@ describeDb("the rows of an organization", () => {
 
         const scope = await loadOrganizationScope(db, organizationId);
         expect(await idsFound(db, scope)).toEqual(sorted(ids));
+
+        // The export leaves out what outsiders wrote about the organization
+        // and what went to the operator's webhook.
+        const exported = await idsFound(db, scope, true);
+        const [byMember, forOrganization, , , onMember] = ids.audit_logs;
+        expect(exported).toEqual({
+          ...sorted(ids),
+          audit_logs: [byMember, forOrganization, onMember].sort(),
+          webhook_deliveries: [ids.webhook_deliveries[0]],
+        });
       }
 
       const nobody = await loadOrganizationScope(db, randomUUID());
