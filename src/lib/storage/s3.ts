@@ -8,6 +8,10 @@ export interface S3Config {
   secretKey?: string;
 }
 
+/** Far above what the app lets anyone upload. */
+const MAX_DOWNLOAD_BYTES = 64 * 1024 * 1024;
+const DOWNLOAD_TIMEOUT_MS = 30_000;
+
 export class S3StorageProvider implements StorageProvider {
   private bucket: string;
   private config: S3Config;
@@ -71,11 +75,18 @@ export class S3StorageProvider implements StorageProvider {
   ): Promise<{ buffer: Buffer; contentType: string }> {
     const { GetObjectCommand } = await import("@aws-sdk/client-s3");
     const client = await this.getClient();
+    // The bucket can be a customer's own: it must not hold a request forever
+    // or fill the memory. The signal also ends a body that only trickles.
     const resp = await client.send(
       new GetObjectCommand({ Bucket: this.bucket, Key: key }),
+      { abortSignal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) },
     );
     const chunks: Uint8Array[] = [];
+    let size = 0;
     for await (const chunk of resp.Body as AsyncIterable<Uint8Array>) {
+      size += chunk.length;
+      // Leaving the loop closes the connection.
+      if (size > MAX_DOWNLOAD_BYTES) throw new Error("File is too large");
       chunks.push(chunk);
     }
     return {

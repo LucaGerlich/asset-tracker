@@ -1,5 +1,7 @@
 import { redirect } from "next/navigation";
 import Breadcrumb from "@/components/Breadcrumb";
+import { OrganizationExportCard } from "@/components/OrganizationExportCard";
+import { isCloudMode } from "@/lib/deployment-mode";
 import prisma from "@/lib/prisma";
 import { isSuperAdmin } from "@/lib/super-admin";
 import GDPRDashboard from "./ui/GDPRDashboard";
@@ -24,6 +26,8 @@ export default async function GDPRPage() {
     where: { userid: session.user.id },
     select: { email: true },
   });
+  const mayExport =
+    !!session.user.organizationId && process.env.DEMO_MODE !== "true";
   const canEditRetention = await isSuperAdmin({
     id: session.user.id,
     email: adminUser?.email,
@@ -39,7 +43,14 @@ export default async function GDPRPage() {
         ]}
       />
       <div className="mt-6">
-        <GDPRDashboard canEditRetention={canEditRetention} />
+        <GDPRDashboard
+          canEditRetention={canEditRetention}
+          organizationExport={
+            mayExport && (
+              <OrganizationExportCard showRetention={isCloudMode()} />
+            )
+          }
+        />
       </div>
     </div>
   );

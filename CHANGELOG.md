@@ -6,6 +6,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-30
+
+### Added
+
+- Export everything: administrators can download all records of their
+  organization as JSON files and all uploaded files as ZIP archives, under
+  Admin > GDPR Management. It also works while the organization is read-only or
+  locked, from the Organization Suspended page. Passwords and access keys are not
+  included, licence keys are. The format is described in `docs/DATA_EXPORT.md`.
+- `scripts/export-organization.ts` writes the same archives into a folder, for an
+  organization whose administrators can no longer sign in.
+
+### Changed
+
+- A download from S3-compatible storage ends after 30 seconds or 64 MB, so a slow
+  or broken storage no longer holds a request open.
+
+### Fixed
+
+- The personal data export contains report schedules that a person created before
+  they joined their organization.
+
 ## [0.22.4] - 2026-12-29
 
 ### Fixed
