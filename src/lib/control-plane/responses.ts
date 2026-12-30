@@ -1,6 +1,7 @@
 // src/lib/control-plane/responses.ts
 import { NextResponse } from "next/server";
 import type { ZodError } from "zod";
+import { purgeMessage } from "@/lib/organization-purge/errors";
 
 /**
  * JSON bodies of the internal API. Every error is `{ error, code, ...extras }`.
@@ -21,6 +22,10 @@ export function invalidOrgId(): NextResponse {
 
 export function orgNotFound(): NextResponse {
   return controlPlaneError(404, "Organization not found", "org_not_found");
+}
+
+export function purgeStarted(): NextResponse {
+  return controlPlaneError(409, purgeMessage("purge_started"), "purge_started");
 }
 
 export function validationFailed(error: ZodError): NextResponse {

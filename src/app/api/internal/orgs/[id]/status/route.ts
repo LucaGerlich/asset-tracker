@@ -14,9 +14,11 @@ import {
   internalFailure,
   invalidOrgId,
   orgNotFound,
+  purgeStarted,
   readJsonBody,
   validationFailed,
 } from "@/lib/control-plane/responses";
+import { hasPurgeStarted } from "@/lib/organization-purge/record";
 import {
   statusActionPatch,
   statusActionSchema,
@@ -44,6 +46,8 @@ export async function POST(req: Request, { params }: RouteParams) {
     const parsed = statusActionSchema.safeParse(body.data);
     if (!parsed.success) return validationFailed(parsed.error);
     const { action } = parsed.data;
+
+    if (await hasPurgeStarted(id)) return purgeStarted();
 
     const before = await prisma.organization.findUnique({
       where: { id },

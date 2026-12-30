@@ -18,9 +18,11 @@ import {
   internalFailure,
   invalidOrgId,
   orgNotFound,
+  purgeStarted,
   readJsonBody,
   validationFailed,
 } from "@/lib/control-plane/responses";
+import { hasPurgeStarted } from "@/lib/organization-purge/record";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -43,6 +45,8 @@ export async function PUT(req: Request, { params }: RouteParams) {
     if (body.ok === false) return body.response;
     const parsed = entitlementsSchema.safeParse(body.data);
     if (!parsed.success) return validationFailed(parsed.error);
+
+    if (await hasPurgeStarted(id)) return purgeStarted();
 
     const before = await prisma.organization.findUnique({
       where: { id },

@@ -208,4 +208,5 @@ export const ORGANIZATION_TABLES: OrganizationTable[] = [
 /** Tables whose rows never belong to one organization, each with the reason. */
 export const PLATFORM_TABLES: Record<string, string> = {
   email_templates: "mail templates shared by every organization",
+  OrganizationPurge: "the record of a deleted one, which has to outlive it",
 };
