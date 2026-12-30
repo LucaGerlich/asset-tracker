@@ -2,7 +2,7 @@ import type { StorageProvider } from "./types";
 import { LocalStorageProvider } from "./local";
 import { S3StorageProvider } from "./s3";
 
-export type { StorageProvider } from "./types";
+export type { StorageProvider, StoredFile } from "./types";
 export type { S3Config } from "./s3";
 
 // S3StorageProvider is imported statically so the bundler always traces and
