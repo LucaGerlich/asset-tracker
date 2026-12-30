@@ -19,9 +19,9 @@ async function render(): Promise<string> {
   return renderToStaticMarkup(await SuspendedPage());
 }
 
-function signIn(isadmin: boolean): void {
+function signIn(isadmin: boolean, organizationId = "org-1"): void {
   mockAuth.api.getSession.mockResolvedValue({
-    user: { id: "user-1", isadmin },
+    user: { id: "user-1", isadmin, organizationId },
   } as never);
 }
 
@@ -119,5 +119,39 @@ describe("/suspended billing entry", () => {
     expect(html).toContain(CONTACT_TEXT);
     expect(html).not.toContain(HANDOFF_FORM);
     expect(html).not.toContain(PORTAL_FORM);
+  });
+});
+
+describe("/suspended data export", () => {
+  const EXPORT = "Export everything";
+
+  it("offers an admin the export and says how long the data stays", async () => {
+    const html = await render();
+
+    expect(html).toContain(EXPORT);
+    expect(html).toContain("at least 30 days");
+  });
+
+  it("promises nothing about deletion outside cloud mode", async () => {
+    vi.stubEnv("CONTROL_PLANE_SECRET", "");
+
+    const html = await render();
+
+    expect(html).toContain(EXPORT);
+    expect(html).not.toContain("30 days");
+  });
+
+  it.each([
+    ["a non-admin", () => signIn(false)],
+    ["an admin without an organization", () => signIn(true, "")],
+    [
+      "a visitor without a session",
+      () => mockAuth.api.getSession.mockResolvedValue(null as never),
+    ],
+    ["anybody in demo mode", () => vi.stubEnv("DEMO_MODE", "true")],
+  ])("does not offer it to %s", async (_name, arrange) => {
+    arrange();
+
+    expect(await render()).not.toContain(EXPORT);
   });
 });

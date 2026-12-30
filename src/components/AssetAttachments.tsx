@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import { FileDropZone } from "@/components/FileDropZone";
 import AssetPhotoGallery from "@/components/AssetPhotoGallery";
 import { useConfirm } from "@/components/ConfirmDialog";
+import { formatFileSize } from "@/lib/utils";
 
 interface Attachment {
   id: string;
@@ -32,12 +33,6 @@ interface Attachment {
 interface AssetAttachmentsProps {
   assetId: string;
   readOnly?: boolean;
-}
-
-function formatFileSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 export default function AssetAttachments({

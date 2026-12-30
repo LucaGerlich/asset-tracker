@@ -63,7 +63,14 @@ export function getAccountSections(userId: string): HelpSection[] {
         {
           question: "What do read-only and locked mean?",
           answer:
-            "These apply to suspended organizations on the hosted service. In read-only mode you can view data, but saving fails. A suspended organization is read-only for 14 days and is then locked. A locked organization only shows the Organization Suspended page, and admins can manage billing from there.",
+            "These apply to suspended organizations on the hosted service. In read-only mode you can view data, but saving fails. A suspended organization is read-only for 14 days and is then locked. A locked organization only shows the Organization Suspended page, and admins can manage billing and download all data from there.",
+        },
+        {
+          question: "How do we export all our data?",
+          adminOnly: true,
+          answer:
+            "Open Admin, GDPR Management, Data Export and find Export everything. Show downloads lists a ZIP with all records as JSON files and the uploaded files in parts of about 100 MB. Licence keys are included; passwords and access keys are not. Admins can do this even when the organization is read-only or locked; if it is locked, the same card is on the Organization Suspended page. A download that breaks off can simply be started again.",
+          links: [{ label: "GDPR", href: "/admin/gdpr", adminOnly: true }],
         },
       ],
     },

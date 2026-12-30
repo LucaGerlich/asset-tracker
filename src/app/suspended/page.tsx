@@ -1,5 +1,6 @@
 import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
+import { OrganizationExportCard } from "@/components/OrganizationExportCard";
 import { Button } from "@/components/ui/button";
 import { getBillingOrigin } from "@/lib/csp";
 import { isCloudMode } from "@/lib/deployment-mode";
@@ -26,10 +27,15 @@ function resolveBillingAction(isAdmin: boolean): BillingAction {
 export default async function SuspendedPage() {
   const session = await auth.api.getSession({ headers: await headers() });
   const billingAction = resolveBillingAction(!!session?.user?.isadmin);
+  // The route enforces this again; here it only decides what to show.
+  const mayExport =
+    !!session?.user?.isadmin &&
+    !!session.user.organizationId &&
+    process.env.DEMO_MODE !== "true";
 
   return (
-    <div className="bg-background flex min-h-screen items-center justify-center px-4">
-      <div className="w-full max-w-md text-center">
+    <div className="bg-background flex min-h-screen items-center justify-center px-4 py-6">
+      <div className="w-full max-w-md space-y-6 text-center">
         <div className="bg-card shadow-raised rounded-xl p-8">
           <div className="bg-muted mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full">
             <svg
@@ -55,6 +61,7 @@ export default async function SuspendedPage() {
           <p className="text-muted-foreground mb-6 text-sm">
             Access to your organization is currently restricted. It stays
             restricted until the subscription is reactivated.
+            {mayExport && " You can still download your data below."}
           </p>
 
           <div className="space-y-3">
@@ -86,6 +93,8 @@ export default async function SuspendedPage() {
             If you believe this is an error, please contact support.
           </p>
         </div>
+
+        {mayExport && <OrganizationExportCard showRetention={isCloudMode()} />}
       </div>
     </div>
   );
