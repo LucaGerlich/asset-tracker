@@ -6,6 +6,36 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-30
+
+### Added
+
+- In cloud mode the control plane can delete a locked organization with all its
+  records and its files in the app's storage. A dry run reports beforehand what
+  would be deleted and what speaks against it. A storage bucket the organization
+  connected itself is not touched. See `docs/DEPLOYMENT.md`.
+
+### Changed
+
+- In cloud mode organizations can no longer be deleted in the settings or through
+  `DELETE /api/organizations/{id}`. Self-hosted installations are unchanged.
+- The names of newly uploaded files in storage start with the id of the
+  organization.
+- The activity log has indexes on author and organization, so pages and deletions
+  that look for the entries of a person are faster.
+
+### Fixed
+
+- 0.23.0 could not be deployed to Vercel projects without Fluid Compute, the
+  default before April 2025, because the export may run for five minutes.
+  `vercel.json` now turns it on.
+
+### Migration
+
+- Adds the empty table `organization_purges` and two indexes on `audit_logs`. The
+  indexes are built during the deployment and block writes to the activity log
+  meanwhile, which takes seconds for a million entries.
+
 ## [0.23.0] - 2026-12-30
 
 ### Added

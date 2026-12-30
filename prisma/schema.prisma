@@ -100,6 +100,20 @@ model OrganizationStorageConfig {
   @@schema("public")
 }
 
+/// The record of a deleted organization. No foreign key: it outlives the row.
+model OrganizationPurge {
+  organizationId String    @id @db.Uuid
+  startedAt      DateTime  @default(now()) @db.Timestamp(6)
+  finishedAt     DateTime? @db.Timestamp(6)
+  // Files deleted from our storage, thumbnails not counted.
+  files          Int       @default(0)
+  // Rows deleted per database table.
+  rows           Json?
+
+  @@map("organization_purges")
+  @@schema("public")
+}
+
 // Multi-tenancy: Department model (hierarchical)
 model Department {
   id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -598,6 +612,7 @@ model audit_logs {
   @@index([userId])
   @@index([action])
   @@index([userId, createdAt])
+  @@index([organizationId])
   @@schema("public")
 }
 

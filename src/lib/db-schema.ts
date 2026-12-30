@@ -14,6 +14,9 @@ if (!/^[a-zA-Z0-9_]+$/.test(SCHEMA)) {
   );
 }
 
+/** For queries of the catalog, which take the schema as a value. */
+export const schemaName = SCHEMA;
+
 /** `"schema"."table"`. The table comes from the code, never from input. */
 export function qualifiedTable(table: string): string {
   return `"${SCHEMA}"."${table}"`;

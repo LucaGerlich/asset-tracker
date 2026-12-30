@@ -232,8 +232,9 @@ describe("cleanupDemoOrgs", () => {
     const missing: string[] = [];
     for (const match of schema.matchAll(/^model (\w+) \{([\s\S]*?)^\}/gm)) {
       const [, name, body] = match;
-      if (name === "Organization" || !/^\s+organizationId\s/m.test(body))
-        continue;
+      // A purge record has no foreign key and is meant to outlive the row.
+      if (["Organization", "OrganizationPurge"].includes(name)) continue;
+      if (!/^\s+organizationId\s/m.test(body)) continue;
       const delegate = name.charAt(0).toLowerCase() + name.slice(1);
       if (!covered.has(delegate)) missing.push(name);
     }

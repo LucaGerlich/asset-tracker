@@ -292,6 +292,25 @@ describe("a download", () => {
     expect(await response.json()).toEqual({ error: "Wait", code: "busy" });
   });
 
+  it("is closed once the organization is being deleted", async () => {
+    const started = { organizationId: "org-1" } as never;
+    mockPrisma.organizationPurge.findUnique
+      .mockResolvedValueOnce(started)
+      .mockResolvedValueOnce(started)
+      .mockResolvedValueOnce(started);
+
+    for (const response of [
+      await list(request("")),
+      await download(request("/download?part=data")),
+      await download(request(`/download${filesQuery}`)),
+    ]) {
+      expect(response.status).toBe(409);
+      expect(await response.json()).toMatchObject({ code: "purge_started" });
+    }
+    expect(buildDataExport).not.toHaveBeenCalled();
+    expect(streamFilePart).not.toHaveBeenCalled();
+  });
+
   it("keeps a strange slug out of the file name", async () => {
     mockPrisma.organization.findUnique.mockResolvedValue({
       slug: 'a"b\r\n../c',

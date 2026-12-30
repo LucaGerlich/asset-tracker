@@ -13,9 +13,9 @@ import {
   scopeToOrganization,
 } from "@/lib/organization-context";
 import { basename, extname } from "path";
-import crypto from "crypto";
 import { getStorage, getOrgStorage } from "@/lib/storage";
 import { isImageMimeType, generateThumbnails } from "@/lib/storage/thumbnails";
+import { newFileName } from "@/lib/storage/file-names";
 import { logger } from "@/lib/logger";
 import { validateBody, assetIdSchema } from "@/lib/validation";
 
@@ -179,7 +179,7 @@ export async function POST(req: NextRequest) {
 
     // Sanitize filename to prevent path traversal
     const safeName = sanitizeFilename(file.name);
-    const uniqueFilename = `${crypto.randomUUID()}${ext}`;
+    const uniqueFilename = newFileName(orgId, ext);
 
     const bytes = await file.arrayBuffer();
     const buffer = Buffer.from(bytes);

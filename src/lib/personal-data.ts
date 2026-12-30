@@ -574,6 +574,7 @@ export const TABLES_WITHOUT_PERSONAL_DATA: Record<string, string> = {
   manufacturer: "companies",
   model: "product names",
   email_templates: "platform templates",
+  OrganizationPurge: "ids, dates and counts of a deleted organization",
   system_settings: "platform configuration",
   EulaTemplate: "published legal text, which signatures refer to",
   verification: "short-lived links, removed on erasure, holding only secrets",

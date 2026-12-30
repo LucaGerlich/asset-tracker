@@ -17,6 +17,7 @@ const NOT_OF_ONE_ORGANIZATION = [
   "account_lockouts",
   "cache",
   "email_templates",
+  "organization_purges",
   "rate_limits",
 ];
 

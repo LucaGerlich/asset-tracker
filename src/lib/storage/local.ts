@@ -1,6 +1,6 @@
-import { mkdir, readFile, writeFile, unlink } from "fs/promises";
+import { mkdir, readdir, readFile, stat, writeFile, unlink } from "fs/promises";
 import { join, dirname, extname } from "path";
-import type { StorageProvider } from "./types";
+import type { StorageProvider, StoredFile } from "./types";
 
 const UPLOAD_DIR = join(process.cwd(), "uploads/attachments");
 
@@ -54,6 +54,29 @@ export class LocalStorageProvider implements StorageProvider {
     } catch (err: unknown) {
       if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
     }
+  }
+
+  async list(prefix: string): Promise<StoredFile[]> {
+    const folder = prefix.slice(0, prefix.lastIndexOf("/") + 1);
+    const start = prefix.slice(folder.length);
+    let entries;
+    try {
+      entries = await readdir(join(UPLOAD_DIR, folder), {
+        withFileTypes: true,
+      });
+    } catch (err: unknown) {
+      if ((err as NodeJS.ErrnoException).code === "ENOENT") return [];
+      throw err;
+    }
+    const names = entries
+      .filter((entry) => entry.isFile() && entry.name.startsWith(start))
+      .map((entry) => entry.name);
+    return Promise.all(
+      names.map(async (name) => {
+        const { size } = await stat(join(UPLOAD_DIR, folder, name));
+        return { key: `${folder}${name}`, size };
+      }),
+    );
   }
 
   async getUrl(_key: string): Promise<string | null> {

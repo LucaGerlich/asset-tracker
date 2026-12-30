@@ -1,6 +1,5 @@
 // src/app/api/internal/orgs/[id]/entitlements/route.ts
 import { NextResponse } from "next/server";
-import prisma from "@/lib/prisma";
 import { isGuid } from "@/lib/validation";
 import { logger } from "@/lib/logger";
 import { createAuditLog, AUDIT_ACTIONS, AUDIT_ENTITIES } from "@/lib/audit-log";
@@ -18,9 +17,12 @@ import {
   internalFailure,
   invalidOrgId,
   orgNotFound,
+  purgeStarted,
   readJsonBody,
   validationFailed,
 } from "@/lib/control-plane/responses";
+import { PurgeError } from "@/lib/organization-purge/errors";
+import { changeUnlessPurged } from "@/lib/organization-purge/record";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -44,22 +46,26 @@ export async function PUT(req: Request, { params }: RouteParams) {
     const parsed = entitlementsSchema.safeParse(body.data);
     if (!parsed.success) return validationFailed(parsed.error);
 
-    const before = await prisma.organization.findUnique({
-      where: { id },
-      select: internalOrgSelect,
-    });
-    if (!before) return orgNotFound();
-
     // Stored in canonical form: no duplicates, features in GATED_FEATURES order.
     const entitlements: Entitlements = {
       ...parsed.data,
       features: featuresInOrder(parsed.data.features),
     };
-    const updated = await prisma.organization.update({
-      where: { id },
-      data: { entitlements },
-      select: internalOrgSelect,
+    const changed = await changeUnlessPurged(id, async (db) => {
+      const before = await db.organization.findUnique({
+        where: { id },
+        select: internalOrgSelect,
+      });
+      if (!before) return null;
+      const updated = await db.organization.update({
+        where: { id },
+        data: { entitlements },
+        select: internalOrgSelect,
+      });
+      return { before, updated };
     });
+    if (!changed) return orgNotFound();
+    const { before, updated } = changed;
 
     await createAuditLog({
       userId: null,
@@ -76,6 +82,7 @@ export async function PUT(req: Request, { params }: RouteParams) {
     const [org] = await toInternalOrgs([updated]);
     return NextResponse.json({ org });
   } catch (error) {
+    if (error instanceof PurgeError) return purgeStarted();
     logger.error("Internal entitlements update failed", { error });
     return internalFailure();
   }

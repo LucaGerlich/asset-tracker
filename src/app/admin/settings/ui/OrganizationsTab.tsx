@@ -61,7 +61,11 @@ function generateSlug(name: string): string {
     .replace(/-+/g, "-");
 }
 
-export default function OrganizationsTab() {
+export default function OrganizationsTab({
+  cloudMode,
+}: {
+  cloudMode: boolean;
+}) {
   const [organizations, setOrganizations] = useState<Organization[]>([]);
 
   const confirmAction = useConfirm();
@@ -391,14 +395,17 @@ export default function OrganizationsTab() {
                           >
                             <Edit className="h-4 w-4" />
                           </Button>
-                          <Button
-                            aria-label="Delete"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleDelete(org.id)}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
+                          {/* The hosting service deletes them. */}
+                          {!cloudMode && (
+                            <Button
+                              aria-label="Delete"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleDelete(org.id)}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          )}
                         </div>
                       </TableCell>
                     </TableRow>

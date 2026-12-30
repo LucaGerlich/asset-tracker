@@ -3,6 +3,7 @@
   "buildCommand": "node prisma/set-schema.mjs && prisma generate && if [ \"$VERCEL_ENV\" = \"production\" ]; then bun scripts/preflight-env.ts && prisma migrate deploy && LICENCE_KEY_BACKFILL_CONFIRM=yes bun scripts/encrypt-licence-keys.ts; fi && next build",
   "installCommand": "bun install",
   "regions": ["fra1"],
+  "fluid": true,
   "crons": [
     {
       "path": "/api/cron/sessions",

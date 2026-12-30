@@ -945,3 +945,56 @@ describe("the effective entitlements behind overLimit", () => {
     expect(body.org.overLimit).toBe(true);
   });
 });
+
+describe("after a purge has started", () => {
+  const record = () =>
+    mockPrisma.organizationPurge.findUnique.mockResolvedValue({
+      organizationId: ORG_ID,
+    } as never);
+  afterEach(() => {
+    mockPrisma.organizationPurge.findUnique.mockResolvedValue(null);
+  });
+
+  it.each([
+    ["status", () => postStatus(statusRequest({ action: "lock" }), params())],
+    [
+      "status",
+      () => postStatus(statusRequest({ action: "reactivate" }), params()),
+    ],
+    ["entitlements", () => putEntitlements(putRequest(), params())],
+  ])("refuses to change the %s and writes nothing", async (_part, call) => {
+    record();
+
+    const { status, body } = await parseResponse<ErrorBody>(await call());
+
+    expect(status).toBe(409);
+    expect(body.code).toBe("purge_started");
+    expect(mockPrisma.organizationPurge.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { organizationId: ORG_ID } }),
+    );
+    expect(mockPrisma.organization.update).not.toHaveBeenCalled();
+    expect(createAuditLog).not.toHaveBeenCalled();
+  });
+
+  it("says so also once the organization is gone", async () => {
+    record();
+    mockPrisma.organization.findUnique.mockResolvedValue(null);
+
+    const res = await putEntitlements(putRequest(), params());
+
+    expect(res.status).toBe(409);
+  });
+
+  it("still shows the organization", async () => {
+    record();
+
+    const res = await getOrg(
+      createMockRequest(`/api/internal/orgs/${ORG_ID}`, {
+        headers: authorized,
+      }),
+      params(),
+    );
+
+    expect(res.status).toBe(200);
+  });
+});

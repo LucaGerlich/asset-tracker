@@ -344,7 +344,9 @@ export default function AdminSettingsPage({
               canEdit={features.includes("custom_fields")}
             />
           )}
-          {activeTab === "organizations" && <OrganizationsTab />}
+          {activeTab === "organizations" && (
+            <OrganizationsTab cloudMode={cloudMode} />
+          )}
           {activeTab === "departments" && <DepartmentsTab />}
           {activeTab === "roles" && <RolesTab />}
           {activeTab === "webhooks" && <WebhooksTab />}

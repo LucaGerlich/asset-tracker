@@ -1,4 +1,4 @@
-import type { StorageProvider } from "./types";
+import type { StorageProvider, StoredFile } from "./types";
 
 export interface S3Config {
   bucket: string;
@@ -101,6 +101,35 @@ export class S3StorageProvider implements StorageProvider {
     await client.send(
       new DeleteObjectCommand({ Bucket: this.bucket, Key: key }),
     );
+  }
+
+  async list(prefix: string): Promise<StoredFile[]> {
+    const { ListObjectsV2Command } = await import("@aws-sdk/client-s3");
+    const client = await this.getClient();
+    const files: StoredFile[] = [];
+    let token: string | undefined;
+    do {
+      const page: {
+        Contents?: { Key: string; Size?: number }[];
+        IsTruncated?: boolean;
+        NextContinuationToken?: string;
+      } = await client.send(
+        new ListObjectsV2Command({
+          Bucket: this.bucket,
+          Prefix: prefix,
+          ...(token ? { ContinuationToken: token } : {}),
+        }),
+      );
+      for (const { Key, Size } of page.Contents ?? []) {
+        files.push({ key: Key, size: Size ?? 0 });
+      }
+      token = page.NextContinuationToken;
+      // Stopping here would report files as gone that are still there.
+      if (page.IsTruncated && !token) {
+        throw new Error("The storage gave no continuation token");
+      }
+    } while (token);
+    return files;
   }
 
   async getUrl(key: string): Promise<string | null> {

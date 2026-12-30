@@ -1,4 +1,4 @@
-import type { StorageProvider } from "./types";
+import type { StorageProvider, StoredFile } from "./types";
 
 export class AzureStorageProvider implements StorageProvider {
   private containerName: string;
@@ -57,6 +57,15 @@ export class AzureStorageProvider implements StorageProvider {
     const container = await this.getContainer();
     const blockBlob = container.getBlockBlobClient(key);
     await blockBlob.deleteIfExists();
+  }
+
+  async list(prefix: string): Promise<StoredFile[]> {
+    const container = await this.getContainer();
+    const files: StoredFile[] = [];
+    for await (const blob of container.listBlobsFlat({ prefix })) {
+      files.push({ key: blob.name, size: blob.properties.contentLength ?? 0 });
+    }
+    return files;
   }
 
   async getUrl(key: string): Promise<string | null> {
