@@ -1,3 +1,4 @@
+import { qualifiedTable } from "@/lib/db-schema";
 import prisma from "@/lib/prisma";
 import { logger } from "@/lib/logger";
 import { capSearch } from "@/lib/pagination";
@@ -79,7 +80,7 @@ export async function searchIdsByFullText(
 
   try {
     const rows = await prisma.$queryRawUnsafe<Array<Record<string, string>>>(
-      `SELECT "${idColumn}" FROM "${table}" WHERE "search_vector" @@ to_tsquery('english', $1) AND ${orgFilter} LIMIT ${FULLTEXT_RESULT_LIMIT + 1}`,
+      `SELECT "${idColumn}" FROM ${qualifiedTable(table)} WHERE "search_vector" @@ to_tsquery('english', $1) AND ${orgFilter} LIMIT ${FULLTEXT_RESULT_LIMIT + 1}`,
       ...params,
     );
     // One extra row is requested only to learn whether the cap was exceeded.

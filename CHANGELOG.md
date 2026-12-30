@@ -6,6 +6,33 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.22.4] - 2026-12-29
+
+### Fixed
+
+- Installations whose database schema is not `public` (the default is
+  `assettool`) work again. The production build stopped after the migrations at
+  the licence key script, and check-outs, status changes, requests, automation
+  rules on asset changes and the search in personal data failed.
+- The fast text search also works with such a schema. It fell back to the slower
+  search without a sign.
+- The licence key script respects `DATABASE_SSL`, like the app.
+- The Docker image keeps the `DB_SCHEMA` it was built with when it runs.
+
+## [0.22.3] - 2026-12-26
+
+### Changed
+
+- The documentation describes how to set up a hosted (cloud mode) environment on
+  Vercel, including an encrypted and verified database connection.
+- The README, `.env.example` and the in-app help no longer list Amazon SES as a
+  mail provider. It is not implemented.
+
+### Fixed
+
+- The organization created by `/setup` gets the default status types, categories
+  and label template, like every organization created later.
+
 ## [0.22.1] - 2026-12-25
 
 ### Changed

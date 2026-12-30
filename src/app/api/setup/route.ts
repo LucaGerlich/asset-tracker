@@ -10,6 +10,7 @@ import { logger } from "@/lib/logger";
 import { dbText } from "@/lib/validation";
 import { apiErrorResponse } from "@/lib/errors";
 import { createOrganization } from "@/lib/organizations";
+import { seedOrgDefaults } from "@/lib/org-defaults";
 import { assertCapacity } from "@/lib/tenant-limits";
 import { notifyOrgCreated } from "@/lib/control-plane/events";
 
@@ -106,6 +107,8 @@ export async function POST(req: Request) {
             password: hashedPassword,
           },
         });
+
+        await seedOrgDefaults(org.id, tx);
 
         return { user: createdUser, org };
       },

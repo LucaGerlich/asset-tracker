@@ -11,6 +11,10 @@ vi.mock("@/lib/logger");
 
 vi.mock("@/lib/control-plane/events", () => ({ notifyOrgCreated: vi.fn() }));
 
+vi.mock("@/lib/org-defaults", () => ({
+  seedOrgDefaults: vi.fn().mockResolvedValue(undefined),
+}));
+
 vi.mock("@/lib/auth-utils", () => ({
   hashPassword: vi.fn().mockResolvedValue("hashed_password"),
 }));
@@ -19,6 +23,7 @@ import { POST } from "@/app/api/setup/route";
 import { GET } from "@/app/api/setup/status/route";
 import prisma from "@/lib/prisma";
 import { notifyOrgCreated } from "@/lib/control-plane/events";
+import { seedOrgDefaults } from "@/lib/org-defaults";
 import {
   TEST_NEW_ORG_ENTITLEMENTS,
   stubCloudMode,
@@ -271,6 +276,35 @@ describe("POST /api/setup: organization creation", () => {
 
     expect(res.status).toBe(201);
     expect(notifyOrgCreated).toHaveBeenCalledWith(createdOrg);
+  });
+
+  it("seeds the default lists in the setup transaction", async () => {
+    const tx = {
+      user: {
+        count: mockPrisma.user.count,
+        create: mockPrisma.user.create,
+      },
+      organization: mockPrisma.organization,
+      accounts: mockPrisma.accounts,
+      $executeRaw: vi.fn(),
+      $queryRaw: vi.fn(),
+    };
+    mockPrisma.$transaction.mockImplementationOnce((async (
+      run: (client: unknown) => unknown,
+    ) => run(tx)) as never);
+
+    const res = await setup();
+
+    expect(res.status).toBe(201);
+    expect(seedOrgDefaults).toHaveBeenCalledWith("org-id", tx);
+  });
+
+  it("seeds nothing when setup was already completed", async () => {
+    mockPrisma.user.count.mockResolvedValue(1);
+
+    await setup();
+
+    expect(seedOrgDefaults).not.toHaveBeenCalled();
   });
 
   it("announces nothing when setup was already completed", async () => {

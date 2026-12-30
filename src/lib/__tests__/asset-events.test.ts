@@ -32,8 +32,10 @@ function waiting(...rows: { id: number; assetId: string }[]) {
   let table = [...rows].sort((a, b) => a.id - b.id);
   mockPrisma.$queryRaw.mockImplementation((async (
     sql: readonly string[],
-    last: number,
+    ...values: unknown[]
   ) => {
+    // The table name is a value of the statement too.
+    const last = values.find((value) => typeof value === "number") ?? 0;
     if (sql.join("").includes("max(")) {
       return [{ last: table.at(-1)?.id ?? null }];
     }

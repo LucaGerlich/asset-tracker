@@ -14,6 +14,7 @@
  * (after trimming) is encrypted too but gets no hash, and is listed.
  */
 import pg from "pg";
+import { qualifiedTable } from "../src/lib/db-schema";
 import {
   assertBackfillConfirmed,
   describeDatabase,
@@ -22,6 +23,7 @@ import {
   type LicenceKeyRow,
 } from "./lib/encrypt-licence-keys";
 
+const LICENCE_TABLE = qualifiedTable("licence");
 const BATCH_SIZE = 500;
 const UNIQUE_VIOLATION = "23505";
 
@@ -68,7 +70,14 @@ async function main(): Promise<void> {
     failed: 0,
   };
 
-  const client = new pg.Client({ connectionString });
+  const client = new pg.Client({
+    connectionString,
+    // The same rule as the app's pool in src/lib/prisma.ts.
+    ssl:
+      process.env.DATABASE_SSL === "true"
+        ? { rejectUnauthorized: false }
+        : undefined,
+  });
   await client.connect();
   try {
     const taken = new Set<string>();
@@ -76,7 +85,7 @@ async function main(): Promise<void> {
       organizationId: string | null;
       licencekeyHash: string;
     }>(
-      `SELECT "organizationId", "licencekeyHash" FROM "public"."licence"
+      `SELECT "organizationId", "licencekeyHash" FROM ${LICENCE_TABLE}
         WHERE "licencekeyHash" IS NOT NULL`,
     );
     for (const r of existing.rows) {
@@ -88,7 +97,7 @@ async function main(): Promise<void> {
     for (;;) {
       const { rows } = await client.query<LicenceKeyRow>(
         `SELECT "licenceid", "organizationId", "licencekey", "licencekeyHash"
-           FROM "public"."licence"
+           FROM ${LICENCE_TABLE}
           WHERE "licenceid" > $1
           ORDER BY "licenceid"
           LIMIT $2`,
@@ -175,7 +184,7 @@ async function updateRow(
 ): Promise<boolean> {
   try {
     const result = await client.query(
-      `UPDATE "public"."licence"
+      `UPDATE ${LICENCE_TABLE}
           SET "licencekey" = $1, "licencekeyHash" = $2
         WHERE "licenceid" = $3 AND "licencekey" IS NOT DISTINCT FROM $4`,
       [next.licencekey, next.licencekeyHash, row.licenceid, row.licencekey],

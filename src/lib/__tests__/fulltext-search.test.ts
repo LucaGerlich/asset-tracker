@@ -12,6 +12,7 @@ import {
 } from "../fulltext-search";
 
 const mockPrisma = vi.mocked(prisma, true);
+const SCHEMA = process.env.DB_SCHEMA || "assettool";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -28,7 +29,7 @@ describe("searchIdsByFullText", () => {
       string,
       ...unknown[],
     ];
-    expect(sql).toContain('FROM "asset"');
+    expect(sql).toContain(`FROM "${SCHEMA}"."asset"`);
     expect(sql).toContain("to_tsquery('english', $1)");
     expect(sql).toContain('"organizationId" = $2');
     // One extra row is requested to detect that the cap was hit.
@@ -60,7 +61,7 @@ describe("searchIdsByFullText", () => {
       truncated: false,
     });
     const [sql] = mockPrisma.$queryRawUnsafe.mock.calls[0] as [string];
-    expect(sql).toContain('SELECT "id" FROM "components"');
+    expect(sql).toContain(`SELECT "id" FROM "${SCHEMA}"."components"`);
   });
 
   it("flags truncation and drops the probe row when the cap is exceeded", async () => {

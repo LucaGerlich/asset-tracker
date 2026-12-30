@@ -1,5 +1,6 @@
 /** Reads the rows of the personal-data tables. */
 import type { Prisma, PrismaClient } from "@prisma/client";
+import { qualifiedTable } from "@/lib/db-schema";
 import type { PersonalTable, PersonalTableScope } from "@/lib/personal-data";
 import {
   personMatcher,
@@ -118,7 +119,7 @@ async function jsonMatches(
     .map((column) => `"${column}"::text ILIKE ANY($1::text[])`)
     .join(" OR ");
   const rows = await client.$queryRawUnsafe<{ id: string }[]>(
-    `SELECT "${idOf(table)}"::text AS id FROM "public"."${table.dbName}"
+    `SELECT "${idOf(table)}"::text AS id FROM ${qualifiedTable(table.dbName)}
      WHERE ($2::uuid IS NULL OR "${idOf(table)}" > $2::uuid) AND (${matches})
      ORDER BY "${idOf(table)}" LIMIT ${BATCH}`,
     needles.map(likePattern),

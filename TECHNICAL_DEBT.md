@@ -1,6 +1,6 @@
 # Technical Debt
 
-Last updated: 2026-12-25 (v0.22.1)
+Last updated: 2026-12-29 (v0.22.4)
 
 This document tracks issues found by whole-application audits. Items marked
 **FIXED** were resolved in the version noted; **DEFERRED** items are documented
@@ -102,6 +102,13 @@ Global settings live in the shared `system_settings` table (super-admin routes u
   purge step in `src/app/api/cron/gdpr-retention`.
 
 ---
+
+## FIXED in v0.22.4 (2026-12-29)
+
+Item 64 and the hardcoded `"public"` schema in raw SQL (details in CHANGELOG 0.22.4).
+New raw SQL names its tables with `qualifiedTable` from `src/lib/db-schema.ts`.
+`src/lib/__tests__/raw-sql-schema.db.test.ts` runs these statements against Postgres,
+and the unit test job in CI uses the default schema `assettool` instead of `public`.
 
 ## FIXED in v0.22.0 (2026-12-24)
 
@@ -643,15 +650,7 @@ heuristic (item 74). File:line references are from the tree at the end of Phase 
     no `scim_tokens` row at all, a global `system_settings` `scim.bearerToken` is
     accepted and mapped to `organization.findFirst()` (unordered). _Recommended:_ remove
     the fallback once per-org tokens can be created (item 34).
-64. **Unqualified full-text queries fall back silently** (`api/asset/route.ts:87`,
-    `api/accessories/route.ts:105`, `api/user/route.ts:109`, `api/components/route.ts:68`,
-    `api/licence/route.ts:77`). `SELECT ... FROM "asset"` has no schema, so it relies on
-    `search_path`. On any deployment whose `DB_SCHEMA` is not `public` the relation is
-    not found and `.catch(() => null)` falls back to `ILIKE`, so the
-    `websearch_to_tsquery` search is dead there and nothing shows it (the `search_vector`
-    columns come from `20260310_pg_infrastructure` and `20260310_extend_fts`).
-    _Recommended:_ qualify with the `"${S}"."table"` pattern from
-    `lib/user-email-query.ts` and cover it with a DB-gated test.
+64. _Resolved in 0.22.4 (full-text queries name the schema)._
 65. **Slack/Teams notifications are platform-level (medium)**
     (`lib/integrations/slack-teams.ts:258`; 25 call sites in 19 files, e.g.
     `api/asset/route.ts:224,306`, `api/asset/updateStatus/route.ts:153`,

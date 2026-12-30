@@ -87,7 +87,7 @@ Track hardware, software licences, consumables, and accessories — with role-ba
 - **Webhooks** — HMAC-signed with retry and delivery logs
 - **Freshdesk** ticket sync
 - **Microsoft Intune** device sync
-- **Email** — Brevo, SendGrid, Mailgun, Postmark, SES
+- **Email** — Brevo, SendGrid, Mailgun, Postmark
 - **SCIM** — user provisioning (RFC 7644 compliant)
 
 </td>
