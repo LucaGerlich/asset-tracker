@@ -312,6 +312,27 @@ describe("DELETE /api/organizations/[id]", () => {
     expect(res.status).toBe(200);
     expect(requireWritableOrg).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ["an admin of it", orgAdmin],
+    ["a super-admin", superAdmin],
+  ])("refuses %s in cloud mode", async (_who, caller) => {
+    vi.stubEnv("CONTROL_PLANE_SECRET", "x".repeat(32));
+    vi.mocked(requireSuperAdmin).mockResolvedValue(superAdmin as any);
+    vi.mocked(requireApiAdmin).mockResolvedValue(caller as any);
+
+    const res = await DELETE(
+      createMockRequest("/api/organizations/org-uuid-001", {
+        method: "DELETE",
+      }),
+      params,
+    );
+
+    expect(res.status).toBe(403);
+    expect(mockPrisma.organization.delete).not.toHaveBeenCalled();
+    expect(createAuditLog).not.toHaveBeenCalled();
+    vi.unstubAllEnvs();
+  });
 });
 
 describe("organization responses never carry billing or control-plane columns", () => {

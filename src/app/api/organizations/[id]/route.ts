@@ -19,6 +19,7 @@ import {
 import { createAuditLog, AUDIT_ACTIONS } from "@/lib/audit-log";
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
+import { isCloudMode } from "@/lib/deployment-mode";
 import { logger } from "@/lib/logger";
 import { organizationApiSelect } from "@/lib/organizations";
 
@@ -206,6 +207,12 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
 
     const { id } = await params;
     const user = await requireApiAdmin();
+    if (isCloudMode()) {
+      return NextResponse.json(
+        { error: "Organizations cannot be deleted here in cloud mode" },
+        { status: 403 },
+      );
+    }
 
     // Admins can only delete their own organization; only a platform
     // super-admin may act on another one.
