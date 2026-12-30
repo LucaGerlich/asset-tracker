@@ -612,6 +612,7 @@ model audit_logs {
   @@index([userId])
   @@index([action])
   @@index([userId, createdAt])
+  @@index([organizationId])
   @@schema("public")
 }
 
