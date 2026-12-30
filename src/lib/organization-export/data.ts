@@ -11,6 +11,7 @@ import type { Prisma } from "@prisma/client";
 import { ZipFile } from "yazl";
 import packageJson from "../../../package.json";
 import { isCloudMode } from "@/lib/deployment-mode";
+import { BusyError } from "@/lib/errors";
 import { openLicenceKey } from "@/lib/licence-key";
 import {
   loadOrganizationScope,
@@ -174,9 +175,27 @@ export async function writeDataExport(
   };
 }
 
-export function buildDataExport(organizationId: string): Promise<DataExport> {
-  return prisma.$transaction(
-    (db) => writeDataExport(db, organizationId),
-    EXPORT_TRANSACTION,
-  );
+let building = false;
+
+/**
+ * One at a time per server process: each holds one of a few database
+ * connections and the whole archive in memory while it is built.
+ */
+export async function buildDataExport(
+  organizationId: string,
+): Promise<DataExport> {
+  if (building) {
+    throw new BusyError(
+      "An export is being prepared already. Please try again in a minute.",
+    );
+  }
+  building = true;
+  try {
+    return await prisma.$transaction(
+      (db) => writeDataExport(db, organizationId),
+      EXPORT_TRANSACTION,
+    );
+  } finally {
+    building = false;
+  }
 }

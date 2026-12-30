@@ -82,13 +82,29 @@ async function downloadFiles(actor: ExportActor, query: FilesQuery) {
     where: { id: actor.organizationId },
     select: { slug: true },
   });
-  const uploads = await listOrganizationUploads(actor.organizationId);
+  const uploads = uploadsInRange(
+    await listOrganizationUploads(actor.organizationId),
+    after,
+    until,
+  );
+  const range = { after, until };
+  // Before the first byte: whoever stops shortly before the end has the files.
+  await recordExport(actor, {
+    part: "files",
+    ...range,
+    requested: uploads.length,
+  });
   const body = streamFilePart({
     organizationId: actor.organizationId,
-    uploads: uploadsInRange(uploads, after, until),
-    range: { after, until },
+    uploads,
+    range,
     onPacked: (counts) =>
-      recordExport(actor, { part: "files", after, until, ...counts }),
+      recordExport(actor, {
+        part: "files",
+        ...range,
+        completed: true,
+        ...counts,
+      }),
   });
   return zipResponse(body, exportFileName(slug, `files-${number}`));
 }

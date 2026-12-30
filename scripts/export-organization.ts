@@ -80,7 +80,8 @@ async function exportFiles(
   return total;
 }
 
-async function main(): Promise<void> {
+/** Returns how many files could not be read. */
+async function main(): Promise<number> {
   const [organizationId, folder, ...rest] = process.argv.slice(2);
   if (!UUID.test(organizationId ?? "") || !folder || rest.length > 0) {
     throw new Error(
@@ -114,12 +115,15 @@ async function main(): Promise<void> {
     `Done: ${data.rows} records, ${counts.files} files, ${counts.missing} missing.`,
   );
   if (counts.missing > 0) {
-    console.log("The manifest.json of each file part names the missing files.");
+    console.error(
+      "INCOMPLETE: the manifest.json of each file part names the missing files.",
+    );
   }
+  return counts.missing;
 }
 
 main().then(
-  () => process.exit(0),
+  (missing) => process.exit(missing > 0 ? 2 : 0),
   (error: unknown) => {
     console.error(error instanceof Error ? error.message : error);
     process.exit(1);

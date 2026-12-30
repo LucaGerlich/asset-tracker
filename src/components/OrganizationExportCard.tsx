@@ -109,6 +109,14 @@ export function OrganizationExportCard({
             " After the contract ends, your data stays available for at least 30 days."}
         </p>
         {summary && <Downloads {...summary} />}
+        {summary && (
+          <p className="text-muted-foreground text-sm">
+            Preparing the data can take a minute, so select it only once. If a
+            download fails, reload this page and try again.
+            {summary.parts.length > 0 &&
+              " Take all file parts from the same list: after reloading it, start again with part 1. The manifest.json in each part names files that could not be read."}
+          </p>
+        )}
         <p role="status" className="sr-only">
           {loading && "Loading the list of downloads"}
           {!loading &&

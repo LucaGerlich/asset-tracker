@@ -10,8 +10,9 @@ An administrator of the organization downloads it in the browser, under
 same card is on the **Organization Suspended** page. It works while the
 organization is read-only or locked and does not depend on a plan. API keys
 cannot use it, and it is off in demo mode. Every download is written to the
-activity log. Downloads are limited per organization and hour: 10 of the data,
-200 file parts.
+activity log when it starts, and file parts again when they are complete.
+Downloads are limited per organization and hour: 10 of the data, 200 file parts.
+The server prepares one data archive at a time and asks to wait meanwhile.
 
 If no administrator can sign in any more, the operator of the installation can
 write the same archives into a folder, from the root of the app and with its
@@ -20,6 +21,10 @@ environment:
 ```bash
 bun scripts/export-organization.ts <organization id> <folder>
 ```
+
+It needs the database, the uploads (the `uploads` folder or the `STORAGE_*`
+variables) and `ENCRYPTION_KEY`. The Docker image does not contain it: run it from
+a checkout of the same version. It ends with exit code 2 when files are missing.
 
 The archives hold licence keys and personal data. Keep them safe.
 
@@ -32,10 +37,11 @@ The archives hold licence keys and personal data. Keep them safe.
 
 The data archive is read from one snapshot of the database. The uploaded files
 come in parts of about 100 MB or 500 files; a larger file is a part of its own.
-A part is a fixed range of upload times, so files added or deleted between two
-downloads do not move the boundaries. A file uploaded after you loaded the list
-is in none of the listed parts: reload the list to get it. A download that broke
-off is not a valid ZIP file; download that part again.
+A part is a fixed range of upload times, so files added or deleted while you
+download do not move the boundaries of the list you loaded. A new list is cut
+again: take all parts from the same list, and start again with part 1 after
+reloading it. A file uploaded after you loaded the list is in none of its parts. A
+download that broke off is not a valid ZIP file; download that part again.
 
 ## `manifest.json` of the data archive
 

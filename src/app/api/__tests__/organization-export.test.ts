@@ -34,6 +34,7 @@ import {
 } from "@/app/api/organization-export/download/route";
 import { validateApiKey } from "@/lib/api-keys";
 import { createAuditLog } from "@/lib/audit-log";
+import { BusyError } from "@/lib/errors";
 import { auth } from "@/lib/auth";
 import { buildDataExport } from "@/lib/organization-export/data";
 import { streamFilePart } from "@/lib/organization-export/files";
@@ -282,6 +283,15 @@ describe("a download", () => {
     expect(createAuditLog).not.toHaveBeenCalled();
   });
 
+  it("asks to wait while another export is being prepared", async () => {
+    vi.mocked(buildDataExport).mockRejectedValue(new BusyError("Wait"));
+
+    const response = await download(request("/download?part=data"));
+
+    expect(response.status).toBe(429);
+    expect(await response.json()).toEqual({ error: "Wait", code: "busy" });
+  });
+
   it("keeps a strange slug out of the file name", async () => {
     mockPrisma.organization.findUnique.mockResolvedValue({
       slug: 'a"b\r\n../c',
@@ -294,7 +304,7 @@ describe("a download", () => {
     );
   });
 
-  it("streams the files of the range and records them once packed", async () => {
+  it("streams the files of the range and records the start and the end", async () => {
     const response = await download(request(`/download${filesQuery}`));
 
     const [part] = vi.mocked(streamFilePart).mock.calls[0];
@@ -303,21 +313,19 @@ describe("a download", () => {
     expect(part.range).toEqual({ after: "", until: upload.key });
     expect(part.uploads).toEqual([upload]);
     expect(await response.text()).toBe("files");
-    expect(createAuditLog).not.toHaveBeenCalled();
+    const details = () =>
+      vi.mocked(createAuditLog).mock.calls.map(([entry]) => entry.details);
+    const range = { part: "files", after: "", until: upload.key };
+    expect(details()).toEqual([{ ...range, requested: 1 }]);
 
     await part.onPacked({ files: 1, missing: 0 });
 
-    expect(createAuditLog).toHaveBeenCalledWith(
-      expect.objectContaining({
-        details: {
-          part: "files",
-          after: "",
-          until: upload.key,
-          files: 1,
-          missing: 0,
-        },
-      }),
-    );
+    expect(details()[1]).toEqual({
+      ...range,
+      completed: true,
+      files: 1,
+      missing: 0,
+    });
   });
 
   it.each([
